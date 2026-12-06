@@ -1,0 +1,200 @@
+#!/bin/bash
+#------------------------------------------------------------------------
+# shyelab -averbas (the basin average, the web UI's Basin Average),
+# issue #380.
+#
+# Usage:  ./check_averbas.sh
+#
+# One serial run of a scratch copy of mm_hyd_41.str for two hours (run
+# name of its own, made by sed in this folder, its outputs removed at the
+# end; the logs and the shyelab folders go to a folder made with mktemp
+# under ${TMPDIR:-/tmp}, removed when every row passed, kept and named
+# when one failed): without the tilt lines, the hydro, T/S and meteo
+# files written every 1800 s (four records each; the meteo file with the
+# wind, imetout = 1: the components wxv, wyv with the same id 21, the
+# speed and the pressure).  A run has ended only if its launcher exits
+# with 0, its log has "simulation end" and no "STOP" line.  shyelab must
+# exit with 0 and print no "file already open" and no "error stop".
+# Values are read from the .0d.0 files (min, average or percentile, max,
+# std, total; three decimals); TOL is 0.002.
+#
+#   1. the meteo file: the series wind-x, wind-y, windspeed and airp,
+#      four records each.  The wind of INPUT/wind09.txt is one point, the
+#      same over the basin: at 01:00:00 (1.39 m/s from 270 degrees)
+#      minimum, average and maximum are 1.390 for wind-x and windspeed and
+#      0.000 for wind-y; the pressure is the standard 101325.000 Pa.
+#      Before #380 the two wind components opened the same file: shyelab
+#      stopped with "file already open: wind.0d.0" (exit code 0), and the
+#      average was Infinity.
+#   2. the T/S file: salt and temp, four records each; at every record
+#      the average is a number between minimum and maximum, and for salt
+#      (the river freshens a corner: minimum 8 to 24, average about 35)
+#      the average is more than 1 above the minimum.  Before #380 the
+#      average was Infinity: the flag of the percentile was never set
+#      without -percentile, the build sets logicals to true
+#      (-finit-logical=true), and the percentile of index 0 (perc = 0)
+#      replaced the average.  With only the index limited to 1..n the
+#      average would be the minimum: the gap catches that.  (The total is
+#      not checked: shy_write_aver writes it as average times volume.)
+#   3. the hydro file: zeta, vel-x, vel-y and curspeed (the current
+#      speed, id 6), four records each, averages between minimum and
+#      maximum; the zeta average (make_aver_2d, the only series that
+#      takes it; salt takes make_aver_3d) more than 0.01 above the
+#      minimum.  Before #380 the u and v of the hydro branch (both id 2)
+#      opened the same file: shyelab stopped with "file already open:
+#      vel.0d.0" (exit code 0).
+#   4. -percentile on the T/S file: with 100 the percentile column is the
+#      maximum, with 0.001 (an index nint(n*p/100) of 0) the minimum, at
+#      every record of salt and temp.  Before #380 the index was not
+#      limited to 1..n: 0.001 read the element before the array.
+#
+# Needs shyfem and shyelab on PATH and `make init` done.
+# Exit code 0 (AVERBAS CHECK: PASS) or 1 (AVERBAS CHECK: FAIL).
+#------------------------------------------------------------------------
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)" || exit 1
+cd "$HERE" || exit 1
+rc=0
+fail() { echo "AVERBAS CHECK FAIL: $*"; rc=1; }
+
+TOL=0.002
+
+for t in shyfem shyelab; do
+  command -v "$t" > /dev/null 2>&1 || { echo "AVERBAS CHECK FAIL: $t is not on PATH"; exit 1; }
+done
+[ -f GRID/MM_coarse_smooth.bas ] || { echo "AVERBAS CHECK FAIL: GRID/MM_coarse_smooth.bas is missing: run 'make init'"; exit 1; }
+
+SCR="$(mktemp -d "${TMPDIR:-/tmp}/averbas.XXXXXX")" || exit 1
+TAG="ab$$_"			# the _ ends the PID: the cleanup glob of PID 123 misses PID 1234
+cleanup() {
+  local f
+  for f in "$HERE/${TAG}"*; do [ -e "$f" ] && rm -f "$f"; done
+}
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT TERM
+
+[ "$(grep -c '^        mm_hyd_41$' mm_hyd_41.str)" = 1 ] \
+  || { echo "AVERBAS CHECK FAIL: cannot find the run name line of mm_hyd_41.str"; exit 1; }
+RUN="${TAG}r"
+extra="        imetout = 1      idtmet = '1800s'"
+sed -e '/^[[:space:]]*ztilt[[:space:]]*=/d' -e '/^[[:space:]]*ktilt[[:space:]]*=/d' \
+    -e "s/^        mm_hyd_41\$/        $RUN/" \
+    -e "s/itanf = '[^']*'/itanf = '2009-01-01'/" \
+    -e "s/itend = '[^']*'/itend = '2009-01-01::02:00:00'/" \
+    -e "s/idtout = '[^']*'/idtout = '1800s'/" \
+    -e "s/idtcon = '[^']*'/idtcon = '1800s'/" \
+    -e "s/^\(        iturb = 1      ievap = 1       hmin = 1\.    aapar = 0\.\)\$/\1\n$extra/" \
+    mm_hyd_41.str > "$RUN.str"
+[ "$(grep -c "^$extra\$" "$RUN.str")" = 1 ] && [ "$(grep -c "idtout = '1800s'" "$RUN.str")" = 1 ] \
+  && [ "$(grep -c "idtcon = '1800s'" "$RUN.str")" = 1 ] \
+  || { echo "AVERBAS CHECK FAIL: a sed expression did not apply to $RUN.str"; exit 1; }
+
+timeout 600 nice -n 10 shyfem "$RUN.str" > "$SCR/run.log" 2>&1; r=$?
+if [ "$r" = 0 ] && grep -q "simulation end" "$SCR/run.log" && ! grep -q "STOP" "$SCR/run.log"; then
+  echo "  $RUN ended"
+else
+  grep "STOP" "$SCR/run.log" | head -3; tail -2 "$SCR/run.log"
+  echo "AVERBAS CHECK FAIL: the run did not end (exit $r)"; echo "AVERBAS CHECK: FAIL (logs in $SCR)"; exit 1
+fi
+
+# averbas ROW NAME FILE [OPTIONS...]: shyelab -averbas OPTIONS FILE in
+# $SCR/NAME; 0 if it exited 0 without "file already open"/"error stop"
+averbas() {
+  local row="$1" d="$SCR/$2" f="$3" r
+  shift 3
+  mkdir "$d" || { fail "row $row: cannot make $d"; return 1; }
+  ( cd "$d" && shyelab -averbas "$@" "$HERE/$f" > shyelab.log 2>&1 ); r=$?
+  if [ "$r" != 0 ] || grep -q "file already open\|error stop" "$d/shyelab.log"; then
+    grep "file already open\|error stop" "$d/shyelab.log" | head -2
+    fail "row $row: shyelab -averbas $* on $f failed (exit $r)"; return 1
+  fi
+  return 0
+}
+
+# records ROW NAME SERIES...: each series of $SCR/NAME has four records
+records() {
+  local row="$1" d="$SCR/$2" s n bad=0
+  shift 2
+  for s in "$@"; do
+    n=$(grep -vc '^#' "$d/$s.0d.0" 2> /dev/null)
+    [ "${n:-0}" = 4 ] || { fail "row $row: $s.0d.0 has ${n:-no} records, not 4 (files: $(cd "$d" && ls | tr '\n' ' '))"; bad=1; }
+  done
+  return $bad
+}
+
+# at NAME SERIES TIME COL: column COL (2 = min, 3 = average, 4 = max) of
+# SERIES at TIME
+at() { awk -v t="$3" -v c="$4" '$1 == t { print $c; exit }' "$SCR/$1/$2.0d.0" 2> /dev/null; }
+
+# near A B: |A - B| <= TOL, both numbers
+near() {
+  awk -v a="$1" -v b="$2" -v t="$TOL" 'BEGIN {
+    if (a !~ /^-?[0-9]+(\.[0-9]*)?$/ || b !~ /^-?[0-9]+(\.[0-9]*)?$/) exit 1
+    exit !(a-b <= t && b-a <= t) }'
+}
+
+# inside ROW NAME SERIES GAP: at every record the average is a number
+# between min and max and more than GAP above min (GAP 0: no gap asked)
+inside() {
+  local bad gap
+  bad=$(awk -v g="$4" -v tol="$TOL" '
+    /^#/ { next }
+    { num = "^-?[0-9]+(\\.[0-9]*)?$"
+      if ($3 !~ num || $2 !~ num || $4 !~ num) { printf "%s: average %s; ", $1, $3; next }
+      if ($3 < $2 - tol || $3 > $4 + tol) { printf "%s: average %s not in [%s, %s]; ", $1, $3, $2, $4; next }
+      if (g > 0 && $3 - $2 <= g) printf "%s: average %s not more than %s above min %s; ", $1, $3, g, $2 }' \
+    "$SCR/$2/$3.0d.0")
+  gap=$(awk '!/^#/ { d = $3 - $2; if (n++ == 0 || d < m) m = d } END { printf "%.3f", m }' "$SCR/$2/$3.0d.0")
+  if [ "$4" = 0 ]; then
+    echo "  $2 $3: ${bad:-average inside [min, max] at every record}"
+  else
+    echo "  $2 $3: ${bad:-average inside [min, max] and more than $4 above min at every record (smallest: $gap)}"
+  fi
+  [ -z "$bad" ] || fail "row $1: $3 of $2 (records above)"
+}
+
+echo "=== 1. the meteo file: wind-x, wind-y, windspeed, airp"
+if averbas 1 meteo "$RUN.meteo.shy" && records 1 meteo wind-x wind-y windspeed airp; then
+  for c in 2 3 4; do
+    for sv in wind-x:1.390 wind-y:0.000 windspeed:1.390 airp:101325.000; do
+      s=${sv%%:*}; v=${sv#*:}; x=$(at meteo "$s" 2009-01-01::01:00:00 $c)
+      near "$x" "$v" || fail "row 1: $s at 01:00:00, column $c, is '$x', not $v"
+    done
+  done
+  echo "  01:00:00: wind-x, wind-y, windspeed, airp (min, average, max) compared with 1.390, 0.000, 1.390, 101325.000"
+fi
+
+echo "=== 2. the T/S file: salt, temp"
+if averbas 2 ts "$RUN.ts.shy" && records 2 ts salt temp; then
+  inside 2 ts salt 1
+  inside 2 ts temp 0
+fi
+
+echo "=== 3. the hydro file: zeta, vel-x, vel-y, curspeed"
+if averbas 3 hydro "$RUN.hydro.shy" && records 3 hydro zeta vel-x vel-y curspeed; then
+  inside 3 hydro zeta 0.01
+  for s in vel-x vel-y curspeed; do inside 3 hydro "$s" 0; done
+fi
+
+echo "=== 4. -percentile 100 and 0.001 on the T/S file: the maximum and the minimum"
+if averbas 4 p100 "$RUN.ts.shy" -percentile 100 && averbas 4 p0 "$RUN.ts.shy" -percentile 0.001 \
+   && records 4 p100 salt temp && records 4 p0 salt temp; then
+  for s in salt temp; do
+    bad=$(paste "$SCR/p100/$s.0d.0" "$SCR/p0/$s.0d.0" | awk -v t="$TOL" '
+      /^#/ { next }
+      { num = "^-?[0-9]+(\\.[0-9]*)?$"
+        if ($3 !~ num || $9 !~ num) { printf "%s: percentile %s / %s; ", $1, $3, $9; next }
+        if ($3 - $4 > t || $4 - $3 > t) printf "%s: percentile 100 = %s, max %s; ", $1, $3, $4
+        if ($9 - $8 > t || $8 - $9 > t) printf "%s: percentile 0.001 = %s, min %s; ", $7, $9, $8 }')
+    echo "  $s: ${bad:-percentile 100 = max and percentile 0.001 = min at every record}"
+    [ -z "$bad" ] || fail "row 4: $s (records above)"
+  done
+fi
+
+if [ "$rc" = 0 ]; then
+  echo "AVERBAS CHECK: PASS"
+  rm -rf "$SCR"
+else
+  echo "AVERBAS CHECK: FAIL (logs in $SCR)"
+fi
+exit "$rc"
