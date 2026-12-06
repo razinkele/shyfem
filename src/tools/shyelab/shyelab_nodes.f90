@@ -626,7 +626,6 @@
 
 	end subroutine write_nodes_scalar_ts
 
-
 !***************************************************************
 
 	subroutine write_nodes_hydro_ts(atime,znv,uprv,vprv)

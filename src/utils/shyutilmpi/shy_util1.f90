@@ -847,10 +847,11 @@
 
 	integer nperc
 
-	if( nn <= 0 ) return		!no value: cmed stays the average
+	if( nn <= 0 ) return		!nothing to sort (the callers pass all
+				!values, also outside -areas: #382)
 	call sort(nn,cperc)
 	nperc = nint(nn*perc/100)
-	nperc = max(1,min(nn,nperc))	!#380: a small perc gave index 0
+	nperc = max(1,min(nn,nperc))	!#380: a perc below 50/nn gave index 0
 	cmed = cperc(nperc)
 	
 	end

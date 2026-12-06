@@ -32,8 +32,9 @@
 #      the average is more than 1 above the minimum.  Before #380 the
 #      average was Infinity: the flag of the percentile was never set
 #      without -percentile, the build sets logicals to true
-#      (-finit-logical=true), and the percentile of index 0 (perc = 0)
-#      replaced the average.  With only the index limited to 1..n the
+#      (-finit-logical=true), and with the default perc = -1 the
+#      "percentile" of index nint(-n/100), before the array, replaced the
+#      average.  With only the index limited to 1..n the
 #      average would be the minimum: the gap catches that.  (The total is
 #      not checked: shy_write_aver writes it as average times volume.)
 #   3. the hydro file: zeta, vel-x, vel-y and curspeed (the current
@@ -46,7 +47,7 @@
 #   4. -percentile on the T/S file: with 100 the percentile column is the
 #      maximum, with 0.001 (an index nint(n*p/100) of 0) the minimum, at
 #      every record of salt and temp.  Before #380 the index was not
-#      limited to 1..n: 0.001 read the element before the array.
+#      limited to 1..n: 0.001 gave index 0, the element before the array.
 #
 # Needs shyfem and shyelab on PATH and `make init` done.
 # Exit code 0 (AVERBAS CHECK: PASS) or 1 (AVERBAS CHECK: FAIL).

@@ -738,7 +738,7 @@
         call convert_to_speed(uprv,vprv,sv,dv)
 
 	iv = 1
-        ivar = 1
+        ivar = ivars_aver(iv)
         idim = (/nkn,1,1,ivar/)
         call shy_make_basin_aver(idim,1,nkn,znv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
@@ -746,7 +746,7 @@
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
 	iv = 2
-        ivar = 2
+        ivar = ivars_aver(iv)
         idim = (/nkn,1,nlv,ivar/)
         call shy_make_basin_aver(idim,nlv,nkn,uprv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
@@ -760,7 +760,7 @@
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
 	iv = 4
-        ivar = 6
+        ivar = ivars_aver(iv)
         idim = (/nkn,1,nlv,ivar/)
         call shy_make_basin_aver(idim,nlv,nkn,sv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
