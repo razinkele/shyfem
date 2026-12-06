@@ -208,8 +208,11 @@
 !		If |itdrag| = 5 this is the Charnock parameter and you should 
 !		use values from 0.01 (swell) to 0.04 (steep young waves). 
 !		(Default 0.025).
-!		Please note that in case of |iwtype| = 2 this parameter
-!		is of no interest, since the stress is specified directly.
+!		With |iwtype| = 2 the stress is specified directly, and
+!		|dragco| only turns it back into the wind speed
+!		$\sqrt{\vert\tau\vert/(\rho_a c_D)}$ and the wind components
+!		(along the stress), which the heat fluxes, waves,
+!		particles and ecological modules use.
 !
 ! |wsmax|	Maximum wind speed allowed in [m/s]. This is in order to avoid
 !		errors if the wind data is given in a different format
@@ -937,9 +940,10 @@
             txy = sqrt( tx(k)**2 + ty(k)**2 )
             wspeed = sqrt(txy/(cd*wfact*roluft))
             wxymax = max(wxymax,wspeed)
-            if( wspeed > 1.e-8 ) then
-              wx(k) = tx(k) / (cd*wspeed)
-              wy(k) = ty(k) / (cd*wspeed)
+            if( wspeed > 1.e-8 ) then	!wind of speed wspeed along tau
+	      !(#376: was tx/(cd*wspeed), the wind times roluft/rowass)
+              wx(k) = wspeed * tx(k) / txy
+              wy(k) = wspeed * ty(k) / txy
             else				!calm point: no stress, no wind
               wx(k) = 0.
               wy(k) = 0.
@@ -992,6 +996,12 @@
 	    fact = wslim/wspeed
 	    wx(k) = fact*wx(k)
 	    wy(k) = fact*wy(k)
+	    if( bstress ) then		!stress goes with the speed squared
+	      !(#376: was rebuilt with wfact = 1/rowass, without roluft)
+	      tx(k) = fact*fact*tx(k)
+	      ty(k) = fact*fact*ty(k)
+	      cycle
+	    end if
             wspeed = ws(k)
 	    cd = cdv(k)
             if( itdrag .gt. 0 .and. ( itdrag == 1           &

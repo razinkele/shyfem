@@ -77,10 +77,10 @@
       !!   - uub,vvb: sea surface velocities (m/s) 
       !!   - cc: total cloud cover           (0-1)
       !!   - uw: 10m wind speed (m/s), metws of the meteo forcing, which
-      !!     is the wind speed for every iwtype (uuw,vvw are not with a
-      !!     wind stress file, iwtype = 2: there they are the wind times
-      !!     rho_air/rho_water); mfs_qfluxes uses it, at least 0.01, as
-      !!     the transfer speed |V| of the bulk formulae (as wndm in
+      !!     is the wind speed for every iwtype (before #376 uuw,vvw were
+      !!     not with a wind stress file, iwtype = 2: there they were the
+      !!     wind times rho_air/rho_water); mfs_qfluxes uses it, at least
+      !!     0.01, as the transfer speed |V| of the bulk formulae (as wndm in
       !!     NEMO's sbcblk_mfs; the floor is that of areg_fluxes) and in
       !!     the drag coefficient (#364)
       !!
