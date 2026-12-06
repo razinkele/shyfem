@@ -50,9 +50,10 @@
 #      the MFS formulae with W = 3.213 m/s, the speed of the stress
 #      interpolated in time to 00:05 (row 1 interpolates the speed: 3.168).
 #      Before the fix of #364 they were 0: the transfer speed was the
-#      current; and taken from the wind components wxv/wyv it would be 0
-#      too, since with a stress file they hold the wind times
-#      rho_air/rho_water (about 0.004 m/s, floored to 0.01).
+#      current; and taken from the wind components wxv/wyv it would have
+#      been 0 too, since before #376 they held, with a stress file, the
+#      wind times rho_air/rho_water (about 0.004 m/s, floored to 0.01;
+#      check_stress_wind.sh checks them).
 #
 # Needs shyfem, shyelab and mpirun on PATH (an OpenMPI build) and
 # `make init` done.
