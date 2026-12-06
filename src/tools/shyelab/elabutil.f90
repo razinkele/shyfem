@@ -1190,34 +1190,86 @@
 !***************************************************************
 !***************************************************************
 
-        subroutine shy_write_aver(aline,nvar,iv,ivar &
+	subroutine unique_series_names(nvar,ivars,filename,fullname)
+
+! gives variables that share an id names of their own (#377): the two
+! components of a vector (the wind wxv, wyv of a meteo file, both id 21)
+! get -x and -y, as femelab names them; any other repeated id gets -1,
+! -2, ... in the order of the variables.  Without this the series of the
+! second component reopened the file of the first one, and shyelab
+! stopped with "file already open: wind.2d.1".  Used by -node
+! (write_nodes_scalar_ts) and -averbas (shy_write_aver, #380).
+
+	implicit none
+
+	integer, intent(in) :: nvar
+	integer, intent(in) :: ivars(nvar)
+	character*(*), intent(inout) :: filename(nvar)
+	character*(*), intent(inout) :: fullname(nvar)
+
+	integer iv,n,i
+	character*4 suffix
+	character*1, parameter :: xy(2) = (/'x','y'/)
+	logical has_direction_ivar
+
+	do iv=1,nvar
+	  n = count( ivars == ivars(iv) )
+	  if( n == 1 ) cycle
+	  i = count( ivars(1:iv) == ivars(iv) )
+	  if( n == 2 .and. has_direction_ivar(ivars(iv)) ) then
+	    suffix = xy(i)
+	  else
+	    write(suffix,'(i4)') i
+	    suffix = adjustl(suffix)
+	  end if
+	  filename(iv) = trim(filename(iv)) // '-' // trim(suffix)
+	  fullname(iv) = trim(fullname(iv)) // ' (' // trim(suffix) // ')'
+	end do
+
+	end subroutine unique_series_names
+
+!***************************************************************
+
+        subroutine shy_write_aver(aline,nvar,ivars,iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
-! writes basin average to file
+! writes basin average of variable iv (of the nvar variables ivars) to file
 
 	use elabutil
+	use shyfem_strings
 	use mod_error_stop, only: error_stop
 
         implicit none
 
-	character*20 aline
-        integer nvar,iv,ivar
-        real cmin,cmax,cmed,cstd,atot,vtot
+	character*20, intent(in) :: aline
+        integer, intent(in) :: nvar,iv
+        integer, intent(in) :: ivars(nvar)
+        real, intent(in) :: cmin,cmax,cmed,cstd,atot,vtot
 
-	integer iu,ierr
+	integer iu,ierr,i,ivar
         real totmass
 	character*256 filename
-	integer, save :: icall = 0
 	integer, save, allocatable :: ius(:)
+	character*80, save, allocatable :: names(:)
+	character*80, allocatable :: fulls(:)
 
 	if( .not. allocated(ius) ) then
-          allocate(ius(0:nvar),stat=ierr)
+          allocate(ius(0:nvar),names(nvar),fulls(nvar),stat=ierr)
           if( ierr /= 0 ) call error_stop('shy_write_aver','allocation failed')
           ius = 0
+	  !file names of all variables: a repeated id (the wind wxv, wyv;
+	  !the u, v of a hydro file) gets -x/-y, not the same file (#380)
+	  do i=1,nvar
+            call ivar2filename(ivars(i),names(i))
+	    call strings_get_full_name(ivars(i),fulls(i))
+	  end do
+	  call unique_series_names(nvar,ivars,names,fulls)
+	  deallocate(fulls)
         end if
 
+	ivar = ivars(iv)
 	if( ius(iv) == 0 ) then
-          call ivar2filename(ivar,filename)
+          filename = names(iv)
           call make_iunit_name(filename,'','0d',0,iu)
           ius(iv) = iu
 	  if( perc > 0. ) then
