@@ -58,6 +58,13 @@
 #      conz3d_omp ends the run with one message and exit code 33 on one
 #      thread, on 4 threads and on NP processes (#317); PASS line
 #      "TVD OMP CHECK: PASS"
+#  12. check_stress_wind.sh NP: the wind given as wind stress (iwtype = 2):
+#      the wind components wxv/wyv have the size of the wind speed (before
+#      #376 they were the wind times rho_air/rho_water), the wind limit
+#      wslim gives the stress of the limited wind, serial and on NP
+#      processes; shyelab -node writes the two components to wind-x and
+#      wind-y (before #377 it stopped at the second one); PASS line
+#      "STRESS WIND CHECK: PASS"
 #   Checks 6 to 11 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
@@ -237,6 +244,9 @@ sub_check 10 iheat8 "IHEAT8 CHECK: PASS" check_iheat8.sh "$NP"
 
 echo "=== 11. TVD upwind error (itvd = 2) inside the OpenMP tasks: one message, exit 33"
 sub_check 11 tvd_omp "TVD OMP CHECK: PASS" check_tvd_omp.sh "$NP"
+
+echo "=== 12. wind given as wind stress (iwtype = 2): wind components, wind limit"
+sub_check 12 stress_wind "STRESS WIND CHECK: PASS" check_stress_wind.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
