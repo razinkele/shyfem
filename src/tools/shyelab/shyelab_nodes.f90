@@ -524,6 +524,7 @@
 	    call ivar2filename(ivars(iv),filename(iv))
 	    call strings_get_full_name(ivars(iv),fullname(iv))
 	  end do
+	  call unique_series_names(nvar,ivars,filename,fullname)
 
 	  do j=1,nnodes
             write(numb,'(i5)') j
@@ -622,6 +623,45 @@
 	end do
 
 	end subroutine write_nodes_scalar_ts
+
+!***************************************************************
+
+	subroutine unique_series_names(nvar,ivars,filename,fullname)
+
+! gives variables that share an id names of their own (#377): the two
+! components of a vector (the wind wxv, wyv of a meteo file, both id 21)
+! get -x and -y, as femelab names them; any other repeated id gets -1,
+! -2, ... in the order of the variables.  Without this the series of the
+! second component reopened the file of the first one, and shyelab
+! stopped with "file already open: wind.2d.1".
+
+	implicit none
+
+	integer, intent(in) :: nvar
+	integer, intent(in) :: ivars(nvar)
+	character*(*), intent(inout) :: filename(nvar)
+	character*(*), intent(inout) :: fullname(nvar)
+
+	integer iv,n,i
+	character*4 suffix
+	character*1, parameter :: xy(2) = (/'x','y'/)
+	logical has_direction_ivar
+
+	do iv=1,nvar
+	  n = count( ivars == ivars(iv) )
+	  if( n == 1 ) cycle
+	  i = count( ivars(1:iv) == ivars(iv) )
+	  if( n == 2 .and. has_direction_ivar(ivars(iv)) ) then
+	    suffix = xy(i)
+	  else
+	    write(suffix,'(i4)') i
+	    suffix = adjustl(suffix)
+	  end if
+	  filename(iv) = trim(filename(iv)) // '-' // trim(suffix)
+	  fullname(iv) = trim(fullname(iv)) // ' (' // trim(suffix) // ')'
+	end do
+
+	end subroutine unique_series_names
 
 !***************************************************************
 
