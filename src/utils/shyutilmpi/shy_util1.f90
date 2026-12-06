@@ -327,7 +327,7 @@
 	vvtot = 0.
 	c2tot = 0.
 
-	if( perc > 0. ) bpercentile = .true.
+	bpercentile = ( perc > 0. )	!#380: was set only if true
 	if( bpercentile ) then
 	  allocate(cperc(nn),stat=ierr)
 	  if( ierr /= 0 ) stop 'error stop: allocation failed'
@@ -396,7 +396,7 @@
 	vvtot = 0.
 	aatot = 0.
 
-	if( perc > 0. ) bpercentile = .true.
+	bpercentile = ( perc > 0. )	!#380: was set only if true
 	if( bpercentile ) then
 	  allocate(cperc(nn*nlvddi),stat=ierr)
 	  if( ierr /= 0 ) stop 'error stop: allocation failed'
@@ -847,8 +847,10 @@
 
 	integer nperc
 
+	if( nn <= 0 ) return		!no value: cmed stays the average
 	call sort(nn,cperc)
 	nperc = nint(nn*perc/100)
+	nperc = max(1,min(nn,nperc))	!#380: a small perc gave index 0
 	cmed = cperc(nperc)
 	
 	end
