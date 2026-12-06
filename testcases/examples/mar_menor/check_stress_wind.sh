@@ -38,9 +38,11 @@
 #      225 degrees, given once as speed and direction (iwtype = 3) and
 #      once as the equivalent stress (iwtype = 2): in both runs the wind
 #      speed and the size of the wind vector are 4.000 at every record,
-#      and the two hydro files agree (zeta within ZTOL m, the transports
-#      within UTOL m**2/s, read with shy_maxdiff.py): the limited stress
-#      is rho_air/rho_water * dragco * wslim**2 in both.  Before #376 the
+#      and the two hydro files agree: every value (zeta and the
+#      transports) within DTOL, shyelab -diff -diffeps (exit 99 and "files
+#      are identical"; the fixed build differs by less than 1e-4: zeta
+#      9e-8 m, the transports 6e-5 m**2/s): the limited stress is
+#      rho_air/rho_water * dragco * wslim**2 in both.  Before #376 the
 #      stress run rebuilt the limited stress from the wrong wind vector
 #      with 1/rho_water in place of rho_air/rho_water, a stress about a
 #      thousand times too small, so its zeta and transports differ (and
@@ -50,9 +52,9 @@
 #   4. the run of row 2 on NP processes ends, and its three wind series at
 #      node 868 are those of row 2, byte for byte.
 #
-# Needs shyfem, shyelab, mpirun (an OpenMPI build) and python3 (with
-# numpy) on PATH and `make init` done.  Exit code 0 (STRESS WIND CHECK: PASS) or 1 (STRESS WIND CHECK:
-# FAIL).
+# Needs shyfem, shyelab and mpirun (an OpenMPI build) on PATH and
+# `make init` done (no python: the MPI job of the CI has no numpy).
+# Exit code 0 (STRESS WIND CHECK: PASS) or 1 (STRESS WIND CHECK: FAIL).
 #------------------------------------------------------------------------
 set -u
 NP="${1:-4}"
@@ -65,14 +67,12 @@ fail() { echo "STRESS WIND CHECK FAIL: $*"; rc=1; }
 
 NODE=868			# external node ("center of lagoon" in $extra)
 TOL=0.002			# m/s, three decimals of shyelab -node
-ZTOL=1e-5			# m, row 3
-UTOL=1e-3			# m**2/s, row 3
+DTOL=1e-3			# row 3: zeta [m] and transports [m**2/s]
 
-for t in shyfem shyelab mpirun python3; do
+for t in shyfem shyelab mpirun; do
   command -v "$t" > /dev/null 2>&1 || { echo "STRESS WIND CHECK FAIL: $t is not on PATH"; exit 1; }
 done
 [ -f GRID/MM_coarse_smooth.bas ] || { echo "STRESS WIND CHECK FAIL: GRID/MM_coarse_smooth.bas is missing: run 'make init'"; exit 1; }
-[ -f "$HERE/shy_maxdiff.py" ] || { echo "STRESS WIND CHECK FAIL: missing $HERE/shy_maxdiff.py"; exit 1; }
 
 SCR="$(mktemp -d "${TMPDIR:-/tmp}/stresswind.XXXXXX")" || exit 1
 TAG="sw$$_"			# the _ ends the PID: the cleanup glob of PID 123 misses PID 1234
@@ -209,21 +209,11 @@ ok3=1
 run 3 "${TAG}c" && nodes 3 "${TAG}c" && sizes 3 "${TAG}c" 4.000 || ok3=0
 run 3 "${TAG}d" && nodes 3 "${TAG}d" && sizes 3 "${TAG}d" 4.000 || ok3=0
 if [ -f "${TAG}c.hydro.shy" ] && [ -f "${TAG}d.hydro.shy" ]; then
-  python3 -B "$HERE/shy_maxdiff.py" --first 0.5 "${TAG}c.hydro.shy" "${TAG}d.hydro.shy" > "$SCR/maxdiff3.log" 2>&1
-  sum=$(grep '^SUMMARY' "$SCR/maxdiff3.log")
-  echo "  ${sum:-no SUMMARY line (see $SCR/maxdiff3.log)}"
-  echo "$sum" | awk -v zt="$ZTOL" -v ut="$UTOL" '
-    { n = 0; i = index($0, "max|d| "); if (!i) exit 1
-      m = split(substr($0, i + 7), a, " ")
-      for (j = 1; j <= m; j++) {
-        split(a[j], b, "[=@]"); n++
-        if (b[2] !~ /^[0-9]+(\.[0-9]*)?([eE][-+]?[0-9]+)?$/) exit 1	# inf, nan
-        v = b[2] + 0
-        if (b[1] == "zeta" && v > zt) exit 1
-        if (b[1] != "zeta" && v > ut) exit 1 }
-      exit (n == 0) }' \
-    || fail "row 3: the hydro of the stress run differs from that of the speed run (zeta > $ZTOL m or transports > $UTOL m**2/s)"
-  grep -q "unmatched 0 " "$SCR/maxdiff3.log" || fail "row 3: the two hydro files have unmatched records"
+  # exit 99 = no value differs by more than DTOL, 1 = a value does
+  shyelab -diff -diffeps "$DTOL" "${TAG}c.hydro.shy" "${TAG}d.hydro.shy" > "$SCR/diff3.log" 2>&1; r=$?
+  echo "  shyelab -diff -diffeps $DTOL: exit $r, $(grep 'difference found\|files are' "$SCR/diff3.log" | tr -s ' ' | tr '\n' ' ')"
+  [ "$r" = 99 ] && grep -q "files are identical" "$SCR/diff3.log" \
+    || fail "row 3: the hydro of the stress run differs from that of the speed run by more than $DTOL (log: $SCR/diff3.log)"
 else
   [ "$ok3" = 0 ] || fail "row 3: no hydro file to compare"
 fi
