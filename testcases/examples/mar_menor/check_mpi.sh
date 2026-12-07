@@ -78,9 +78,15 @@
 #  14. check_str_errors.sh: an STR line the reader cannot read (a text
 #      without quotes, no closing quote, no "=", a name that is no
 #      parameter, a name where a value is read) ends shyfem with exit 7
-#      and the reader's message, also on NP processes (mpirun ends, with
-#      a status that is not 0); before #378 exit 0 and no simulation;
-#      PASS line "STR ERRORS CHECK: PASS"
+#      and the reader's message; a section the model's reading pass
+#      refuses (a $title that is not complete, a section out of place,
+#      unknown, removed or given twice, a bad $extra line, a $bound
+#      without a number or given twice, a node of $extra that is not in
+#      the basin) ends it with exit 33 and the message; both also on NP
+#      processes (mpirun ends, with a status that is not 0); before #378
+#      and #388 no simulation either, but exit 0 (the $extra node on NP
+#      processes: no message on stdout); PASS line
+#      "STR ERRORS CHECK: PASS"
 #   Checks 6 to 14 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
@@ -267,7 +273,7 @@ sub_check 12 stress_wind "STRESS WIND CHECK: PASS" check_stress_wind.sh "$NP"
 echo "=== 13. basin average (shyelab -averbas): numbers, wind and velocity components, -areas percentiles, zeta"
 sub_check 13 averbas "AVERBAS CHECK: PASS" check_averbas.sh
 
-echo "=== 14. an STR line the reader cannot read: exit 7 and the message, serial and on $NP processes"
+echo "=== 14. an STR the model cannot read: exit 7 (a line) or 33 (a section) and the message, serial and on $NP processes"
 sub_check 14 str_errors "STR ERRORS CHECK: PASS" check_str_errors.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
