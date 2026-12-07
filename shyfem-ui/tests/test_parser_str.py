@@ -677,8 +677,9 @@ class TestNoPhantomEndSection:
     That is not cosmetic: SHYFEM's actual Fortran STR reader
     (src/shyfem/iostr.f90, subroutine nlsh2d) is NOT tolerant of it --
     encountering "$end" where it expects the next section header is a
-    hard ``stop 'error stop : nlsh2d'`` (see the `section.eq.'end'` branch
-    there). Any consumer that fed a generate()-round-tripped STR to the
+    hard stop, ``error stop nlsh2d: end without a section`` (see the
+    `section.eq.'end'` branch there). Any consumer that fed a
+    generate()-round-tripped STR to the
     real binary would have crashed on startup, before ever reaching
     whatever section (e.g. $name/restrt) came after the phantom.
     """
