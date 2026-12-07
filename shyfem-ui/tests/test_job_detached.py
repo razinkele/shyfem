@@ -17,13 +17,19 @@ script against a scratch database, and check:
 import asyncio
 import os
 import signal
+import threading
 import time
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
-from shyfem_ui.services.job_detached import JobFiles, read_json, write_json_atomic
+from shyfem_ui.services.job_detached import (
+    ACTIVE_STATUSES,
+    JobFiles,
+    read_json,
+    write_json_atomic,
+)
 from shyfem_ui.services.job_local import LocalJobQueue
 from shyfem_ui.services.job_queue import JobSpec, JobStatus
 
@@ -96,6 +102,7 @@ def _row(job_id: str):
                 "return_code": row.return_code,
                 "error_message": row.error_message,
                 "output_files": row.output_files,
+                "completed_at": row.completed_at,
             }
         )
 
@@ -120,6 +127,26 @@ async def _until(predicate, timeout: float = 15.0, step: float = 0.05):
             return value
         await asyncio.sleep(step)
     raise AssertionError("condition not met in time")
+
+
+async def _ended_row(job_id: str):
+    """The job's row, once its status is one a job ends with.
+
+    The row is written after the job ended in memory, by the queue (in a
+    thread) or by the supervisor. A test that waits for the end in memory
+    and reads the row at once can find it still RUNNING (#403).
+    """
+    return await _until(lambda: (r := _row(job_id)) and r["status"] not in ACTIVE_STATUSES and r)
+
+
+async def _end_what_is_left(queue: LocalJobQueue) -> list[str]:
+    """Clean-up of a test that holds a write or the slots: a body that failed
+    before its cancel leaves a job that would go on to run its tool. Returns
+    the jobs it had to end: none, where the test's own cancel did its work."""
+    left = [job.id for job in queue._jobs.values() if job.is_active]
+    for job_id in left:
+        await queue.cancel(job_id)
+    return left
 
 
 def _read_pid(path: Path):
@@ -208,7 +235,7 @@ async def test_failure_keeps_the_end_of_stderr(db, shyfem_dir, tmp_path):
     assert job.status == JobStatus.FAILED
     assert job.return_code == 2
     assert job.error_message.rstrip().endswith("no bas or grd file")
-    assert _row(job_id)["status"] == JobStatus.FAILED
+    assert (await _ended_row(job_id))["status"] == JobStatus.FAILED
 
 
 @pytest.mark.asyncio
@@ -407,6 +434,166 @@ async def test_cancel_right_after_submit_is_clean(db, shyfem_dir, tmp_path, grou
     assert job_id not in queue._tasks
 
 
+@pytest.mark.asyncio
+async def test_cancel_during_the_first_status_write_leaves_no_task(db, shyfem_dir, tmp_path):
+    """#403: the cancel lands while the job's task waits for the write of its
+    QUEUED state. The write is held in its thread until the cancel has
+    returned, so the order does not depend on how busy the machine is (the
+    test above met it now and then)."""
+    _tool(shyfem_dir, "sleep 60\n")
+    queue = _queue(shyfem_dir)
+    in_write, release, written = threading.Event(), threading.Event(), threading.Event()
+    advance_row = queue._advance_row
+
+    def held_advance_row(job, status):
+        in_write.set()
+        release.wait(30)
+        try:
+            return advance_row(job, status)
+        finally:
+            written.set()
+
+    queue._advance_row = held_advance_row
+    try:
+        job_id = await queue.submit(_spec(tmp_path / "work"))
+        await _until(in_write.is_set)
+        assert await queue.cancel(job_id) is True
+        tasks_after_cancel = dict(queue._tasks)
+    finally:
+        release.set()
+        left = await _end_what_is_left(queue)
+    await _until(written.is_set)  # the held write is over: the row is final
+
+    assert left == []  # the cancel above ended the job, not the clean-up
+    assert job_id not in tasks_after_cancel
+    assert queue._jobs[job_id].status == JobStatus.CANCELLED
+    assert _row(job_id)["status"] == JobStatus.CANCELLED
+    assert queue._running_count == 0
+    assert job_id not in queue._tasks
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("held", [JobStatus.QUEUED, JobStatus.RUNNING])
+async def test_a_status_write_that_lands_during_a_cancel_does_not_record_it(
+    db, shyfem_dir, tmp_path, groups, held
+):
+    """#403: the write of the job's QUEUED or RUNNING state reaches the row
+    after the cancel has changed the job in memory and before the cancel's
+    own record. The write read the job's state in its thread, CANCELLED by
+    then, and so recorded the cancel itself, without the end time and the
+    message; the cancel then found the row ended, answered False ("Failed
+    to cancel job" on the page) and took the empty fields back into memory.
+    Both records are held in their threads, so their order does not depend
+    on how busy the machine is. This pins what ``_advance_row`` writes; a
+    caller that read the job's state inside the thread would pass it."""
+    pidfile = tmp_path / "tool.pid"
+    _tool(shyfem_dir, f"echo $$ > '{pidfile}'\nsleep 60\n")
+    queue = _queue(shyfem_dir)
+    ends = []
+    queue.add_event_callback("t403", lambda e: e.status in ACTIVE_STATUSES or ends.append(e.status))
+    in_write, cancelled_in_memory, written = (threading.Event() for _ in range(3))
+    advance_row, finalize_row = queue._advance_row, queue._finalize_row
+
+    def late_advance_row(job, status):
+        if status is not held:
+            return advance_row(job, status)
+        in_write.set()
+        cancelled_in_memory.wait(30)
+        try:
+            return advance_row(job, status)
+        finally:
+            written.set()
+
+    def finalize_row_after_the_write(job):
+        cancelled_in_memory.set()  # cancel() calls this after it changed the job
+        written.wait(30)
+        return finalize_row(job)
+
+    queue._advance_row = late_advance_row
+    queue._finalize_row = finalize_row_after_the_write
+    try:
+        job_id = await queue.submit(_spec(tmp_path / "work"))
+        await _until(in_write.is_set)
+        cancelled = await queue.cancel(job_id)
+    finally:
+        cancelled_in_memory.set()
+        written.set()
+        left = await _end_what_is_left(queue)
+    await asyncio.sleep(1.0)  # a tool that was started has written its pid by now
+    if pidfile.exists():
+        pid = _read_pid(pidfile)
+        groups.append(pid)
+        await _until(lambda: not _alive(pid), timeout=5)
+
+    job, row = queue._jobs[job_id], _row(job_id)
+    ended = (JobStatus.CANCELLED, "Job was cancelled")
+    assert left == []  # the cancel above ended the job, not the clean-up
+    assert cancelled is True
+    assert (job.status, job.error_message) == ended
+    assert (row["status"], row["error_message"]) == ended
+    assert job.completed_at is not None and row["completed_at"] is not None
+    assert ends == [JobStatus.CANCELLED]  # one event for the end
+    assert queue._running_count == 0
+    assert queue._get_semaphore()._value == queue.max_workers
+    assert job_id not in queue._tasks
+
+
+@pytest.mark.asyncio
+async def test_cancel_while_waiting_for_a_slot_leaves_no_task(db, shyfem_dir, tmp_path):
+    """#403: every slot is taken, so the job's task waits for one when the
+    cancel lands. This is a job a user cancels while it is queued behind
+    the running ones."""
+    _tool(shyfem_dir, "sleep 60\n")
+    queue = _queue(shyfem_dir)
+    slots = queue._get_semaphore()
+    for _ in range(queue.max_workers):
+        await slots.acquire()
+    queued = asyncio.Event()
+    queue.add_event_callback("t403", lambda e: e.status == JobStatus.QUEUED and queued.set())
+    try:
+        job_id = await queue.submit(_spec(tmp_path / "work"))
+        # QUEUED is announced after the first status write and right before
+        # the wait for a slot, with no await between the two: when this test
+        # runs again, the task is waiting for its slot.
+        await asyncio.wait_for(queued.wait(), 15)
+        assert slots.locked()
+        assert await queue.cancel(job_id) is True
+        tasks_after_cancel = dict(queue._tasks)
+    finally:
+        for _ in range(queue.max_workers):
+            slots.release()
+        left = await _end_what_is_left(queue)
+
+    assert left == []  # the cancel above ended the job, not the clean-up
+    assert job_id not in tasks_after_cancel
+    assert queue._jobs[job_id].status == JobStatus.CANCELLED
+    assert _row(job_id)["status"] == JobStatus.CANCELLED
+    assert queue._running_count == 0
+    assert slots._value == queue.max_workers  # the cancelled wait took no slot with it
+
+
+@pytest.mark.asyncio
+async def test_the_end_of_a_task_forgets_only_its_own_entry(shyfem_dir):
+    """The entry of a job goes when the task that holds it ends. An earlier
+    task of the same job that ends later must not take a newer task's entry
+    with it; and a coroutine that was waiting for the task when it ended,
+    as cancel() is, finds the entry gone when it runs again."""
+    queue = _queue(shyfem_dir)
+    end_first, end_second = asyncio.Event(), asyncio.Event()
+    first = asyncio.create_task(end_first.wait())
+    second = asyncio.create_task(end_second.wait())
+    queue._track("job", first)
+    queue._track("job", second)
+
+    end_first.set()
+    await first
+    assert queue._tasks.get("job") is second
+
+    end_second.set()
+    await second
+    assert "job" not in queue._tasks
+
+
 def _active_row_with_exit(tmp_path, exit_record):
     from shyfem_ui.db.base import db_session
     from shyfem_ui.models.project import Job
@@ -545,7 +732,7 @@ async def test_a_watched_shyparts_job_ends_completed_on_exit_9(db, shyfem_dir, t
     assert job.status == JobStatus.COMPLETED
     assert job.return_code == 9
     assert not job.error_message
-    row = _row(job_id)
+    row = await _ended_row(job_id)
     assert row["status"] == JobStatus.COMPLETED
     assert row["return_code"] == 9
     assert [Path(p).name for p in row["output_files"]] == ["partition.4.txt"]
@@ -589,7 +776,7 @@ async def test_shyparts_exit_9_with_a_fatal_stop_still_fails(db, shyfem_dir, tmp
 
     assert job.status == JobStatus.FAILED
     assert job.return_code == 9
-    assert _row(job_id)["status"] == JobStatus.FAILED
+    assert (await _ended_row(job_id))["status"] == JobStatus.FAILED
 
 
 @pytest.mark.asyncio
@@ -602,4 +789,4 @@ async def test_another_tool_exiting_9_still_fails(db, shyfem_dir, tmp_path):
 
     assert job.status == JobStatus.FAILED
     assert job.return_code == 9
-    assert _row(job_id)["status"] == JobStatus.FAILED
+    assert (await _ended_row(job_id))["status"] == JobStatus.FAILED

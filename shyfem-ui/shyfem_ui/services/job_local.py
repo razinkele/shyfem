@@ -332,7 +332,7 @@ class LocalJobQueue(JobQueue):
             reattach, self._reattach_ids = self._reattach_ids, []
             for job_id in reattach:
                 if job_id in self._jobs and job_id not in self._tasks:
-                    self._tasks[job_id] = asyncio.create_task(self._watch_job(job_id))
+                    self._track(job_id, asyncio.create_task(self._watch_job(job_id)))
 
     @staticmethod
     def _db_row_to_job_info(row) -> JobInfo:
@@ -438,11 +438,19 @@ class LocalJobQueue(JobQueue):
                 return False
             return True
 
-    def _advance_row(self, job: JobInfo) -> bool:
-        """Write the job's QUEUED/RUNNING state unless the row already ended.
+    def _advance_row(self, job: JobInfo, status: JobStatus) -> bool:
+        """Write ``status`` (QUEUED or RUNNING) unless the row already ended.
 
         A blind write here used to put RUNNING back over a cancel recorded a
         moment earlier. Returns False if the row had already ended.
+
+        ``status`` is the state the caller has just moved the job to. The
+        update does not read it from ``job``: this runs in a thread, and a
+        cancel that changed the job while the write waited for its thread
+        had its CANCELLED written by this method, as a state, without the
+        end time and the message, and then found the row ended (#403). The
+        retry after a failed first write still stores the job as it is by
+        then.
         """
         try:
             from shyfem_ui.db.base import db_session
@@ -454,7 +462,7 @@ class LocalJobQueue(JobQueue):
                     .filter(Job.job_uuid == job.id, Job.status.in_(ACTIVE_STATUSES))
                     .update(
                         {
-                            Job.status: job.status,
+                            Job.status: status,
                             Job.queued_at: job.queued_at,
                             Job.started_at: job.started_at,
                         },
@@ -503,6 +511,22 @@ class LocalJobQueue(JobQueue):
         for job_id in to_remove:
             self._jobs.pop(job_id, None)
             self._announced_end.discard(job_id)
+
+    def _track(self, job_id: str, task: asyncio.Task) -> None:
+        """Keep ``task`` as the job's task until it ends, however it ends.
+
+        A task that was cancelled at the write of its QUEUED state or at the
+        wait for a free slot ended with its entry left in ``_tasks`` (#403):
+        ``_execute_job`` and ``_run_to_end`` take the entry out only where a
+        job is found cancelled before its start and where a run ends.
+        """
+        self._tasks[job_id] = task
+
+        def forget(ended: asyncio.Task) -> None:
+            if self._tasks.get(job_id) is ended:
+                del self._tasks[job_id]
+
+        task.add_done_callback(forget)
 
     def _get_semaphore(self) -> asyncio.Semaphore:
         """Get or create the semaphore (must be called from async context)."""
@@ -553,8 +577,7 @@ class LocalJobQueue(JobQueue):
         self._emit(job_info)
 
         # Start execution task
-        task = asyncio.create_task(self._execute_job(job_id, spec))
-        self._tasks[job_id] = task
+        self._track(job_id, asyncio.create_task(self._execute_job(job_id, spec)))
 
         return job_id
 
@@ -659,7 +682,7 @@ class LocalJobQueue(JobQueue):
         # Wait for available slot
         job.status = JobStatus.QUEUED
         job.queued_at = datetime.now()
-        await asyncio.to_thread(self._advance_row, job)
+        await asyncio.to_thread(self._advance_row, job, JobStatus.QUEUED)
         self._emit(job, JobStatus.PENDING)
         if cancelled_before_start():
             return
@@ -674,7 +697,7 @@ class LocalJobQueue(JobQueue):
             job.started_at = datetime.now()
 
             async def run():
-                if not await asyncio.to_thread(self._advance_row, job):
+                if not await asyncio.to_thread(self._advance_row, job, JobStatus.RUNNING):
                     return None  # a cancel recorded the end first; launch nothing
                 self._emit(job, JobStatus.QUEUED)
                 # The supervisor writes the job's stdout and stderr files
