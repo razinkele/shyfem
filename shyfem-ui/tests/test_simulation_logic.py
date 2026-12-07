@@ -1,5 +1,7 @@
 """Tests for pure helpers extracted from pages/simulation.py."""
 
+import re
+
 import pytest
 
 from shyfem_ui.services.parser_str import StrFile
@@ -118,6 +120,52 @@ class TestGenerateTemplateContent:
 
     def test_thermal_has_levels_section(self):
         assert "$levels" in generate_template("thermal")
+
+
+# ---------------------------------------------------------------------------
+# Lists in the templates (issue #396)
+# ---------------------------------------------------------------------------
+
+# The parameters the model reads as a list of numbers
+# (para_add_array_value in the Fortran source).
+ARRAY_PARAMS = (
+    "beachrate",
+    "burryrate",
+    "color",
+    "corlength",
+    "isoval",
+    "iuse",
+    "kbound",
+    "layer",
+    "maxlength",
+    "percin",
+    "sedgrs",
+    "sigback",
+    "sigobs",
+    "tauin",
+    "taupar",
+    "vcorlength",
+    "wsettl",
+)
+QUOTED_LIST = re.compile(rf"\b(?:{'|'.join(ARRAY_PARAMS)})\s*=\s*['\"]")
+
+
+class TestTemplatesGiveListsWithoutQuotes:
+    """The model's STR reader takes a quoted list without a message and does
+    not use it: the list keeps its default. A template must not show that
+    form, also not in a commented block the user is meant to switch on."""
+
+    @pytest.mark.parametrize("name", ALL_TEMPLATES)
+    def test_no_list_parameter_is_given_in_quotes(self, name):
+        out = generate_template(name)
+        quoted = [line.strip() for line in out.splitlines() if QUOTED_LIST.search(line)]
+        assert quoted == [], f"{name!r} gives a list in quotes: {quoted}"
+
+    def test_the_pattern_finds_a_quoted_list(self):
+        assert QUOTED_LIST.search("!         sedgrs = '0.063 0.125 0.25 0.5'")
+        assert QUOTED_LIST.search('    tauin = "0.9 1.4"')
+        assert not QUOTED_LIST.search("        sedgrs = 0.063 0.125 0.25 0.5")
+        assert not QUOTED_LIST.search("        wind = 'INPUT/wind.txt'")
 
 
 # ---------------------------------------------------------------------------

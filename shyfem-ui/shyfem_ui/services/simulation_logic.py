@@ -470,8 +470,8 @@ $end
 ! For full sediment transport, use the $sedtr section instead of issedi:
 ! $sedtr
 !         isedi = 1
-!         sedgrs = '0.063 0.125 0.25 0.5'
-!         percin = '0.25 0.25 0.25 0.25'
+!         sedgrs = 0.063 0.125 0.25 0.5
+!         percin = 0.25 0.25 0.25 0.25
 ! $end
 """,
         "water_quality": """
