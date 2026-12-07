@@ -145,6 +145,7 @@
 ! 20.03.2023	ggu	relax condition of no holes for ibtyp == 3
 ! 24.05.2023	ggu	in ckbnds() more debug, new boundary_debug()
 ! 03.12.2024	ggu	do not complain for holes in zeta boundary
+! 07.12.2026	arb	rdbnds, chkibc: errors stop every process (exit 33, #388)
 !
 !************************************************************************
 
@@ -205,7 +206,7 @@
         call get_bnd_ipar(ibc,'kranf',kranf)
 	if( kranf > 0 ) then
 	  write(6,*) 'ibc = ',ibc
-	  stop 'error stop rdbnds: boundary defined twice'
+	  call shympi_abort_internal('error stop rdbnds: boundary defined twice')
 	end if
 
 !------------------------------------------------------
@@ -622,13 +623,13 @@
 	return
    92	continue
 	write(6,*) 'Error in name list read : ',iweich
-	stop 'error stop : rdbnds'
+	call shympi_abort_internal('error stop rdbnds: error in name list read')
    93	continue
 	write(6,*) 'Variable not allowed in vector context : ',name
-	stop 'error stop : rdbnds'
+	call shympi_abort_internal('error stop rdbnds: variable not allowed in vector context')
    94   continue
         write(6,*) 'Boundary conditions out of order : ',ibc
-        stop 'error stop : rdbnds'
+        call shympi_abort_internal('error stop rdbnds: boundary conditions out of order')
 	end
 
 !********************************************************************
@@ -1290,7 +1291,7 @@
         if( ibc .lt. 1 .or. ibc .gt. nbc ) then
 	    write(6,*) errtext
             write(6,*) 'ibc, nbc : ',ibc,nbc
-            stop 'error stop bnd: ibc out of bounds'
+            call shympi_abort_internal('error stop bnd: ibc out of bounds')
         end if
 
 	end

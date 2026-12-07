@@ -164,6 +164,8 @@
 ! 18.03.2020	ggu	admrst() substituted with rst_write_restart()
 ! 13.09.2024    lrp     iatm and coupling with atmospheric model
 ! 15.11.2024    ggu     double for energy introduced
+! 07.12.2026    arb     the errors of the STR reading pass stop every
+!			process (exit 33, #388), each with a text of its own
 !
 !************************************************************
 
@@ -376,7 +378,7 @@
 	nsc = 0
 	if(iunit.le.0) then
 	  write(6,*) 'Cannot read STR file on unit : ',iunit
-	  stop 'error stop : nlsh2d'
+	  call shympi_abort_internal('error stop nlsh2d: cannot read STR file')
 	end if
 	last = ' '
 
@@ -400,7 +402,7 @@
 			call rdtitl
 			if( nsc .ne. 1 ) then
 			  write(6,*) 'section $title must be first section'
-			  stop 'error stop : nlsh2d'
+			  call shympi_abort_internal('error stop nlsh2d: title is not the first section')
 			end if
 		else if(section.eq.'end') then
 			write(6,*) 'section $end is not allowed on its own'
@@ -408,7 +410,7 @@
 			write(6,*) 'no section has been opened'
 			call nls_return_line(aline,iline)
 			write(6,*) trim(aline),'     line number = ',iline
-			stop 'error stop : nlsh2d'
+			call shympi_abort_internal('error stop nlsh2d: end without a section')
 		else if(section.eq.'para') then
 			call nrdins(section)
 		else if(section.eq.'proj') then
@@ -466,7 +468,7 @@
 			call modules(M_READ)
 			if( .not. hasreadsec() ) then	!sec has been handled?
 			  write(6,*) 'Cannot handle section : ',section
-			  stop 'error stop nlsh2d: no such section'
+			  call shympi_abort_internal('error stop nlsh2d: no such section')
 			end if
 		end if
 
@@ -497,7 +499,7 @@
           write(6,*) 'a compatible solution could be: ',compat
         end if
 
-	stop 'error stop section_deleted: section has been removed'
+	call shympi_abort_internal('error stop section_deleted: section has been removed')
 	end
 
 !************************************************************************
@@ -521,7 +523,7 @@
 	call levels_get_dimension(nlvddi)
 	if( n > nlvddi ) then
 	  write(6,*) 'nlv,nlvddi: ',nlv,nlvddi
-	  stop 'error stop read_hlv: dimension error'
+	  call shympi_abort_internal('error stop read_hlv: dimension error')
 	end if
         call nls_copy_real_vect(n,hlv)
 
@@ -546,7 +548,7 @@
 
 	if( nrdlin(line) .eq. 0 ) then
 	  write(6,*) 'error in section $title'
-	  stop 'error stop rdtitl: cannot read title section'
+	  call shympi_abort_internal('error stop rdtitl: no title')
 	end if
 	line = adjustl(line)
 	descrp=line
@@ -554,14 +556,14 @@
 
 	if( nrdlin(line) .eq. 0 ) then
 	  write(6,*) 'error in section $title'
-	  stop 'error stop rdtitl: cannot read title section'
+	  call shympi_abort_internal('error stop rdtitl: no run name')
 	end if
 	line = adjustl(line)
 	call putfnm('runnam',line)
 
 	if( nrdlin(line) .eq. 0 ) then
 	  write(6,*) 'error in section $title'
-	  stop 'error stop rdtitl: cannot read title section'
+	  call shympi_abort_internal('error stop rdtitl: no basin name')
 	end if
 	line = adjustl(line)
 	call putfnm('basnam',line)
@@ -569,11 +571,11 @@
 	!if( nrdlin(line) .gt. 0 ) goto 65
 	if( nrdsec(line,num,extra) .eq. 0 ) then
 	  write(6,*) 'error in section $title'
-	  stop 'error stop rdtitl: cannot read title section'
+	  call shympi_abort_internal('error stop rdtitl: no section after the title')
 	end if
 	if( line .ne. 'end' ) then
 	  write(6,*) 'error in section $title'
-	  stop 'error stop rdtitl: no end found'
+	  call shympi_abort_internal('error stop rdtitl: no end found')
 	end if
 
 	end
@@ -737,7 +739,7 @@
           iu = ifemop('.inf','formatted','new')
           if( iu .le. 0 ) then
             write(6,*) 'error in opening info file'
-            stop 'error stop getinfo'
+            call shympi_abort_internal('error stop getinfo: cannot open info file')
           end if
         end if
 
@@ -883,7 +885,7 @@
 	    end if
 	  end do
 	  if( ierr > 0 ) then
-	    stop 'error stop count_sections: not unique sections'
+	    call shympi_abort_internal('error stop count_sections: not unique sections')
 	  end if
 	  return
 	end if
@@ -901,7 +903,7 @@
 
 	ntot = ntot + 1
 	if( ntot > ndim ) then
-	  stop 'error stop count_sections: ndim'
+	  call shympi_abort_internal('error stop count_sections: ndim')
 	end if
 
 !----------------------------------------------------------

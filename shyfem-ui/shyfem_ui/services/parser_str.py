@@ -167,7 +167,8 @@ class StrParser:
             # extra, ownerless "$end" pair sitting between real sections --
             # which SHYFEM's own Fortran STR reader (iostr.f90 nlsh2d) is
             # NOT tolerant of: encountering "$end" where it expects a new
-            # section header is a hard `stop 'error stop : nlsh2d'`. Since
+            # section header is a hard stop (`error stop nlsh2d: end
+            # without a section`, exit status 33). Since
             # SECTION_END only ever matches the literal word "end", checking
             # it first is strictly more specific and cannot shadow any real
             # section name (title, para, name, bound1, ...).

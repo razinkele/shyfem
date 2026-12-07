@@ -60,6 +60,7 @@
 ! 18.09.2023	ggu	also write rho to ext file
 ! 04.12.2024	ggu	only do one reduce call for mpi
 ! 09.12.2024	ggu	extra finished and tested
+! 07.12.2026	arb	rdexta, ckexta: an error stops every process (exit 33, #388)
 !
 !******************************************************************
 !******************************************************************
@@ -176,7 +177,7 @@
 
 	if( n .lt. 0 ) then
 	  write(6,*) 'read error in section $extra'
-	  stop 'error stop rdexta'
+	  call shympi_abort_internal('error stop rdexta: read error in section extra')
 	end if
 
 	end
@@ -210,7 +211,7 @@
           knaus(i) = ki
         end do
 
-	if( bstop ) stop 'error stop: ckexta'
+	if( bstop ) call shympi_abort_internal('error stop ckexta: node not found')
 
 	end
 
