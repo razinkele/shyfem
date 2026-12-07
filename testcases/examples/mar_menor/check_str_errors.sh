@@ -1,9 +1,9 @@
 #!/bin/bash
 #------------------------------------------------------------------------
-# An STR file the reader cannot read ends shyfem with exit status 7,
+# An STR line the reader cannot read ends shyfem with exit status 7,
 # issue #378.
 #
-# Usage:  ./check_str_errors.sh [NP]        (NP: processes of row 6, 4)
+# Usage:  ./check_str_errors.sh [NP]        (NP: processes of rows 0 and 6, 4)
 #
 # Before #378 the STR reader (src/utils/generic/nls.f90) ended on every
 # error with a bare  stop 'error stop ...': the message, then exit status
@@ -11,13 +11,25 @@
 # mistyped parameter for a good run.  (The web UI did not: it looks for
 # the stop line and for "simulation end".)  The reader now ends through
 # error_stop of mod_error_stop: "error stop ROUTINE: TEXT" on stdout and
-# exit status 7, the status of the tools, which read their files with the
-# same reader.
+# exit status 7, the status the tools use for their errors (of the tools
+# only shyplot reads with this reader, its parameter file).
+# Not covered: the errors of an STR that the callers of the reader find
+# (a section that does not exist, a $title without $end, a section given
+# twice, ...: iostr.f90 and others).  They still end with exit status 0:
+# #388.
 #
 # Each row is a scratch copy of mm_hyd_41.str made by sed in this folder
-# (run name of its own, 30 minutes long, removed at the end with anything
-# a run of that name wrote), with one line made unreadable.  The copy must
-# hold the bad line (the sed applied).  The run, under timeout, must
+# (run name of its own, 30 minutes long, without the tilt lines of the
+# boundary, which no run on several processes takes; removed at the end
+# with anything a run of that name wrote).
+#
+#   0. the control: the copy as it is, on NP processes (mpirun), exits
+#      with 0 and prints "simulation end".  So in the other rows it is the
+#      bad line that ends the run, and a reader that took a bad line
+#      would run to the end and fail its row.
+#
+# In rows 1 to 6 one line is made unreadable.  The copy must hold the bad
+# line (the sed applied).  The run, under timeout, must
 #   - exit with 7 (row 6: not 0, and not the 124 of timeout),
 #   - print the reader's line that names the parameter,
 #   - print "error stop ROUTINE: TEXT" on stdout,
@@ -28,9 +40,11 @@
 #   3. idtout  '300s'           no "="
 #   4. nosuchpar = 3            a name that is no parameter
 #   5. ilin = abc               a name where a value is read
-#   6. row 1 on NP processes (mpirun): every process reads the STR and
-#      stops; mpirun must end (no hang) with a status that is not 0.  The
-#      status seen is printed (7 with Open MPI 4).
+#   6. row 1 on NP processes (mpirun).  shyfem reads the STR before MPI
+#      starts: each process reads it itself and stops, and mpirun ends
+#      the job at the first one (so not every process gets to print).
+#      mpirun must end (no hang) with a status that is not 0.  The status
+#      seen is printed (7 with Open MPI 4).
 #
 # Needs shyfem and mpirun on PATH and `make init` done.
 # Exit code 0 (STR ERRORS CHECK: PASS) or 1 (STR ERRORS CHECK: FAIL).
@@ -58,17 +72,26 @@ cleanup() {
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT TERM
 
-# bad ROW SED BADLINE NAMES MESSAGE [mpi]: the copy of mm_hyd_41.str with
-# the sed expression SED must hold BADLINE once; its run must exit with 7
-# (mpi: not 0, not 124) and print NAMES (the reader's line that names the
+# copy RUN [SED]: RUN.str, the copy of mm_hyd_41.str named RUN, 30 minutes
+# long, without the tilt lines, with the sed expression SED if given;
+# 1 if the name, the end time or the tilt lines are not as wanted
+copy() {
+  sed -e "s/^        mm_hyd_41\$/        $1/" \
+      -e "s/itend = '[^']*'/itend = '2009-01-01::00:30:00'/" \
+      -e '/^[[:space:]]*ztilt[[:space:]]*=/d' -e '/^[[:space:]]*ktilt[[:space:]]*=/d' \
+      -e "${2:-s/^//}" mm_hyd_41.str > "$1.str"
+  [ "$(grep -c "^        $1\$" "$1.str")" = 1 ] && [ "$(grep -c "itend = '2009-01-01::00:30:00'" "$1.str")" = 1 ] \
+    && ! grep -q 'ztilt\|ktilt' "$1.str"
+}
+
+# bad ROW SED BADLINE NAMES MESSAGE [mpi]: the copy with the sed
+# expression SED must hold BADLINE once; its run must exit with 7 (mpi:
+# not 0, not 124) and print NAMES (the reader's line that names the
 # parameter) and MESSAGE on stdout, and no "simulation end"
 bad() {
   local row="$1" sedex="$2" badline="$3" names="$4" msg="$5" mode="${6:-serial}"
   local run="${TAG}r$row" log="$SCR/row$row.log" err="$SCR/row$row.err" st why=""
-  sed -e "s/^        mm_hyd_41\$/        $run/" \
-      -e "s/itend = '[^']*'/itend = '2009-01-01::00:30:00'/" \
-      -e "$sedex" mm_hyd_41.str > "$run.str"
-  if [ "$(grep -cF -- "$badline" "$run.str")" != 1 ] || [ "$(grep -c "^        $run\$" "$run.str")" != 1 ]; then
+  if ! copy "$run" "$sedex" || [ "$(grep -cF -- "$badline" "$run.str")" != 1 ]; then
     fail "row $row: the sed expressions did not apply to $run.str"; return
   fi
   if [ "$mode" = mpi ]; then
@@ -90,6 +113,22 @@ bad() {
     fail "row $row ($badline)"
   fi
 }
+
+echo "=== 0. the control: the copy without a bad line runs to the end on $NP processes"
+run="${TAG}r0"
+if ! copy "$run"; then
+  fail "row 0: the sed expressions did not apply to $run.str"
+else
+  timeout 600 mpirun --oversubscribe -np "$NP" shyfem "$run.str" > "$SCR/row0.log" 2> "$SCR/row0.err"; st=$?
+  if [ "$st" = 0 ] && grep -q "simulation end" "$SCR/row0.log"; then
+    echo "  ok   row 0: exit 0 and \"simulation end\""
+  else
+    echo "  FAIL row 0: exit $st, \"simulation end\" lines: $(grep -c "simulation end" "$SCR/row0.log")"
+    echo "       last line on stdout: $(grep -v '^ *$' "$SCR/row0.log" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)"
+    echo "       last line on stderr: $(grep -v '^ *$' "$SCR/row0.err" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)"
+    fail "row 0 (the control run)"
+  fi
+fi
 
 echo "=== 1 to 5. an unreadable line in \$para: exit 7 and the message, no simulation"
 bad 1 "s/idtout = '[^']*'/idtout = 300s/" "idtout = 300s" \
