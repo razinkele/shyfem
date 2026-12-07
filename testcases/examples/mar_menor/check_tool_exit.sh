@@ -52,9 +52,13 @@
 #      written by this script: 4 extra nodes and one flux section)
 #   4. #372, three calls of shyelab that ended with SIGFPE (status 136):
 #        -rfreq 0 and -rfreq -1 of shyelab, -rfreq 0 of femelab: exit 7
-#          (the record number was taken modulo it); -rfreq 2 runs
+#          (the record number was taken modulo it); -rfreq 2 runs and
+#          takes fewer records than the file has; -rfreq 0 of extelab and
+#          flxelab, which read the option and do not use it (#398): exit 7
 #        -smooth on a hydro file (values on elements): exit 7 and no
-#          out.shy; on zeta.shy, a node file that -split makes of it: exit 0
+#          out.shy; with -info, which smooths nothing: exit 0; on zeta.shy,
+#          a node file that -split makes of it: exit 0 (a control: the
+#          smoothed values are not compared)
 #        -proj on the geographic basin of mm_lgr (UTM and LCC) and on the
 #          UTM basin of mm_ef (UTM): exit 0, and every node of the gis
 #          output has, to the digits printed, the coordinates of the grid
@@ -311,19 +315,34 @@ chmod u+w ro
 echo "=== shyelab -rfreq, -smooth and -proj (#372: each ended with SIGFPE, status 136)"
 mkdir o372 && cd o372 || exit 1
 # -rfreq below 1 is refused where the option is read: shyelab and femelab
-# took the record number modulo it. -rfreq 2 runs.
+# took the record number modulo it. -rfreq 2 runs, and takes fewer records
+# than the file has (a build that did not use the option would take all).
 row 7 "error stop elabutil_get_options: rfreq must be at least 1" shyelab -rfreq 0 ../$H
 row 7 "error stop elabutil_get_options: rfreq must be at least 1" shyelab -rfreq -1 ../$H
 row 0 "time records elaborated" shyelab -rfreq 2 ../$H
+nread=$(awk '/time records read/ { print $1 }' "$TMP/out.$n")
+nelab=$(awk '/time records elaborated/ { print $1 }' "$TMP/out.$n")
+if [ "${nread:-0}" -ge 2 ] && [ "${nelab:-0}" -ge 1 ] && [ "$nelab" -lt "$nread" ]; then
+  echo "     -rfreq 2 elaborated $nelab of $nread records"
+else
+  echo "FAIL: -rfreq 2 elaborated '$nelab' of '$nread' records, want fewer than read and at least 1"; rc=1; nfail=$((nfail + 1))
+fi
+# The option is read by every elab tool, also by those that do not use it
+# (extelab, flxelab, tselab, lgrelab): a value below 1 is refused there too.
+row 7 "error stop elabutil_get_options: rfreq must be at least 1" extelab -rfreq 0 ../mm_ef.ext
+row 7 "error stop elabutil_get_options: rfreq must be at least 1" flxelab -rfreq 0 ../mm_ef.flx
 # -smooth averages each element's three nodes: it is for values on nodes.
 # A hydro file holds values on elements and is refused before any output
 # is opened; the node files that -split makes of it are smoothed.
 row 7 "error stop shyelab1: smooth needs values on nodes" shyelab -smooth 0.1,3 -out ../$H
 [ ! -e out.shy ] || { echo "FAIL: the refused -smooth wrote out.shy"; rc=1; nfail=$((nfail + 1)); }
+# -info only prints the header and smooths nothing: it is not refused
+row 0 "total number of available variables" shyelab -smooth 0.1,3 -info ../$H
 row 0 "time records elaborated" shyelab -split ../$H
 row 0 "smoothing with alpha" shyelab -smooth 0.1,3 -out zeta.shy
 [ -s out.shy ] || { echo "FAIL: -smooth of zeta.shy wrote no out.shy"; rc=1; nfail=$((nfail + 1)); }
 row 0 "time records elaborated" shyelab -outformat fem zeta.shy
+[ -s out.fem ] || { echo "FAIL: -outformat fem of zeta.shy wrote no out.fem"; rc=1; nfail=$((nfail + 1)); }
 row 7 "error stop elabutil_get_options: rfreq must be at least 1" femelab -rfreq 0 out.fem
 # -proj of a geographic basin (to cartesian) read the coordinates from an
 # array that was never set. mm_lgr runs on GRID/MM_geo, which shyproj made
