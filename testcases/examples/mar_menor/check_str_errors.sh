@@ -2,7 +2,7 @@
 #------------------------------------------------------------------------
 # An STR that shyfem cannot read ends it with an exit status that is not 0:
 # 7 where the reader cannot read a line (#378), 33 where the model's
-# reading pass refuses a section (#388).
+# reading pass refuses a section (#388, #392).
 #
 # Usage:  ./check_str_errors.sh [NP]   (NP: processes of rows 0, 6, 22, 23; 4)
 #
@@ -27,6 +27,11 @@
 # also reads shyplot's parameter file, where 7 is the tools' status.  So 7
 # says "the reader cannot read this line", 33 "the model refuses this
 # set-up".
+# The reader of $sedtr (readsed of sedim_admin.f90) took a section that
+# switches the sediment module on and gives no grain size: sedgrs has the
+# default 0, and the first time step divided by it (SIGFPE in THRESH of
+# sedim_util.f90, exit 136, no message that names sedgrs; #392).  It now
+# refuses a grain size that is not above 0 when isedi is above 0, with 33.
 #
 # Each row is a scratch copy of mm_hyd_41.str made by sed in this folder
 # (run name of its own, 30 minutes long, without the tilt lines of the
@@ -38,13 +43,13 @@
 #      fault that ends the run, and a build that took the fault would run
 #      to the end and fail its row.
 #
-# In every other row one fault is put into the copy.  The row first checks
+# In every other row but 26 and 27 one fault is put into the copy.  The row first checks
 # that its sed applied: the copy holds the changed line once, or differs
 # from the control by the lines taken out (or put in) and by nothing else,
 # or is the control cut off after a given line.
 # The run, under timeout, must
-#   - exit with 7 (rows 1 to 5) or 33 (rows 7 to 21); rows 6, 22 and 23:
-#     not 0, and not the 124 of timeout,
+#   - exit with 7 (rows 1 to 5) or 33 (rows 7 to 21, 24 and 25); rows 6,
+#     22 and 23: not 0, and not the 124 of timeout,
 #   - print the line that names what is wrong,
 #   - print "error stop ROUTINE: TEXT" on stdout,
 #   - print no "simulation end".
@@ -85,6 +90,17 @@
 #      Open MPI 4).  Here the status does not tell the builds apart (the
 #      bare stop gave a status that is not 0 either); the message on
 #      stdout does.
+#
+# The sediment module ($sedtr, readsed; #392):
+#  24. isedi = 1 and no sedgrs (the default 0)    33, and the line that
+#      says how to give the sizes (a quoted list, as the manual had it,
+#      is not read as grain sizes and ends here too)
+#  25. isedi = 1 and sedgrs = 0.1 0               33: every class is
+#      checked, not the first only
+#  26. isedi = 1 and sedgrs = 0.1 0.2             runs to the end (exit 0,
+#      "simulation end"): the check does not refuse a good section
+#  27. isedi = 0 and no sedgrs                    runs to the end: the
+#      check is for the module switched on
 #
 # A run that ends in MPI_Abort (rows 21 and 23) leaves two small
 # pmix-gds-shmem files of Open MPI in $TMPDIR, as any such run does.
@@ -184,6 +200,29 @@ bad() {
   fi
 }
 
+# good ROW SED PROOF: the copy with the sed expression SED must pass
+# proved() with PROOF; its run must exit with 0 and print "simulation end"
+good() {
+  local row="$1" sedex="$2" proof="$3"
+  local run="${TAG}r$row" log="$SCR/row$row.log" err="$SCR/row$row.err" st what
+  case "$proof" in
+    [-+][0-9]*:*) what="${proof#*:}" ;;
+    *)            what="$proof" ;;
+  esac
+  if ! copy "$run" "$sedex" || ! proved "$run" "$proof"; then
+    fail "row $row: the sed expressions did not apply to $run.str"; return
+  fi
+  timeout 600 shyfem "$run.str" > "$log" 2> "$err"; st=$?
+  if [ "$st" = 0 ] && grep -q "simulation end" "$log"; then
+    printf '  ok   row %s: %-22s exit 0 and "simulation end"\n' "$row" "$what"
+  else
+    printf '  FAIL row %s: %-22s exit %s, "simulation end" lines: %s\n' "$row" "$what" "$st" "$(grep -c "simulation end" "$log")"
+    echo "       last line on stdout: $(grep -v '^ *$' "$log" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)"
+    echo "       last line on stderr: $(grep -v '^ *$' "$err" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)"
+    fail "row $row ($what)"
+  fi
+}
+
 echo "=== 0. the control: the copy without a bad line runs to the end on $NP processes"
 run="${TAG}r0"
 if ! copy "$run"; then
@@ -261,6 +300,14 @@ bad 22 's/^\$para/$foo\n$end\n\n$para/' '$foo' \
        "Cannot handle section : foo" "error stop nlsh2d: no such section" mpi
 bad 23 "$X" "999999  'sea boundary'" \
        "section EXTRA : node not found" "error stop ckexta: node not found" mpi
+
+echo "=== 24 to 27. \$sedtr: the sediment module on needs grain sizes above 0 (exit 33); with them, or off, the run ends"
+bad 24 's/^\$extra/$sedtr\n        isedi = 1\n$end\n\n$extra/' '+4:$sedtr, isedi = 1, no sedgrs' \
+       "Give the sizes as numbers without quotes" "error stop readsed: grain size not above 0" 33
+bad 25 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 0.1 0\n$end\n\n$extra/' 'sedgrs = 0.1 0' \
+       "sedgrs [mm]:" "error stop readsed: grain size not above 0" 33
+good 26 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 0.1 0.2\n$end\n\n$extra/' 'sedgrs = 0.1 0.2'
+good 27 's/^\$extra/$sedtr\n        isedi = 0\n$end\n\n$extra/' '+4:$sedtr, isedi = 0, no sedgrs'
 
 if [ "$rc" = 0 ]; then
   echo "STR ERRORS CHECK: PASS"

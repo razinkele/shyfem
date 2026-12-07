@@ -85,7 +85,10 @@
 #      the basin) ends it with exit 33 and the message; both also on NP
 #      processes (mpirun ends, with a status that is not 0); before #378
 #      and #388 no simulation either, but exit 0 (the $extra node on NP
-#      processes: no message on stdout); PASS line
+#      processes: no message on stdout); a $sedtr that switches the
+#      sediment module on without a grain size above 0 ends with exit 33
+#      and the message (before #392 a SIGFPE in the first time step),
+#      and with grain sizes, or switched off, the run ends; PASS line
 #      "STR ERRORS CHECK: PASS"
 #   Checks 6 to 14 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
