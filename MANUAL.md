@@ -1202,7 +1202,7 @@ Activate the sediment module:
 ```
 $sedtr
     isedi = 1
-    sedgrs = '0.1 0.2 0.5 1.0'    ! Grain sizes (mm)
+    sedgrs = 0.1 0.2 0.5 1.0      ! Grain sizes (mm), numbers without quotes
     sedref = 0.0                    ! Initial concentration (kg/m³)
     sedhpar = 5.0                   ! Diffusion coefficient
     idtsed = '1h'                   ! Output interval

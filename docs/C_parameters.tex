@@ -1193,7 +1193,10 @@ sediment concentration.
 \descrptext{%
 Sediment grain size class vector [mm]. Values has to be
 ordered from the finest to the coarser. \\
-|example: sedgrs = '0.1 0.2 0.3 0.4'|
+The values are numbers without quotes (a quoted text is
+not read as grain sizes). With |isedi| above 0 every class
+must be above 0. \\
+|example: sedgrs = 0.1 0.2 0.3 0.4|
 }
 \par
 
