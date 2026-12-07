@@ -50,8 +50,19 @@
 #      character*80, ifileo failed and the first read segfaulted on unit -1
 #      at over 80 characters; the files come from a 6 hour run of mm_ef.str,
 #      written by this script: 4 extra nodes and one flux section)
+#   4. #372, three calls of shyelab that ended with SIGFPE (status 136):
+#        -rfreq 0 and -rfreq -1 of shyelab, -rfreq 0 of femelab: exit 7
+#          (the record number was taken modulo it); -rfreq 2 runs
+#        -smooth on a hydro file (values on elements): exit 7 and no
+#          out.shy; on zeta.shy, a node file that -split makes of it: exit 0
+#        -proj on the geographic basin of mm_lgr (UTM and LCC) and on the
+#          UTM basin of mm_ef (UTM): exit 0, and every node of the gis
+#          output has, to the digits printed, the coordinates of the grid
+#          that basin was made of (GRID/MM_coarse.grd), of GRID/MM_geo.grd
+#          (the UTM basin), and of what shyproj writes for the grid (LCC)
 #
-# Needs shyfem, extelab, flxelab and the seven tools on PATH. Leaves nothing in this folder.
+# Needs shyfem, extelab, flxelab, femelab, shyproj and the seven tools on PATH.
+# Leaves nothing in this folder.
 # Usage:  ./check_tool_exit.sh
 #         PATH=<other bin>:$PATH ./check_tool_exit.sh   (checks that build)
 #------------------------------------------------------------------------
