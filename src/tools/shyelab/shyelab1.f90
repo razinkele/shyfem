@@ -253,13 +253,6 @@
 	  goto 76	!relax later
 	end if
 
-	if( bsmooth .and. nndim /= nkn ) then
-	  write(6,*) 'the file has values on elements (a hydro file)'
-	  write(6,*) 'smoothing is for values on nodes'
-	  write(6,*) 'use -split first and smooth the files it writes'
-	  call tool_error_stop('shyelab1','smooth needs values on nodes')
-	end if
-
         call shy_check_nvar(id,nvar)
 
 	allocate(ieflag(nel),stat=ierr)
@@ -320,6 +313,13 @@
 	end if
 
 	if( binfo ) return
+
+	if( bsmooth .and. nndim /= nkn ) then
+	  write(6,*) 'the file has values on elements (a hydro file)'
+	  write(6,*) 'smoothing is for values on nodes'
+	  write(6,*) 'use -split first and smooth the files it writes'
+	  call tool_error_stop('shyelab1','smooth needs values on nodes')
+	end if
 
 	!--------------------------------------------------------------
 	! setup node handling
