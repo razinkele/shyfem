@@ -24,6 +24,27 @@ _STAMPS_JS = """() => [...document.querySelectorAll("[id^='physics-panel_']")]
         return s && s.classList.contains('shiny-bound-input') ? s.value : null;
     })"""
 
+# What the page shows about a save: the texts of the notifications and of
+# an open dialog.
+_SHOWN_JS = """() => [...document.querySelectorAll(
+        '.shiny-notification-content, .modal.show .modal-title, .modal.show .modal-body')]
+    .map(n => n.innerText.trim().replace(/\\s+/g, ' ').slice(0, 300)).filter(Boolean)"""
+
+# For the message of a save that did not write: the file the select names,
+# each panel's stamp, and the bound inputs of the open panels.
+_STATE_JS = """() => ({
+    file: (document.querySelector('select#physics-str_path') || {}).value,
+    stamps: [...document.querySelectorAll("[id^='physics-panel_']")].map(o => {
+        const s = o.querySelector("input[id^='physics-render_stamp_']");
+        return o.id.replace('physics-panel_', '') + '=' + (s ? s.value : 'none')
+            + (s && s.classList.contains('shiny-bound-input') ? '' : ' (not bound)');
+    }),
+    inputs: Object.fromEntries([...document.querySelectorAll(
+            '#physics-physics_accordion .accordion-collapse.show .shiny-bound-input')]
+        .filter(e => e.id && !e.id.startsWith('physics-render_stamp_'))
+        .map(e => [e.id.replace('physics-', ''), e.type === 'checkbox' ? e.checked : e.value])),
+})"""
+
 _A = """$title
         save test
         sim_a
@@ -132,16 +153,36 @@ class TestPhysicsSave:
             page.wait_for_timeout(600)
 
     def _save(self, page, wd, name):
-        """Click Save; True once the file was written and the panels show the saved state."""
+        """Click Save; True once the file was written and the panels show the saved state.
+
+        A save that has not written after 10 s fails the test here, with what
+        the page showed meanwhile (#389): the notifications and dialogs
+        (collected during the wait: a notification is gone after 6 to 8 s),
+        the file select, the stamps, the inputs of the open panels and the
+        end of the server log.
+        """
         before = (wd / name).stat().st_mtime_ns
         stamps = self._stamps(page)
+        shown_before = page.evaluate(_SHOWN_JS)
         page.locator("#physics-save_btn").click()
+        shown: list[str] = []
         for _ in range(100):  # up to 10 s
             if (wd / name).stat().st_mtime_ns != before:
                 break
+            for text in page.evaluate(_SHOWN_JS):
+                if text not in shown_before and text not in shown:
+                    shown.append(text)
             page.wait_for_timeout(100)
         else:
-            return False
+            log = wd.parent.parent / "server.log"
+            tail = log.read_text(errors="replace")[-1500:] if log.exists() else "(no server.log)"
+            pytest.fail(
+                f"save did not write {name} within 10 s.\n"
+                f"shown after the click: {shown}\n"
+                f"on the page before the click: {shown_before}\n"
+                f"page: {page.evaluate(_STATE_JS)}\n"
+                f"end of the server log:\n{tail}"
+            )
         # A save sets a new file state, so the panels render again; the next
         # action must not land before they have.
         self._wait_rendered(page, stamps)
