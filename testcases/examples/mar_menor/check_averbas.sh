@@ -1,7 +1,7 @@
 #!/bin/bash
 #------------------------------------------------------------------------
 # shyelab -averbas (the basin average, the web UI's Basin Average),
-# issues #380 and #382.
+# issues #380, #382 and #386.
 #
 # Usage:  ./check_averbas.sh
 #
@@ -40,31 +40,47 @@
 #   3. the hydro file: zeta, vel-x, vel-y and curspeed (the current
 #      speed, id 6), four records each, averages between minimum and
 #      maximum; the zeta average (make_aver_2d, the only series that
-#      takes it; salt takes make_aver_3d) more than 0.01 above the
-#      minimum.  Before #380 the u and v of the hydro branch (both id 2)
-#      opened the same file: shyelab stopped with "file already open:
-#      vel.0d.0" (exit code 0).
+#      takes it; salt takes make_aver_3d) more than 0.005 above the
+#      minimum (the smallest gap of the run is 0.010).  Before #380 the u
+#      and v of the hydro branch (both id 2) opened the same file: shyelab
+#      stopped with "file already open: vel.0d.0" (exit code 0).  Before
+#      #386 the zeta values of this row and of row 6 were not the water
+#      level's (row 7): this row passed on them all the same.
 #   4. -percentile on the T/S file: with 100 the percentile column is the
 #      maximum, with 0.001 (an index nint(n*p/100) of 0) the minimum, at
 #      every record of salt and temp.  Before #380 the index was not
 #      limited to 1..n: 0.001 gave index 0, the element before the array.
 #
-# Rows 5 and 6 use -areas with a polygon over the east half of the
-# lagoon (written by this script): it leaves out the river (node 218,
-# west) and the open boundary (south).  With -areas only the nodes inside
-# count; the minimum and maximum written are the area's (#382).
+# Rows 5 and 6 use -areas with a polygon over the east part of the
+# lagoon (written by this script; 841 of the 1402 nodes): it leaves out
+# the river (node 218, on the west side).  Most of the open boundary (on
+# the east side) is inside it.  With -areas only the nodes inside count;
+# the minimum and maximum written are the area's (#382).
 #   5. the T/S file with -areas: first the polygon must leave out the
 #      corner the river freshens (at every record the salt minimum of the
 #      area more than 1 above the basin's of row 2); then -percentile 100
 #      gives the area maximum and 0.001 the area minimum, salt and temp.
 #      Before #382 make_aver_3d put every layer of every node into the
-#      percentile: the basin's percentile, salt 0.001 below the area
-#      minimum.
+#      percentile: the basin's percentile, salt 0.001 (8.352 to 24.298)
+#      below the area minimum (35.000).  Only that check tells the builds
+#      apart: the salt maximum and both ends of temp are the same in the
+#      area and in the basin.
 #   6. the hydro file with -areas: the same for zeta (make_aver_2d) and
-#      curspeed (make_aver_3d).  Before #382 make_aver_2d sorted all the
-#      entries of its percentile array, also those of the nodes outside
-#      the area, never set: what the memory held.  That RED depends on
-#      the memory; the stable RED of #382 is row 5.
+#      curspeed (make_aver_3d; its ends are the same in the area and in
+#      the basin).  Before #382 make_aver_2d sorted all the entries of
+#      its percentile array, also those of the nodes outside the area,
+#      never set: what the memory held (-percentile 100 gave 0.095 where
+#      the area maximum was -0.014).  That RED depends on the memory; the
+#      stable RED of #382 is row 5.
+#   7. the water level of the hydro file, which has more than one layer
+#      (19; the row fails if the file has one): minimum, average, maximum
+#      and std of zeta.0d.0 are those of shyelab -averbas on the zeta.shy
+#      that shyelab -split writes (one layer).  Before #386
+#      shy_make_basin_aver passed the layers of the file, not 1, as the
+#      first dimension of the water level: make_aver_2d read every 19th
+#      value and then past the end of the array (an average of -0.005 and
+#      a maximum of 0.006 where the water level had -0.033 and -0.028).
+# Not checked: an -areas line around no node.
 #
 # Needs shyfem and shyelab on PATH and `make init` done.
 # Exit code 0 (AVERBAS CHECK: PASS) or 1 (AVERBAS CHECK: FAIL).
@@ -116,12 +132,14 @@ else
 fi
 
 # averbas ROW NAME FILE [OPTIONS...]: shyelab -averbas OPTIONS FILE in
-# $SCR/NAME; 0 if it exited 0 without "file already open"/"error stop"
+# $SCR/NAME (FILE of this folder, or an absolute path); 0 if it exited 0
+# without "file already open"/"error stop"
 averbas() {
   local row="$1" d="$SCR/$2" f="$3" r
   shift 3
   mkdir "$d" || { fail "row $row: cannot make $d"; return 1; }
-  ( cd "$d" && shyelab -averbas "$@" "$HERE/$f" > shyelab.log 2>&1 ); r=$?
+  case "$f" in /*) ;; *) f="$HERE/$f" ;; esac
+  ( cd "$d" && shyelab -averbas "$@" "$f" > shyelab.log 2>&1 ); r=$?
   if [ "$r" != 0 ] || grep -q "file already open\|error stop" "$d/shyelab.log"; then
     grep "file already open\|error stop" "$d/shyelab.log" | head -2
     fail "row $row: shyelab -averbas $* on $f failed (exit $r)"; return 1
@@ -180,6 +198,7 @@ ends() {
     /^#/ { next }
     { num = "^-?[0-9]+(\\.[0-9]*)?$"
       if ($3 !~ num || $9 !~ num) { printf "%s: percentile %s / %s; ", $1, $3, $9; next }
+      if ($4 !~ num || $8 !~ num) { printf "%s: max %s, min %s; ", $1, $4, $8; next }
       if ($3 - $4 > t || $4 - $3 > t) printf "%s: percentile 100 = %s, max %s; ", $1, $3, $4
       if ($9 - $8 > t || $8 - $9 > t) printf "%s: percentile 0.001 = %s, min %s; ", $7, $9, $8 }')
   echo "  $2/$3 $4: ${bad:-percentile 100 = max and percentile 0.001 = min at every record}"
@@ -205,7 +224,7 @@ fi
 
 echo "=== 3. the hydro file: zeta, vel-x, vel-y, curspeed"
 if averbas 3 hydro "$RUN.hydro.shy" && records 3 hydro zeta vel-x vel-y curspeed; then
-  inside 3 hydro zeta 0.01
+  inside 3 hydro zeta 0.005
   for s in vel-x vel-y curspeed; do inside 3 hydro "$s" 0; done
 fi
 
@@ -244,6 +263,26 @@ if averbas 6 ah100 "$RUN.hydro.shy" -areas "$AREA" -percentile 100 \
    && averbas 6 ah0 "$RUN.hydro.shy" -areas "$AREA" -percentile 0.001 \
    && records 6 ah100 zeta curspeed && records 6 ah0 zeta curspeed; then
   for s in zeta curspeed; do ends 6 ah100 ah0 "$s"; done
+fi
+
+echo "=== 7. the water level of the hydro file (more than one layer) is the one of the -split zeta.shy"
+nlv=$(awk '$1 == "nlv:" { print $2; exit }' "$SCR/hydro/shyelab.log" 2> /dev/null)
+if ! [ "${nlv:-0}" -gt 1 ] 2> /dev/null; then
+  fail "row 7: the hydro file has '${nlv:-no}' layers in $SCR/hydro/shyelab.log, more than 1 needed"
+elif mkdir "$SCR/split" && ( cd "$SCR/split" && shyelab -split "$HERE/$RUN.hydro.shy" > shyelab.log 2>&1 ) \
+     && [ -s "$SCR/split/zeta.shy" ]; then
+  if records 7 hydro zeta && averbas 7 zsplit "$SCR/split/zeta.shy" && records 7 zsplit zeta; then
+    bad=$(paste "$SCR/hydro/zeta.0d.0" "$SCR/zsplit/zeta.0d.0" | awk -v t="$TOL" '
+      /^#/ { next }
+      { num = "^-?[0-9]+(\\.[0-9]*)?$"
+        for (c = 2; c <= 5; c++) {
+          a = $c; b = $(c+6)
+          if (a !~ num || b !~ num || a - b > t || b - a > t) { printf "%s: column %d is %s, of zeta.shy %s; ", $1, c, a, b } } }')
+    echo "  hydro zeta ($nlv layers): ${bad:-minimum, average, maximum and std as of the -split zeta.shy at every record}"
+    [ -z "$bad" ] || fail "row 7: zeta of the hydro file (records above)"
+  fi
+else
+  fail "row 7: shyelab -split on $RUN.hydro.shy failed or wrote no zeta.shy (log in $SCR/split)"
 fi
 
 if [ "$rc" = 0 ]; then
