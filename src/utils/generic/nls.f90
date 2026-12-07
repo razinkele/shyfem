@@ -178,6 +178,7 @@
 !******************************************************************
 
 	subroutine nls_alloc
+	use mod_error_stop, only: error_stop
 
 	integer ierr
 	double precision, allocatable :: daux(:)
@@ -187,20 +188,20 @@
 	if( nlsdim == 0 ) then
 	  nlsdim = 10
           allocate(nls_val(nlsdim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('nls_alloc','allocation failed')
           allocate(nls_table(2,nlsdim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('nls_alloc','allocation failed')
           allocate(nls_string(nlsdim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('nls_alloc','allocation failed')
           return
         else
           nlsdim = nlsdim*2
           allocate(daux(nlsdim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('nls_alloc','allocation failed')
           allocate(iaux(2,nlsdim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('nls_alloc','allocation failed')
           allocate(saux(nlsdim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('nls_alloc','allocation failed')
           daux(1:nlsdim/2) = nls_val(1:nlsdim/2)
           iaux(:,1:nlsdim/2) = nls_table(:,1:nlsdim/2)
           saux(1:nlsdim/2) = nls_string(1:nlsdim/2)
@@ -307,6 +308,7 @@
 !******************************************************************
 
 	function nls_next_line(bcomma)
+	use mod_error_stop, only: error_stop
 
 ! reads next line with some information on it
 !
@@ -349,12 +351,13 @@
 	write(6,*) 'file name: ',trim(name)
 	write(6,*) 'iostat error = ',ios
 	write(6,*) 'line number  = ',nline
-	stop 'error stop nls_next_line: read error'
+	call error_stop('nls_next_line','read error')
 	end function nls_next_line
 
 !******************************************************************
 
 	function nls_next_data_line(lineout,bcomma)
+	use mod_error_stop, only: error_stop
 
 ! reads next data line and returns it
 
@@ -371,7 +374,7 @@
 	  if( nls_is_section(sect) ) then
 	    if( sect .ne. 'end' ) then
 	      write(6,*) 'new section found: ',sect
-	      stop 'error stop nls_next_data_line: new section'
+	      call error_stop('nls_next_data_line','new section')
 	    end if
 	    nls_next_data_line = .false.
 	  end if
@@ -387,6 +390,7 @@
 !******************************************************************
 
 	subroutine nls_check_line_length(line)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -395,7 +399,7 @@
 	if( len_trim(line) > 80 ) then
 	  write(6,*) 'line longer than 80 chars: ',len_trim(line)
 	  write(6,*) trim(line)
-	  stop 'error stop nls_check_line_length: line too long'
+	  call error_stop('nls_check_line_length','line too long')
 	end if
 
 	end
@@ -475,6 +479,7 @@
 !******************************************************************
 
 	function nls_next_section(section,num,extra)
+	use mod_error_stop, only: error_stop
 
 ! finds next section
 !
@@ -503,7 +508,7 @@
 	  snum = num
 	  if( .not. nls_next_line(.false.) ) then  !find first item in section
 	    write(6,*) 'section found but no content: ',section
-	    stop 'error stop nls_next_section: no content'
+	    call error_stop('nls_next_section','no content')
 	  end if
 	end if
 
@@ -512,6 +517,7 @@
 !******************************************************************
 
 	function nls_is_section(section,num_opt,extra_opt)
+	use mod_error_stop, only: error_stop
 
 ! checks if we are on a new section definition
 !
@@ -589,19 +595,20 @@
    97	continue
 	write(6,*) 'error reading section number in following line'
 	write(6,*) line
-	stop 'error stop nls_is_section: section number'
+	call error_stop('nls_is_section','section number')
    98	continue
 	write(6,*) 'error reading from unit ',unit
-	stop 'error stop nls_is_section: unit'
+	call error_stop('nls_is_section','unit')
    99	continue
 	write(6,*) 'error in following line'
 	write(6,*) line
-	stop 'error stop nls_is_section: read error'
+	call error_stop('nls_is_section','read error')
 	end function nls_is_section
 
 !******************************************************************
 
 	subroutine nls_skip_section
+	use mod_error_stop, only: error_stop
 
 ! skips over data in section
 
@@ -614,10 +621,10 @@
 	  if( section .eq. 'end' ) return
 	  write(6,*) 'new section found: ',section
 	  write(6,*) 'old section not ended: ',old_section
-	  stop 'error stop nls_skip_section: section not ended'
+	  call error_stop('nls_skip_section','section not ended')
 	else
 	  write(6,*) 'EOF found - section not ended: ',sname
-	  stop 'error stop nls_skip_section: no end of section'
+	  call error_stop('nls_skip_section','no end of section')
 	end if
 
 	end subroutine nls_skip_section
@@ -625,6 +632,7 @@
 !******************************************************************
 
 	function nls_next_item(name,value,text)
+	use mod_error_stop, only: error_stop
 
 ! returns next item in current section
 !
@@ -659,13 +667,13 @@
 	  if( section == 'end' ) return
 	  write(6,*) 'new start of section found: ',section
 	  write(6,*) 'while still in old section: ',sname
-	  stop 'error stop nls_next_item: no end of section'
+	  call error_stop('nls_next_item','no end of section')
 	else if( is_letter(c) .or. c == '_' ) then
 	  call nls_read_assignment(name)
 	else if( old_name == ' ' ) then
 	  write(6,*) 'No parameter name found in line: '
 	  write(6,*) trim(line)
-	  stop 'error stop nls_next_item: no parameter name'
+	  call error_stop('nls_next_item','no parameter name')
 	end if
 
 	c = line(ioff:ioff)
@@ -675,11 +683,11 @@
 	if( nls_is_section(section) ) then
 	  write(6,*) 'section after assignement found'
 	  write(6,*) 'looking for value of parameter ',name
-	  stop 'error stop nls_next_item: section instead value found'
+	  call error_stop('nls_next_item','section instead value found')
 	else if( is_letter(c) .or. c == '_' ) then
 	  write(6,*) 'parameter name after assignement found'
 	  write(6,*) 'looking for value of parameter ',name
-	  stop 'error stop nls_next_item: no value found'
+	  call error_stop('nls_next_item','no value found')
 	else if( c == '"' .or. c == "'" ) then
 	  call nls_read_text(name,text)
 	  nls_next_item = 3
@@ -769,6 +777,7 @@
 !******************************************************************
 
 	subroutine nls_read_assignment(name)
+	use mod_error_stop, only: error_stop
 
 	character*(*) name
 
@@ -785,16 +794,17 @@
    98	continue
 	write(6,*) 'cannot read parameter name in line ',nline
 	write(6,*) trim(line)
-	stop 'error stop nls_read_assignment: no name'
+	call error_stop('nls_read_assignment','no name')
    99	continue
 	write(6,*) 'cannot find assignment for parameter: ',trim(name)
 	write(6,*) trim(line)
-	stop 'error stop nls_read_assignment: no assignement'
+	call error_stop('nls_read_assignment','no assignement')
 	end subroutine nls_read_assignment
 
 !******************************************************************
 
 	subroutine nls_read_text(name,text)
+	use mod_error_stop, only: error_stop
 
 ! reads text (must be delimited by with ' ' or " ") 
 
@@ -810,7 +820,7 @@
 	  write(6,*) trim(line)
 	  write(6,*) 'maybe line is too long for processing (max 80)'
 	  write(6,*) 'or the final apostrophe is missing'
-	  stop 'error stop nls_read_text: error reading value'
+	  call error_stop('nls_read_text','error reading value')
 	end if
 
 	end subroutine nls_read_text
@@ -818,6 +828,7 @@
 !******************************************************************
 
 	subroutine nls_read_number(name,value)
+	use mod_error_stop, only: error_stop
 
 ! reads number
 
@@ -831,7 +842,7 @@
 	if( istod(line,value,ioff) <= 0 ) then
 	  write(6,*) 'Cannot read value for parameter ',name
 	  write(6,*) line
-	  stop 'error stop nls_read_number: error reading value'
+	  call error_stop('nls_read_number','error reading value')
 	end if
 
 	end subroutine nls_read_number
@@ -847,6 +858,7 @@
 ! does not handle vectors (yet)
 
 	use para
+	use mod_error_stop, only: error_stop
 
 	integer nls_insert_variable
 	character*(*) sect
@@ -874,7 +886,7 @@
 	  call putfnm(name,text)
 	else if( nls_insert_variable > 4 ) then
 	  write(6,*) 'iwhat = ',nls_insert_variable
-	  stop 'error stop nls_insert_variable: internal error (1)'
+	  call error_stop('nls_insert_variable','internal error (1)')
 	end if
 
 	return
@@ -884,7 +896,7 @@
         write(6,*) 'section: ',trim(sect)
         call check_parameter_values('nrdpar')
         !call parinfo(6)
-        stop 'error stop nls_insert_variable: no parameter'
+        call error_stop('nls_insert_variable','no parameter')
    94   continue
         write(6,*) 'parameter is in wrong section:'
         write(6,*) 'parameter type:  ',nls_insert_variable
@@ -895,13 +907,13 @@
         write(6,*) 'section for this name found: ',trim(section)
         if( nls_insert_variable .ge. 3 ) call prifnm(6)
         if( nls_insert_variable .le. 2 ) call pripar(6)
-        stop 'error stop nls_insert_variable: wrong section'
+        call error_stop('nls_insert_variable','wrong section')
    95   continue
         write(6,*) 'parameter is not an array'
         write(6,*) 'parameter name:    ',trim(name)
         write(6,*) 'this valiable is defined as a scalar variable'
         write(6,*) 'but is given array values'
-        stop 'error stop nls_insert_variable: variable is not an array'
+        call error_stop('nls_insert_variable','variable is not an array')
 	end function nls_insert_variable
 
 !******************************************************************
@@ -913,6 +925,7 @@
 ! does not handle vectors (yet)
 
 	use para
+	use mod_error_stop, only: error_stop
 
 	character*(*) sect
 
@@ -940,7 +953,7 @@
 	write(6,*) 'cannot insert string array for:'
 	write(6,*) name
 	write(6,*) sect
-	stop 'error stop nls_namelist_read: no array'
+	call error_stop('nls_namelist_read','no array')
 	end subroutine nls_read_namelist
 
 !******************************************************************
@@ -1040,6 +1053,7 @@
 !******************************************************************
 
 	function nls_read_table()
+	use mod_error_stop, only: error_stop
 
 ! reads table in section
 !
@@ -1088,7 +1102,7 @@
 	write(6,*) 'no end of section found: ',sname
 	write(6,*) 'section line read: ',sect
 	write(6,*) line
-	stop 'error stop nls_read_table'
+	call error_stop('nls_read_table','no end of section')
 	end function nls_read_table
 
 !******************************************************************
@@ -1207,6 +1221,7 @@
 !******************************************************************
 
 	subroutine nls_read_isctable(n,ns)
+	use mod_error_stop, only: error_stop
 
 ! reads general table with more numerical values per section
 !
@@ -1340,26 +1355,26 @@
    97	continue
 	write(6,*) 'no end of section found: ',sect
 	write(6,*) line
-	stop 'error stop nls_read_isctable: no end section'
+	call error_stop('nls_read_isctable','no end section')
 	return
    94	continue
 	write(6,*) 'strings and zeros used together'
 	write(6,*) 'line: ',trim(line)
-	stop 'error stop nls_read_isctable: zeros and strings'
+	call error_stop('nls_read_isctable','zeros and strings')
    93	continue
 	write(6,*) 'strings and zeros used together'
 	write(6,*) 'cannot use both together'
-	stop 'error stop nls_read_isctable: zeros and strings'
+	call error_stop('nls_read_isctable','zeros and strings')
    92	continue
 	if( bzero .and. bstring ) goto 94	!make err mes clearer
 	write(6,*) 'no section open for string'
 	write(6,*) 'node numbers must preceed string'
 	write(6,*) 'line: ',trim(line)
-	stop 'error stop nls_read_isctable: string out of section'
+	call error_stop('nls_read_isctable','string out of section')
    91	continue
 	write(6,*) 'section cannot contain names'
 	write(6,*) 'line: ',trim(line)
-	stop 'error stop nls_read_isctable: names on line'
+	call error_stop('nls_read_isctable','names on line')
 	end subroutine nls_read_isctable
 
 !******************************************************************

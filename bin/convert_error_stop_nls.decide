@@ -1,0 +1,5 @@
+# decisions for bin/convert_error_stop.py on src/utils/generic/nls.f90 (the
+# STR reader, shared by shyfem and the tools) at 8913e48a (line numbers of
+# the original file), #378
+# label 97: a section starts where the end of the table's section was expected
+nls.f90:1091    nls_read_table|no end of section
