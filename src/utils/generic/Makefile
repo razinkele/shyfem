@@ -228,3 +228,4 @@ time_util.o: ../../../lib/mod/iso8601.mod
 util.o: ../../../lib/mod/mod_physical_constants.mod
 tsfile.o: ../../../lib/mod/iso8601.mod
 
+nls.o: ../../../lib/mod/mod_error_stop.mod
