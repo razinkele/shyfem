@@ -1,7 +1,7 @@
 #!/bin/bash
 #------------------------------------------------------------------------
 # shyelab -averbas (the basin average, the web UI's Basin Average),
-# issue #380.
+# issues #380 and #382.
 #
 # Usage:  ./check_averbas.sh
 #
@@ -48,6 +48,23 @@
 #      maximum, with 0.001 (an index nint(n*p/100) of 0) the minimum, at
 #      every record of salt and temp.  Before #380 the index was not
 #      limited to 1..n: 0.001 gave index 0, the element before the array.
+#
+# Rows 5 and 6 use -areas with a polygon over the east half of the
+# lagoon (written by this script): it leaves out the river (node 218,
+# west) and the open boundary (south).  With -areas only the nodes inside
+# count; the minimum and maximum written are the area's (#382).
+#   5. the T/S file with -areas: first the polygon must leave out the
+#      corner the river freshens (at every record the salt minimum of the
+#      area more than 1 above the basin's of row 2); then -percentile 100
+#      gives the area maximum and 0.001 the area minimum, salt and temp.
+#      Before #382 make_aver_3d put every layer of every node into the
+#      percentile: the basin's percentile, salt 0.001 below the area
+#      minimum.
+#   6. the hydro file with -areas: the same for zeta (make_aver_2d) and
+#      curspeed (make_aver_3d).  Before #382 make_aver_2d sorted all the
+#      entries of its percentile array, also those of the nodes outside
+#      the area, never set: what the memory held.  That RED depends on
+#      the memory; the stable RED of #382 is row 5.
 #
 # Needs shyfem and shyelab on PATH and `make init` done.
 # Exit code 0 (AVERBAS CHECK: PASS) or 1 (AVERBAS CHECK: FAIL).
@@ -154,6 +171,21 @@ inside() {
   [ -z "$bad" ] || fail "row $1: $3 of $2 (records above)"
 }
 
+# ends ROW D100 D0 SERIES: at every record the percentile of $SCR/D100
+# (-percentile 100) is its maximum and the one of $SCR/D0 (-percentile
+# 0.001) its minimum
+ends() {
+  local bad
+  bad=$(paste "$SCR/$2/$4.0d.0" "$SCR/$3/$4.0d.0" | awk -v t="$TOL" '
+    /^#/ { next }
+    { num = "^-?[0-9]+(\\.[0-9]*)?$"
+      if ($3 !~ num || $9 !~ num) { printf "%s: percentile %s / %s; ", $1, $3, $9; next }
+      if ($3 - $4 > t || $4 - $3 > t) printf "%s: percentile 100 = %s, max %s; ", $1, $3, $4
+      if ($9 - $8 > t || $8 - $9 > t) printf "%s: percentile 0.001 = %s, min %s; ", $7, $9, $8 }')
+  echo "  $2/$3 $4: ${bad:-percentile 100 = max and percentile 0.001 = min at every record}"
+  [ -z "$bad" ] || fail "row $1: $4 (records above)"
+}
+
 echo "=== 1. the meteo file: wind-x, wind-y, windspeed, airp"
 if averbas 1 meteo "$RUN.meteo.shy" && records 1 meteo wind-x wind-y windspeed airp; then
   for c in 2 3 4; do
@@ -180,16 +212,38 @@ fi
 echo "=== 4. -percentile 100 and 0.001 on the T/S file: the maximum and the minimum"
 if averbas 4 p100 "$RUN.ts.shy" -percentile 100 && averbas 4 p0 "$RUN.ts.shy" -percentile 0.001 \
    && records 4 p100 salt temp && records 4 p0 salt temp; then
-  for s in salt temp; do
-    bad=$(paste "$SCR/p100/$s.0d.0" "$SCR/p0/$s.0d.0" | awk -v t="$TOL" '
-      /^#/ { next }
-      { num = "^-?[0-9]+(\\.[0-9]*)?$"
-        if ($3 !~ num || $9 !~ num) { printf "%s: percentile %s / %s; ", $1, $3, $9; next }
-        if ($3 - $4 > t || $4 - $3 > t) printf "%s: percentile 100 = %s, max %s; ", $1, $3, $4
-        if ($9 - $8 > t || $8 - $9 > t) printf "%s: percentile 0.001 = %s, min %s; ", $7, $9, $8 }')
-    echo "  $s: ${bad:-percentile 100 = max and percentile 0.001 = min at every record}"
-    [ -z "$bad" ] || fail "row 4: $s (records above)"
-  done
+  for s in salt temp; do ends 4 p100 p0 "$s"; done
+fi
+
+# the polygon of rows 5 and 6 (UTM, as GRID/MM_coarse_smooth.grd)
+AREA="$SCR/east.grd"
+cat > "$AREA" << 'EOF'
+1 1 0 698000. 4169500.
+1 2 0 711000. 4169500.
+1 3 0 711000. 4194000.
+1 4 0 698000. 4194000.
+
+3 1 0 5
+1 2 3 4 1
+EOF
+
+echo "=== 5. -areas on the T/S file: -percentile 100 and 0.001 are the area's maximum and minimum"
+if averbas 5 ats "$RUN.ts.shy" -areas "$AREA" && averbas 5 ap100 "$RUN.ts.shy" -areas "$AREA" -percentile 100 \
+   && averbas 5 ap0 "$RUN.ts.shy" -areas "$AREA" -percentile 0.001 \
+   && records 5 ts salt && records 5 ats salt && records 5 ap100 salt temp && records 5 ap0 salt temp; then
+  bad=$(paste "$SCR/ts/salt.0d.0" "$SCR/ats/salt.0d.0" | awk '
+    /^#/ { next }
+    { if (!($8 - $2 > 1)) printf "%s: area min %s, basin min %s; ", $1, $8, $2 }')
+  echo "  ats salt: ${bad:-the area minimum more than 1 above the basin minimum at every record}"
+  [ -z "$bad" ] || fail "row 5: the polygon does not leave out the river corner (records above)"
+  for s in salt temp; do ends 5 ap100 ap0 "$s"; done
+fi
+
+echo "=== 6. -areas on the hydro file: the same for zeta (2D path) and curspeed (3D path)"
+if averbas 6 ah100 "$RUN.hydro.shy" -areas "$AREA" -percentile 100 \
+   && averbas 6 ah0 "$RUN.hydro.shy" -areas "$AREA" -percentile 0.001 \
+   && records 6 ah100 zeta curspeed && records 6 ah0 zeta curspeed; then
+  for s in zeta curspeed; do ends 6 ah100 ah0 "$s"; done
 fi
 
 if [ "$rc" = 0 ]; then

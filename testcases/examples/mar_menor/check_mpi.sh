@@ -70,8 +70,9 @@
 #      file: the averages are numbers (before #380 Infinity, without
 #      -percentile) and the wind and velocity components get files of
 #      their own (before #380 shyelab stopped at the second one);
-#      -percentile 100 and 0.001 give the maximum and the minimum; PASS
-#      line "AVERBAS CHECK: PASS"
+#      -percentile 100 and 0.001 give the maximum and the minimum, also
+#      of the area with -areas (before #382 the basin's, or unset
+#      values); PASS line "AVERBAS CHECK: PASS"
 #   Checks 6 to 13 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
@@ -255,7 +256,7 @@ sub_check 11 tvd_omp "TVD OMP CHECK: PASS" check_tvd_omp.sh "$NP"
 echo "=== 12. wind given as wind stress (iwtype = 2): wind components, wind limit"
 sub_check 12 stress_wind "STRESS WIND CHECK: PASS" check_stress_wind.sh "$NP"
 
-echo "=== 13. basin average (shyelab -averbas): numbers, wind and velocity components"
+echo "=== 13. basin average (shyelab -averbas): numbers, wind and velocity components, -areas percentiles"
 sub_check 13 averbas "AVERBAS CHECK: PASS" check_averbas.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
