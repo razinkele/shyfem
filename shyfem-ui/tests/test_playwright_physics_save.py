@@ -6,6 +6,7 @@ file's value (S-01) and inputs left over from a panel rendered earlier.
 """
 
 import re
+import time
 
 import pytest
 from playwright.sync_api import expect
@@ -24,15 +25,27 @@ _STAMPS_JS = """() => [...document.querySelectorAll("[id^='physics-panel_']")]
         return s && s.classList.contains('shiny-bound-input') ? s.value : null;
     })"""
 
-# What the page shows about a save: the texts of the notifications and of
-# an open dialog.
-_SHOWN_JS = """() => [...document.querySelectorAll(
-        '.shiny-notification-content, .modal.show .modal-title, .modal.show .modal-body')]
-    .map(n => n.innerText.trim().replace(/\\s+/g, ' ').slice(0, 300)).filter(Boolean)"""
+# What the page shows about a save: [key, text] of each notification and of
+# an open dialog. The key is the notification's element id (a second one
+# with the same text is a new one) or "dialog: " and the text.
+_SHOWN_JS = """() => {
+    const text = n => n.innerText.trim().replace(/\\s+/g, ' ').slice(0, 300);
+    const notes = [...document.querySelectorAll('.shiny-notification')].map(n =>
+        [n.id, text(n.querySelector('.shiny-notification-content') || n)]);
+    const dialogs = [...document.querySelectorAll('.modal.show')].map(n => {
+        const t = [...n.querySelectorAll('.modal-title, .modal-body')].map(text).join(': ');
+        return ['dialog: ' + t, t];
+    });
+    return [...notes, ...dialogs].filter(([key, t]) => t);
+}"""
 
-# For the message of a save that did not write: the file the select names,
-# each panel's stamp, and the bound inputs of the open panels.
+# For the message of a save that did not write: whether the page is busy or
+# has lost the server, the Save button, the file the select names, each
+# panel's stamp, and the bound inputs of the open panels.
 _STATE_JS = """() => ({
+    busy: document.documentElement.classList.contains('shiny-busy'),
+    disconnected: !!document.querySelector('#shiny-disconnected-overlay'),
+    save_disabled: (document.querySelector('#physics-save_btn') || {}).disabled,
     file: (document.querySelector('select#physics-str_path') || {}).value,
     stamps: [...document.querySelectorAll("[id^='physics-panel_']")].map(o => {
         const s = o.querySelector("input[id^='physics-render_stamp_']");
@@ -158,31 +171,60 @@ class TestPhysicsSave:
         A save that has not written after 10 s fails the test here, with what
         the page showed meanwhile (#389): the notifications and dialogs
         (collected during the wait: a notification is gone after 6 to 8 s),
-        the file select, the stamps, the inputs of the open panels and the
-        end of the server log.
+        the console and page errors, whether the page is busy or has lost
+        the server, the file select, the stamps, the inputs of the open
+        panels, whether the file is written in the 20 s after (a slow save,
+        not a refused one) and the end of the server log.
         """
         before = (wd / name).stat().st_mtime_ns
         stamps = self._stamps(page)
-        shown_before = page.evaluate(_SHOWN_JS)
-        page.locator("#physics-save_btn").click()
-        shown: list[str] = []
-        for _ in range(100):  # up to 10 s
-            if (wd / name).stat().st_mtime_ns != before:
-                break
-            for text in page.evaluate(_SHOWN_JS):
-                if text not in shown_before and text not in shown:
-                    shown.append(text)
-            page.wait_for_timeout(100)
-        else:
-            log = wd.parent.parent / "server.log"
-            tail = log.read_text(errors="replace")[-1500:] if log.exists() else "(no server.log)"
-            pytest.fail(
-                f"save did not write {name} within 10 s.\n"
-                f"shown after the click: {shown}\n"
-                f"on the page before the click: {shown_before}\n"
-                f"page: {page.evaluate(_STATE_JS)}\n"
-                f"end of the server log:\n{tail}"
-            )
+        on_page = page.evaluate(_SHOWN_JS)
+        old = {key for key, _ in on_page}
+        shown: dict[str, str] = {}
+        errors: list[str] = []
+
+        def on_console(msg):
+            if msg.type in ("error", "warning"):
+                errors.append(f"console {msg.type}: {msg.text[:300]}")
+
+        def on_page_error(exc):
+            errors.append(f"page error: {str(exc)[:300]}")
+
+        page.on("console", on_console)
+        page.on("pageerror", on_page_error)
+        try:
+            page.locator("#physics-save_btn").click()
+            clicked = time.monotonic()
+            for _ in range(100):  # up to 10 s
+                if (wd / name).stat().st_mtime_ns != before:
+                    break
+                for key, text in page.evaluate(_SHOWN_JS):
+                    if key not in old:
+                        shown.setdefault(key, text)
+                page.wait_for_timeout(100)
+            else:
+                state = page.evaluate(_STATE_JS)
+                late = "still not written 20 s later"
+                for _ in range(200):
+                    if (wd / name).stat().st_mtime_ns != before:
+                        late = f"written {time.monotonic() - clicked:.1f} s after the click"
+                        break
+                    page.wait_for_timeout(100)
+                log = wd.parent.parent / "server.log"
+                tail = (
+                    log.read_text(errors="replace")[-1500:] if log.exists() else "(no server.log)"
+                )
+                pytest.fail(
+                    f"save did not write {name} within 10 s ({late}).\n"
+                    f"shown after the click: {list(shown.values())}\n"
+                    f"on the page before the click: {[text for _, text in on_page]}\n"
+                    f"console and page errors after the click: {errors}\n"
+                    f"page at 10 s: {state}\n"
+                    f"end of the server log:\n{tail}"
+                )
+        finally:
+            page.remove_listener("console", on_console)
+            page.remove_listener("pageerror", on_page_error)
         # A save sets a new file state, so the panels render again; the next
         # action must not land before they have.
         self._wait_rendered(page, stamps)
