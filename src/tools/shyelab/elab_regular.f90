@@ -34,6 +34,8 @@
 ! 24.01.2018	ggu	changed VERS_7_5_41
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 16.05.2019	ggu	new routine fem_reg_print()
+! 07.12.2026	arb	fem_regular_parse: a step of 0 and a grid of more
+!			points than an integer counts are refused (#397)
 !
 !***************************************************************
 
@@ -53,6 +55,8 @@
 	real dx,dy,x0,y0,x1,y1
 	real ddx,ddy
 	double precision d(6)
+	double precision dqx,dqy
+	logical btoobig
 	integer iscand
 	real, parameter :: flag = -999.
 
@@ -92,8 +96,32 @@
 	  y1 = maxval(ygv)
 	end if
 
-        nx = 1 + ceiling((x1-x0)/dx)
-        ny = 1 + ceiling((y1-y0)/dy)
+	if( dx == 0. .or. dy == 0. ) then
+          write(6,*) dx,dy
+	  write(6,*) 'the step of the regular grid (dx,dy) must not be 0'
+	  call error_stop('fem_regular_parse','step is 0')
+	end if
+
+	! the number of grid points is used as an integer (nx*ny). First
+	! the quotients, in double: ceiling() must give an integer, and a
+	! side of half the largest integer has too many points with any
+	! other side of 2 or more. Then the number of points itself.
+	dqx = abs( (dble(x1)-dble(x0)) / dble(dx) )
+	dqy = abs( (dble(y1)-dble(y0)) / dble(dy) )
+	btoobig = max(dqx,dqy) >= dble(huge(nx))/2.d0
+	if( .not. btoobig ) then
+          nx = 1 + ceiling((x1-x0)/dx)
+          ny = 1 + ceiling((y1-y0)/dy)
+	  btoobig = nx > 1 .and. ny > 1 &
+     &			.and. dble(nx)*dble(ny) > dble(huge(nx))
+	end if
+	if( btoobig ) then
+          write(6,*) dx,dy
+          write(6,*) x0,y0,x1,y1
+	  write(6,*) 'the regular grid of this step (dx,dy) would have'
+	  write(6,*) 'more points than an integer can count'
+	  call error_stop('fem_regular_parse','too many grid points')
+	end if
 
 	if( nx < 2 .or. ny < 2 ) then
           write(6,*) nx,ny

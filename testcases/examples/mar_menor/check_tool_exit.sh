@@ -64,6 +64,19 @@
 #          output has, to the digits printed, the coordinates of the grid
 #          that basin was made of (GRID/MM_coarse.grd), of GRID/MM_geo.grd
 #          (the UTM basin), and of what shyproj writes for the grid (LCC)
+#   5. #397, option values that ended with SIGFPE (status 136): exit 7
+#        -reg with a step of 0 (shyelab, lgrelab) or with more grid points
+#          than an integer counts; -reg 0.01 runs and writes out.fem
+#        -rfreq, -rmin and -rmax with a number that does not fit an
+#          integer, or with nan; the largest and the smallest integer run
+#        -proj LCC with parameters the projection cannot be set up with
+#          (too few, a parallel at 90 or beyond, parallels adding up to
+#          0 or a full turn apart, an origin beyond 90 or at 90 with
+#          southern parallels), in
+#          shyelab and in shyproj; with three parameters it runs as before
+#        -proj EC with a central latitude at or next to 90 on a cartesian
+#          basin: the result is not longitude and latitude. Also refused
+#          with -quiet, which ran to the end before
 #
 # Needs shyfem, extelab, flxelab, femelab, shyproj and the seven tools on PATH.
 # Leaves nothing in this folder.
@@ -364,6 +377,56 @@ rm -f ./*.gis
 row 0 "converting from geographical to cartesian" shyproj -proj LCC -param -0.8,37.7,37,38 geo_flag.grd
 row 0 "projecting from spherical to cartesian" shyelab -proj LCC,-0.8,37.7,37,38 -outformat gis ../$H
 coords "-proj LCC of the geographic basin gives what shyproj gives" proj.grd 0.2 0.2
+cd .. || exit 1
+
+echo "=== option values that ended with SIGFPE (#397)"
+mkdir o397 && cd o397 || exit 1
+Z=../o372/zeta.shy
+# -reg: the step was divided by, and the number of grid points was taken
+# as an integer. A step of 0 and a grid of more points than an integer
+# counts are refused where the string is parsed (shyelab and lgrelab get
+# there). A step that fits runs.
+row 7 "error stop fem_regular_parse: step is 0" shyelab -reg 0 -outformat fem $Z
+row 7 "error stop fem_regular_parse: step is 0" shyelab -reg 0.01,0 -outformat fem $Z
+row 7 "error stop fem_regular_parse: step is 0" shyelab -reg 0,0.01 -outformat fem $Z
+row 7 "error stop fem_regular_parse: step is 0" lgrelab -lgdens -reg 0 ../mm_lgr.lgr.shy
+row 7 "error stop fem_regular_parse: too many grid points" shyelab -reg 1e-9 -outformat fem $Z
+row 7 "error stop fem_regular_parse: too many grid points" shyelab -reg 1e-40 -outformat fem $Z
+row 0 "time records elaborated" shyelab -reg 0.01 -outformat fem $Z
+[ -s out.fem ] || { echo "FAIL: -reg 0.01 of zeta.shy wrote no out.fem"; rc=1; nfail=$((nfail + 1)); }
+# An option read as an integer: a number that does not fit one was
+# converted all the same. The largest integer is taken.
+row 7 "error stop clo_error: value does not fit an integer: rfreq" shyelab -rfreq 1e10 ../$H
+row 7 "error stop clo_error: value does not fit an integer: rmin" shyelab -rmin 1e10 ../$H
+row 7 "error stop clo_error: value does not fit an integer: rmax" shyelab -rmax -1e10 ../$H
+row 7 "error stop clo_error: value does not fit an integer: rfreq" shyelab -rfreq nan ../$H
+row 0 "time records elaborated" shyelab -rfreq 2147483647 ../$H
+row 0 "time records elaborated" shyelab -rmax -2147483648 ../$H
+# -proj LCC: lcc_init takes logarithms of, divides by, and raises to a
+# power numbers that are 0 or below for these parameters (with one or two
+# parameters the standard parallels are 0). Three parameters run, as before.
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8 -outformat gis ../$H
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7 -outformat gis ../mm_ef.hydro.shy
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,0,0,0 -outformat gis ../mm_ef.hydro.shy
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,90,90 -outformat gis ../mm_ef.hydro.shy
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,30,-30 -outformat gis ../$H
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,95,96 -outformat gis ../mm_ef.hydro.shy
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,90,30 -outformat gis ../mm_ef.hydro.shy
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,95,95 -outformat gis ../mm_ef.hydro.shy
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,-10,350 -outformat gis ../$H
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,90,-37,-37 -outformat gis ../$H
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,100,37,38 -outformat gis ../$H
+row 0 "projecting from spherical to cartesian" shyelab -proj LCC,-0.8,37.7,37 -outformat gis ../$H
+row 7 "error stop set_projection: LCC parameters" shyproj -proj LCC -param -0.8,37.7,90,90 ../o372/geo_flag.grd
+row 7 "error stop set_projection: LCC parameters" shyproj -proj LCC -param -0.8,0,0,0 ../o372/geo_flag.grd
+# -proj EC from cartesian: at a central latitude of 90, and next to it,
+# the result is not longitude and latitude. That was refused only when
+# the basin info was printed (not with -quiet), and at 90 the geometry
+# set-up came first and ended with SIGFPE.
+row 7 "error stop bas_check_spherical: coordinates are not spherical" shyelab -proj EC,90,-0.8,37.7 -outformat gis ../mm_ef.hydro.shy
+row 7 "error stop bas_check_spherical: coordinates are not spherical" shyelab -proj EC,89.9999999,-0.8,37.7 -outformat gis ../mm_ef.hydro.shy
+row 7 "error stop bas_check_spherical: coordinates are not spherical" shyelab -quiet -proj EC,89.9999,-0.8,37.7 -outformat gis ../mm_ef.hydro.shy
+row 0 "projecting from cartesian to spherical" shyelab -proj EC,37.7,-0.8,0 -outformat gis ../mm_ef.hydro.shy
 cd .. || exit 1
 
 echo "=== extelab, flxelab, lgrelab and tselab input and option errors (exit 7, message on stdout; #338)"

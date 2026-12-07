@@ -37,6 +37,7 @@
 ! 21.05.2020    ggu     better handle copyright notice
 ! 12.02.2022    ggu     allow for incomplete depth
 ! 01.08.2024    ggu     help also for UTM-nonstd
+! 07.12.2026    arb     LCC parameters that lcc_init cannot use are refused (#397)
 !
 !---------------------------------------------------------------
 ! parameters for projection
@@ -205,6 +206,8 @@
 	subroutine set_projection(iproj,c_param)
 
 	use clo
+	use projection, only : lcc_can_init
+	use mod_error_stop, only : error_stop
 
 	implicit none
 
@@ -236,6 +239,13 @@
 	else if( proj == 'LCC' .or. proj == 'lcc' ) then
 	  iproj = 5
 	  if( is < 4 ) goto 99
+	  if( .not. lcc_can_init(c_param(2),c_param(3),c_param(4)) ) then
+	    write(6,*) 'LCC cannot be set up with these parameters'
+	    write(6,*) 'lon0,lat0,lat1,lat2: ',c_param(1:4)
+	    write(6,*) 'give standard parallels lat1 and lat2 between -90 and 90'
+	    write(6,*) 'that do not add up to 0, and lat0 between -90 and 90'
+	    call error_stop('set_projection','LCC parameters')
+	  end if
 	else if( proj == ' ' ) then
 	  write(6,*) 'you must give at least one projection'
 	  stop 'error stop set_projection: unknown projection'

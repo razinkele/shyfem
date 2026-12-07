@@ -308,6 +308,7 @@ shyelab_nodes.o: ../../../lib/mod/mod_error_stop.mod
 shyelab_area.o: ../../../lib/mod/mod_error_stop.mod
 shyelab_extract.o: ../../../lib/mod/mod_error_stop.mod
 shyelab_proj.o: ../../../lib/mod/mod_error_stop.mod
+shyproj.o: ../../../lib/mod/mod_error_stop.mod
 elabutil.o: ../../../lib/mod/mod_error_stop.mod
 elabtime.o: ../../../lib/mod/mod_error_stop.mod
 elab_off.o: ../../../lib/mod/mod_error_stop.mod
