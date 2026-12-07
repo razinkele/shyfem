@@ -68,6 +68,7 @@
 ! 09.04.2020	ggu	increase non computing elements with ndist
 ! 06.12.2020	ggu	deleted close.h
 ! 18.05.2023	ccf	include reading closure from file
+! 07.12.2026	arb	rdclos, ckclos: their stops end with exit 33 (#388; #410)
 !
 !************************************************************************
 
@@ -934,13 +935,13 @@
             if( iweich .eq. 2 ) then
               if( name .ne. 'kboc' .and. name .ne. 'itb' ) then
                 write(6,*) 'Variable not allowed in this context : ',name
-                stop 'error stop : rdclos'
+                call shympi_abort_internal('error stop rdclos: only kboc and itb take a list of values')
               end if
 	    end if
             if( iweich .eq. 3 ) then
               if( name .ne. 'cfile' ) then
                 write(6,*) 'Variable not allowed in this context : ',name
-                stop 'error stop : rdclos'
+                call shympi_abort_internal('error stop rdclos: only cfile takes a text')
               end if
 	    end if
 
@@ -948,7 +949,7 @@
 	    if( iweich > 3 .or. iweich < 0 ) then
 	      write(6,*) 'iweich = ',iweich
               write(6,*) 'Read error in closing section : ',isc
-              stop 'error stop : rdclos'
+              call shympi_abort_internal('error stop rdclos: read error in closing section')
 	    end if
 
               if( name .eq. 'kboc' ) then
@@ -981,7 +982,7 @@
 	        pentry(id)%cfile=text
 	      else
                 write(6,*) 'Not recognized variable name : ',name
-                stop 'error stop : rdclos'
+                call shympi_abort_internal('error stop rdclos: variable name not recognized')
 	      end if
 
         end do
@@ -1086,7 +1087,7 @@
 	   call convk(pentry(id)%kin,bstop)
         end do
 
-        if(bstop) stop 'error stop : ckclos'
+        if(bstop) call shympi_abort_internal('error stop ckclos: error in closing section')
 
 	end
 

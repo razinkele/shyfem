@@ -155,6 +155,8 @@
 ! 21.10.2021    ggu     in call to get_sigma_info() protect nlv
 ! 23.10.2024    ggu     module definition taken out to mod_admin.f90
 ! 07.12.2026    arb     readsed: the module on needs grain sizes above 0 (#392)
+! 07.12.2026    arb     readsed (4 checks of the section), inibed (percbd): what they
+!                       refuse stops every process (exit 33, #388)
 ! 
 !****************************************************************************
 
@@ -753,7 +755,7 @@
 	if( nrs == 0 ) then
 	  write(6,*) 'No sediment class selected'
 	  write(6,*) 'in the .str file'
-	  stop 'error stop : readsed'
+	  call shympi_abort_internal('error stop readsed: no sediment class')
 	end if
 	allocate(gsc(nrs),stat=ierr)
         if( ierr /= 0 ) stop 'error stop: allocation failed'
@@ -769,7 +771,7 @@
         if (gsc(1) .ge. 100d0) then
 	  write(6,*) 'First grainsize class > 10 cm'
 	  write(6,*) 'grainsize :',gsc(1)
-	  stop 'error stop : readsed'
+	  call shympi_abort_internal('error stop readsed: first grain size class too large')
 	end if
         gsc = gsc*0.001
 
@@ -780,7 +782,7 @@
 	if( nrst == 0 ) then
 	  write(6,*) 'No critical shear stress given'
 	  write(6,*) 'in the .str file'
-	  stop 'error stop : readsed'
+	  call shympi_abort_internal('error stop readsed: no critical shear stress')
 	end if
 	allocate(tue(nrst),stat=ierr)
         if( ierr /= 0 ) stop 'error stop: allocation failed'
@@ -799,7 +801,7 @@
 	    write(6,*) 'Dimension error for percin'
 	    write(6,*) 'nps   :',nps
 	    write(6,*) 'nscls :',nrs
-	    stop 'error stop : readsed'
+	    call shympi_abort_internal('error stop readsed: dimension error for percin')
 	  end if
 	end if
 	allocate(pppp(nps),stat=ierr)
@@ -1187,7 +1189,7 @@
 	    do is = 1,nscls
 	      write(6,*) 'classnumber:',is,'percentage:',pers(k,is)
 	    enddo
-	    stop 'error stop inibed: percbd'
+	    call shympi_abort_internal('error stop inibed: percbd')
 	  end if
 	  ppmin = min(ppmin,ptot)
 	  ppmax = max(ppmax,ptot)
@@ -1231,7 +1233,7 @@
 	    do is = 1,nscls
 	      write(6,*) 'classnumber:',is,'percentage:',pers(k,is)
 	    enddo
-	    stop 'error stop inibed: percbd'
+	    call shympi_abort_internal('error stop inibed: percbd')
 	  end if
           gskm(k) = real(gsa)
 
