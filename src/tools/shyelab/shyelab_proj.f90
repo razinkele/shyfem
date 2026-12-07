@@ -106,18 +106,20 @@
 	end if
 
 	if( iproj1 == 5 ) then		!LCC: lcc_init needs usable latitudes
+	  if( jj < 0 ) then		!one of the first six is no number
+	    write(6,*) 'LCC takes lon0,lat0,lat1,lat2[,x-shift,y-shift]'
+	    write(6,*) 'parameter ',-jj,' cannot be read as a number'
+	    call tool_error_stop('shy_proj','LCC parameters')
+	  end if
 	  if( .not. lcc_can_init(c_param(1),c_param(2) &
      &				,c_param(3),c_param(4)) ) then
-	    write(6,*) 'LCC cannot be set up with these parameters'
+	    write(6,*) 'LCC cannot be set up with these parameters:'
+	    write(6,*) 'the set-up ends with a floating point exception'
 	    write(6,*) 'LCC takes lon0,lat0,lat1,lat2[,x-shift,y-shift]'
-	    if( jj < 0 ) then
-	      write(6,*) 'parameter ',-jj,' cannot be read as a number'
-	    else
-	      write(6,*) 'parameters given: ',jj
-	      write(6,*) 'lon0,lat0,lat1,lat2: ',(c_param(j),j=1,4)
-	      write(6,*) 'usual values: lat1 and lat2 inside -90 to 90 and'
-	      write(6,*) 'not adding up to 0, lat0 inside -90 to 90'
-	    end if
+	    write(6,*) 'parameters given: ',jj
+	    write(6,*) 'lon0,lat0,lat1,lat2: ',(c_param(j),j=1,4)
+	    write(6,*) 'usual values: lat1 and lat2 inside -90 to 90 and'
+	    write(6,*) 'not adding up to 0, lat0 inside -90 to 90'
 	    call tool_error_stop('shy_proj','LCC parameters')
 	  end if
 	end if

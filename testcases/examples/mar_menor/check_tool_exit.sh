@@ -70,13 +70,17 @@
 #        -rfreq, -rmin and -rmax with a number beyond the integer range,
 #          or with nan (shyelab, lgrelab); the largest and the smallest
 #          integer run
-#        -proj LCC with parameters for which the set-up of the projection
-#          (lcc_init) ends with a floating point exception: one or two
-#          parameters, the parallels 0,0  90,90  95,96  95,95  90,30
-#          30,-30  -10,350  52,412  1e-300,1e-300, the origin 90 with
-#          -37,-37 and 100 with 37,38, a parameter that is not a number;
-#          in shyelab and in shyproj. With three parameters it runs as
+#        shyelab -proj LCC with parameters for which the set-up of the
+#          projection (lcc_init) ends with a floating point exception:
+#          one or two parameters, the parallels 0,0  90,90  95,96  95,95
+#          90,30  30,-30  -10,350  52,412  1e-300,1e-300, the origin 90
+#          with -37,-37 and 100 with 37,38; and with one of the first six
+#          parameters not a number. With three parameters it runs as
 #          before
+#        shyproj -proj LCC with four parameters for which the set-up ends
+#          with such an exception (90,90 and 0,0). With fewer than four,
+#          or one that is not a number, it ends as before with the bare
+#          stop "missing parameters" and status 0: no row (#338)
 #        -proj EC with a central latitude at or next to 90 on a cartesian
 #          basin: the result is not longitude and latitude. Also refused
 #          with -quiet, which ran to the end before
@@ -412,9 +416,11 @@ row 0 "time records elaborated" shyelab -rmax -2147483648 ../$H
 # exception (a logarithm of 0 or of a number below 0, a division by 0, a
 # number below 0 to a power that is not whole, an overflow). With one or
 # two parameters the standard parallels are 0. Three parameters run, as
-# before. The row 52,412 depends on the arithmetic of the build: with
-# gfortran and glibc the two logarithms lcc_init divides by the difference
-# of are equal there, though the parallels differ.
+# before. The rows hold for a gfortran build: which sets raise an
+# exception follows the arithmetic of the build. With gfortran and glibc
+# the two logarithms lcc_init divides by the difference of are equal for
+# 52,412, though the parallels differ; the module compiled by ifx takes
+# that set, and with -xHost also 95,96  90,90 and 90,30.
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8 -outformat gis ../$H
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7 -outformat gis ../mm_ef.hydro.shy
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,0,0,0 -outformat gis ../mm_ef.hydro.shy
@@ -427,6 +433,7 @@ row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,-10,350 
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,52,412 -outformat gis ../$H
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,1e-300,1e-300 -outformat gis ../$H
 row 7 "cannot be read as a number" shyelab -proj LCC,-0.8,37.7,abc,38 -outformat gis ../$H
+row 7 "cannot be read as a number" shyelab -proj LCC,-0.8,37.7,37,38,abc -outformat gis ../$H
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,90,-37,-37 -outformat gis ../$H
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,100,37,38 -outformat gis ../$H
 row 0 "projecting from spherical to cartesian" shyelab -proj LCC,-0.8,37.7,37 -outformat gis ../$H
