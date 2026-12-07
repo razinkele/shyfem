@@ -50,8 +50,23 @@
 #      character*80, ifileo failed and the first read segfaulted on unit -1
 #      at over 80 characters; the files come from a 6 hour run of mm_ef.str,
 #      written by this script: 4 extra nodes and one flux section)
+#   4. #372, three calls of shyelab that ended with SIGFPE (status 136):
+#        -rfreq 0 and -rfreq -1 of shyelab, -rfreq 0 of femelab: exit 7
+#          (the record number was taken modulo it); -rfreq 2 runs and
+#          takes fewer records than the file has; -rfreq 0 of extelab and
+#          flxelab, which read the option and do not use it (#398): exit 7
+#        -smooth on a hydro file (values on elements): exit 7 and no
+#          out.shy; with -info, which smooths nothing: exit 0; on zeta.shy,
+#          a node file that -split makes of it: exit 0 (a control: the
+#          smoothed values are not compared)
+#        -proj on the geographic basin of mm_lgr (UTM and LCC) and on the
+#          UTM basin of mm_ef (UTM): exit 0, and every node of the gis
+#          output has, to the digits printed, the coordinates of the grid
+#          that basin was made of (GRID/MM_coarse.grd), of GRID/MM_geo.grd
+#          (the UTM basin), and of what shyproj writes for the grid (LCC)
 #
-# Needs shyfem, extelab, flxelab and the seven tools on PATH. Leaves nothing in this folder.
+# Needs shyfem, extelab, flxelab, femelab, shyproj and the seven tools on PATH.
+# Leaves nothing in this folder.
 # Usage:  ./check_tool_exit.sh
 #         PATH=<other bin>:$PATH ./check_tool_exit.sh   (checks that build)
 #------------------------------------------------------------------------
@@ -61,7 +76,7 @@ TOOLS="shypre shybas shyparts shyelab shyplot shyadj lgrelab"
 verdict() { echo "=================================================================="
   if [ "$1" -eq 0 ]; then echo "TOOL EXIT: PASS"; else echo "TOOL EXIT: FAIL"; fi; }
 
-for t in shyfem extelab flxelab $TOOLS; do
+for t in shyfem extelab flxelab femelab shyproj $TOOLS; do
   command -v "$t" > /dev/null || { echo "FAIL: $t not on PATH"; verdict 1; exit 1; }
 done
 echo "binaries: $(dirname "$(command -v shypre)")"
@@ -100,6 +115,36 @@ row() {
       last=$(grep -v '^ *$' "$TMP/$f.$n" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)
       [ -n "$last" ] && echo "       last line on std$f: $last"
     done
+    rc=1; nfail=$((nfail + 1))
+  fi
+}
+
+# coords WHAT GRD TOLX TOLY: every node of the first gis record file in
+# this folder (written by shyelab -outformat gis: node, x, y, ...) has the
+# x and y of the node of that number in the grid file GRD, within TOLX and
+# TOLY. Prints the largest differences. Not counted as a row.
+coords() {
+  local what=$1 grd=$2 tolx=$3 toly=$4 gis res
+  gis=$(ls extract_*.gis 2> /dev/null | head -1)
+  if [ -z "$gis" ]; then
+    echo "FAIL $what: no gis record file"; rc=1; nfail=$((nfail + 1)); return
+  fi
+  res=$(awk -v tx="$tolx" -v ty="$toly" '
+      NR == FNR { if ($1 == 1) { x[$2] = $4; y[$2] = $5; ng++ }; next }
+      /^#/ { next }
+      { nn++
+        if (!($1 in x)) { bad++; next }
+        dx = $2 - x[$1]; if (dx < 0) dx = -dx
+        dy = $3 - y[$1]; if (dy < 0) dy = -dy
+        if (dx > mx) mx = dx
+        if (dy > my) my = dy
+        if (!(dx <= tx && dy <= ty)) bad++ }
+      END { printf "%d %d %d %g %g\n", ng, nn, bad, mx, my }' "$grd" "$gis")
+  set -- $res
+  if [ "$#" = 5 ] && [ "$1" -gt 0 ] && [ "$1" = "$2" ] && [ "$3" = 0 ]; then
+    echo "ok   $what: $2 nodes, largest difference $4 in x, $5 in y"
+  else
+    echo "FAIL $what: grid nodes, gis nodes, nodes off, largest dx, dy: $res (tolerance $tolx, $toly)"
     rc=1; nfail=$((nfail + 1))
   fi
 }
@@ -152,6 +197,7 @@ $para
         idt = '300s'
         idtext = '300s'
         idtflx = '300s'
+        idtout = '3h'
 
         date = 20090101
 
@@ -171,7 +217,7 @@ $end
 EOF_STR
 timeout 600 shyfem mm_ef.str > shyfem_ef.log 2>&1 \
   || { echo "FAIL: shyfem mm_ef.str did not complete"; tail -3 shyfem_ef.log; verdict 1; exit 1; }
-for f in mm_ef.ext mm_ef.flx; do
+for f in mm_ef.ext mm_ef.flx mm_ef.hydro.shy; do
   [ -s "$f" ] || { echo "FAIL: shyfem made no $f"; verdict 1; exit 1; }
 done
 cd good || exit 1
@@ -265,6 +311,60 @@ else
   cd .. || exit 1
 fi
 chmod u+w ro
+
+echo "=== shyelab -rfreq, -smooth and -proj (#372: each ended with SIGFPE, status 136)"
+mkdir o372 && cd o372 || exit 1
+# -rfreq below 1 is refused where the option is read: shyelab and femelab
+# took the record number modulo it. -rfreq 2 runs, and takes fewer records
+# than the file has (a build that did not use the option would take all).
+row 7 "error stop elabutil_get_options: rfreq must be at least 1" shyelab -rfreq 0 ../$H
+row 7 "error stop elabutil_get_options: rfreq must be at least 1" shyelab -rfreq -1 ../$H
+row 0 "time records elaborated" shyelab -rfreq 2 ../$H
+nread=$(awk '/time records read/ { print $1 }' "$TMP/out.$n")
+nelab=$(awk '/time records elaborated/ { print $1 }' "$TMP/out.$n")
+if [ "${nread:-0}" -ge 2 ] && [ "${nelab:-0}" -ge 1 ] && [ "$nelab" -lt "$nread" ]; then
+  echo "     -rfreq 2 elaborated $nelab of $nread records"
+else
+  echo "FAIL: -rfreq 2 elaborated '$nelab' of '$nread' records, want fewer than read and at least 1"; rc=1; nfail=$((nfail + 1))
+fi
+# The option is read by every elab tool, also by those that do not use it
+# (extelab, flxelab, tselab, lgrelab): a value below 1 is refused there too.
+row 7 "error stop elabutil_get_options: rfreq must be at least 1" extelab -rfreq 0 ../mm_ef.ext
+row 7 "error stop elabutil_get_options: rfreq must be at least 1" flxelab -rfreq 0 ../mm_ef.flx
+# -smooth averages each element's three nodes: it is for values on nodes.
+# A hydro file holds values on elements and is refused before any output
+# is opened; the node files that -split makes of it are smoothed.
+row 7 "error stop shyelab1: smooth needs values on nodes" shyelab -smooth 0.1,3 -out ../$H
+[ ! -e out.shy ] || { echo "FAIL: the refused -smooth wrote out.shy"; rc=1; nfail=$((nfail + 1)); }
+# -info only prints the header and smooths nothing: it is not refused
+row 0 "total number of available variables" shyelab -smooth 0.1,3 -info ../$H
+row 0 "time records elaborated" shyelab -split ../$H
+row 0 "smoothing with alpha" shyelab -smooth 0.1,3 -out zeta.shy
+[ -s out.shy ] || { echo "FAIL: -smooth of zeta.shy wrote no out.shy"; rc=1; nfail=$((nfail + 1)); }
+row 0 "time records elaborated" shyelab -outformat fem zeta.shy
+[ -s out.fem ] || { echo "FAIL: -outformat fem of zeta.shy wrote no out.fem"; rc=1; nfail=$((nfail + 1)); }
+row 7 "error stop elabutil_get_options: rfreq must be at least 1" femelab -rfreq 0 out.fem
+# -proj of a geographic basin (to cartesian) read the coordinates from an
+# array that was never set. mm_lgr runs on GRID/MM_geo, which shyproj made
+# of GRID/MM_coarse.grd with UTM 30,-500000,0, so the same projection must
+# give the coordinates of MM_coarse.grd back (a gis file prints 6 digits:
+# 1 m in x, 10 m in y). The other way, which worked, on the hydro file of
+# mm_ef (GRID/MM_coarse): it must give the coordinates of MM_geo.grd.
+row 0 "projecting from spherical to cartesian" shyelab -proj UTM,30,-500000,0 -outformat gis ../$H
+coords "-proj of the geographic basin gives MM_coarse.grd" ../GRID/MM_coarse.grd 2 10
+rm -f ./*.gis
+row 0 "projecting from cartesian to spherical" shyelab -proj UTM,30,-500000,0 -outformat gis ../mm_ef.hydro.shy
+coords "-proj of the UTM basin gives MM_geo.grd" ../GRID/MM_geo.grd 0.000002 0.0002
+# LCC from geographic to cartesian: convert_coords (projection.f90) took
+# the cartesian array for its source, which shyelab is the first caller to
+# show (shyproj passes the same arrays for both sides). The reference is
+# shyproj on MM_geo.grd, told by a (FEM-SPHER) line that it is geographic.
+rm -f ./*.gis
+{ printf '0 (FEM-SPHER) 1\n'; cat ../GRID/MM_geo.grd; } > geo_flag.grd
+row 0 "converting from geographical to cartesian" shyproj -proj LCC -param -0.8,37.7,37,38 geo_flag.grd
+row 0 "projecting from spherical to cartesian" shyelab -proj LCC,-0.8,37.7,37,38 -outformat gis ../$H
+coords "-proj LCC of the geographic basin gives what shyproj gives" proj.grd 0.2 0.2
+cd .. || exit 1
 
 echo "=== extelab, flxelab, lgrelab and tselab input and option errors (exit 7, message on stdout; #338)"
 : > empty.ext

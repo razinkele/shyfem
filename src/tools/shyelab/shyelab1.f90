@@ -80,6 +80,7 @@
 ! 29.09.2023    ggu     new atime0out for correct concatenating of files
 ! 17.10.2024    ggu     for shy_make_basin_aver() allow for percentile
 ! 01.04.2025    ggu     better error message
+! 07.12.2026    arb     -smooth is refused for values on elements (#372)
 !
 !**************************************************************
 
@@ -312,6 +313,13 @@
 	end if
 
 	if( binfo ) return
+
+	if( bsmooth .and. nndim /= nkn ) then
+	  write(6,*) 'the file has values on elements (a hydro file)'
+	  write(6,*) 'smoothing is for values on nodes'
+	  write(6,*) 'use -split first and smooth the files it writes'
+	  call tool_error_stop('shyelab1','smooth needs values on nodes')
+	end if
 
 	!--------------------------------------------------------------
 	! setup node handling

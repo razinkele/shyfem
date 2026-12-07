@@ -54,6 +54,8 @@
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 21.05.2019	ggu	changed VERS_7_5_62
 ! 01.08.2024	ggu	new routines s2i_proj() and i2s_proj()
+! 07.12.2026	arb	convert_coords: LCC from geographic to cartesian took the
+!			cartesian array for its source (#372)
 !
 ! usage :
 !
@@ -1515,7 +1517,7 @@
               case ( 4 )                !UTM non standard
                 call apply_coords(n,xg,yg,xc,yc,utm_g2c)
               case ( 5 )                !LCC
-                call apply_coords(n,xc,yc,xg,yg,lcc_g2c)
+                call apply_coords(n,xg,yg,xc,yc,lcc_g2c)
               case default
                 write(6,*) 'proj = ',proj
 		stop 'error stop convert_coords: no such projection'
