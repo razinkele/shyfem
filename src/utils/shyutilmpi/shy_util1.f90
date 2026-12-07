@@ -261,8 +261,8 @@
 	    write(6,*) ivar,nn,lmax,nkn,nel,nlvddi
 	    stop 'error stop shy_make_basin_aver: level must have lmax=1'
 	  end if
-	  if( nn == nkn ) then
-	    call make_aver_2d(nlvdi,nn,cv3,areak,iflag,perc &
+	  if( nn == nkn ) then		!#386: nlvddi (1), not the file's nlvdi
+	    call make_aver_2d(nlvddi,nn,cv3,areak,iflag,perc &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 	    vtot = sum(vol2k,mask=iflag>0)
 	  else if( nn == nel ) then
