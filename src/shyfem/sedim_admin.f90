@@ -154,6 +154,7 @@
 ! 21.10.2021    ggu     set rhosa to a reasonable value (was infinite) (GGUBS)
 ! 21.10.2021    ggu     in call to get_sigma_info() protect nlv
 ! 23.10.2024    ggu     module definition taken out to mod_admin.f90
+! 07.12.2026    arb     readsed: the module on needs grain sizes above 0 (#392)
 ! 
 !****************************************************************************
 
@@ -554,7 +555,9 @@
 
 ! |sedgrs|	Sediment grainsize class vector [mm]. Values has be 
 ! 		ordered from the finest to the more coarse. \\
-! 		|example: sedgrs = '0.1 0.2 0.3 0.4'|
+! 		The values are numbers without quotes (a quoted text is
+! 		not read as grain sizes). \\
+! 		|example: sedgrs = 0.1 0.2 0.3 0.4|
 
 	call para_add_array_value('sedgrs',0.)
 
@@ -755,6 +758,14 @@
 	allocate(gsc(nrs),stat=ierr)
         if( ierr /= 0 ) stop 'error stop: allocation failed'
 	call para_get_array_value('sedgrs',nrs,nrs,gsc)
+	if( nint(dgetpar('isedi')) > 0 .and. any( gsc <= 0. ) ) then
+	  write(6,*) 'The sediment module is on (isedi > 0), but a grain'
+	  write(6,*) 'size class is not above 0, or none is given'
+	  write(6,*) 'sedgrs [mm]:',gsc
+	  write(6,*) 'Give the sizes as numbers without quotes,'
+	  write(6,*) 'for example: sedgrs = 0.1 0.2'
+	  call shympi_abort_internal('error stop readsed: grain size not above 0')
+	end if
         if (gsc(1) .ge. 100d0) then
 	  write(6,*) 'First grainsize class > 10 cm'
 	  write(6,*) 'grainsize :',gsc(1)
