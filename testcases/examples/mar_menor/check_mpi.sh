@@ -75,10 +75,16 @@
 #      values); the zeta of the hydro file (19 layers) is the one of the
 #      -split zeta.shy (before #386 not the water level); PASS line
 #      "AVERBAS CHECK: PASS"
-#   Checks 6 to 13 are separate scripts in this folder; each counts as
+#  14. check_str_errors.sh: an STR line the reader cannot read (a text
+#      without quotes, no closing quote, no "=", a name that is no
+#      parameter, a name where a value is read) ends shyfem with exit 7
+#      and the reader's message, also on NP processes (mpirun ends, with
+#      a status that is not 0); before #378 exit 0 and no simulation;
+#      PASS line "STR ERRORS CHECK: PASS"
+#   Checks 6 to 14 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
-#   itlin, iheat8, tvd_omp, stress_wind, averbas; the wall time of each is printed).  A failure of one makes
+#   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors; the wall time of each is printed).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH, python3 (with netCDF4 only
 #   for the optional variable-by-variable report of check 6), git (check 7
@@ -260,6 +266,9 @@ sub_check 12 stress_wind "STRESS WIND CHECK: PASS" check_stress_wind.sh "$NP"
 
 echo "=== 13. basin average (shyelab -averbas): numbers, wind and velocity components, -areas percentiles, zeta"
 sub_check 13 averbas "AVERBAS CHECK: PASS" check_averbas.sh
+
+echo "=== 14. an STR line the reader cannot read: exit 7 and the message, serial and on $NP processes"
+sub_check 14 str_errors "STR ERRORS CHECK: PASS" check_str_errors.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
