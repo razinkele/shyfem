@@ -61,7 +61,7 @@ TOOLS="shypre shybas shyparts shyelab shyplot shyadj lgrelab"
 verdict() { echo "=================================================================="
   if [ "$1" -eq 0 ]; then echo "TOOL EXIT: PASS"; else echo "TOOL EXIT: FAIL"; fi; }
 
-for t in shyfem extelab flxelab femelab $TOOLS; do
+for t in shyfem extelab flxelab femelab shyproj $TOOLS; do
   command -v "$t" > /dev/null || { echo "FAIL: $t not on PATH"; verdict 1; exit 1; }
 done
 echo "binaries: $(dirname "$(command -v shypre)")"
@@ -325,6 +325,15 @@ coords "-proj of the geographic basin gives MM_coarse.grd" ../GRID/MM_coarse.grd
 rm -f ./*.gis
 row 0 "projecting from cartesian to spherical" shyelab -proj UTM,30,-500000,0 -outformat gis ../mm_ef.hydro.shy
 coords "-proj of the UTM basin gives MM_geo.grd" ../GRID/MM_geo.grd 0.000002 0.0002
+# LCC from geographic to cartesian: convert_coords (projection.f90) took
+# the cartesian array for its source, which shyelab is the first caller to
+# show (shyproj passes the same arrays for both sides). The reference is
+# shyproj on MM_geo.grd, told by a (FEM-SPHER) line that it is geographic.
+rm -f ./*.gis
+{ printf '0 (FEM-SPHER) 1\n'; cat ../GRID/MM_geo.grd; } > geo_flag.grd
+row 0 "converting from geographical to cartesian" shyproj -proj LCC -param -0.8,37.7,37,38 geo_flag.grd
+row 0 "projecting from spherical to cartesian" shyelab -proj LCC,-0.8,37.7,37,38 -outformat gis ../$H
+coords "-proj LCC of the geographic basin gives what shyproj gives" proj.grd 0.2 0.2
 cd .. || exit 1
 
 echo "=== extelab, flxelab, lgrelab and tselab input and option errors (exit 7, message on stdout; #338)"
