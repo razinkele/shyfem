@@ -261,8 +261,8 @@
 	    write(6,*) ivar,nn,lmax,nkn,nel,nlvddi
 	    stop 'error stop shy_make_basin_aver: level must have lmax=1'
 	  end if
-	  if( nn == nkn ) then
-	    call make_aver_2d(nlvdi,nn,cv3,areak,iflag,perc &
+	  if( nn == nkn ) then		!#386: nlvddi (1), not the file's nlvdi
+	    call make_aver_2d(nlvddi,nn,cv3,areak,iflag,perc &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 	    vtot = sum(vol2k,mask=iflag>0)
 	  else if( nn == nel ) then
@@ -314,7 +314,7 @@
 	real cmin,cmax,cmed,cstd,atot,vtot
 
 	logical bpercentile
-	integer i
+	integer i,np
 	integer ierr
 	double precision c,v
 	double precision cctot,vvtot,c2tot,ccmin,ccmax
@@ -332,11 +332,13 @@
 	  allocate(cperc(nn),stat=ierr)
 	  if( ierr /= 0 ) stop 'error stop: allocation failed'
 	end if
+	np = 0				!#382: only the nodes of the area
 
 	do i=1,nn
 	    if( iflag(i) <= 0 ) cycle
 	    c = cv3(1,i)
-	    if( bpercentile ) cperc(i) = c
+	    np = np + 1
+	    if( bpercentile ) cperc(np) = c
 	    v = area(i)
 	    ccmin = min(ccmin,c)
 	    ccmax = max(ccmax,c)
@@ -355,7 +357,7 @@
 	if( cstd < 0 ) cstd = 0.
 	cstd = sqrt( cstd )
 
-	if( bpercentile ) call compute_percentile(nn,cperc,perc,cmed)
+	if( bpercentile ) call compute_percentile(np,cperc,perc,cmed)
 
 	end
 
@@ -412,12 +414,12 @@
 	  a = area(i)
 	  do l=1,lmax
 	    c = cv3(l,i)
-	    np = np + 1
-	    if( bpercentile ) cperc(np) = c
 	    v = vol(l,i)
 	    c2 = c2 + v*c
 	    v2 = v2 + v
 	    if( bcompute ) then
+	      np = np + 1		!#382: only the nodes of the area
+	      if( bpercentile ) cperc(np) = c
 	      ccmin = min(ccmin,c)
 	      ccmax = max(ccmax,c)
 	      cctot = cctot + v*c
@@ -847,8 +849,8 @@
 
 	integer nperc
 
-	if( nn <= 0 ) return		!nothing to sort (the callers pass all
-				!values, also outside -areas: #382)
+	if( nn <= 0 ) return		!nothing to sort (an -areas line
+				!around no node)
 	call sort(nn,cperc)
 	nperc = nint(nn*perc/100)
 	nperc = max(1,min(nn,nperc))	!#380: a perc below 50/nn gave index 0
