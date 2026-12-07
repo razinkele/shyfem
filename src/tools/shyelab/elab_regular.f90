@@ -106,6 +106,7 @@
 	! the quotients, in double: ceiling() must give an integer, and a
 	! side of half the largest integer has too many points with any
 	! other side of 2 or more. Then the number of points itself.
+	! (not covered: a domain so large that x1-x0 is beyond a real)
 	dqx = abs( (dble(x1)-dble(x0)) / dble(dx) )
 	dqy = abs( (dble(y1)-dble(y0)) / dble(dy) )
 	btoobig = max(dqx,dqy) >= dble(huge(nx))/2.d0

@@ -239,11 +239,12 @@
 	else if( proj == 'LCC' .or. proj == 'lcc' ) then
 	  iproj = 5
 	  if( is < 4 ) goto 99
-	  if( .not. lcc_can_init(c_param(2),c_param(3),c_param(4)) ) then
+	  if( .not. lcc_can_init(c_param(1),c_param(2) &
+     &				,c_param(3),c_param(4)) ) then
 	    write(6,*) 'LCC cannot be set up with these parameters'
 	    write(6,*) 'lon0,lat0,lat1,lat2: ',c_param(1:4)
-	    write(6,*) 'give standard parallels lat1 and lat2 between -90 and 90'
-	    write(6,*) 'that do not add up to 0, and lat0 between -90 and 90'
+	    write(6,*) 'usual values: lat1 and lat2 inside -90 to 90 and'
+	    write(6,*) 'not adding up to 0, lat0 inside -90 to 90'
 	    call error_stop('set_projection','LCC parameters')
 	  end if
 	else if( proj == ' ' ) then

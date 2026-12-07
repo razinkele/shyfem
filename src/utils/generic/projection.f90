@@ -54,7 +54,7 @@
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 21.05.2019	ggu	changed VERS_7_5_62
 ! 01.08.2024	ggu	new routines s2i_proj() and i2s_proj()
-! 07.12.2026	arb	new lcc_can_init(): what lcc_init cannot compute (#397)
+! 07.12.2026	arb	new lcc_can_init(): asks lcc_init with the halting off (#397)
 ! 07.12.2026	arb	convert_coords: LCC from geographic to cartesian took the
 !			cartesian array for its source (#372)
 !
@@ -196,57 +196,47 @@
 
 !********************************************************************
 
-        function lcc_can_init(lat0,lat1,lat2)
+        function lcc_can_init(lon0,lat0,lat1,lat2)
 
-! true if lcc_init can set up the projection with these latitudes
+! true if lcc_init can set up the projection with these parameters
 !
-! lcc_init takes the logarithm of m and of t of the two standard
-! parallels (if they differ), divides by the cone constant n and by
-! t1**n, and raises t0 to the power n. Where it would take the
-! logarithm of a number that is not above 0, divide by 0, or raise a
-! number below 0 to a power that is not whole, it ends with a floating
-! point exception: those are the cases refused here, and no other.
+! lcc_init itself is asked. It is called here with the halting on the
+! floating point exceptions invalid, division by 0 and overflow switched
+! off, and the three flags are read afterwards: a flag that is raised
+! is what ends lcc_init with a floating point exception. On return the
+! floating point status (flags and halting) is that of the entry.
+! The flags are cleared here before the call: not every compiler clears
+! them at the entry of a procedure (gfortran does, ifx by default not).
 !
-! The expressions are those of lcc_init. It is not changed: the tools
-! that read the parameters from the command line ask here first.
+! to be called before the projection is set up: what lcc_init has set
+! here is set again by the call that really sets up the projection
+
+        use, intrinsic :: ieee_exceptions
 
         implicit none
 
         logical :: lcc_can_init
-        double precision, intent(in) :: lat0,lat1,lat2
+        double precision, intent(in) :: lon0,lat0,lat1,lat2
 
-        double precision :: rp,esp,m1,m2,t0,t1,t2,n
+        type(ieee_status_type) :: status
+        logical :: binvalid,bzero,boverflow
 
-        call proj_init
+        call ieee_get_status(status)
+        call ieee_set_halting_mode(ieee_invalid,.false.)
+        call ieee_set_halting_mode(ieee_divide_by_zero,.false.)
+        call ieee_set_halting_mode(ieee_overflow,.false.)
+        call ieee_set_flag(ieee_invalid,.false.)
+        call ieee_set_flag(ieee_divide_by_zero,.false.)
+        call ieee_set_flag(ieee_overflow,.false.)
 
-        lcc_can_init = .false.
+        call lcc_init(lon0,lat0,lat1,lat2)
 
-	rp = rad*lat1
-	m1 = cos(rp)/sqrt(one-(e*sin(rp))**2)
-	esp = e * sin(rp)
-	t1 = tan(quater_pi-rp/two)/((one-esp)/(one+esp))**(e/two)
-	rp = rad*lat2
-	m2 = cos(rp)/sqrt(one-(e*sin(rp))**2)
-	esp = e * sin(rp)
-	t2 = tan(quater_pi-rp/two)/((one-esp)/(one+esp))**(e/two)
-	rp = rad*lat0
-	esp = e * sin(rp)
-	t0 = tan(quater_pi-rp/two)/((one-esp)/(one+esp))**(e/two)
+        call ieee_get_flag(ieee_invalid,binvalid)
+        call ieee_get_flag(ieee_divide_by_zero,bzero)
+        call ieee_get_flag(ieee_overflow,boverflow)
+        call ieee_set_status(status)
 
-	n = sin(rad*lat1)
-	if( lat1 /= lat2 ) then
-	  if( min(m1,m2,t1,t2) <= zero ) return	!log(m), log(t)
-	  if( t1 == t2 ) return			!divides by log(t1)-log(t2)
-	  n = (log(m1)-log(m2)) / (log(t1)-log(t2))
-	end if
-
-	if( n == zero ) return				!divides by n
-	if( t1 == zero ) return				!divides by t1**n
-	if( t1 < zero .and. n /= aint(n) ) return	!t1**n is no number
-	if( t0 == zero .and. n < zero ) return		!t0**n divides by 0
-	if( t0 < zero .and. n /= aint(n) ) return	!t0**n is no number
-
-        lcc_can_init = .true.
+        lcc_can_init = .not. ( binvalid .or. bzero .or. boverflow )
 
         end function lcc_can_init
 

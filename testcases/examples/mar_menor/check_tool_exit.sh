@@ -67,13 +67,16 @@
 #   5. #397, option values that ended with SIGFPE (status 136): exit 7
 #        -reg with a step of 0 (shyelab, lgrelab) or with more grid points
 #          than an integer counts; -reg 0.01 runs and writes out.fem
-#        -rfreq, -rmin and -rmax with a number that does not fit an
-#          integer, or with nan; the largest and the smallest integer run
-#        -proj LCC with parameters the projection cannot be set up with
-#          (too few, a parallel at 90 or beyond, parallels adding up to
-#          0 or a full turn apart, an origin beyond 90 or at 90 with
-#          southern parallels), in
-#          shyelab and in shyproj; with three parameters it runs as before
+#        -rfreq, -rmin and -rmax with a number beyond the integer range,
+#          or with nan (shyelab, lgrelab); the largest and the smallest
+#          integer run
+#        -proj LCC with parameters for which the set-up of the projection
+#          (lcc_init) ends with a floating point exception: one or two
+#          parameters, the parallels 0,0  90,90  95,96  95,95  90,30
+#          30,-30  -10,350  52,412  1e-300,1e-300, the origin 90 with
+#          -37,-37 and 100 with 37,38, a parameter that is not a number;
+#          in shyelab and in shyproj. With three parameters it runs as
+#          before
 #        -proj EC with a central latitude at or next to 90 on a cartesian
 #          basin: the result is not longitude and latitude. Also refused
 #          with -quiet, which ran to the end before
@@ -389,6 +392,7 @@ Z=../o372/zeta.shy
 row 7 "error stop fem_regular_parse: step is 0" shyelab -reg 0 -outformat fem $Z
 row 7 "error stop fem_regular_parse: step is 0" shyelab -reg 0.01,0 -outformat fem $Z
 row 7 "error stop fem_regular_parse: step is 0" shyelab -reg 0,0.01 -outformat fem $Z
+row 7 "error stop fem_regular_parse: step is 0" shyelab -reg 0.01,0,-0.9,37.6,-0.6,37.9 -outformat fem $Z
 row 7 "error stop fem_regular_parse: step is 0" lgrelab -lgdens -reg 0 ../mm_lgr.lgr.shy
 row 7 "error stop fem_regular_parse: too many grid points" shyelab -reg 1e-9 -outformat fem $Z
 row 7 "error stop fem_regular_parse: too many grid points" shyelab -reg 1e-40 -outformat fem $Z
@@ -400,11 +404,17 @@ row 7 "error stop clo_error: value does not fit an integer: rfreq" shyelab -rfre
 row 7 "error stop clo_error: value does not fit an integer: rmin" shyelab -rmin 1e10 ../$H
 row 7 "error stop clo_error: value does not fit an integer: rmax" shyelab -rmax -1e10 ../$H
 row 7 "error stop clo_error: value does not fit an integer: rfreq" shyelab -rfreq nan ../$H
+row 7 "error stop clo_error: value does not fit an integer: rmin" shyelab -rmin 2147483648 ../$H
+row 7 "error stop clo_error: value does not fit an integer: rfreq" lgrelab -rfreq 1e10 ../mm_lgr.lgr.shy
 row 0 "time records elaborated" shyelab -rfreq 2147483647 ../$H
 row 0 "time records elaborated" shyelab -rmax -2147483648 ../$H
-# -proj LCC: lcc_init takes logarithms of, divides by, and raises to a
-# power numbers that are 0 or below for these parameters (with one or two
-# parameters the standard parallels are 0). Three parameters run, as before.
+# -proj LCC: with these parameters lcc_init ends with a floating point
+# exception (a logarithm of 0 or of a number below 0, a division by 0, a
+# number below 0 to a power that is not whole, an overflow). With one or
+# two parameters the standard parallels are 0. Three parameters run, as
+# before. The row 52,412 depends on the arithmetic of the build: with
+# gfortran and glibc the two logarithms lcc_init divides by the difference
+# of are equal there, though the parallels differ.
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8 -outformat gis ../$H
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7 -outformat gis ../mm_ef.hydro.shy
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,0,0,0 -outformat gis ../mm_ef.hydro.shy
@@ -414,6 +424,9 @@ row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,95,96 -o
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,90,30 -outformat gis ../mm_ef.hydro.shy
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,95,95 -outformat gis ../mm_ef.hydro.shy
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,-10,350 -outformat gis ../$H
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,52,412 -outformat gis ../$H
+row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,37.7,1e-300,1e-300 -outformat gis ../$H
+row 7 "cannot be read as a number" shyelab -proj LCC,-0.8,37.7,abc,38 -outformat gis ../$H
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,90,-37,-37 -outformat gis ../$H
 row 7 "error stop shy_proj: LCC parameters" shyelab -proj LCC,-0.8,100,37,38 -outformat gis ../$H
 row 0 "projecting from spherical to cartesian" shyelab -proj LCC,-0.8,37.7,37 -outformat gis ../$H
