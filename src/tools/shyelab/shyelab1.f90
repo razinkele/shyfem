@@ -529,7 +529,7 @@
 	    call shy_assert(nndim==nkn,'shyelab internal error (123)')
 	    call shy_make_basin_aver(idims(:,iv),nlv,nndim,cv3,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
-	    call shy_write_aver(aline,nvar,iv,ivar &
+	    call shy_write_aver(aline,nvar,idims(4,1:nvar),iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 	  end if
 
@@ -716,6 +716,8 @@
         implicit none
 
         integer, parameter :: nvar = 4
+	!the variables written: zeta, u, v (both id 2), speed (#380)
+        integer, parameter :: ivars_aver(nvar) = (/1,2,2,6/)
 	character*20 aline
 	integer iv
         integer nndim
@@ -736,34 +738,34 @@
         call convert_to_speed(uprv,vprv,sv,dv)
 
 	iv = 1
-        ivar = 1
+        ivar = ivars_aver(iv)
         idim = (/nkn,1,1,ivar/)
         call shy_make_basin_aver(idim,1,nkn,znv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
-        call shy_write_aver(aline,nvar,iv,ivar &
+        call shy_write_aver(aline,nvar,ivars_aver,iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
 	iv = 2
-        ivar = 2
+        ivar = ivars_aver(iv)
         idim = (/nkn,1,nlv,ivar/)
         call shy_make_basin_aver(idim,nlv,nkn,uprv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
-        call shy_write_aver(aline,nvar,iv,ivar &
+        call shy_write_aver(aline,nvar,ivars_aver,iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
 	iv = 3
         call shy_make_basin_aver(idim,nlv,nkn,vprv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
-        call shy_write_aver(aline,nvar,iv,ivar &
+        call shy_write_aver(aline,nvar,ivars_aver,iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
 	iv = 4
-        ivar = 6
+        ivar = ivars_aver(iv)
         idim = (/nkn,1,nlv,ivar/)
         call shy_make_basin_aver(idim,nlv,nkn,sv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
 	!vtot = 0.
-        call shy_write_aver(aline,nvar,iv,ivar &
+        call shy_write_aver(aline,nvar,ivars_aver,iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
         end
