@@ -35,6 +35,8 @@
 ! 20.07.2018	dbf	projection routines for shyelab
 ! 30.08.2018	ggu	bug fix if mode == 0
 ! 16.02.2019	ggu	changed VERS_7_5_60
+! 07.12.2026	arb	geographic to cartesian read the coordinates from an
+!			array that was not set (#372)
 !
 !*****************************************************************
 
@@ -103,7 +105,11 @@
 
 	!call set_projection(iproj1,c_param)
         call init_coords(iproj1,c_param)
-        call convert_coords(mode,nkn,xgv,ygv,xgeov1,ygeov1)
+	if( mode == 1 ) then		!xgv,ygv are cartesian
+          call convert_coords(mode,nkn,xgv,ygv,xgeov1,ygeov1)
+	else				!xgv,ygv are geographical
+          call convert_coords(mode,nkn,xgeov1,ygeov1,xgv,ygv)
+	end if
 
         xgv = xgeov1
         ygv = ygeov1

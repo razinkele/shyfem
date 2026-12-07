@@ -91,6 +91,7 @@
 ! 05.08.2024    ggu     new option ncglobal
 ! 17.10.2024    ggu     new option percentile
 ! 24.10.2024    ggu     new option smooth
+! 07.12.2026    arb     -rfreq below 1 is refused (#372)
 !
 !************************************************************
 
@@ -752,6 +753,10 @@
         call clo_get_option('rmin',rmin)
         call clo_get_option('rmax',rmax)
         call clo_get_option('rfreq',rfreq)
+	if( rfreq < 1 ) then
+	  write(6,*) 'rfreq must be 1 or more: ',rfreq
+	  call error_stop('elabutil_get_options','rfreq must be at least 1')
+	end if
 
         call clo_get_option('out',bout)
         call clo_get_option('outformat',outformat)

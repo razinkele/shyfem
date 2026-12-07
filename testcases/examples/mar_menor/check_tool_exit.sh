@@ -61,7 +61,7 @@ TOOLS="shypre shybas shyparts shyelab shyplot shyadj lgrelab"
 verdict() { echo "=================================================================="
   if [ "$1" -eq 0 ]; then echo "TOOL EXIT: PASS"; else echo "TOOL EXIT: FAIL"; fi; }
 
-for t in shyfem extelab flxelab $TOOLS; do
+for t in shyfem extelab flxelab femelab $TOOLS; do
   command -v "$t" > /dev/null || { echo "FAIL: $t not on PATH"; verdict 1; exit 1; }
 done
 echo "binaries: $(dirname "$(command -v shypre)")"
@@ -100,6 +100,36 @@ row() {
       last=$(grep -v '^ *$' "$TMP/$f.$n" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)
       [ -n "$last" ] && echo "       last line on std$f: $last"
     done
+    rc=1; nfail=$((nfail + 1))
+  fi
+}
+
+# coords WHAT GRD TOLX TOLY: every node of the first gis record file in
+# this folder (written by shyelab -outformat gis: node, x, y, ...) has the
+# x and y of the node of that number in the grid file GRD, within TOLX and
+# TOLY. Prints the largest differences. Not counted as a row.
+coords() {
+  local what=$1 grd=$2 tolx=$3 toly=$4 gis res
+  gis=$(ls extract_*.gis 2> /dev/null | head -1)
+  if [ -z "$gis" ]; then
+    echo "FAIL $what: no gis record file"; rc=1; nfail=$((nfail + 1)); return
+  fi
+  res=$(awk -v tx="$tolx" -v ty="$toly" '
+      NR == FNR { if ($1 == 1) { x[$2] = $4; y[$2] = $5; ng++ }; next }
+      /^#/ { next }
+      { nn++
+        if (!($1 in x)) { bad++; next }
+        dx = $2 - x[$1]; if (dx < 0) dx = -dx
+        dy = $3 - y[$1]; if (dy < 0) dy = -dy
+        if (dx > mx) mx = dx
+        if (dy > my) my = dy
+        if (!(dx <= tx && dy <= ty)) bad++ }
+      END { printf "%d %d %d %g %g\n", ng, nn, bad, mx, my }' "$grd" "$gis")
+  set -- $res
+  if [ "$#" = 5 ] && [ "$1" -gt 0 ] && [ "$1" = "$2" ] && [ "$3" = 0 ]; then
+    echo "ok   $what: $2 nodes, largest difference $4 in x, $5 in y"
+  else
+    echo "FAIL $what: grid nodes, gis nodes, nodes off, largest dx, dy: $res (tolerance $tolx, $toly)"
     rc=1; nfail=$((nfail + 1))
   fi
 }
@@ -152,6 +182,7 @@ $para
         idt = '300s'
         idtext = '300s'
         idtflx = '300s'
+        idtout = '3h'
 
         date = 20090101
 
@@ -171,7 +202,7 @@ $end
 EOF_STR
 timeout 600 shyfem mm_ef.str > shyfem_ef.log 2>&1 \
   || { echo "FAIL: shyfem mm_ef.str did not complete"; tail -3 shyfem_ef.log; verdict 1; exit 1; }
-for f in mm_ef.ext mm_ef.flx; do
+for f in mm_ef.ext mm_ef.flx mm_ef.hydro.shy; do
   [ -s "$f" ] || { echo "FAIL: shyfem made no $f"; verdict 1; exit 1; }
 done
 cd good || exit 1
@@ -265,6 +296,36 @@ else
   cd .. || exit 1
 fi
 chmod u+w ro
+
+echo "=== shyelab -rfreq, -smooth and -proj (#372: each ended with SIGFPE, status 136)"
+mkdir o372 && cd o372 || exit 1
+# -rfreq below 1 is refused where the option is read: shyelab and femelab
+# took the record number modulo it. -rfreq 2 runs.
+row 7 "error stop elabutil_get_options: rfreq must be at least 1" shyelab -rfreq 0 ../$H
+row 7 "error stop elabutil_get_options: rfreq must be at least 1" shyelab -rfreq -1 ../$H
+row 0 "time records elaborated" shyelab -rfreq 2 ../$H
+# -smooth averages each element's three nodes: it is for values on nodes.
+# A hydro file holds values on elements and is refused before any output
+# is opened; the node files that -split makes of it are smoothed.
+row 7 "error stop shyelab1: smooth needs values on nodes" shyelab -smooth 0.1,3 -out ../$H
+[ ! -e out.shy ] || { echo "FAIL: the refused -smooth wrote out.shy"; rc=1; nfail=$((nfail + 1)); }
+row 0 "time records elaborated" shyelab -split ../$H
+row 0 "smoothing with alpha" shyelab -smooth 0.1,3 -out zeta.shy
+[ -s out.shy ] || { echo "FAIL: -smooth of zeta.shy wrote no out.shy"; rc=1; nfail=$((nfail + 1)); }
+row 0 "time records elaborated" shyelab -outformat fem zeta.shy
+row 7 "error stop elabutil_get_options: rfreq must be at least 1" femelab -rfreq 0 out.fem
+# -proj of a geographic basin (to cartesian) read the coordinates from an
+# array that was never set. mm_lgr runs on GRID/MM_geo, which shyproj made
+# of GRID/MM_coarse.grd with UTM 30,-500000,0, so the same projection must
+# give the coordinates of MM_coarse.grd back (a gis file prints 6 digits:
+# 1 m in x, 10 m in y). The other way, which worked, on the hydro file of
+# mm_ef (GRID/MM_coarse): it must give the coordinates of MM_geo.grd.
+row 0 "projecting from spherical to cartesian" shyelab -proj UTM,30,-500000,0 -outformat gis ../$H
+coords "-proj of the geographic basin gives MM_coarse.grd" ../GRID/MM_coarse.grd 2 10
+rm -f ./*.gis
+row 0 "projecting from cartesian to spherical" shyelab -proj UTM,30,-500000,0 -outformat gis ../mm_ef.hydro.shy
+coords "-proj of the UTM basin gives MM_geo.grd" ../GRID/MM_geo.grd 0.000002 0.0002
+cd .. || exit 1
 
 echo "=== extelab, flxelab, lgrelab and tselab input and option errors (exit 7, message on stdout; #338)"
 : > empty.ext
