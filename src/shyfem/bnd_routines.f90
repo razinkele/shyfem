@@ -195,6 +195,7 @@
 ! 13.11.2024    ggu     marked old code with INTEL_BUG_OLD
 ! 03.12.2024    ggu     run init_flux() only for ibtyp>1
 ! 12.06.2025    clc     set dvols to 0 to avoid compiler warning
+! 07.12.2026    arb     sp111: a one node boundary stops every process (exit 33, #388)
 !
 !***************************************************************
 
@@ -304,7 +305,7 @@
             write(6,*) 'One node boundary not allowed'
             write(6,*) 'Boundary :',ibc
             write(6,*) 'type     :',ibtyp
-            stop 'error stop : sp111'
+            call shympi_abort_internal('error stop sp111: one node boundary not allowed')
           end if
 
 	  if( bimpose ) then    		!$$FLUX3 - not for ibtyp=3

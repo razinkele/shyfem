@@ -103,6 +103,8 @@
 ! 26.11.2026    arb     heat_flux_active(): qflux3d and the restart (#304)
 ! 28.11.2026    arb     warning for iheat = 8 on a non-geographic basin (#364)
 ! 28.11.2026    arb     heatmfsbulk gets the wind speed uw (metws) (#364)
+! 07.12.2026    arb     qflux3d: a wrong iheat, itdrag or isolp stops every process
+!                       (exit 33, #388)
 !
 ! notes :
 !
@@ -401,7 +403,7 @@
             else
               write(6,*) 'Erroneous value for itdrag = ',itdrag
               write(6,*) 'Use itdrag = 4 only with iheat = 6 or 8'
-              stop 'error stop qflux3d: itdrag'
+              call shympi_abort_internal('error stop qflux3d: itdrag')
             end if
           end if
 
@@ -566,7 +568,7 @@
             if ( bwind ) windcd(k) = cd   
           else
             write(6,*) 'iheat = ',iheat
-            stop 'error stop qflux3d: value for iheat not allowed'
+            call shympi_abort_internal('error stop qflux3d: value for iheat not allowed')
           end if
 
 	  if (bdebug) call check_heat(k,tm,qsens,qlat,qlong,evap)
@@ -663,7 +665,7 @@
             else
               write(6,*) 'Erroneous value for isolp = ',isolp
               write(6,*) 'Use isolp = 0 (hdecay) or 1 (Jerlov t-I)'
-              stop 'error stop qflux3d: isolp'
+              call shympi_abort_internal('error stop qflux3d: isolp')
             end if
 	    if( abs(qsurface) > 100000. ) then
 	      write(6,*) 'error in heat flux'

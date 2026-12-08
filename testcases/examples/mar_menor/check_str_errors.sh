@@ -2,9 +2,11 @@
 #------------------------------------------------------------------------
 # An STR that shyfem cannot read ends it with an exit status that is not 0:
 # 7 where the reader cannot read a line (#378), 33 where the model's
-# reading pass refuses a section (#388, #392).
+# reading pass refuses a section (#388, #392) or the set-up that follows
+# refuses what the STR asks for (#388).
 #
-# Usage:  ./check_str_errors.sh [NP]   (NP: processes of rows 0, 6, 22, 23; 4)
+# Usage:  ./check_str_errors.sh [NP]   (NP: processes of rows 0, 6, 22, 23,
+#                                       60 and 61; 4)
 #
 # Before #378 the STR reader (src/utils/generic/nls.f90) ended on every
 # error with a bare  stop 'error stop ...': the message, then exit status
@@ -46,10 +48,13 @@
 # In every other row but 26 and 27 one fault is put into the copy.  The row first checks
 # that its sed applied: the copy holds the changed line once, or differs
 # from the control by the lines taken out (or put in) and by nothing else,
-# or is the control cut off after a given line.
+# or is the control cut off after a given line, or differs from the
+# control by a given number of lines gone and new, with given texts on the
+# new lines.
 # The run, under timeout, must
-#   - exit with 7 (rows 1 to 5) or 33 (rows 7 to 21, 24 and 25); rows 6,
-#     22 and 23: not 0, and not the 124 of timeout,
+#   - exit with 7 (rows 1 to 5) or 33 (rows 7 to 21, 24, 25, 28 to 59 and
+#     62 to 72);
+#     rows 6, 22, 23, 60 and 61: not 0, and not the 124 of timeout,
 #   - print the line that names what is wrong,
 #   - print "error stop ROUTINE: TEXT" on stdout,
 #   - print no "simulation end".
@@ -102,8 +107,85 @@
 #  27. isedi = 0 and no sedgrs                    runs to the end: the
 #      check is for the module switched on
 #
-# A run that ends in MPI_Abort (rows 21 and 23) leaves two small
-# pmix-gds-shmem files of Open MPI in $TMPDIR, as any such run does.
+# A set-up the model refuses after it has read the STR (33; #388).  These
+# checks had the same bare stop: exit status 0, and 1 on several processes
+# where MPI was running.  Rows 28 to 54 stop when MPI runs (init_vertical,
+# barocl and sp111 come after shympi_init), rows 55 to 59 in the reading
+# pass, before it.  One stop each; where two rows show the same lines,
+# they are two stops of the routine with one text.  The rows of such stops
+# (hsigma, dzreg, nsigma and hlv of adjust_levels; percbd of inibed, where
+# the lines of row 71 are printed on the way to the stop of row 72 too)
+# cannot tell which of them fired: that each row meets its own stop was
+# shown by putting the bare stops back one at a time, not by this script.
+#  The levels (adjust_levels but row 28; $levels of the copy: 1 2 3 ... 80):
+#  28. $levels that do not ascend                 check_levels: level error
+#  29. $levels 1 2 3, shallower than the basin    not enough layers
+#  30. nsigma = 5 and no hsigma                   hsigma (zeta levels given)
+#  31. nsigma = 1                                 nsigma = 1
+#  32. dzreg = 1 with the levels given            dzreg (zeta levels given)
+#  33. nsigma = 5, hsigma = 3 (first level is 1)  hsigma (first zeta level)
+#  34. sigma levels (-0.2 ... -1) and nsigma = 5  nsigma (sigma levels given)
+#  35. one level (100) and nsigma = 5             nlv = 1
+#  36. no $levels, hsigma = 3                     dzreg = 0
+#  37. no $levels, hsigma = 3, dzreg = 1          nsigma and hsigma
+#  38. no $levels, nsigma = 5, dzreg = 1          bsigma and dzreg
+#  39. sigma levels and hsigma = 3                dzreg (sigma levels given)
+#  40. sigma and zeta levels (-0.5 -1 3 5 80) and nsigma = 5      nsigma
+#  41. sigma and zeta levels and dzreg = 1                        dzreg
+#  42. sigma and zeta levels and no hsigma                        hsigma
+#  43. -0.2 -0.5 -0.8 and hsigma = 3 (no level ascends)           hlv
+#  44. -0.5 -0.8 3 5 80 and hsigma = 4 (no -1, no level at hsigma) hlv
+#  45. -0.5 -1 2 5 80 and hsigma = 3 (zeta level above hsigma)    hlv
+#  46. ilytyp = 9                                 set_last_layer
+#  47. hlvmin = 2                                 set_last_layer
+#  Values and files:
+#  48. ibarcl = 7                                 barocl
+#  49. saltin names a file that does not exist    ts_open
+#  50. iwtype = 9                                 meteo_set_wind_data
+#  51. iwtype = 0 with a wind file                meteo_set_wind_data
+#  52. ihtype = 9                                 meteo_set_heat_data
+#  53. iheat = 99                                 qflux3d (in the first
+#      time step)
+#  54. a boundary of one node with ibtyp = 2      sp111
+#  Sections ($close, $sedtr):
+#  55. $close1 with a name that is none (foo)     rdclos
+#  56. $close1 with two values for kref           rdclos
+#  57. $close1 with a text for kref               rdclos
+#  58. $sedtr with a first grain size of 200 mm   readsed
+#  59. $sedtr with three percin for two classes   readsed
+#  60. row 55 on NP processes (mpirun), as row 22: every process stops
+#      before MPI starts.  (The bare stop gave mpirun the status 0 here.)
+#  61. row 54 on NP processes (mpirun): only the process that holds the
+#      boundary node meets the stop, when MPI runs, and it ends the job
+#      (MPI_Abort; 33 with Open MPI 4).  As in row 23 the status does not
+#      tell the builds apart (the bare stop gave 1); the message on
+#      stdout does.
+#  Found by the review of the first rows, each a stop of its own (62 in
+#  the reading pass, 63 to 72 when MPI runs):
+#  62. $close1 with two texts for cfile           rdclos (read error)
+#  63. $atm with iatm = 1 and no wind file        meteo_set_wind_data (the
+#      other stop with the text of row 50)
+#  64. $atm with iatm = 1 (ievap is 1)            meteo_set_rain_data
+#  65. ibarcl = 4 and no relaxation time for the nudging (no temptau or
+#      salttau file, no temptaup or salttaup)     ts_nudge
+#  66. isolp = 2                                  qflux3d
+#  67. itdrag = 4 (iheat is 1)                    qflux3d
+#  68. a wind file of one column                  meteo_set_wind_data
+#  69. uvinit names a file that does not exist    init_file_uv
+#  70. $close1 with a kin that is not in the basin   ckclos (the one
+#      error it keeps, and only for the last section: #410)
+#  71. $sedtr with percin = 0.9 0.9 (sum 1.8)     inibed
+#  72. $sedtr with percin = 0.6 0.6 -0.2 (sum 1, one below 0)     inibed,
+#      its second stop with that text, after the fractions are scaled
+# Not covered here, among others: a forcing file that is missing or of the
+# wrong format (iff_init, which shyplot calls too: #391) and a gotmpa file
+# that is missing (GOTM's own stop) still end with 0, and 1 on several
+# processes.  So do other stops of the model that no row reaches (#388).
+#
+# A run that ends in MPI_Abort (rows 21, 23, 28 to 54, 61 and 63 to 72)
+# leaves two small pmix-gds-shmem files of Open MPI in $TMPDIR, as any
+# such run does.  The runs of this script get a TMPDIR inside its scratch
+# folder, which is removed at the end if every row passed.
 #
 # Needs shyfem and mpirun on PATH and `make init` done.
 # Exit code 0 (STR ERRORS CHECK: PASS) or 1 (STR ERRORS CHECK: FAIL).
@@ -123,6 +205,10 @@ done
   || { echo "STR ERRORS CHECK FAIL: cannot find the run name line of mm_hyd_41.str"; exit 1; }
 
 SCR="$(mktemp -d "${TMPDIR:-/tmp}/strerr.XXXXXX")" || exit 1
+# Open MPI leaves two small pmix-gds-shmem files in $TMPDIR for every run
+# that ends in MPI_Abort: the runs get a TMPDIR inside the scratch folder
+mkdir "$SCR/tmp" || exit 1
+export TMPDIR="$SCR/tmp"
 TAG="se$$_"			# the _ ends the PID: the cleanup glob of PID 123 misses PID 1234
 cleanup() {
   local f
@@ -150,9 +236,12 @@ copy() {
 # PROOF is a text that the copy must hold once (and the copy differs from
 # the control), or -N:LABEL (N lines of the control are gone, none is
 # new), or +N:LABEL (N lines are new, none is gone), or end:TEXT (the
-# copy is the control cut off after the line that holds TEXT)
+# copy is the control cut off after the line that holds TEXT), or
+# G/N:TEXT[|TEXT...] (G lines of the control are gone, N are new, and each
+# TEXT is on one new line and no more; a TEXT that ends with $ is the
+# whole of that new line)
 proved() {
-  local gone new n="${2%%:*}"
+  local gone new n="${2%%:*}" t rest
   gone="$(diff "$SCR/$1.control" "$1.str" | grep -c '^<')"
   new="$(diff "$SCR/$1.control" "$1.str" | grep -c '^>')"
   case "$2" in
@@ -160,6 +249,16 @@ proved() {
     +[0-9]*:*) [ "$gone" = 0 ] && [ "$new" = "${n#+}" ] ;;
     end:*)     [ "$gone" -gt 0 ] && [ "$new" = 0 ] && tail -n 1 "$1.str" | grep -qF -- "${2#end:}" \
                  && cmp -s "$1.str" <(head -n "$(wc -l < "$1.str")" "$SCR/$1.control") ;;
+    [0-9]*/[0-9]*:*)
+      [ "$gone/$new" = "$n" ] || return 1
+      rest="${2#*:}|"
+      while [ -n "$rest" ]; do
+        t="${rest%%|*}"; rest="${rest#*|}"
+        case "$t" in
+          *'$') [ "$(diff "$SCR/$1.control" "$1.str" | grep -cxF -- "> ${t%?}")" = 1 ] || return 1 ;;
+          *)    [ "$(diff "$SCR/$1.control" "$1.str" | grep '^> ' | grep -cF -- "$t")" = 1 ] || return 1 ;;
+        esac
+      done ;;
     *)         [ "$(grep -cF -- "$2" "$1.str")" = 1 ] && [ "$gone$new" != 00 ] ;;
   esac
 }
@@ -174,6 +273,7 @@ bad() {
   local run="${TAG}r$row" log="$SCR/row$row.log" err="$SCR/row$row.err" st why="" badline
   case "$proof" in
     [-+][0-9]*:*) badline="${proof#*:}" ;;
+    [0-9]*/[0-9]*:*) badline="$(printf '%s' "${proof#*:}" | sed -e 's/\$|/|/g' -e 's/\$$//' -e 's/ *| */, /g' -e 's/^ *//')" ;;
     end:*)        badline="ends at ${proof#end:}" ;;
     *)            badline="$proof" ;;
   esac
@@ -308,6 +408,112 @@ bad 25 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 0.1 0\n$end\n\n$e
        "sedgrs [mm]:" "error stop readsed: grain size not above 0" 33
 good 26 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 0.1 0.2\n$end\n\n$extra/' 'sedgrs = 0.1 0.2'
 good 27 's/^\$extra/$sedtr\n        isedi = 0\n$end\n\n$extra/' '+4:$sedtr, isedi = 0, no sedgrs'
+
+echo "=== 28 to 47. levels the set-up refuses (\$levels, nsigma, hsigma, dzreg, ilytyp, hlvmin): exit 33"
+LV='^        1 2 3 4 5 6 7 8 9 10 12 15 20 30 40 50 60 70 80$'
+NL='/^\$levels/,/^\$end/d'
+A='error stop adjust_levels:'
+bad 28 "s/$LV/        1 2 3 5 4 6 7 8 9 10 12 15 20 30 40 50 60 70 80/" "1 2 3 5 4 6" \
+       "Error in level values for level" "error stop check_levels: level error" 33
+bad 29 "s/$LV/        1 2 3/" '1/1:        1 2 3$' \
+       "nlv,hlv(nlv),hmax:" "$A not enough layers" 33
+bad 30 's/ilin = 1/ilin = 1  nsigma = 5/' "nsigma = 5" \
+       "for hybrid levels hsigma must be set" "$A hsigma" 33
+bad 31 's/ilin = 1/ilin = 1  nsigma = 1/' "nsigma = 1" \
+       "nsigma must be > 1" "$A nsigma = 1" 33
+bad 32 's/ilin = 1/ilin = 1  dzreg = 1/' "dzreg = 1" \
+       "You cannot give both zeta levels and dzreg" "$A dzreg" 33
+bad 33 's/ilin = 1/ilin = 1  nsigma = 5  hsigma = 3/' "nsigma = 5  hsigma = 3" \
+       "for hybrid levels first zeta level must be hsigma" "$A hsigma" 33
+bad 34 "s/$LV/        -0.2 -0.4 -0.6 -0.8 -1/; s/ilin = 1/ilin = 1  nsigma = 5/" '2/2:        -0.2 -0.4 -0.6 -0.8 -1$|nsigma = 5' \
+       "You cannot give both sigma levels and nsigma" "$A nsigma" 33
+bad 35 "s/$LV/        100/; s/ilin = 1/ilin = 1  nsigma = 5/" '2/2:        100$|nsigma = 5' \
+       "cannot have sigma levels..." "$A nlv = 1" 33
+bad 36 "$NL; s/ilin = 1/ilin = 1  hsigma = 3/" '4/1:hsigma = 3' \
+       "for hybrid levels dzreg must be > 0" "$A dzreg = 0" 33
+bad 37 "$NL; s/ilin = 1/ilin = 1  hsigma = 3  dzreg = 1/" '4/1:hsigma = 3  dzreg = 1' \
+       "with hsigma set nsigma must be > 0" "$A nsigma and hsigma" 33
+bad 38 "$NL; s/ilin = 1/ilin = 1  nsigma = 5  dzreg = 1/" '4/1:nsigma = 5  dzreg = 1' \
+       "with pure sigma layers cannot give dzreg" "$A bsigma and dzreg" 33
+bad 39 "s/$LV/        -0.2 -0.4 -0.6 -0.8 -1/; s/ilin = 1/ilin = 1  hsigma = 3/" '2/2:        -0.2 -0.4 -0.6 -0.8 -1$|hsigma = 3' \
+       "for hybrid levels dzreg must be > 0" "$A dzreg" 33
+bad 40 "s/$LV/        -0.5 -1 3 5 80/; s/ilin = 1/ilin = 1  nsigma = 5/" '2/2:        -0.5 -1 3 5 80$|nsigma = 5' \
+       "You cannot give both sigma levels and nsigma" "$A nsigma" 33
+bad 41 "s/$LV/        -0.5 -1 3 5 80/; s/ilin = 1/ilin = 1  dzreg = 1/" '2/2:        -0.5 -1 3 5 80$|dzreg = 1' \
+       "You cannot give both zeta levels and dzreg" "$A dzreg" 33
+bad 42 "s/$LV/        -0.5 -1 3 5 80/" '1/1:        -0.5 -1 3 5 80$' \
+       "for hybrid levels hsigma must be set" "$A hsigma" 33
+bad 43 "s/$LV/        -0.2 -0.5 -0.8/; s/ilin = 1/ilin = 1  hsigma = 3/" '2/2:        -0.2 -0.5 -0.8$|hsigma = 3' \
+       "error in level structure" "$A hlv" 33
+bad 44 "s/$LV/        -0.5 -0.8 3 5 80/; s/ilin = 1/ilin = 1  hsigma = 4/" '2/2:        -0.5 -0.8 3 5 80$|hsigma = 4' \
+       "error in level structure" "$A hlv" 33
+bad 45 "s/$LV/        -0.5 -1 2 5 80/; s/ilin = 1/ilin = 1  hsigma = 3/" '2/2:        -0.5 -1 2 5 80$|hsigma = 3' \
+       "error in level structure" "$A hlv" 33
+bad 46 's/ilin = 1/ilin = 1  ilytyp = 9/' "ilytyp = 9" \
+       "ilytyp = " "error stop set_last_layer: internal error (9)" 33
+bad 47 's/ilin = 1/ilin = 1  hlvmin = 2/' "hlvmin = 2" \
+       "therefore:  0 <= hlvmin <= 1" "error stop set_last_layer: hlvmin" 33
+
+echo "=== 48 to 54. values and files the set-up refuses: exit 33"
+bad 48 's/ibarcl = 3/ibarcl = 7/' "ibarcl = 7" \
+       "Value of ibarcl not allowed" "error stop barocl: ibarcl" 33
+bad 49 "s/^\\\$name/\$name\n        saltin = 'INPUT\/no_such_salt.dat'/" '+1:saltin, no such file' \
+       "file does not exisit: INPUT/no_such_salt.dat" "error stop ts_open: error opening file" 33
+bad 50 's/iwtype = 3/iwtype = 9/' "iwtype = 9" \
+       "not supported value for iwtype" "error stop meteo_set_wind_data: iwtype" 33
+bad 51 's/iwtype = 3/iwtype = 0/' "iwtype = 0" \
+       "wind file given but no wind type available" "error stop meteo_set_wind_data: no wind type" 33
+bad 52 's/ilin = 1/ilin = 1  ihtype = 9/' "ihtype = 9" \
+       "ihtype = " "error stop meteo_set_heat_data: erroneous ihtype" 33
+bad 53 's/ilin = 1/ilin = 1  iheat = 99/' "iheat = 99" \
+       "iheat = " "error stop qflux3d: value for iheat not allowed" 33
+ONE='/^\$bound2/,/^\$end/{s/ibtyp = 3/ibtyp = 2/}'
+bad 54 "$ONE" "ibtyp = 2" \
+       "One node boundary not allowed" "error stop sp111: one node boundary not allowed" 33
+
+echo "=== 55 to 59. \$close and \$sedtr sections the reading pass refuses: exit 33"
+CL='s/^\$extra/$close1\n        kboc = 85\n        foo = 3\n$end\n\n$extra/'
+bad 55 "$CL" 'foo = 3' \
+       "Not recognized variable name : foo" "error stop rdclos: variable name not recognized" 33
+bad 56 's/^\$extra/$close1\n        kboc = 85\n        kref = 1 2\n$end\n\n$extra/' 'kref = 1 2' \
+       "Variable not allowed in this context : kref" "error stop rdclos: only kboc and itb take a list of values" 33
+bad 57 "s/^\\\$extra/\$close1\n        kboc = 85\n        kref = 'x'\n\$end\n\n\$extra/" "kref = 'x'" \
+       "Variable not allowed in this context : kref" "error stop rdclos: only cfile takes a text" 33
+bad 58 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 200 300\n$end\n\n$extra/' 'sedgrs = 200 300' \
+       "First grainsize class > 10 cm" "error stop readsed: first grain size class too large" 33
+bad 59 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 0.1 0.2\n        percin = 0.5 0.3 0.2\n$end\n\n$extra/' 'percin = 0.5 0.3 0.2' \
+       "Dimension error for percin" "error stop readsed: dimension error for percin" 33
+
+echo "=== 60, 61. rows 55 and 54 on $NP processes: mpirun ends with a status that is not 0"
+bad 60 "$CL" 'foo = 3' \
+       "Not recognized variable name : foo" "error stop rdclos: variable name not recognized" mpi
+bad 61 "$ONE" "ibtyp = 2" \
+       "One node boundary not allowed" "error stop sp111: one node boundary not allowed" mpi
+
+echo "=== 62 to 72. further refusals of the set-up (found by the review of rows 28 to 61): exit 33"
+bad 62 "s/^\\\$extra/\$close1\n        kboc = 85\n        cfile = 'a' 'b'\n\$end\n\n\$extra/" "cfile = 'a' 'b'" \
+       "Read error in closing section" "error stop rdclos: read error in closing section" 33
+ATM='s/^\$extra/$atm\n        iatm = 1\n$end\n\n$extra/'
+bad 63 "$ATM; /^[[:space:]]*wind='INPUT\/wind09.txt'[[:space:]]*\$/d" '1/4:        iatm = 1$' \
+       "atmosphere-ocean coupling but no wind type" "error stop meteo_set_wind_data: iwtype" 33
+bad 64 "$ATM" '+4:$atm with iatm = 1' \
+       "but ievap=1 (compute evap internally)" "error stop meteo_set_rain_data: ievap" 33
+bad 65 's/ibarcl = 3/ibarcl = 4/' "ibarcl = 4" \
+       "nudging requested but no files found" "error stop ts_nudge: no files found for nudging" 33
+bad 66 's/ilin = 1/ilin = 1  isolp = 2/' "isolp = 2" \
+       "Erroneous value for isolp" "error stop qflux3d: isolp" 33
+bad 67 's/ilin = 1/ilin = 1  itdrag = 4/' "itdrag = 4" \
+       "Use itdrag = 4 only with iheat = 6 or 8" "error stop qflux3d: itdrag" 33
+bad 68 "s/wind='INPUT\/wind09.txt'/wind='INPUT\/rain09.txt'/" "wind='INPUT/rain09.txt'" \
+       "no support for nvar =" "error stop meteo_set_wind_data: wind" 33
+bad 69 "s/^\\\$name/\$name\n        uvinit = 'INPUT\/no_such_uv.dat'/" '+1:uvinit, no such file' \
+       "file name INPUT/no_such_uv.dat" "error stop init_file_uv: open or read" 33
+bad 70 's/^\$extra/$close1\n        kboc = 85\n        kin = 999999\n$end\n\n$extra/' 'kin = 999999' \
+       "cannot find node:" "error stop ckclos: error in closing section" 33
+bad 71 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 0.1 0.2\n        percin = 0.9 0.9\n$end\n\n$extra/' 'percin = 0.9 0.9' \
+       "Error in computing the sediment fraction:" "error stop inibed: percbd" 33
+bad 72 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 0.1 0.2 0.3\n        percin = 0.6 0.6 -0.2\n$end\n\n$extra/' 'percin = 0.6 0.6 -0.2' \
+       "inibed: percentage scaled:" "error stop inibed: percbd" 33
 
 if [ "$rc" = 0 ]; then
   echo "STR ERRORS CHECK: PASS"

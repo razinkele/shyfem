@@ -136,6 +136,9 @@
 ! 10.05.2024	ggu	set spherical in bas file
 ! 26.11.2026	arb	set_spherical checks the coordinates of the whole basin
 !			on every process before MPI starts (#332)
+! 07.12.2026	arb	adjust_levels, check_levels, set_last_layer (ilytyp,
+!			hlvmin), init_file_uv (open or read): these stops
+!			end every process with exit 33 (#388)
 !
 ! notes :
 !
@@ -472,7 +475,7 @@
 
 	if( nsigma .eq. 1 ) then
 	  write(6,*) 'nsigma must be > 1'
-	  stop 'error stop adjust_levels: nsigma = 1'
+	  call shympi_abort_internal('error stop adjust_levels: nsigma = 1')
 	end if
 
 	if( nlv .le. 0 ) then		! hlv not set -> must set
@@ -480,7 +483,7 @@
 	  if( bsigma ) then		!sigma layers
 	    if( nsigma > nlvdi ) then
 	      write(6,*) 'nsigma,nlvdi: ',nsigma,nlvdi
-	      stop 'error stop adjust_levels: dimension too small'
+	      call shympi_abort_internal('error stop adjust_levels: dimension too small')
 	    end if
 	    call make_sigma_levels(nsigma,hlv)
 	    nlv = nsigma
@@ -489,12 +492,12 @@
 	  if( bhybrid .or. bzeta ) then	!zeta levels
 	    if( bhybrid .and. .not. bzeta ) then
 	      write(6,*) 'for hybrid levels dzreg must be > 0'
-	      stop 'error stop adjust_levels: dzreg = 0'
+	      call shympi_abort_internal('error stop adjust_levels: dzreg = 0')
 	    end if
 	    if( bhybrid .and. .not. bsigma ) then
 	      write(6,*) 'nsigma,hsigma: ',nsigma,hsigma
 	      write(6,*) 'with hsigma set nsigma must be > 0'
-	      stop 'error stop adjust_levels: nsigma and hsigma'
+	      call shympi_abort_internal('error stop adjust_levels: nsigma and hsigma')
 	    end if
 	    nlv = nlvdi
 	    if( bhybrid ) then
@@ -504,7 +507,7 @@
 	    else
 	      write(6,*) 'nsigma,dzreg: ',nsigma,dzreg
 	      write(6,*) 'with pure sigma layers cannot give dzreg'
-	      stop 'error stop adjust_levels: bsigma and dzreg'
+	      call shympi_abort_internal('error stop adjust_levels: bsigma and dzreg')
 	    end if
 	  else if( .not. bsigma ) then		!just one layer
 	    nlv = 1
@@ -518,30 +521,30 @@
 	      write(6,*) 'only one level given in level section'
 	      write(6,*) hlv(1)
 	      write(6,*) 'cannot have sigma levels...'
-	      stop 'error stop adjust_levels: nlv = 1'
+	      call shympi_abort_internal('error stop adjust_levels: nlv = 1')
 	    end if
 	  else if( hlv(second) .gt. hlv(1) ) then	!zeta layers given
 	    if( bzeta ) then
 	      write(6,*) 'nlv,dzreg: ',nlv,dzreg
 	      write(6,*) 'You cannot give both zeta levels and dzreg'
-	      stop 'error stop adjust_levels: dzreg'
+	      call shympi_abort_internal('error stop adjust_levels: dzreg')
 	    end if
 	    if( bsigma ) then		!put sigma layers on top
 	      if( .not. bhybrid ) then
 	        write(6,*) 'hsigma: ',hsigma
 	        write(6,*) 'for hybrid levels hsigma must be set'
-	        stop 'error stop adjust_levels: hsigma'
+	        call shympi_abort_internal('error stop adjust_levels: hsigma')
 	      end if
 	      if( hlv(1) .ne. hsigma ) then
 	        write(6,*) 'hlv(1),hsigma: ',hlv(1),hsigma
 	        write(6,*) 'for hybrid levels first zeta level'       &
      &                //' must be hsigma'
-	        stop 'error stop adjust_levels: hsigma'
+	        call shympi_abort_internal('error stop adjust_levels: hsigma')
 	      end if
 	      if( nsigma + nlv - 1 .gt. nlvdi ) then
 	        write(6,*) 'nlv,nsigma,nlvdi: ',nlv,nsigma,nlvdi
 	        write(6,*) 'not enough space to add zeta levels'
-	        stop 'error stop adjust_levels: nlvdi'
+	        call shympi_abort_internal('error stop adjust_levels: nlvdi')
 	      end if
 	      do l=1,nlv
 	        hlv(nsigma+l-1) = hlv(l)
@@ -554,13 +557,13 @@
 	    if( bsigma ) then
 	      write(6,*) 'nlv,nsigma: ',nlv,nsigma
 	      write(6,*) 'You cannot give both sigma levels and nsigma'
-	      stop 'error stop adjust_levels: nsigma'
+	      call shympi_abort_internal('error stop adjust_levels: nsigma')
 	    end if
 	    nsigma = nlv
 	    if( bhybrid ) then		!put zeta levels below
 	      if( .not. bzeta ) then
 	        write(6,*) 'for hybrid levels dzreg must be > 0'
-	        stop 'error stop adjust_levels: dzreg'
+	        call shympi_abort_internal('error stop adjust_levels: dzreg')
 	      end if
 	      nlv = nlvdi
 	      call make_zeta_levels(nsigma,hsigma,dzreg,nlv,hlv)
@@ -569,17 +572,17 @@
 	    if( bsigma ) then
 	      write(6,*) 'nlv,nsigma: ',nlv,nsigma
 	      write(6,*) 'You cannot give both sigma levels and nsigma'
-	      stop 'error stop adjust_levels: nsigma'
+	      call shympi_abort_internal('error stop adjust_levels: nsigma')
 	    end if
 	    if( bzeta ) then
 	      write(6,*) 'nlv,dzreg: ',nlv,dzreg
 	      write(6,*) 'You cannot give both zeta levels and dzreg'
-	      stop 'error stop adjust_levels: dzreg'
+	      call shympi_abort_internal('error stop adjust_levels: dzreg')
 	    end if
 	    if( .not. bhybrid ) then
 	      write(6,*) 'hsigma: ',hsigma
 	      write(6,*) 'for hybrid levels hsigma must be set'
-	      stop 'error stop adjust_levels: hsigma'
+	      call shympi_abort_internal('error stop adjust_levels: hsigma')
 	    end if
 	    do l=2,nlv
 	      if( hlv(l) .gt. hlv(l-1) ) exit
@@ -587,7 +590,7 @@
 	    if( l > nlv ) then
 	      write(6,*) 'error in level structure'
 	      write(6,*) (hlv(l),l=1,nlv)
-	      stop 'error stop adjust_levels: hlv'
+	      call shympi_abort_internal('error stop adjust_levels: hlv')
 	    end if
 	    if( hlv(l-1) .eq. -1. ) then
 	      nsigma = l-1
@@ -597,7 +600,7 @@
 	    else
 	      write(6,*) 'error in level structure'
 	      write(6,*) (hlv(l),l=1,nlv)
-	      stop 'error stop adjust_levels: hlv'
+	      call shympi_abort_internal('error stop adjust_levels: hlv')
 	    end if
 	    if( hlv(nsigma) .eq. hlv(nsigma+1) ) then	!double entry
 	      do l=nsigma+1,nlv
@@ -607,7 +610,7 @@
 	    else if( hlv(nsigma) .ge. hlv(nsigma+1) ) then
 	      write(6,*) 'error in level structure'
 	      write(6,*) (hlv(l),l=1,nlv)
-	      stop 'error stop adjust_levels: hlv'
+	      call shympi_abort_internal('error stop adjust_levels: hlv')
 	    end if
 	  end if
 
@@ -640,7 +643,7 @@
 	hbot = hlv(nlv)
 	if( hbot /= -1. .and. hmax > hbot ) then
 	  write(6,*) 'nlv,hlv(nlv),hmax: ',nlv,hlv(nlv),hmax
-	  stop 'error stop adjust_levels: not enough layers'
+	  call shympi_abort_internal('error stop adjust_levels: not enough layers')
 	end if
 
 	call check_levels
@@ -682,7 +685,7 @@
 	  h = hlv(nsigma)
 	  if( h .ne. -1. .and. h .ne. hsigma ) then
 	    write(6,*) h,hsigma
-	    stop 'error stop check_levels: hsigma'
+	    call shympi_abort_internal('error stop check_levels: hsigma')
 	  end if
 	end if
 
@@ -708,7 +711,7 @@
 	  end if
 	end do
 
-	if( bstop ) stop 'error stop check_levels: level error'
+	if( bstop ) call shympi_abort_internal('error stop check_levels: level error')
 
 !--------------------------------------------------------------
 ! check hldv values
@@ -727,7 +730,7 @@
 	  end if
 	  hbot = hlv(l)
 	end do
-	if( bstop ) stop 'error stop check_levels: dlevel error'
+	if( bstop ) call shympi_abort_internal('error stop check_levels: dlevel error')
 
 !--------------------------------------------------------------
 ! end of routine
@@ -1061,7 +1064,7 @@
 	  write(6,*) 'hlvmin is given in fraction of last layer'
 	  write(6,*) 'therefore:  0 <= hlvmin <= 1'
 	  write(6,*) 'hlvmin = ',hlvmin
-	  stop 'error stop set_last_layer: hlvmin'
+	  call shympi_abort_internal('error stop set_last_layer: hlvmin')
 	end if
 
 !------------------------------------------------------------
@@ -1123,7 +1126,7 @@
 	      end if
 	    else
 	      write(6,*) 'ilytyp = ',ilytyp
-	      stop 'error stop set_last_layer: internal error (9)'
+	      call shympi_abort_internal('error stop set_last_layer: internal error (9)')
 	    end if
 	  end if
 
@@ -1598,7 +1601,7 @@
 	if( nvar == 0 ) then
 	  write(6,*) 'error opening or reading file'
 	  write(6,*) 'file name ',trim(name)
-	  stop 'error stop init_file_uv: open or read'
+	  call shympi_abort_internal('error stop init_file_uv: open or read')
 	else if( nvar /= 2 ) then
 	  write(6,*) 'expecting 2 variables, found ',nvar
 	  write(6,*) 'read error from file ',trim(name)

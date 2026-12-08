@@ -112,6 +112,9 @@
 ! 03.12.2024    lrp     new parameter irain for the coupled model
 ! 25.01.2025    ggu     tentative cubic interpolation for wind (bbspline)
 ! 27.11.2026    arb     pressure in mbar for rh2dp in meteo_get_heat_extra (#319)
+! 07.12.2026    arb     meteo_set_wind_data (nvar, iwtype), meteo_set_rain_data
+!                       (ievap with iatm), meteo_set_heat_data (ihtype): what they
+!                       refuse stops every process (exit 33, #388)
 !
 ! notes :
 !
@@ -734,7 +737,7 @@
 	if( iff_has_file(id) ) then
 	 if( nvar /= 2 .and. nvar /= 3 ) then
 	  write(6,*) 'no support for nvar = ',nvar
-	  stop 'error stop meteo_set_wind_data: wind'
+	  call shympi_abort_internal('error stop meteo_set_wind_data: wind')
 	 end if
 	end if
 
@@ -763,7 +766,7 @@
             if( iwtype .ne. 0 .and. iwtype .ne. 2 ) then
               write(6,*) 'atmosphere-ocean coupling but no wind type'
               write(6,*) 'set iwtype = 0 or iwtype = 2'
-	      stop 'error stop meteo_set_wind_data: iwtype'
+	      call shympi_abort_internal('error stop meteo_set_wind_data: iwtype')
             end if
 	  else
             iwtype = 0                          !no file and no coupling atm-oce
@@ -775,10 +778,10 @@
 	    if( iwtype .le. 0 ) then
 	      write(6,*) 'wind file given but no wind type available'
 	      write(6,*) 'either set wind description or set iwtype'
-	      stop 'error stop meteo_set_wind_data: no wind type'
+	      call shympi_abort_internal('error stop meteo_set_wind_data: no wind type')
 	    else if( iwtype > 4 ) then
 	      write(6,*) 'not supported value for iwtype = ',iwtype
-	      stop 'error stop meteo_set_wind_data: iwtype'
+	      call shympi_abort_internal('error stop meteo_set_wind_data: iwtype')
 	    end if
 	  else				!no file opened
 	    iwtype = 0
@@ -1126,7 +1129,7 @@
             write(6,*) 'but ievap=1 (compute evap internally)'
             write(6,*) 'pleae set ievap equal to 0'
             write(6,*) 'to avoid considering evaporation twice'
-            stop 'error stop meteo_set_rain_data: ievap'
+            call shympi_abort_internal('error stop meteo_set_rain_data: ievap')
           end if
         endif
 
@@ -1435,7 +1438,7 @@
 	  vapor = shum
 	else
 	  write(6,*) 'ihtype = ',ihtype
-	  stop 'error stop meteo_set_heat_data: erroneous ihtype'
+	  call shympi_abort_internal('error stop meteo_set_heat_data: erroneous ihtype')
 	end if
 
 	call strings_get_short_name(vapor,vshort)

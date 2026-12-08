@@ -162,6 +162,8 @@
 ! 03.12.2024    ggu     new info_output framework
 ! 05.02.2025    ggu     new info_format for T/S
 ! 24.04.2025    ggu     new value for ibarcl: ibercl == 5
+! 07.12.2026    arb     barocl (ibarcl), ts_open, ts_nudge (no files): an error
+!                       stops every process (exit 33, #388)
 !
 ! notes :
 !
@@ -308,7 +310,7 @@
 		if(ibarcl.le.0) icall = -1
 		if(ibarcl.gt.5) then
 		  write(6,*) 'Value of ibarcl not allowed: ',ibarcl
-	          stop 'error stop barocl: ibarcl'
+	          call shympi_abort_internal('error stop barocl: ibarcl')
 		end if
 		if(icall.eq.-1) return
 
@@ -991,7 +993,7 @@
 	    write(6,*) 'temptau and salttau for relaxation time scale'
 	    write(6,*) 'in alternative parameters to be set:'
 	    write(6,*) 'temptaup and salttaup for relaxation time scale'
-	    stop 'error stop ts_nudge: no files found for nudging'
+	    call shympi_abort_internal('error stop ts_nudge: no files found for nudging')
 	  end if
 
 	  icall = 1
@@ -1066,13 +1068,13 @@
 	if( .not. bexist ) then
 	  write(6,*) '*** error opening file for '//trim(string)
 	  write(6,*) 'file does not exisit: ',trim(file)
-	  stop 'error stop ts_open: error opening file'
+	  call shympi_abort_internal('error stop ts_open: error opening file')
 	end if
 	call ts_file_open(file,dtime,nkn,nlv,id)
 	if( id <= 0 ) then
 	  write(6,*) '*** error opening file for '//trim(string)
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop ts_open: error opening file'
+	  call shympi_abort_internal('error stop ts_open: error opening file')
 	end if
 	call ts_file_descrp(id,string)
 

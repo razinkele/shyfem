@@ -88,7 +88,12 @@
 #      processes: no message on stdout); a $sedtr that switches the
 #      sediment module on without a grain size above 0 ends with exit 33
 #      and the message (before #392 a SIGFPE in the first time step),
-#      and with grain sizes, or switched off, the run ends; PASS line
+#      and with grain sizes, or switched off, the run ends; a set-up
+#      the model refuses after the reading (the levels, ibarcl, iwtype,
+#      ihtype, iheat, a boundary of one node, a saltin file that does
+#      not exist, lines of $close and $sedtr) ends with exit 33 and the
+#      message, also on NP processes when only one of them meets the
+#      stop (before the second batch of #388: exit 0); PASS line
 #      "STR ERRORS CHECK: PASS"
 #   Checks 6 to 14 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
@@ -276,7 +281,7 @@ sub_check 12 stress_wind "STRESS WIND CHECK: PASS" check_stress_wind.sh "$NP"
 echo "=== 13. basin average (shyelab -averbas): numbers, wind and velocity components, -areas percentiles, zeta"
 sub_check 13 averbas "AVERBAS CHECK: PASS" check_averbas.sh
 
-echo "=== 14. an STR the model cannot read: exit 7 (a line) or 33 (a section) and the message, serial and on $NP processes"
+echo "=== 14. an STR the model cannot read or refuses: exit 7 (a line) or 33 (a section, a set-up) and the message, serial and on $NP processes"
 sub_check 14 str_errors "STR ERRORS CHECK: PASS" check_str_errors.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
