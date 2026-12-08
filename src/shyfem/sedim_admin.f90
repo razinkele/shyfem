@@ -606,7 +606,9 @@
 ! 		In case of spatial differentiation set a number of tauin
 ! 		equal to the number of area type. Element types should be
 !		numbered consecutively starting from 0. \\
-! 		|example: tauin = '0.9 1.4 2.5 1.1'|
+! 		The values are numbers without quotes (a quoted text is
+! 		not read: the default stays). \\
+! 		|example: tauin = 0.9 1.4 2.5 1.1|
 
 	call para_add_array_value('tauin',0.)
 
