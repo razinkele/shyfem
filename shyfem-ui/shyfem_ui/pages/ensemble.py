@@ -814,7 +814,13 @@ def ensemble_server(
         # project (not the live active project) means an owner can always stop
         # their own ensemble even after switching the active project.
         _usr = current_user() if current_user is not None else None
-        cancelled, denied = await _cancel_jobs(job_queue, state["job_ids"], user=_usr)
+        # Every job, as one shielded unit: Shiny 1.9 cancels this effect when
+        # the tab closes, and a stop cut at its first job left that job
+        # recorded as cancelled with its tool running, and the others
+        # untouched (#411). The message is shown afterwards, by the session.
+        cancelled, denied = await asyncio.shield(
+            _cancel_jobs(job_queue, state["job_ids"], user=_usr)
+        )
         total = len(state["job_ids"])
         msg = f"Cancelled {cancelled} of {total} jobs"
         if denied:
