@@ -152,6 +152,20 @@ def outside_tmp_dir() -> Iterator[Path]:
         shutil.rmtree(scratch, ignore_errors=True)
 
 
+@pytest.fixture
+def no_tools_on_path(monkeypatch, tmp_path):
+    """A PATH with no SHYFEM tool on it, for the tests of "this tool is not there".
+
+    The wrapper looks in its folder's bin/, in the folder itself and then on
+    PATH, so on a machine with SHYFEM's bin/ on PATH those tests found the
+    tool: the ones of tests/test_wrapper.py failed (#425), and one of
+    tests/test_job_local.py started the shypre it found (#430).
+    """
+    empty = tmp_path / "no_tools"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

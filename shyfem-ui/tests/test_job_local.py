@@ -703,6 +703,7 @@ class TestCleanupDeletesDbRows:
     unbounded (thousands of stale rows had to be purged from prod)."""
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_tools_on_path")
     async def test_cleanup_deletes_persisted_rows(self, tmp_path, monkeypatch):
         import shyfem_ui.config as cfg
         import shyfem_ui.db.base as dbb
@@ -720,11 +721,14 @@ class TestCleanupDeletesDbRows:
 
         spec = JobSpec(name="old", tool_name="shypre", args=[], working_dir=tmp_path / "w")
         job_id = await q.submit(spec)
-        for _ in range(50):
-            status = await q.get_status(job_id)
-            if status and not status.is_active:
-                break
-            await asyncio.sleep(0.1)
+        # Not "until the job is no longer active": its row is written once more
+        # after that, and that write puts a row back that the cleanup has deleted.
+        await _task_end(q, job_id)
+
+        # With no tool on PATH the job fails as "Executable not found".
+        status = await q.get_status(job_id)
+        assert status.status == JobStatus.FAILED, (status.status, status.error_message)
+        assert "Executable not found: shypre" in (status.error_message or "")
 
         # The row is persisted while the job is retained.
         with dbb.db_session() as db:

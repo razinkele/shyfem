@@ -7,19 +7,6 @@ import pytest
 from shyfem_ui.services.shyfem_wrapper import CommandResult, ShyfemWrapper
 
 
-@pytest.fixture
-def no_tools_on_path(monkeypatch, tmp_path):
-    """A PATH with no SHYFEM tool on it, for the tests of "this tool is not there".
-
-    The wrapper looks in its folder's bin/, in the folder itself and then on
-    PATH, so on a machine with SHYFEM's bin/ on PATH those tests found the
-    tool and failed (#425).
-    """
-    empty = tmp_path / "no_tools"
-    empty.mkdir()
-    monkeypatch.setenv("PATH", str(empty))
-
-
 class TestShyfemWrapper:
     """Tests for ShyfemWrapper class."""
 
