@@ -8,6 +8,7 @@ Features:
 - Auto-refresh for active jobs
 """
 
+import asyncio
 import logging
 from datetime import datetime
 from pathlib import Path
@@ -1187,7 +1188,11 @@ def run_server(
             ui.notification_show(_denied, type="error", duration=6)
             return
         try:
-            success = await job_queue.cancel(job_id)
+            # Shielded: the queue marks the job cancelled, writes that to its
+            # row and only then stops the tool. Shiny 1.9 cancels this effect
+            # when the tab closes; cut at the write, the job was recorded as
+            # cancelled while its tool ran on, and no end was announced (#411).
+            success = await asyncio.shield(job_queue.cancel(job_id))
             if success:
                 ui.notification_show("Job cancelled", type="message", duration=4)
             else:
@@ -1476,7 +1481,8 @@ def run_server(
             ui.notification_show(_denied, type="error", duration=6)
             return
         try:
-            success = await job_queue.cancel(job.id)
+            # Shielded, as in _cancel_active_job (#411).
+            success = await asyncio.shield(job_queue.cancel(job.id))
             if success:
                 ui.notification_show("Job cancelled", type="message", duration=4)
             else:
@@ -1737,7 +1743,9 @@ def run_server(
         if not wf_id:
             return
         try:
-            ok = await workflow_engine.cancel_workflow(wf_id)
+            # Shielded: it cancels the step's job (see _cancel_active_job,
+            # #411) and then records the workflow as cancelled.
+            ok = await asyncio.shield(workflow_engine.cancel_workflow(wf_id))
             if ok:
                 ui.notification_show("Workflow cancelled", type="warning", duration=4)
             else:

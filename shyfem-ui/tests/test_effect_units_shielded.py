@@ -9,6 +9,13 @@ leaves an extracted folder no project row points at. Each of these effects
 therefore awaits its unit of work through ``asyncio.shield``: the unit runs
 to completion even when the session is gone, and the only cancellation point
 is between units.
+
+A cancel is such a unit too (#411): the queue marks the job cancelled, writes
+that to its row and only then stops the tool. Cut at the write, the job is
+recorded as cancelled while its tool runs on, and no end is announced. An
+effect may await other things unshielded (a status read, a refresh), so the
+cancels are checked by call, not by a list of effects: see
+``test_an_effect_awaits_a_cancel_only_through_a_shield``.
 """
 
 from __future__ import annotations
@@ -69,6 +76,66 @@ def test_every_await_of_the_effect_is_a_shield(rel, name):
         )
     ]
     assert unshielded == [], f"{rel}::{name} awaits outside asyncio.shield: {unshielded}"
+
+
+# The page effects that cancel a job, a workflow or the jobs of an ensemble.
+CANCEL_EFFECTS = [
+    "pages/ensemble.py::_stop_all_ensemble",
+    "pages/run.py::_cancel_active_job",
+    "pages/run.py::_cancel_selected_job",
+    "pages/run.py::_cancel_workflow",
+]
+
+
+def _is_reactive_effect(fn: ast.AsyncFunctionDef) -> bool:
+    for decorator in fn.decorator_list:
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        if isinstance(target, ast.Attribute) and target.attr in ("effect", "Effect"):
+            return True
+    return False
+
+
+def _is_cancel_call(node: ast.AST) -> bool:
+    """``<queue>.cancel(...)``, ``<engine>.cancel_workflow(...)`` or ``_cancel_jobs(...)``."""
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    if isinstance(func, ast.Attribute):
+        return func.attr in ("cancel", "cancel_workflow", "_cancel_jobs")
+    return isinstance(func, ast.Name) and func.id == "_cancel_jobs"
+
+
+def _cancel_awaits(package: Path) -> tuple[list[str], list[str]]:
+    """The awaited cancels in the reactive effects of ``package``:
+    those awaited through ``asyncio.shield`` and those awaited bare."""
+    shielded: list[str] = []
+    bare: list[str] = []
+    for path in sorted(package.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if not (isinstance(fn, ast.AsyncFunctionDef) and _is_reactive_effect(fn)):
+                continue
+            where = f"{path.relative_to(package).as_posix()}::{fn.name}"
+            for awaited in _own_awaits(fn):
+                call = awaited.value
+                if _is_cancel_call(call):
+                    bare.append(f"{where}: {ast.unparse(awaited)}")
+                elif (
+                    isinstance(call, ast.Call)
+                    and isinstance(call.func, ast.Attribute)
+                    and call.func.attr == "shield"
+                    and len(call.args) == 1
+                    and _is_cancel_call(call.args[0])
+                ):
+                    shielded.append(where)
+    return shielded, bare
+
+
+def test_an_effect_awaits_a_cancel_only_through_a_shield():
+    shielded, bare = _cancel_awaits(Path(__file__).parent.parent / "shyfem_ui")
+    assert bare == [], f"a cancel awaited outside asyncio.shield: {bare}"
+    # The four known effects, so that the check cannot pass by seeing nothing.
+    assert sorted(shielded) == CANCEL_EFFECTS
 
 
 class _FakeWrapper:
@@ -161,6 +228,77 @@ def test_import_and_register_removes_the_folder_when_the_records_fail(tmp_path, 
     with pytest.raises(RuntimeError, match="db down"):
         asyncio.run(project_export.import_and_register(b"", tmp_path, owner_id=None))
     assert not work_dir.exists()
+
+
+async def test_a_stop_of_several_jobs_reaches_them_all_even_if_the_caller_is_cancelled(
+    tmp_path, monkeypatch
+):
+    """The unit of the ensemble's Stop All, cut while the queue writes the
+    cancel of the first job (#411): shielded, it still cancels every job and
+    stops what runs them; each job announces its end once."""
+    import threading
+    from unittest.mock import MagicMock
+
+    from shyfem_ui.pages.ensemble import _cancel_jobs
+    from shyfem_ui.services.job_local import LocalJobQueue
+    from shyfem_ui.services.job_queue import JobSpec, JobStatus
+
+    async def a_tool_that_runs_on(*args, **kwargs):
+        await asyncio.sleep(3600)
+
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2)
+    queue._jobs.clear()
+    queue._history_loaded = True  # nothing to load from the session's database
+    queue.wrapper = MagicMock()
+    queue.wrapper.run_command = a_tool_that_runs_on
+    events: list = []
+    queue.add_event_callback("t", events.append)
+
+    ids = [
+        await queue.submit(
+            JobSpec(name=f"m{i}", tool_name="shypre", args=[], working_dir=tmp_path / f"m{i}")
+        )
+        for i in range(2)
+    ]
+    job_tasks = [queue._tasks[job_id] for job_id in ids]
+
+    async def until(predicate) -> None:
+        deadline = asyncio.get_running_loop().time() + 10
+        while not predicate():
+            assert asyncio.get_running_loop().time() < deadline, "condition not met in time"
+            await asyncio.sleep(0.01)
+
+    await until(lambda: all(queue._jobs[i].status == JobStatus.RUNNING for i in ids))
+
+    entered, release = threading.Event(), threading.Event()
+    write_the_end = LocalJobQueue._finalize_row
+
+    def held(self, job):
+        entered.set()
+        release.wait(10)
+        return write_the_end(self, job)
+
+    monkeypatch.setattr(LocalJobQueue, "_finalize_row", held)
+
+    unit = asyncio.ensure_future(_cancel_jobs(queue, ids, user=None, is_server_mode=False))
+
+    async def caller():
+        await asyncio.shield(unit)
+
+    task = asyncio.create_task(caller())
+    await until(entered.is_set)  # the first job's cancel is being written
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    release.set()
+
+    assert await asyncio.wait_for(unit, timeout=10) == (2, 0)
+    await asyncio.wait_for(asyncio.gather(*job_tasks, return_exceptions=True), timeout=10)
+    assert [queue._jobs[i].status for i in ids] == [JobStatus.CANCELLED] * 2
+    assert all(t.done() for t in job_tasks)  # what ran the tools has stopped
+    assert queue._running_count == 0
+    ended = [e.job_id for e in events if e.kind == "status" and e.status == JobStatus.CANCELLED]
+    assert sorted(ended) == sorted(ids)
 
 
 def test_the_unit_functions_are_what_the_pages_call():
