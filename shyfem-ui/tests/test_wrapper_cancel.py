@@ -161,6 +161,22 @@ def reap_groups():
             pass
 
 
+def _register_group(pgids: list[int], pid: int) -> None:
+    """Put the group of ``pid`` on the list of ``reap_groups``, if the process is still there.
+
+    Not "is it alive, then look up its group": the wrapper has just killed
+    the group, and a process that went between the two calls made
+    ``os.getpgid`` raise in a test whose wrapper had done its work (#433).
+    For a process that is gone nothing is registered: its group cannot be
+    looked up through it any more, and its own pid is no group id (in these
+    tests it is never the leader of its group).
+    """
+    try:
+        pgids.append(os.getpgid(pid))
+    except ProcessLookupError:
+        pass
+
+
 class TestUnexpectedErrorKillsProcessGroup:
     """Only a timeout and a cancellation used to terminate the child. Any
     other error while reading its output (a failing output_callback -- the
@@ -187,7 +203,7 @@ class TestUnexpectedErrorKillsProcessGroup:
         assert result.success is False
         assert "No space left on device" in result.stderr
         grandchild = int(pidfile.read_text().strip())
-        reap_groups.append(os.getpgid(grandchild) if _alive(grandchild) else grandchild)
+        _register_group(reap_groups, grandchild)
         deadline = time.monotonic() + 2
         while _alive(grandchild) and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
@@ -206,7 +222,7 @@ class TestUnexpectedErrorKillsProcessGroup:
         result = await asyncio.wait_for(wrapper.run_command("shyfem", [], tmp_path), timeout=10)
         assert result.success is False
         grandchild = int(pidfile.read_text().strip())
-        reap_groups.append(os.getpgid(grandchild) if _alive(grandchild) else grandchild)
+        _register_group(reap_groups, grandchild)
         deadline = time.monotonic() + 2
         while _alive(grandchild) and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
@@ -251,7 +267,7 @@ class TestUnexpectedErrorKillsProcessGroup:
 
         result = await asyncio.wait_for(wrapper.run_command("shyfem", [], tmp_path), timeout=10)
         member = int(pidfile.read_text().strip())
-        reap_groups.append(os.getpgid(member) if _alive(member) else member)
+        _register_group(reap_groups, member)
         assert result.success is False
         deadline = time.monotonic() + 2
         while _alive(member) and time.monotonic() < deadline:
