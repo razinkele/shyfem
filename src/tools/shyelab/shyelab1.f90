@@ -720,12 +720,12 @@
         use levels
         use mod_depth
 	use shyutil
+	use elabutil, only: ivars_aver => ivars_hydro_aver
 
         implicit none
 
-        integer, parameter :: nvar = 4
-	!the variables written: zeta, u, v (both id 2), speed (#380)
-        integer, parameter :: ivars_aver(nvar) = (/1,2,2,6/)
+        integer, parameter :: nvar = 4			!variables of a hydro file
+        integer, parameter :: naver = size(ivars_aver)	!series written
 	character*20 aline
 	integer iv
         integer nndim
@@ -750,7 +750,7 @@
         idim = (/nkn,1,1,ivar/)
         call shy_make_basin_aver(idim,1,nkn,znv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
-        call shy_write_aver(aline,nvar,ivars_aver,iv &
+        call shy_write_aver(aline,naver,ivars_aver,iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
 	iv = 2
@@ -758,13 +758,13 @@
         idim = (/nkn,1,nlv,ivar/)
         call shy_make_basin_aver(idim,nlv,nkn,uprv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
-        call shy_write_aver(aline,nvar,ivars_aver,iv &
+        call shy_write_aver(aline,naver,ivars_aver,iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
 	iv = 3
         call shy_make_basin_aver(idim,nlv,nkn,vprv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
-        call shy_write_aver(aline,nvar,ivars_aver,iv &
+        call shy_write_aver(aline,naver,ivars_aver,iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
 	iv = 4
@@ -773,7 +773,7 @@
         call shy_make_basin_aver(idim,nlv,nkn,sv,ikflag,perc &
      &                          ,cmin,cmax,cmed,cstd,atot,vtot)
 	!vtot = 0.
-        call shy_write_aver(aline,nvar,ivars_aver,iv &
+        call shy_write_aver(aline,naver,ivars_aver,iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
         end

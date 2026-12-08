@@ -168,6 +168,9 @@
 
 	logical, save :: bresample		= .false.
 	logical, save :: baverbas		= .false.
+	!the series -averbas writes for a hydro file: zeta, u, v (both id 2),
+	!speed (#380); for shy_make_hydro_aver and for the closing list (#384)
+	integer, parameter :: ivars_hydro_aver(4) = (/1,2,2,6/)
 	logical, save :: baver			= .false.
 	logical, save :: baverdir		= .false.
 	logical, save :: bsum			= .false.
@@ -1202,8 +1205,8 @@
 ! get -x and -y, as femelab names them; any other repeated id gets -1,
 ! -2, ... in the order of the variables.  Without this the series of the
 ! second component reopened the file of the first one, and shyelab
-! stopped with "file already open: wind.2d.1".  Used by -node
-! (write_nodes_scalar_ts) and -averbas (shy_write_aver, #380).
+! stopped with "file already open: wind.2d.1".  Called by series_names,
+! for -node (write_nodes_scalar_ts) and -averbas (shy_write_aver, #380).
 
 	implicit none
 
@@ -1235,13 +1238,41 @@
 
 !***************************************************************
 
+	subroutine series_names(nvar,ivars,filename,fullname)
+
+! the names of the series files of the variables ivars, and the full
+! names of the variables.  One routine for the writers of -node
+! (write_nodes_scalar_ts) and -averbas (shy_write_aver) and for the
+! closing lists (write_series_names), so that a list gives a series
+! the name its writer gives the file (#384).
+
+	use shyfem_strings
+
+	implicit none
+
+	integer, intent(in) :: nvar
+	integer, intent(in) :: ivars(nvar)
+	character*(*), intent(out) :: filename(nvar)
+	character*(*), intent(out) :: fullname(nvar)
+
+	integer iv
+
+	do iv=1,nvar
+	  call ivar2filename(ivars(iv),filename(iv))
+	  call strings_get_full_name(ivars(iv),fullname(iv))
+	end do
+	call unique_series_names(nvar,ivars,filename,fullname)
+
+	end subroutine series_names
+
+!***************************************************************
+
         subroutine shy_write_aver(aline,nvar,ivars,iv &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
 
 ! writes basin average of variable iv (of the nvar variables ivars) to file
 
 	use elabutil
-	use shyfem_strings
 	use mod_error_stop, only: error_stop
 
         implicit none
@@ -1251,7 +1282,7 @@
         integer, intent(in) :: ivars(nvar)
         real, intent(in) :: cmin,cmax,cmed,cstd,atot,vtot
 
-	integer iu,ierr,i,ivar
+	integer iu,ierr,ivar
         real totmass
 	character*256 filename
 	integer, save, allocatable :: ius(:)
@@ -1264,11 +1295,7 @@
           ius = 0
 	  !file names of all variables: a repeated id (the wind wxv, wyv;
 	  !the u, v of a hydro file) gets -x/-y, not the same file (#380)
-	  do i=1,nvar
-            call ivar2filename(ivars(i),names(i))
-	    call strings_get_full_name(ivars(i),fulls(i))
-	  end do
-	  call unique_series_names(nvar,ivars,names,fulls)
+	  call series_names(nvar,ivars,names,fulls)
 	  deallocate(fulls)
         end if
 
@@ -1545,27 +1572,28 @@
 
 !***************************************************************
 
-	subroutine write_extra_vars(nvar,ivars,post,descrp)
+	subroutine write_series_names(nvar,ivars,post,descrp)
 
-	use shyfem_strings
+! writes the names of the series files of the variables ivars, as
+! series_names gives them, each with post added, and the full names
+! with descrp added: the closing lists of -node and -averbas (#384)
 
 	implicit none
 
-	integer nvar
-	integer ivars(nvar)
-	character*(*) post,descrp
+	integer, intent(in) :: nvar
+	integer, intent(in) :: ivars(nvar)
+	character*(*), intent(in) :: post,descrp
 
-	integer iv,ivar
-	character*20 short
-	character*256 full
+	integer iv
+	character*20 short(nvar)
+	character*256 full(nvar)
+
+	call series_names(nvar,ivars,short,full)
 
 	do iv=1,nvar
-          ivar = ivars(iv)
-	  call ivar2filename(ivar,short)
-	  short = trim(short) // trim(post)
-          call strings_get_full_name(ivar,full)
-	  full = trim(full) // trim(descrp)
-          write(6,*) '  ',short,trim(full)
+	  short(iv) = trim(short(iv)) // trim(post)
+	  full(iv) = trim(full(iv)) // trim(descrp)
+          write(6,*) '  ',short(iv),trim(full(iv))
 	end do
 
 	end

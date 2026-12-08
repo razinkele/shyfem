@@ -550,7 +550,6 @@
 	use elabutil
 	use shyelab_out
 	use shyfile
-	use shyfem_strings
 	use mod_error_stop, only: error_stop
 
 	implicit none
@@ -560,14 +559,11 @@
 	integer ivars(nvar)
 
 	integer ierr,iunit,nvers
-	integer it,nb,ivar,ncid,iv
+	integer it,nb,ivar,ncid
 	integer id_out
 	integer ftype
 	logical bscalar,bhydro,bshy
 	character*256 file
-	character*5 format
-	character*10 short
-	character*40 full
 
 	if( .not. boutput .and. .not. baverbas ) return
 	if( bsilent ) return
@@ -579,23 +575,7 @@
         bscalar = ftype == 2
 	bshy = ( outformat == 'shy' .or. outformat == 'native' )
 
-	if( bnodes ) then
-	  write(6,*) '  what.dim.node'
-          write(6,*) 'what is one of the following:'
-	  do iv=1,nvar
-	    ivar = ivars(iv)
-            call strings_get_short_name(ivar,short)
-            call strings_get_full_name(ivar,full)
-            write(6,*) '  ',short,full
-          end do
-          write(6,*) 'dim is 2d or 3d'
-          write(6,*) '  2d for depth averaged variables'
-          write(6,*) '  3d for output at each layer'
-          write(format,'(i5)') nnodes
-          format = adjustl(format)
-	  write(6,'(a)') ' node is consecutive node numbering: ' &
-     &				//'1-'//format
-	end if
+	!the node files of -node are listed by write_nodes_final (#384)
 
 	if( bsplit ) then
 
@@ -641,13 +621,13 @@
 	else if( baverbas ) then
 	  write(6,*) '  what.dim.area'
           write(6,*) 'what is one of the following:'
-	  do iv=1,nvar
-	    ivar = ivars(iv)
-            call strings_get_short_name(ivar,short)
-            call strings_get_full_name(ivar,full)
-            write(6,*) '  ',short,'       ',full
-          end do
-          write(6,*) '  ','volume_and_area','  volume and area'
+	  if( bhydro ) then	!the series of shy_make_hydro_aver, not the input's
+	    call write_series_names(size(ivars_hydro_aver),ivars_hydro_aver &
+     &					,'','')
+	  else
+	    call write_series_names(nvar,ivars,'','')
+	  end if
+          write(6,*) '  ','volume_and_area     ','volume and area'
           write(6,*) 'dim is 0d'
           write(6,*) 'area is 0'
 	  if( barea ) then

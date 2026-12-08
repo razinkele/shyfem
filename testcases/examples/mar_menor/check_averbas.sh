@@ -1,7 +1,8 @@
 #!/bin/bash
 #------------------------------------------------------------------------
 # shyelab -averbas (the basin average, the web UI's Basin Average),
-# issues #380, #382 and #386.
+# issues #380, #382 and #386; and the closing lists of -averbas and
+# -node, issue #384 (rows 8 and 9).
 #
 # Usage:  ./check_averbas.sh
 #
@@ -80,7 +81,31 @@
 #      first dimension of the water level: make_aver_2d read every 19th
 #      value and then past the end of the array (an average of -0.005 and
 #      a maximum of 0.006 where the water level had -0.033 and -0.028).
-# Not checked: an -areas line around no node.
+#   8. the closing list of -averbas ("output written to following
+#      files", then the names under "what is one of the following:")
+#      names the series written: in the folders of rows 1, 2 and 3 the
+#      names listed, each with .0d.0, are the files of the folder, each
+#      once.  Before #384 the list gave the names of the variables of
+#      the input file: for the hydro file zeta, zeta, transp, transp
+#      where the files are zeta, vel-x, vel-y, curspeed; for the meteo
+#      file wind twice where the files are wind-x and wind-y.
+#   9. the same for -node 100,200 (kept in this script because it has
+#      the three files).  Each list of the log against files: the names
+#      without _p and _s are the names of the files NAME.2d.1 of the
+#      first node, each once; the _s names are those of the files
+#      NAME_s.2d.0 (the surface values of all the nodes; a hydro file
+#      has none and lists none); the _p names are those of the files
+#      NAME_p.3d.1, and for a file with one layer (the meteo file),
+#      which has no such files (#423), the names of the first kind.
+#      On the meteo file (before #384: wind twice), on the T/S and the
+#      hydro file (right before #384 too: the row must not fail on a
+#      right list), and on the hydro file with -split added: with an
+#      option that writes another output beside the node files shyelab
+#      printed, before #384, a second list in front of that one, with
+#      the names of the input's variables (zeta, zeta, transp, transp).
+# Not checked: an -areas line around no node; in row 9 the pattern
+# lines of the list (what.dim.txt, what.dim.point); a call that
+# elaborates no record (it prints its lists and writes no file: #423).
 #
 # Needs shyfem and shyelab on PATH and `make init` done.
 # Exit code 0 (AVERBAS CHECK: PASS) or 1 (AVERBAS CHECK: FAIL).
@@ -284,6 +309,67 @@ elif mkdir "$SCR/split" && ( cd "$SCR/split" && shyelab -split "$HERE/$RUN.hydro
 else
   fail "row 7: shyelab -split on $RUN.hydro.shy failed or wrote no zeta.shy (log in $SCR/split)"
 fi
+
+# listed LOG: the names of the closing lists of LOG, one a line: the
+# first word of every line from "what is one of the following:" to the
+# "dim is" line that ends a list
+listed() {
+  awk '/what is one of the following:/ { on = 1; next }
+       /^ *dim is / { on = 0 }
+       on { print $1 }' "$1"
+}
+# one_line: the lines of stdin, sorted, on one line
+one_line() { LC_ALL=C sort | tr '\n' ' '; }
+
+echo "=== 8. the closing list of -averbas names the series written"
+for d in meteo ts hydro; do
+  log="$SCR/$d/shyelab.log"
+  if [ ! -s "$log" ]; then fail "row 8: $d: no log of shyelab (the row that makes it failed)"; continue; fi
+  want=$(cd "$SCR/$d" && ls | sed -n 's/\.0d\.0$//p' | one_line)
+  got=$(listed "$log" | one_line)
+  if [ -n "$want" ] && [ "$got" = "$want" ]; then
+    echo "  $d: listed and written: $got"
+  else
+    fail "row 8: $d: the list names '$got', the files written are '$want'"
+  fi
+done
+
+# nodelist NAME FILE [OPTIONS...]: shyelab -node 100,200 OPTIONS FILE in
+# $SCR/NAME, then the names of its closing lists against the files written
+# (the three kinds of the header, row 9)
+nodelist() {
+  local d="$SCR/$1" f="$HERE/$2" r nlv base want got
+  shift 2
+  mkdir "$d" || { fail "row 9: cannot make $d"; return 1; }
+  ( cd "$d" && shyelab -node 100,200 "$@" "$f" > shyelab.log 2>&1 ); r=$?
+  if [ "$r" != 0 ] || grep -q "file already open\|error stop" "$d/shyelab.log"; then
+    grep "file already open\|error stop" "$d/shyelab.log" | head -2
+    fail "row 9: shyelab -node 100,200 $* on $f failed (exit $r)"; return 1
+  fi
+  nlv=$(awk '$1 == "nlv:" { print $2; exit }' "$d/shyelab.log")
+  [ "${nlv:-0}" -ge 1 ] 2> /dev/null \
+    || { fail "row 9: ${d##*/}: no number of layers in the log ('${nlv:-}')"; return 1; }
+  base=$(cd "$d" && ls | sed -n 's/\.2d\.1$//p' | grep -v '_[ps]$' | one_line)
+  got=$(listed "$d/shyelab.log" | grep -v '_[ps]$' | one_line)
+  if [ -z "$base" ] || [ "$got" != "$base" ]; then
+    fail "row 9: ${d##*/}: the list names '$got', the files of the first node are '$base'"; return 1
+  fi
+  want=$(cd "$d" && ls | sed -n 's/_s\.2d\.0$//p' | one_line)
+  got=$(listed "$d/shyelab.log" | sed -n 's/_s$//p' | one_line)
+  [ "$got" = "$want" ] \
+    || { fail "row 9: ${d##*/}: the _s names of the list are '$got', the files NAME_s.2d.0 are '$want'"; return 1; }
+  if [ "$nlv" -gt 1 ]; then want=$(cd "$d" && ls | sed -n 's/_p\.3d\.1$//p' | one_line); else want=$base; fi
+  got=$(listed "$d/shyelab.log" | sed -n 's/_p$//p' | one_line)
+  [ "$got" = "$want" ] \
+    || { fail "row 9: ${d##*/}: the _p names of the list are '$got', expected ($nlv layer(s)) '$want'"; return 1; }
+  echo "  ${d##*/}: listed and written for the first node: $base; with _p: $got"
+}
+
+echo "=== 9. the closing list of -node names the series written"
+nodelist nmeteo "$RUN.meteo.shy"
+nodelist nts "$RUN.ts.shy"
+nodelist nhydro "$RUN.hydro.shy"
+nodelist nsplit "$RUN.hydro.shy" -split
 
 if [ "$rc" = 0 ]; then
   echo "AVERBAS CHECK: PASS"

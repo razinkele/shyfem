@@ -210,9 +210,9 @@
 	  write(6,*) '  what.dim.txt        surface values of all nodes'
           write(6,*) '  what.dim.point      values for single nodes'
           write(6,*) 'what is one of the following:'
-	  call write_vars(nvar,ivars)
-	  call write_extra_vars(nvar,ivars,'_p',' (profile)')
-	  call write_extra_vars(nvar,ivars,'_s',' (surface)')
+	  call write_series_names(nvar,ivars,'','')
+	  call write_series_names(nvar,ivars,'_p',' (profile)')
+	  call write_series_names(nvar,ivars,'_s',' (surface)')
           write(6,*) 'dim is 2d or 3d'
           write(6,*) '  2d for depth averaged variables'
           write(6,*) '  3d for output at each layer'
@@ -467,8 +467,6 @@
 
 ! writes scalar values for single nodes
 
-	use shyfem_strings
-
 	use levels
 	use elabutil
 	use mod_depth
@@ -522,11 +520,7 @@
 	  if( ierr /= 0 ) call error_stop('write_nodes_scalar_ts','allocation failed')
 	  ius = 0
 
-	  do iv=1,nvar
-	    call ivar2filename(ivars(iv),filename(iv))
-	    call strings_get_full_name(ivars(iv),fullname(iv))
-	  end do
-	  call unique_series_names(nvar,ivars,filename,fullname)
+	  call series_names(nvar,ivars,filename,fullname)
 
 	  do j=1,nnodes
             write(numb,'(i5)') j
