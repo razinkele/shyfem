@@ -50,6 +50,9 @@
 #      character*80, ifileo failed and the first read segfaulted on unit -1
 #      at over 80 characters; the files come from a 6 hour run of mm_ef.str,
 #      written by this script: 4 extra nodes and one flux section)
+#      and shyproj -proj UTM on GRID/MM_coarse.grd, under its short name and
+#      on that long path (#402: shyproj.f90 kept the name in character(50)
+#      and stopped with "cannot open file"); both must write the same proj.grd
 #   4. #372, three calls of shyelab that ended with SIGFPE (status 136):
 #        -rfreq 0 and -rfreq -1 of shyelab, -rfreq 0 of femelab: exit 7
 #          (the record number was taken modulo it); -rfreq 2 runs and
@@ -262,6 +265,20 @@ row 0 "total number of plots" shyplot -varid 1 "$LONGDIR/mm_lgr.hydro.shy"
 row 0 "time records read" lgrelab -lgmean "$LONGDIR/mm_lgr.lgr.shy"
 row 0 "time records elaborated" shyelab -split "$LONGDIR/mm_ef.ext"
 row 0 "time records elaborated" shyelab -split "$LONGDIR/mm_ef.flx"
+# shyproj kept the name of the grid file in character(50) (#402). The same
+# grid under a short name and on the long path must give the same proj.grd.
+ln -s "$TMP/GRID/MM_coarse.grd" "$LONGDIR/" \
+  || { echo "FAIL: cannot link the grid into the long path"; verdict 1; exit 1; }
+row 0 "file has been written to" shyproj -proj UTM -param 30,-500000,0 ../GRID/MM_coarse.grd
+mv proj.grd proj_short.grd 2> /dev/null
+row 0 "file has been written to" shyproj -proj UTM -param 30,-500000,0 "$LONGDIR/MM_coarse.grd"
+if [ ! -s proj_short.grd ]; then
+  echo "FAIL: shyproj under the short name wrote no proj.grd to compare with"
+  rc=1; nfail=$((nfail + 1))
+elif ! cmp -s proj.grd proj_short.grd; then
+  echo "FAIL: shyproj on the long path did not write the proj.grd of the short name"
+  rc=1; nfail=$((nfail + 1))
+fi
 cd .. || exit 1
 
 echo "=== help and usage (exit 0)"

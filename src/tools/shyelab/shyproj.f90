@@ -38,6 +38,7 @@
 ! 12.02.2022    ggu     allow for incomplete depth
 ! 01.08.2024    ggu     help also for UTM-nonstd
 ! 07.12.2026    arb     LCC parameters that lcc_init cannot use are refused (#397)
+! 08.12.2026    arb     room for a grid file name of 256 characters, was 50 (#402)
 !
 !---------------------------------------------------------------
 ! parameters for projection
@@ -61,7 +62,8 @@
 
         implicit none
 
-        character(50) :: gfile,nfile
+        character(256) :: gfile
+        character(50) :: nfile
         character(256) :: title
 
         logical :: berror
@@ -124,7 +126,7 @@
         call clo_check_files(1)
         call clo_get_file(1,gfile)
 
-        call grd_read(gfile)
+        call grd_read(trim(gfile))
 
         call grd_get_params(nk,ne,nl,nne,nnl)
         if( .not. bquiet ) write(6,*) 'grid info: ',nk,ne,nl
