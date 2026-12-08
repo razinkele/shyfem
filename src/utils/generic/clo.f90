@@ -55,6 +55,7 @@
 ! 25.11.2024	ggu	check length of string, use nlen to set max string len
 ! 18.03.2025	ggu	more documentation
 ! 26.11.2026	arb	errors exit 7 through mod_error_stop, --help (#332)
+! 07.12.2026	arb	a number that does not fit an integer is refused (#397)
 ! 26.11.2026	arb	a lone "-" and a too long value say what is wrong (#336)
 !
 ! notes :
@@ -707,12 +708,27 @@
 
 	subroutine clo_get_option_i(name,value)
 
+	use, intrinsic :: ieee_arithmetic, only : ieee_is_nan
+
 	character*(*) name
 	integer value
 
 	double precision dvalue
+	logical bfits
 
 	call clo_get_option_n(name,dvalue)
+
+	! the conversion cuts the fraction: what lies between these two
+	! numbers fits. Not a number is asked first (comparing it traps).
+	bfits = .false.
+	if( .not. ieee_is_nan(dvalue) ) then
+	  bfits = dvalue > -dble(huge(value)) - 2.d0 &
+     &		.and. dvalue < dble(huge(value)) + 1.d0
+	end if
+	if( .not. bfits ) then
+	  write(6,*) 'option ',trim(name),' takes an integer, given: ',dvalue
+	  call clo_error(name,'value does not fit an integer')
+	end if
 	value = dvalue
 
 	end subroutine clo_get_option_i

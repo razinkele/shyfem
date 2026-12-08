@@ -54,6 +54,7 @@
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 21.05.2019	ggu	changed VERS_7_5_62
 ! 01.08.2024	ggu	new routines s2i_proj() and i2s_proj()
+! 07.12.2026	arb	new lcc_can_init(): asks lcc_init with the halting off (#397)
 ! 07.12.2026	arb	convert_coords: LCC from geographic to cartesian took the
 !			cartesian array for its source (#372)
 !
@@ -192,6 +193,52 @@
 	ytrans0 = zero
 	
         end subroutine lcc_init
+
+!********************************************************************
+
+        function lcc_can_init(lon0,lat0,lat1,lat2)
+
+! true if lcc_init can set up the projection with these parameters
+!
+! lcc_init itself is asked. It is called here with the halting on the
+! floating point exceptions invalid, division by 0 and overflow switched
+! off, and the three flags are read afterwards: a flag that is raised
+! is what ends lcc_init with a floating point exception. On return the
+! floating point status (flags and halting) is that of the entry.
+! The flags are cleared here before the call: not every compiler clears
+! them at the entry of a procedure (gfortran does, ifx by default not).
+!
+! to be called before the projection is set up: what lcc_init has set
+! here is set again by the call that really sets up the projection
+
+        use, intrinsic :: ieee_exceptions
+
+        implicit none
+
+        logical :: lcc_can_init
+        double precision, intent(in) :: lon0,lat0,lat1,lat2
+
+        type(ieee_status_type) :: status
+        logical :: binvalid,bzero,boverflow
+
+        call ieee_get_status(status)
+        call ieee_set_halting_mode(ieee_invalid,.false.)
+        call ieee_set_halting_mode(ieee_divide_by_zero,.false.)
+        call ieee_set_halting_mode(ieee_overflow,.false.)
+        call ieee_set_flag(ieee_invalid,.false.)
+        call ieee_set_flag(ieee_divide_by_zero,.false.)
+        call ieee_set_flag(ieee_overflow,.false.)
+
+        call lcc_init(lon0,lat0,lat1,lat2)
+
+        call ieee_get_flag(ieee_invalid,binvalid)
+        call ieee_get_flag(ieee_divide_by_zero,bzero)
+        call ieee_get_flag(ieee_overflow,boverflow)
+        call ieee_set_status(status)
+
+        lcc_can_init = .not. ( binvalid .or. bzero .or. boverflow )
+
+        end function lcc_can_init
 
 !********************************************************************
 

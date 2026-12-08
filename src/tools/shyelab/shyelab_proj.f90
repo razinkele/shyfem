@@ -37,6 +37,8 @@
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 07.12.2026	arb	geographic to cartesian read the coordinates from an
 !			array that was not set (#372)
+! 07.12.2026	arb	LCC parameters that lcc_init cannot use are refused,
+!			and a result that is not lon/lat also with -quiet (#397)
 !
 !*****************************************************************
 
@@ -103,6 +105,25 @@
 	  write(6,*) 'parameters: ',(c_param(j),j=1,jj)
 	end if
 
+	if( iproj1 == 5 ) then		!LCC: lcc_init needs usable latitudes
+	  if( jj < 0 ) then		!one of the first six is no number
+	    write(6,*) 'LCC takes lon0,lat0,lat1,lat2[,x-shift,y-shift]'
+	    write(6,*) 'parameter ',-jj,' cannot be read as a number'
+	    call tool_error_stop('shy_proj','LCC parameters')
+	  end if
+	  if( .not. lcc_can_init(c_param(1),c_param(2) &
+     &				,c_param(3),c_param(4)) ) then
+	    write(6,*) 'LCC cannot be set up with these parameters:'
+	    write(6,*) 'the set-up ends with a floating point exception'
+	    write(6,*) 'LCC takes lon0,lat0,lat1,lat2[,x-shift,y-shift]'
+	    write(6,*) 'parameters given: ',jj
+	    write(6,*) 'lon0,lat0,lat1,lat2: ',(c_param(j),j=1,4)
+	    write(6,*) 'usual values: lat1 and lat2 inside -90 to 90 and'
+	    write(6,*) 'not adding up to 0, lat0 inside -90 to 90'
+	    call tool_error_stop('shy_proj','LCC parameters')
+	  end if
+	end if
+
 	!call set_projection(iproj1,c_param)
         call init_coords(iproj1,c_param)
 	if( mode == 1 ) then		!xgv,ygv are cartesian
@@ -118,6 +139,9 @@
 	  call bas_set_spherical(0)
 	else
 	  call bas_set_spherical(1)
+	  ! the result must be longitude and latitude. bas_info checked
+	  ! this, so not with -quiet, and after the geometry was set up
+	  call bas_check_spherical
 	end if
 
 	return
