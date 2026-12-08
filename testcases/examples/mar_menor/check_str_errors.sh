@@ -187,6 +187,19 @@
 # such run does.  The runs of this script get a TMPDIR inside its scratch
 # folder, which is removed at the end if every row passed.
 #
+# The rows on NP processes that bad() runs (6, 22, 23, 60 and 61) read the
+# stdout of each process from a file of its own: mpirun starts
+#   sh -c 'exec shyfem RUN.str > DIR/stdout.$$'
+# In the joint stdout that mpirun writes, the output of the other
+# processes can stand in the middle of a line.  Row 61, whose message only
+# one process prints, failed that way on a right build (#428).  The shell
+# makes the files and not an option of mpirun, so the rows do not depend
+# on how a version of Open MPI names such files (4.1.6 with
+# --output-filename: DIR/JOB/rank.N/stdout).  A process that mpirun stops
+# loses what it has not flushed to its file, so the rows rely on the
+# flush(6) that the stop routines do before they end the process
+# (error_stop_2, shympi_abort_internal).  Row 0 reads the joint stdout.
+#
 # Needs shyfem and mpirun on PATH and `make init` done.
 # Exit code 0 (STR ERRORS CHECK: PASS) or 1 (STR ERRORS CHECK: FAIL).
 #------------------------------------------------------------------------
@@ -267,10 +280,13 @@ proved() {
 # expression SED must pass proved() with PROOF; its run must exit with
 # STATUS (7 if not given; mpi: on NP processes, not 0, not 124) and print
 # NAMES (the line that names what is wrong) and MESSAGE on stdout, and no
-# "simulation end"
+# "simulation end".  mpi: the stdout of each process is a file of its own
+# (see the header), and the three texts are looked for in those files.
 bad() {
   local row="$1" sedex="$2" proof="$3" names="$4" msg="$5" want="${6:-7}"
   local run="${TAG}r$row" log="$SCR/row$row.log" err="$SCR/row$row.err" st why="" badline
+  local out="$SCR/row$row.out" f what
+  local -a texts=()
   case "$proof" in
     [-+][0-9]*:*) badline="${proof#*:}" ;;
     [0-9]*/[0-9]*:*) badline="$(printf '%s' "${proof#*:}" | sed -e 's/\$|/|/g' -e 's/\$$//' -e 's/ *| */, /g' -e 's/^ *//')" ;;
@@ -281,20 +297,31 @@ bad() {
     fail "row $row: the sed expressions did not apply to $run.str"; return
   fi
   if [ "$want" = mpi ]; then
-    timeout 300 mpirun --oversubscribe -np "$NP" shyfem "$run.str" > "$log" 2> "$err"; st=$?
+    mkdir "$out" || { fail "row $row: cannot make $out"; return; }
+    # $log gets what mpirun itself writes to stdout; the processes write to $out
+    timeout 300 mpirun --oversubscribe -np "$NP" \
+      sh -c 'exec shyfem "$1" > "$2/stdout.$$"' sh "$run.str" "$out" > "$log" 2> "$err"; st=$?
     [ "$st" != 0 ] && [ "$st" != 124 ] || why="exit $st, want a status that is neither 0 nor 124 (killed by timeout)"
+    for f in "$out"/stdout.*; do [ -f "$f" ] && texts+=("$f"); done
+    # without a file the three searches below would have nothing to read (grep would take stdin)
+    [ -n "$why" ] || [ "${#texts[@]}" -ge 1 ] || why="no process wrote a stdout file of its own in $out"
   else
     timeout 300 shyfem "$run.str" > "$log" 2> "$err"; st=$?
     [ "$st" = "$want" ] || why="exit $st, want $want"
+    texts=("$log")
   fi
-  [ -n "$why" ] || grep -qF -- "$names" "$log" || why="no \"$names\" on stdout"
-  [ -n "$why" ] || grep -qF -- "$msg" "$log" || why="no \"$msg\" on stdout"
-  [ -n "$why" ] || ! grep -q "simulation end" "$log" || why="the run printed \"simulation end\""
+  [ -n "$why" ] || grep -qF -- "$names" "${texts[@]}" || why="no \"$names\" on stdout"
+  [ -n "$why" ] || grep -qF -- "$msg" "${texts[@]}" || why="no \"$msg\" on stdout"
+  [ -n "$why" ] || ! grep -q "simulation end" "${texts[@]}" || why="the run printed \"simulation end\""
   if [ -z "$why" ]; then
     printf '  ok   row %s: %-22s exit %s, %s\n' "$row" "$badline" "$st" "$msg"
   else
     printf '  FAIL row %s: %-22s %s\n' "$row" "$badline" "$why"
-    echo "       last line on stdout: $(grep -v '^ *$' "$log" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)"
+    for f in ${texts[@]+"${texts[@]}"}; do
+      what="on stdout"; [ "$want" != mpi ] || what="of ${f##*/} ($(wc -c < "$f") bytes)"
+      echo "       last line $what: $(grep -v '^ *$' "$f" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)"
+    done
+    [ "$want" != mpi ] || [ ! -s "$log" ] || echo "       last line of mpirun's own stdout: $(grep -v '^ *$' "$log" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)"
     echo "       last line on stderr: $(grep -v '^ *$' "$err" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)"
     fail "row $row ($badline)"
   fi
