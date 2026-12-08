@@ -7,6 +7,19 @@ import pytest
 from shyfem_ui.services.shyfem_wrapper import CommandResult, ShyfemWrapper
 
 
+@pytest.fixture
+def no_tools_on_path(monkeypatch, tmp_path):
+    """A PATH with no SHYFEM tool on it, for the tests of "this tool is not there".
+
+    The wrapper looks in its folder's bin/, in the folder itself and then on
+    PATH, so on a machine with SHYFEM's bin/ on PATH those tests found the
+    tool and failed (#425).
+    """
+    empty = tmp_path / "no_tools"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+
+
 class TestShyfemWrapper:
     """Tests for ShyfemWrapper class."""
 
@@ -32,10 +45,23 @@ class TestShyfemWrapper:
         result = wrapper.get_executable("shypre")
         assert result == exe
 
+    @pytest.mark.usefixtures("no_tools_on_path")
     def test_get_executable_not_found(self, wrapper):
         """Test getting executable that doesn't exist."""
         with pytest.raises(FileNotFoundError):
             wrapper.get_executable("shyadj")
+
+    def test_get_executable_found_on_path(self, wrapper, monkeypatch, tmp_path):
+        """A tool that is in neither place of the SHYFEM folder is taken from PATH."""
+        on_path = tmp_path / "on_path"
+        on_path.mkdir()
+        exe = on_path / "shyadj"
+        exe.write_text("#!/bin/sh\n")
+        exe.chmod(0o755)
+        monkeypatch.setenv("PATH", str(on_path))
+
+        assert wrapper.get_executable("shyadj") == exe
+        assert wrapper.check_available("shyadj") is True
 
     def test_check_available_true(self, wrapper):
         """Test checking tool availability when available."""
@@ -44,6 +70,7 @@ class TestShyfemWrapper:
 
         assert wrapper.check_available("shypre") is True
 
+    @pytest.mark.usefixtures("no_tools_on_path")
     def test_check_available_false(self, wrapper):
         """Test checking tool availability when not available."""
         assert wrapper.check_available("shyadj") is False
@@ -142,6 +169,7 @@ class TestShyfemWrapper:
         (wrapper.bin_dir / "shyfem").touch()
         assert wrapper.check_solver_available("sparskit") is True
 
+    @pytest.mark.usefixtures("no_tools_on_path")
     def test_check_solver_available_petsc_missing(self, wrapper):
         """PETSc unavailable when bin/shyfem-petsc doesn't exist."""
         assert wrapper.check_solver_available("petsc") is False
@@ -297,6 +325,7 @@ class TestShyfemWrapperExtended:
         assert "error output" in result.stderr
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_tools_on_path")
     async def test_run_command_nonexistent_tool(self, wrapper, tmp_path):
         """Test running a tool that doesn't exist raises FileNotFoundError."""
         with pytest.raises(FileNotFoundError):
@@ -319,6 +348,7 @@ class TestShyfemWrapperExtended:
         assert "shyelab" in ShyfemWrapper.OUTPUT_EXTENSIONS
         assert ".bas" in ShyfemWrapper.OUTPUT_EXTENSIONS["shypre"]
 
+    @pytest.mark.usefixtures("no_tools_on_path")
     def test_check_available_multiple_tools(self, wrapper):
         """Test checking availability for multiple tools."""
         (wrapper.bin_dir / "shypre").touch()
@@ -365,6 +395,7 @@ class TestRunShyfemSolver:
         assert "shyfem-petsc" not in result.command
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_tools_on_path")
     async def test_petsc_solver_not_found_raises(self, wrapper, tmp_path):
         """solver='petsc' raises FileNotFoundError if binary missing."""
         # Remove petsc binary
