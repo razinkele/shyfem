@@ -70,6 +70,19 @@ def job_spec(tmp_path):
     )
 
 
+async def _task_end(queue: LocalJobQueue, job_id: str, timeout: float = 10.0) -> None:
+    """Wait for the job's own task to end; fail if it does not within ``timeout``.
+
+    The queue writes the end of a job to its row after the job has ended in
+    memory, and sends the notification after that write. A test that reads
+    the row or the notification, or removes the job, once the job is no
+    longer active or after a fixed time, can be too early (#412). Both are
+    done when the task has ended. ``submit`` stores the task before it returns.
+    """
+    task = queue._tasks[job_id]
+    await asyncio.wait_for(asyncio.shield(task), timeout=timeout)
+
+
 class TestLocalJobQueue:
     """Tests for LocalJobQueue."""
 
@@ -398,11 +411,9 @@ class TestLocalJobQueue:
     async def test_cleanup_old_jobs(self, queue, job_spec):
         """Test cleanup removes old completed jobs."""
         job_id = await queue.submit(job_spec)
-        for _ in range(50):
-            status = await queue.get_status(job_id)
-            if status and not status.is_active:
-                break
-            await asyncio.sleep(0.1)
+        # Not before the end is written: a write that comes after the cleanup
+        # puts the row back, 30 days old, and the next test counts it (#412).
+        await _task_end(queue, job_id)
 
         # Backdate the job
         job = queue._jobs[job_id]
@@ -453,8 +464,8 @@ class TestJobUserIdAndNotifications:
         mock_notif.notify_job_success = MagicMock()
         queue.notification_service = mock_notif
 
-        await queue.submit(job_spec)
-        await asyncio.sleep(0.3)
+        job_id = await queue.submit(job_spec)
+        await _task_end(queue, job_id)
         mock_notif.notify_job_success.assert_called_once()
 
     @pytest.mark.asyncio
@@ -472,8 +483,8 @@ class TestJobUserIdAndNotifications:
             return await real_to_thread(fn, *a, **k)
 
         with patch("asyncio.to_thread", side_effect=_spy):
-            await queue.submit(job_spec)
-            await asyncio.sleep(0.3)
+            job_id = await queue.submit(job_spec)
+            await _task_end(queue, job_id)
         assert "_send_completion_notification" in offloaded
 
     @pytest.mark.asyncio
@@ -499,8 +510,8 @@ class TestJobUserIdAndNotifications:
         mock_notif.notify_job_failed = MagicMock()
         queue.notification_service = mock_notif
 
-        await queue.submit(job_spec)
-        await asyncio.sleep(0.3)
+        job_id = await queue.submit(job_spec)
+        await _task_end(queue, job_id)
         mock_notif.notify_job_failed.assert_called_once()
 
     def test_cancelled_job_sends_no_notification(self, queue):
@@ -941,11 +952,7 @@ class TestOutputFilesPersistence:
 
         spec = JobSpec(name="out", tool_name="shypre", args=[], working_dir=tmp_path / "w")
         job_id = await q1.submit(spec)
-        for _ in range(50):
-            status = await q1.get_status(job_id)
-            if status and not status.is_active:
-                break
-            await asyncio.sleep(0.05)
+        await _task_end(q1, job_id)  # the row is read below: not before its end is written
 
         status = await q1.get_status(job_id)
         assert status.status == JobStatus.COMPLETED
