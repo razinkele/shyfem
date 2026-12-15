@@ -9,6 +9,7 @@ state.
 from __future__ import annotations
 
 import re
+from datetime import date
 from pathlib import Path
 
 
@@ -178,12 +179,31 @@ def scan_command(path: str | Path) -> tuple[list[str], Path]:
     return ["-info", "./" + p.name], p.parent
 
 
-_NODE_LIST = re.compile(r"^\d+(,\d+)*$")
+_NODE_LIST = re.compile(r"[0-9]+(,[0-9]+)*")  # ASCII digits; used with fullmatch
 
 
 # shyelab's time strings (dtsunform in src/utils/generic/dts.f90):
 # YYYY-MM-DD, optionally ::hh, ::hh:mm or ::hh:mm:ss, or an integer.
-_TIME = re.compile(r"^(-?\d{1,10}|\d{4}-\d{2}-\d{2}(::\d{2}(:\d{2}(:\d{2})?)?)?)$")
+_TIME = re.compile(
+    r"-?[0-9]{1,10}"
+    r"|(?P<y>[0-9]{4})-(?P<mo>[0-9]{2})-(?P<d>[0-9]{2})"
+    r"(?:::(?P<h>[0-9]{2})(?::(?P<mi>[0-9]{2})(?::(?P<s>[0-9]{2}))?)?)?"
+)
+
+
+def _is_time(value: str) -> bool:
+    """True if shyelab reads ``value`` as a time: a real date and clock, or an integer."""
+    m = _TIME.fullmatch(value)
+    if m is None:
+        return False
+    if m["y"] is None:
+        return True
+    try:
+        date(int(m["y"]), int(m["mo"]), int(m["d"]))
+    except ValueError:
+        return False
+    return int(m["h"] or 0) <= 23 and int(m["mi"] or 0) <= 59 and int(m["s"] or 0) <= 59
+
 
 # The options "Custom Options" can combine: key -> (shyelab arguments, label).
 # A fixed list of options that take no value, and -outformat with a fixed
@@ -263,7 +283,7 @@ def build_shyelab_options(
         options = list(op_flags)
     if operation == "extract_ts":
         node_list = (nodes or "").replace(" ", "")
-        if not _NODE_LIST.match(node_list):
+        if not _NODE_LIST.fullmatch(node_list):
             raise ValueError(
                 "Extract Time Series needs node numbers, e.g. 1823 or 1823,1657 "
                 "(the grid's external node numbers)"
@@ -274,7 +294,7 @@ def build_shyelab_options(
         value = (value or "").strip()
         if not value:
             continue
-        if not _TIME.match(value):
+        if not _is_time(value):
             raise ValueError(
                 f"{name} must be a date (2020-01-01 or 2020-01-01::12:00:00) "
                 "or a whole number of seconds"

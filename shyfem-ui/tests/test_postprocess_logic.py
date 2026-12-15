@@ -136,7 +136,15 @@ class TestBuildShyelabOptions:
 
     @pytest.mark.parametrize(
         "value",
-        ["0", "-3600", "86400", "2020-01-01", "2020-01-01::12", "2020-01-01::12:30:45"],
+        [
+            "0",
+            "-3600",
+            "86400",
+            "2020-01-01",
+            "2020-01-01::12",
+            "2020-01-01::12:30:45",
+            "2024-02-29::23:59:59",
+        ],
     )
     def test_times_shyelab_reads_are_passed(self, value):
         opts = build_shyelab_options(
@@ -145,12 +153,33 @@ class TestBuildShyelabOptions:
         assert opts == ["-info", "-tmin", value, "-tmax", value]
 
     @pytest.mark.parametrize(
-        "value", ["yesterday", "2020-01-01 12:00", "2020-1-1", "1e5", "-out", "0 -split"]
+        "value",
+        [
+            "yesterday",
+            "2020-01-01 12:00",
+            "2020-1-1",
+            "1e5",
+            "-out",
+            "0 -split",
+            "\u0661\u0662\u0663",  # digits, but not ASCII ones
+            "2020-02-31",
+            "2023-02-29",
+            "2020-13-01",
+            "2020-01-01::24",
+            "2020-01-01::99:00",
+            "2020-01-01::12:60",
+            "2020-01-01::12:30:60",
+        ],
     )
     @pytest.mark.parametrize("field", ["tmin", "tmax"])
     def test_other_times_are_refused(self, field, value):
         with pytest.raises(ValueError, match="must be a date"):
             build_shyelab_options(operation="info", op_flags=["-info"], **{field: value})
+
+    @pytest.mark.parametrize("nodes", ["\u0661\u0668\u0662\u0663", "1823\n", "1823,"])
+    def test_node_lists_need_ascii_numbers_only(self, nodes):
+        with pytest.raises(ValueError, match="node numbers"):
+            build_shyelab_options(operation="extract_ts", op_flags=[], nodes=nodes)
 
     def test_named_mode_uses_op_flags(self):
         opts = build_shyelab_options(
