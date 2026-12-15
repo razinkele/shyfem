@@ -94,11 +94,10 @@ async def test_the_real_shyfem_petsc_reads_no_options_file(tmp_path, monkeypatch
     monkeypatch.setenv("HWLOC_COMPONENTS", "-opencl")
     (tmp_path / "t.str").write_text(STR)
     shutil.copy(BASIN, tmp_path / "b.bas")
-    probe = tmp_path / "LOG_WRITTEN.txt"
-    # -log_view writes PETSc's performance log to the file it names, when
+    # -log_view prints PETSc's performance summary at the end of the run, if
     # PETSc reads this options file.
-    (tmp_path / name).write_text(f"-log_view :{probe}\n")
+    (tmp_path / name).write_text("-log_view\n")
     result = await _real_petsc().run_shyfem("t.str", tmp_path, solver="petsc")
     assert result.success, result.failure_text()
     assert (tmp_path / "run_p.inf").exists()
-    assert not probe.exists()
+    assert "PETSc Performance Summary" not in result.stdout
