@@ -1223,7 +1223,7 @@ def _member_dirs(work_dir: Path, combos: list[dict]) -> list[Path]:
 
     Raises ValueError when a folder would not be a folder of its own directly
     inside ``work_dir``: two members with the same label, or a label folder
-    that already exists as a link to somewhere else.
+    that already exists as a link (to anywhere, another member's folder too).
     """
     root = Path(work_dir).resolve()
     dirs: list[Path] = []
@@ -1237,7 +1237,7 @@ def _member_dirs(work_dir: Path, combos: list[dict]) -> list[Path]:
             )
         seen[label] = i
         run_dir = Path(work_dir) / label
-        if run_dir.resolve().parent != root:
+        if run_dir.is_symlink() or run_dir.resolve().parent != root:
             raise ValueError(f"The run folder {label} is not a folder of the working folder.")
         dirs.append(run_dir)
     return dirs

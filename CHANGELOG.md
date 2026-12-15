@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed — shyfem-ui
 
-- **Ensemble: each run's folder is a folder of its own directly inside the ensemble's working folder.** The folder name is built from the parameter and value the user types. A section or parameter that is not an STR name (letters, digits and `_`, starting with a letter) is now refused with a message before anything is created. In a value, `.` still becomes `p`, `-` becomes `m` and a blank becomes `_`, and every other character that is not a letter, a digit or `_` now becomes `_`, so the folders of ordinary values keep their names (`dt_10`, `czdef_0p0025`). Two runs that would get the same folder (values `a/b` and `a_b`) and a run folder that already exists as a link to another place are refused before anything is created, copied or submitted.
+- **Ensemble: each run's folder is a folder of its own directly inside the ensemble's working folder.** The folder name is built from the parameter and value the user types. A section or parameter that is not an STR name (letters, digits and `_`, starting with a letter) is now refused with a message before anything is created. In a value, `.` still becomes `p`, `-` becomes `m` and a blank becomes `_`, and every other character that is not a letter, a digit or `_` now becomes `_`, so the folders of ordinary values keep their names (`dt_10`, `czdef_0p0025`). Two runs that would get the same folder (values `a/b` and `a_b`) and a run folder that already exists as a link (to another place, or to another folder of the working folder) are refused before anything is created, copied or submitted.
 
 ---
 

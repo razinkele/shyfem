@@ -80,6 +80,27 @@ def test_a_member_folder_that_links_elsewhere_is_refused(tmp_path):
         _member_dirs(work, [{("para", "dt"): "10"}])
 
 
+@pytest.mark.parametrize("target", ["dt_20", "other"])
+def test_a_member_folder_that_links_inside_the_working_folder_is_refused(tmp_path, target):
+    from shyfem_ui.pages.ensemble import _member_dirs
+
+    # The link resolves to a folder directly inside the working folder: to
+    # another member's folder, or to any other folder there.
+    work = tmp_path / "ens"
+    (work / target).mkdir(parents=True)
+    (work / "dt_10").symlink_to(work / target, target_is_directory=True)
+    with pytest.raises(ValueError, match="dt_10"):
+        _member_dirs(work, [{("para", "dt"): "10"}, {("para", "dt"): "20"}])
+
+
+def test_an_existing_empty_member_folder_is_accepted(tmp_path):
+    from shyfem_ui.pages.ensemble import _member_dirs
+
+    work = tmp_path / "ens"
+    (work / "dt_10").mkdir(parents=True)
+    assert _member_dirs(work, [{("para", "dt"): "10"}]) == [work / "dt_10"]
+
+
 def test_occupied_check_takes_the_member_folders(tmp_path):
     from shyfem_ui.pages.ensemble import _member_dirs, _occupied_member_dirs
 
