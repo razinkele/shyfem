@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Post-process → Custom Options is a list of shyelab options, no longer a free-text field.** The mode combines options from a fixed list: `-aver`, `-sum`, `-min`, `-max`, `-std`, `-rms`, `-sumvar`, `-2d`, `-averbas`, `-split`, `-vorticity`, `-inclusive`, `-write`, `-verbose`, `-out`, and one of `-outformat nc`, `gis` or `shy`. Options that take a value of their own are not offered. The page builds the arguments from that list on the server and refuses any other value, whatever the browser sends. Custom Options now also passes the Start Time and End Time fields; before, the free text replaced them. Start Time and End Time take what shyelab reads: a real date `YYYY-MM-DD`, optionally followed by a clock time `::hh`, `::hh:mm` or `::hh:mm:ss` (hours up to 23), or a whole number, in ASCII digits. Anything else is refused with a message before shyelab starts (a preset skips its steps); shyelab itself stopped with "cannot parse" (exit 7), and on an impossible day such as `2020-02-31` with "impossible day" but exit 0. Extract Time Series' node list also takes ASCII digits only, and no longer accepts a trailing line break.
 
+### Fixed — shyfem-ui
+
+- **Ensemble: each run's folder is a folder of its own directly inside the ensemble's working folder.** The folder name is built from the parameter and value the user types. A section or parameter that is not an STR name (letters, digits and `_`, starting with a letter) is now refused with a message before anything is created. In a value, `.` still becomes `p`, `-` becomes `m` and a blank becomes `_`, and every other character that is not a letter, a digit or `_` now becomes `_`, so the folders of ordinary values keep their names (`dt_10`, `czdef_0p0025`). Two runs that would get the same folder (values `a/b` and `a_b`) and a run folder that already exists as a link to another place are refused before anything is created, copied or submitted.
+
 ---
 
 ## [shyfem-ui 0.8.5] — 2026-12-08

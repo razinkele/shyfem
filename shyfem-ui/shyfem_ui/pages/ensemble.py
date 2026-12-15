@@ -11,6 +11,7 @@ import asyncio
 import itertools
 import logging
 import os
+import re
 import shutil
 import uuid
 from datetime import datetime
@@ -577,6 +578,10 @@ def ensemble_server(
                 "Define at least one parameter variation", type="error", duration=6
             )
             return
+        name_problem = _variation_name_problem(variations)
+        if name_problem:
+            ui.notification_show(name_problem, type="error", duration=8)
+            return
 
         mode = input.sweep_mode()
         combos = _build_combinations(variations, mode)
@@ -623,13 +628,18 @@ def ensemble_server(
         job_ids = []
 
         work_dir_path = Path(work_dir)
+        # Every member folder, each one directly inside the checked working
+        # folder; everything below uses this list.
+        try:
+            member_dirs = _member_dirs(work_dir_path, combos)
+        except ValueError as e:
+            ui.notification_show(str(e), type="error", duration=10)
+            return
         # Refuse before anything is created, copied or submitted: a member
         # folder that already holds files is a previous ensemble's (same name
         # or working directory), whose inputs and results this one would
         # overwrite -- while it may still be running (R-08).
-        occupied = _occupied_member_dirs(
-            work_dir_path, [_combo_label(c, i) for i, c in enumerate(combos)]
-        )
+        occupied = _occupied_member_dirs(member_dirs)
         if occupied:
             shown = ", ".join(d.name for d in occupied[:3])
             more = f" and {len(occupied) - 3} more" if len(occupied) > 3 else ""
@@ -651,13 +661,12 @@ def ensemble_server(
             # it waits on a submit, which would strand prepared member folders
             # no job owns and a job the queue persisted but never started.
             # Messages are collected and shown afterwards, by the session.
-            for i, combo in enumerate(combos):
+            for i, (combo, run_dir) in enumerate(zip(combos, member_dirs, strict=True)):
                 # Create a modified STR file for this run
                 modified_str = _apply_param_combo(base_str, combo)
 
                 # Create run subdirectory
-                run_label = _combo_label(combo, i)
-                run_dir = work_dir_path / run_label
+                run_label = run_dir.name
                 run_dir.mkdir(parents=True, exist_ok=True)
 
                 # The member runs in run_dir, so its relative paths must point
@@ -1183,20 +1192,60 @@ def _try_convert(value: str) -> Any:
     return value
 
 
-def _occupied_member_dirs(work_dir: Path, labels: list[str]) -> list[Path]:
-    """The member folders under ``work_dir`` (one per label) that already
-    exist and hold files. Empty or absent folders are free; other content
-    of ``work_dir`` is not a conflict."""
-    occupied = []
-    for label in labels:
-        run_dir = work_dir / label
-        if run_dir.is_dir() and any(run_dir.iterdir()):
-            occupied.append(run_dir)
-    return occupied
+def _occupied_member_dirs(member_dirs: list[Path]) -> list[Path]:
+    """The member folders that already exist and hold files. Empty or absent
+    folders are free; other content of the working folder is not a conflict."""
+    return [d for d in member_dirs if d.is_dir() and any(d.iterdir())]
+
+
+# A section or parameter name as the STR writes it (para, bound1, czdef).
+_STR_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+
+
+def _variation_name_problem(variations: list[dict]) -> str | None:
+    """A message for the first section or parameter that is not an STR name,
+    else None. Both are typed by the user and become an STR line and part of
+    the member folder's name."""
+    for var in variations:
+        for what in ("section", "param"):
+            name = var.get(what) or ""
+            if not _STR_NAME.fullmatch(name):
+                kind = "Section" if what == "section" else "Parameter"
+                return (
+                    f"{kind} '{name}' is not an STR name: use letters, digits "
+                    "and _, starting with a letter."
+                )
+    return None
+
+
+def _member_dirs(work_dir: Path, combos: list[dict]) -> list[Path]:
+    """The run folder of each member: ``work_dir/<label>``, one per combo.
+
+    Raises ValueError when a folder would not be a folder of its own directly
+    inside ``work_dir``: two members with the same label, or a label folder
+    that already exists as a link to somewhere else.
+    """
+    root = Path(work_dir).resolve()
+    dirs: list[Path] = []
+    seen: dict[str, int] = {}
+    for i, combo in enumerate(combos):
+        label = _combo_label(combo, i)
+        if label in seen:
+            raise ValueError(
+                f"Runs {seen[label] + 1} and {i + 1} would share the folder {label}: "
+                "give the values names that differ in letters or digits."
+            )
+        seen[label] = i
+        run_dir = Path(work_dir) / label
+        if run_dir.resolve().parent != root:
+            raise ValueError(f"The run folder {label} is not a folder of the working folder.")
+        dirs.append(run_dir)
+    return dirs
 
 
 def _combo_label(combo: dict, index: int) -> str:
-    """Generate a short label for a parameter combination."""
+    """Generate a short label for a parameter combination: one folder name of
+    letters, digits and _."""
     if not combo:
         return f"run_{index:03d}"
 
@@ -1208,6 +1257,7 @@ def _combo_label(combo: dict, index: int) -> str:
     label = "_".join(parts)
     # Sanitize for directory name
     label = label.replace(".", "p").replace("-", "m").replace(" ", "_")
+    label = re.sub(r"[^A-Za-z0-9_]", "_", label)
     if len(label) > 60:
         label = label[:57] + f"_{index:03d}"
     return label

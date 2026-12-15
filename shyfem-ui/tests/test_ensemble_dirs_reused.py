@@ -8,31 +8,31 @@ anything when a member's folder already holds files."""
 
 import inspect
 
-from shyfem_ui.pages.ensemble import _combo_label, _occupied_member_dirs
+from shyfem_ui.pages.ensemble import _member_dirs, _occupied_member_dirs
 
 COMBOS = [{("para", "dt"): "10"}, {("para", "dt"): "20"}]
 
 
-def _labels():
-    return [_combo_label(c, i) for i, c in enumerate(COMBOS)]
+def _dirs(work):
+    return _member_dirs(work, COMBOS)
 
 
 def test_fresh_working_dir_has_no_occupied_members(tmp_path):
-    assert _occupied_member_dirs(tmp_path / "ens", _labels()) == []
+    assert _occupied_member_dirs(_dirs(tmp_path / "ens")) == []
 
 
 def test_existing_but_empty_member_dir_is_not_occupied(tmp_path):
     work = tmp_path / "ens"
-    (work / _labels()[0]).mkdir(parents=True)
-    assert _occupied_member_dirs(work, _labels()) == []
+    _dirs(work)[0].mkdir(parents=True)
+    assert _occupied_member_dirs(_dirs(work)) == []
 
 
 def test_member_dir_from_a_previous_ensemble_is_reported(tmp_path):
     work = tmp_path / "ens"
-    old = work / _labels()[1]
+    old = _dirs(work)[1]
     old.mkdir(parents=True)
     (old / "run1.hydro.shy").write_text("previous results")
-    assert _occupied_member_dirs(work, _labels()) == [old]
+    assert _occupied_member_dirs(_dirs(work)) == [old]
 
 
 def test_other_content_of_the_working_dir_is_not_a_conflict(tmp_path):
@@ -40,7 +40,7 @@ def test_other_content_of_the_working_dir_is_not_a_conflict(tmp_path):
     (work / "some_other_ensemble_run").mkdir(parents=True)
     (work / "some_other_ensemble_run" / "x.shy").write_text("")
     (work / "notes.txt").write_text("")
-    assert _occupied_member_dirs(work, _labels()) == []
+    assert _occupied_member_dirs(_dirs(work)) == []
 
 
 def test_submit_handler_refuses_before_creating_or_submitting_anything():
@@ -52,5 +52,5 @@ def test_submit_handler_refuses_before_creating_or_submitting_anything():
     assert "_occupied_member_dirs(" in body
     guard = body.index("_occupied_member_dirs(")
     assert guard < body.index("work_dir_path.mkdir(")
-    assert guard < body.index("for i, combo in enumerate(combos):")
+    assert guard < body.index("for i, (combo, run_dir) in enumerate(")
     assert "return" in body[guard : body.index("work_dir_path.mkdir(")]
