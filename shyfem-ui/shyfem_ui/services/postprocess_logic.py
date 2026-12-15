@@ -181,11 +181,59 @@ def scan_command(path: str | Path) -> tuple[list[str], Path]:
 _NODE_LIST = re.compile(r"^\d+(,\d+)*$")
 
 
+# shyelab's time strings (dtsunform in src/utils/generic/dts.f90):
+# YYYY-MM-DD, optionally ::hh, ::hh:mm or ::hh:mm:ss, or an integer.
+_TIME = re.compile(r"^(-?\d{1,10}|\d{4}-\d{2}-\d{2}(::\d{2}(:\d{2}(:\d{2})?)?)?)$")
+
+# The options "Custom Options" can combine: key -> (shyelab arguments, label).
+# A fixed list of options that take no value, and -outformat with a fixed
+# value. A select's value comes from the client, so build_shyelab_options
+# refuses every key that is not here.
+CUSTOM_OPTION_CHOICES: dict[str, tuple[tuple[str, ...], str]] = {
+    "out": (("-out",), "-out: write the result file (-aver, -sum, -min, ... need it)"),
+    "aver": (("-aver",), "-aver: average over records"),
+    "sum": (("-sum",), "-sum: sum over records"),
+    "min": (("-min",), "-min: minimum of records"),
+    "max": (("-max",), "-max: maximum of records"),
+    "std": (("-std",), "-std: standard deviation of records"),
+    "rms": (("-rms",), "-rms: root mean square of records"),
+    "sumvar": (("-sumvar",), "-sumvar: sum over variables"),
+    "2d": (("-2d",), "-2d: average vertically to a 2D field"),
+    "averbas": (("-averbas",), "-averbas: average over the basin"),
+    "split": (("-split",), "-split: one file per variable"),
+    "vorticity": (("-vorticity",), "-vorticity: vorticity (hydro files)"),
+    "outformat_nc": (("-outformat", "nc"), "-outformat nc: NetCDF output"),
+    "outformat_gis": (("-outformat", "gis"), "-outformat gis: GIS text output"),
+    "outformat_shy": (("-outformat", "shy"), "-outformat shy: SHY output"),
+    "inclusive": (("-inclusive",), "-inclusive: output covers the whole time range"),
+    "write": (("-write",), "-write: print min/max of each record"),
+    "verbose": (("-verbose",), "-verbose: print each time record"),
+}
+
+
+def _custom_arguments(chosen) -> list[str]:
+    """shyelab arguments for the chosen CUSTOM_OPTION_CHOICES keys.
+
+    Raises:
+        ValueError: a key that is not in the list, or two output formats.
+    """
+    if not chosen:
+        return []
+    if isinstance(chosen, str):
+        chosen = (chosen,)
+    unknown = [k for k in chosen if k not in CUSTOM_OPTION_CHOICES]
+    if unknown:
+        raise ValueError(f"Not an option of the list: {', '.join(map(str, unknown))}")
+    if sum(k.startswith("outformat_") for k in chosen) > 1:
+        raise ValueError("Choose one output format")
+    return [arg for k in chosen for arg in CUSTOM_OPTION_CHOICES[k][0]]
+
+
 def build_shyelab_options(
     *,
     operation: str,
     op_flags: list[str],
-    custom_options: str = "",
+    custom_options=(),
     tmin: str | None = None,
     tmax: str | None = None,
     nodes: str = "",
@@ -200,17 +248,19 @@ def build_shyelab_options(
     Args:
         operation: The chosen operation key (a SHYELAB_OPERATIONS key).
         op_flags: That operation's flags.
-        custom_options: Free-text options (used only when operation == "custom").
-        tmin, tmax: Optional time-range strings, passed through verbatim.
+        custom_options: The chosen CUSTOM_OPTION_CHOICES keys (used only when
+            operation == "custom"); a single string counts as one key.
+        tmin, tmax: Optional times: YYYY-MM-DD[::hh[:mm[:ss]]] or an integer.
         nodes: External node numbers for "extract_ts", e.g. "1823,1657".
 
     Raises:
-        ValueError: "extract_ts" without a valid node list.
+        ValueError: "extract_ts" without a valid node list, a custom option
+            that is not in CUSTOM_OPTION_CHOICES, or a time shyelab does not read.
     """
     if operation == "custom":
-        return custom_options.split() if custom_options else []
-
-    options = list(op_flags)
+        options = _custom_arguments(custom_options)
+    else:
+        options = list(op_flags)
     if operation == "extract_ts":
         node_list = (nodes or "").replace(" ", "")
         if not _NODE_LIST.match(node_list):
@@ -220,10 +270,16 @@ def build_shyelab_options(
             )
         options = ["-node", node_list]
 
-    if tmin:
-        options.extend(["-tmin", tmin])
-    if tmax:
-        options.extend(["-tmax", tmax])
+    for flag, value, name in (("-tmin", tmin, "Start Time"), ("-tmax", tmax, "End Time")):
+        value = (value or "").strip()
+        if not value:
+            continue
+        if not _TIME.match(value):
+            raise ValueError(
+                f"{name} must be a date (2020-01-01 or 2020-01-01::12:00:00) "
+                "or a whole number of seconds"
+            )
+        options.extend([flag, value])
     return options
 
 

@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed — shyfem-ui
+
+- **Post-process → Custom Options is a list of shyelab options, no longer a free-text field.** The mode combines options from a fixed list: `-aver`, `-sum`, `-min`, `-max`, `-std`, `-rms`, `-sumvar`, `-2d`, `-averbas`, `-split`, `-vorticity`, `-inclusive`, `-write`, `-verbose`, `-out`, and one of `-outformat nc`, `gis` or `shy`. Options that take a value of their own are not offered. The page builds the arguments from that list on the server and refuses any other value, whatever the browser sends. Custom Options now also passes the Start Time and End Time fields; before, the free text replaced them. Start Time and End Time take what shyelab reads: a date `YYYY-MM-DD`, optionally followed by `::hh`, `::hh:mm` or `::hh:mm:ss`, or a whole number. Anything else is refused with a message before shyelab starts (a preset skips its steps); shyelab itself stopped with "cannot parse" (exit 7).
+
 ---
 
 ## [shyfem-ui 0.8.5] — 2026-12-08
