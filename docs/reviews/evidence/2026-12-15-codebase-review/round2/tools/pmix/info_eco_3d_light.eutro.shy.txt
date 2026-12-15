@@ -1,0 +1,75 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyelab - elaborates SHY files
+
+ ----------------------------------------------
+
+ ================================
+ new file: /home/razinka/shyfem/testcases/examples/weutro_box/eco_3d_light.eutro.shy
+ ================================
+ information on shy file:
+ id:                  1
+ filename: /home/razinka/shyfem/testcases/examples/weutro_box/eco_3d_light.eutro.shy
+ iunit:              20
+ nvers:              14
+ ftype:               2
+ nkn:              1402
+ nel:              2545
+ npr:                 1
+ nlv:                12
+ nvar:               11
+ nfix:                0
+ date:         20090101
+ time:                0
+ nsimpar:             4
+ hzmin/off:   9.99999978E-03   5.00000007E-02
+ nzadapt:             0
+ dtaver :     0.00000000    
+ title:    weutro 3D + light (C1/C2 validation)
+ femver:   8.1.1 - 2025-06-15
+ allocated: T
+ opened:    T
+ levels:             12
+      2.0000      4.0000      6.0000      8.0000     10.0000
+     15.0000     20.0000     30.0000     40.0000     50.0000
+     60.0000     80.0000
+  nkn =         1402   nel =         2545
+  mbw =            0   ngr =            9
+  dcor =    0.00000000       dirn =    0.00000000    
+  isphe =            0
+  xmin/max =    688589.125       710073.125    
+  ymin/max =    4167284.75       4192997.25    
+ statistics for layers:           12
+       layer       count accumulated
+           1         112        1402
+           2         123        1290
+           3         410        1167
+           4          18         757
+           5          26         739
+           6          81         713
+           7          77         632
+           8         128         555
+           9         259         427
+          10         103         168
+          11          38          65
+          12          27          27
+ total number of available variables:           11
+    varnum     varid      varname
+         1       701      weutro (pelagic) 1
+         2       702      weutro (pelagic) 2
+         3       703      weutro (pelagic) 3
+         4       704      weutro (pelagic) 4
+         5       705      weutro (pelagic) 5
+         6       706      weutro (pelagic) 6
+         7       707      weutro (pelagic) 7
+         8       708      weutro (pelagic) 8
+         9       709      weutro (pelagic) 9
+        10       741      
+        11       742      

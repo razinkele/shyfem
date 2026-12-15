@@ -1,0 +1,20 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Program received signal SIGINT, Interrupt.
+0x00007ffff771b971 in __GI___libc_read (fd=3, buf=0x7ffff7f9c010, nbytes=131072) at ../sysdeps/unix/sysv/linux/read.c:26
+warning: 26	../sysdeps/unix/sysv/linux/read.c: No such file or directory
+#0  0x00007ffff771b971 in __GI___libc_read (fd=3, buf=0x7ffff7f9c010, nbytes=131072) at ../sysdeps/unix/sysv/linux/read.c:26
+#1  0x00007ffff7cc19b0 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#2  0x00007ffff7cc20b7 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#3  0x00007ffff7cbc0da in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#4  0x00007ffff7cbc305 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#5  0x00007ffff7cbf643 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#6  0x00007ffff7cbf8f6 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#7  0x0000555555586074 in basin::basin_test (nb=20, nvers=0) at basin.f90:645
+#8  0x000055555558755a in basin::basin_is_basin_by_unit (iunit=20) at basin.f90:406
+#9  basin::basin_is_basin_by_file (file=..., _file=_file@entry=256) at basin.f90:426
+#10 0x00005555555566d6 in read_command_line_file (file=..., _file=_file@entry=256) at shyparts.f90:195
+#11 0x0000555555556b56 in shyparts () at shyparts.f90:98
+Kill the program being debugged? (y or n) [answered Y; input not from terminal]
+[Inferior 1 (process 4179126) killed]

@@ -1,0 +1,22 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Program received signal SIGINT, Interrupt.
+__lseek64 (fd=3, offset=47546569, whence=0) at ../sysdeps/unix/sysv/linux/lseek64.c:40
+warning: 40	../sysdeps/unix/sysv/linux/lseek64.c: No such file or directory
+#0  __lseek64 (fd=3, offset=47546569, whence=0) at ../sysdeps/unix/sysv/linux/lseek64.c:40
+#1  0x00007ffff7cc2178 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#2  0x00007ffff7cbc0da in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#3  0x00007ffff7cbc305 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#4  0x00007ffff7cbf643 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#5  0x00007ffff7cbf8f6 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#6  0x000055555560fa16 in flx_check_header (iunit=20, nvers=16843009, nsect=0, kfluxm=0, idtflx=98765432, nlmax=0, nvar=0, ierr=5008) at io_flx.f90:272
+#7  0x000055555560fdbd in flx_is_flx_file (iunit=20, nvers=16843009) at io_flx.f90:118
+#8  0x00005555555860be in flxelab () at flxelab1.f90:143
+#9  0x000055555555790b in flxelab_main () at flxelab.f90:48
+#10 main (argc=argc@entry=2, argv=0x7fffffffdba1) at flxelab.f90:50
+#11 0x00007ffff762a1ca in __libc_start_call_main (main=main@entry=0x5555555578e0 <main>, argc=argc@entry=2, argv=argv@entry=0x7fffffffd738) at ../sysdeps/nptl/libc_start_call_main.h:58
+#12 0x00007ffff762a28b in __libc_start_main_impl (main=0x5555555578e0 <main>, argc=2, argv=0x7fffffffd738, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=0x7fffffffd728) at ../csu/libc-start.c:360
+#13 0x0000555555557945 in _start ()
+Kill the program being debugged? (y or n) [answered Y; input not from terminal]
+[Inferior 1 (process 4181941) killed]

@@ -1,0 +1,69 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyelab - elaborates SHY files
+
+ ----------------------------------------------
+
+ information on shy file:
+ id:                  1
+ filename: /home/razinka/shyfem/testcases/examples/weutro_box/merc_rst_part2.merc.shy
+ iunit:              20
+ nvers:              15
+ ftype:               2
+ nkn:              1402
+ nel:              2545
+ npr:                 1
+ nlv:                 1
+ nvar:                9
+ nfix:                0
+ date:         20090101
+ time:                0
+ nsimpar:             4
+ hzmin/off:   9.99999978E-03   5.00000007E-02
+ nzadapt:             0
+ dtaver :     0.00000000    
+ title:    mercury restart part2
+ femver:   8.4.1 - 2026-07-22
+ allocated: T
+ opened:    T
+STOP shyelab1: done
+  nkn =         1402   nel =         2545
+  mbw =            0   ngr =            9
+  dcor =    0.00000000       dirn =    0.00000000    
+  isphe =            0
+  xmin/max =    688589.125       710073.125    
+  ymin/max =    4167284.75       4192997.25    
+ *** extra variables found in file...
+ *** nvar declared:            9
+ *** nvar found:              12
+ *** resetting nvar to           12
+ total number of available variables:           12
+    varnum     varid      varname
+         1       251      
+         2       252      
+         3       253      
+         4       271      
+         5       272      
+         6       281      
+         7       282      
+         8       291      
+         9       292      
+        10       297      
+        11       298      
+        12       299      
+
+ first time record: 2009-01-02::03:00:00
+ last time record:  2009-01-03::00:00:00
+ regular time step [s] :        10800
+
+           1  file(s) read
+           8  time records read
+           8  time records elaborated
+

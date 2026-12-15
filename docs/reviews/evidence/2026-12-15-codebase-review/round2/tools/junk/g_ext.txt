@@ -1,0 +1,22 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Program received signal SIGINT, Interrupt.
+0x00007ffff771b971 in __GI___libc_read (fd=3, buf=0x7ffff58c3010, nbytes=131072) at ../sysdeps/unix/sysv/linux/read.c:26
+warning: 26	../sysdeps/unix/sysv/linux/read.c: No such file or directory
+#0  0x00007ffff771b971 in __GI___libc_read (fd=3, buf=0x7ffff58c3010, nbytes=131072) at ../sysdeps/unix/sysv/linux/read.c:26
+#1  0x00007ffff7cc19b0 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#2  0x00007ffff7cc20b7 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#3  0x00007ffff7cbc0da in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#4  0x00007ffff7cbc305 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#5  0x00007ffff7cbf643 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#6  0x00007ffff7cbf8f6 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#7  0x000055555560ce42 in ext_check_new_header (iunit=20, nvers=16843009, knausm=0, lmax=98765432, nvar=98765432, ierr=-1) at io_ext.f90:265
+#8  0x000055555560d13f in ext_check_header (ierr=-1, nvar=98765432, lmax=98765432, knausm=0, nvers=16843009, iunit=20) at io_ext.f90:241
+#9  ext_is_ext_file (iunit=20, nvers=16843009) at io_ext.f90:180
+#10 0x000055555558127c in extelab () at extelab1.f90:172
+#11 0x000055555555790b in extelab_main () at extelab.f90:47
+#12 main (argc=argc@entry=2, argv=0x7fffffffdba1) at extelab.f90:49
+#13 0x00007ffff762a1ca in __libc_start_call_main (main=main@entry=0x5555555578e0 <main>, argc=argc@entry=2, argv=argv@entry=0x7fffffffd738) at ../sysdeps/nptl/libc_start_call_main.h:58
+Kill the program being debugged? (y or n) [answered Y; input not from terminal]
+[Inferior 1 (process 4178913) killed]

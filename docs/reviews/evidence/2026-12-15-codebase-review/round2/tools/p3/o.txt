@@ -1,0 +1,16 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyplot - ploting SHYFEM files
+
+ ----------------------------------------------
+
+ option -varid in wrong place
+ all options must lead files
+ error stop classify_files: option in wrong place: -varid

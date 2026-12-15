@@ -1,0 +1,19 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Program received signal SIGINT, Interrupt.
+__lseek64 (fd=3, offset=48629833, whence=0) at ../sysdeps/unix/sysv/linux/lseek64.c:40
+warning: 40	../sysdeps/unix/sysv/linux/lseek64.c: No such file or directory
+#0  __lseek64 (fd=3, offset=48629833, whence=0) at ../sysdeps/unix/sysv/linux/lseek64.c:40
+#1  0x00007ffff7ec2178 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#2  0x00007ffff7ebc0da in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#3  0x00007ffff7ebc305 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#4  0x00007ffff7ebf643 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#5  0x00007ffff7ebf8f6 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#6  0x0000555555596864 in basin::basin_test (nb=20, nvers=0) at basin.f90:645
+#7  0x0000555555597d4a in basin::basin_is_basin_by_unit (iunit=20) at basin.f90:406
+#8  basin::basin_is_basin_by_file (file=..., _file=_file@entry=256) at basin.f90:426
+#9  0x00005555555e8ffb in read_command_line_file (file=..., bwrite=.TRUE., _file=_file@entry=256) at shybas.f:234
+#10 0x00005555555e926b in shybas () at shybas.f:127
+Kill the program being debugged? (y or n) [answered Y; input not from terminal]
+[Inferior 1 (process 4178487) killed]

@@ -1,0 +1,433 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyelab - elaborates SHY files
+
+ ----------------------------------------------
+
+ information on shy file:
+ id:                  1
+ filename: /home/razinka/shyfem/testcases/examples/weutro_box/eco_3d_light.eutro.shy
+ iunit:              20
+ nvers:              14
+ ftype:               2
+ nkn:              1402
+ nel:              2545
+ npr:                 1
+ nlv:                12
+ nvar:               11
+ nfix:                0
+ date:         20090101
+ time:                0
+ nsimpar:             4
+ hzmin/off:   9.99999978E-03   5.00000007E-02
+ nzadapt:             0
+ dtaver :     0.00000000    
+ title:    weutro 3D + light (C1/C2 validation)
+ femver:   8.1.1 - 2025-06-15
+ allocated: T
+ opened:    T
+ levels:             12
+      2.0000      4.0000      6.0000      8.0000     10.0000
+     15.0000     20.0000     30.0000     40.0000     50.0000
+     60.0000     80.0000
+  nkn =         1402   nel =         2545
+  mbw =            0   ngr =            9
+  dcor =    0.00000000       dirn =    0.00000000    
+  isphe =            0
+  xmin/max =    688589.125       710073.125    
+  ymin/max =    4167284.75       4192997.25    
+ total number of available variables:           11
+    varnum     varid      varname
+         1       701      weutro (pelagic) 1
+         2       702      weutro (pelagic) 2
+         3       703      weutro (pelagic) 3
+         4       704      weutro (pelagic) 4
+         5       705      weutro (pelagic) 5
+         6       706      weutro (pelagic) 6
+         7       707      weutro (pelagic) 7
+         8       708      weutro (pelagic) 8
+         9       709      weutro (pelagic) 9
+        10       741      
+        11       742      
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+ trace_point: before shy_write_record           0
+ trace_point: after shy_write_record           0
+STOP shyelab1: done
+
+ first time record: 2009-01-01::06:00:00
+ last time record:  2009-01-05::00:00:00
+ regular time step [s] :        21600
+
+           1  file(s) read
+          16  time records read
+          16  time records elaborated
+          16  time records written
+
+ output written to following files: 
+ weutrop_001.shy
+ weutrop_002.shy
+ weutrop_003.shy
+ weutrop_004.shy
+ weutrop_005.shy
+ weutrop_006.shy
+ weutrop_007.shy
+ weutrop_008.shy
+ weutrop_009.shy
+ 741.shy
+ 742.shy

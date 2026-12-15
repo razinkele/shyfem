@@ -16,7 +16,7 @@ verification log are in `docs/reviews/evidence/2026-12-15-codebase-review/`
 A first attempt at this review stopped at a usage limit at 01:04 with no
 report; its raw material is in the same evidence folder.
 
-<!-- STATUS: areas done = mpi, rst, uisvc, uisec, lgr, phys, coordinator; pending = tools, gates -->
+<!-- STATUS: areas done = mpi, rst, uisvc, uisec, lgr, phys, tools, coordinator; pending = gates -->
 
 ## Act first
 
@@ -82,8 +82,14 @@ Severity is the reviewer's, adjusted by the coordinator where noted.
 | PHYS-2 | low | core | Simple sediment (`issedi = 1`) restart restores `conza` only; bed mass and height restart from 0 | read + July run log |
 | PHYS-3 | low | core | WW3 coupling passes Sxy and Syy to `diffxy` swapped (WWM path is right) | read |
 | PHYS-4 | low | core | Simple-sediment sinking moves concentration, not mass, between layers (3D) | read |
+| TOOL-5 | medium | tools | `shyelab -averbas` / `-node` average a 2D variable of a multi-layer file over the whole column (ulva quota 9.5× too small), exit 0 | probe |
+| TOOL-4 | medium | tools | `shyelab -node` list over 256 characters is cut inside a number: wrong last node, rest dropped, exit 0 | probe |
+| TOOL-2 | medium | tools | Eight tools never end on a file that starts with a negative record marker, e.g. a valid GRD whose first comment has a non-ASCII letter | probe |
+| TOOL-1 | medium | tools | `shyelab -diff` says "files are identical" when the second file has more records | probe |
+| TOOL-3 | low | tools | An option after the file name is ignored: `shyelab FILE -split` does nothing, exit 0 | probe |
+| TOOL-6 | low | tools | NetCDF output writes 0.0 below the bottom instead of the declared `_FillValue` | probe |
 
-<!-- PENDING: tools, gates rows -->
+<!-- PENDING: gates rows -->
 
 ## Details
 
@@ -305,7 +311,61 @@ source: check that before changing the call (the #395 lesson).
 layers have the same thickness. 2D runs are not affected. *Fix:* scale by
 `h_l / h_(l+1)`.
 
-<!-- PENDING: tools, gates details -->
+### Tools
+
+**TOOL-5 (medium) Averages of 2D variables in 3D files.** A 2D record
+(`lmax = 1`) in a file with several layers arrives with zeros in layers
+2..n. `shy_make_basin_aver` (`shy_util1.f90:281-296`) sends every variable
+except the water level to `make_aver_3d` with the node's layer count, so
+the average is the surface value times top-layer volume over column
+volume; the `-2d` path has the `lmax == 1` guard this one lacks (206-207).
+The `-node` vertical averages (`shyelab_nodes.f90:587-596`) do the same.
+On the weutro 3D case the ulva quota (742) averages 0.019 against an
+area-weighted surface average of 0.1812, and one node's vertical average
+is 1.538 where the field is 35.0 at every layer it has. Exit 0, no message.
+The UI's Basin Average runs on any `.shy`. *Fix:* `make_aver_2d` for
+`lmax == 1`, the same in the node series; a `check_averbas.sh` row on a file
+with a 2D and a 3D variable.
+
+**TOOL-4 (medium) Long node lists.** `clo` accepts string values up to 1024
+characters, the receiving variables are shorter (`elabutil.f90:140`,
+`character*256 nodelist`; also `-nodes`, `-areas`, `-dates`, and 10 for
+`-outformat`), and the assignment cuts silently. `-node 1,2,…,100` (291
+characters) extracts 89 nodes, the last of them node 8, exit 0. The UI's
+node-list check has no length limit, so about 52 four-digit nodes reach
+this. *Fix:* one length check in `clo_get_option_s` (exit 7) covers every
+string option of every tool, and with `length=` in `clo_get_file` the
+file names of #431 too.
+
+**TOOL-2 (medium) Tools that never end.** The file-type probes do an
+unformatted read on a file of unknown type (`basin.f90:645`,
+`io_shy.f90:842`, `femfile.f90:782`, `io_ext.f90:264`, `io_flx.f90:272`).
+When the first 4-byte record marker is negative and its continuation is
+missing, libgfortran loops in `read`/`lseek` and none of `iostat=`, `err=`,
+`end=` fires. A valid GRD whose first line is `0 Ążuolas test grid` makes
+`shybas` and `shyparts` run until killed (the same grid with "Azuolas"
+exits 0); `shyelab`, `shyplot`, `femelab`, `lgrelab`, `extelab`, `flxelab`
+hang the same way on such files. The UI runs `shybas` and `shyparts` on
+user grids and has no tool timeout by default
+(`command_timeout_seconds = None`): such a job holds a CPU until cancelled.
+`check_tool_exit.sh`'s wrong-file rows all start with a positive marker.
+*Fix:* one helper reads the first marker with `access='stream'` and answers
+"not this type" when it is ≤ 0 or larger than the file.
+
+**TOOL-1 (medium) `shyelab -diff`.** The loop is driven by the first file
+(`shyelab1.f90:415-445`); when it ends with no difference the verdict is
+"files are identical" and `exit(99)`, so extra records in the second file
+are never seen, and record times are not compared (the check at :440 is
+commented out). `rstinf diff` got the record-count fix in #332; this did
+not. `check_stress_wind.sh` uses this verdict but first checks that both
+runs ended, so it is not affected today.
+
+**TOOL-3, TOOL-6 (low)** as in the table. TOOL-6: below the bottom, and in
+layers 2..n of a 2D variable, the NetCDF output holds 0.0 while
+`_FillValue` is -999, so readers that mask by `_FillValue` (xarray, CDO,
+ncview) take those zeros as water values.
+
+<!-- PENDING: gates details -->
 
 ## Improvements (not defects)
 
