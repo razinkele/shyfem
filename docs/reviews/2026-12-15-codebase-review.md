@@ -16,7 +16,7 @@ verification log are in `docs/reviews/evidence/2026-12-15-codebase-review/`
 A first attempt at this review stopped at a usage limit at 01:04 with no
 report; its raw material is in the same evidence folder.
 
-<!-- STATUS: areas done = mpi, rst, uisvc, uisec, lgr, coordinator; pending = phys, tools, gates -->
+<!-- STATUS: areas done = mpi, rst, uisvc, uisec, lgr, phys, coordinator; pending = tools, gates -->
 
 ## Act first
 
@@ -78,8 +78,12 @@ Severity is the reviewer's, adjusted by the coordinator where noted.
 | LGR-1 | medium | core | Connectivity (`icnn > 0`): negative release element used as an index; default `idtcnn = 0` divides by zero | read |
 | LGR-2 | low | core | Under MPI only `ilagr = 3` is refused; `ilagr = 4` or `< 0` runs the refused 3D path | read |
 | LGR-3 | low | core | `lintop` is ignored by the regular and random vertical releases | read |
+| PHYS-1 | medium | core | OpenMP loops of toxi, mercury, AQUABC make MPI collectives from worker threads (the July btask fix does not reach them) | read |
+| PHYS-2 | low | core | Simple sediment (`issedi = 1`) restart restores `conza` only; bed mass and height restart from 0 | read + July run log |
+| PHYS-3 | low | core | WW3 coupling passes Sxy and Syy to `diffxy` swapped (WWM path is right) | read |
+| PHYS-4 | low | core | Simple-sediment sinking moves concentration, not mass, between layers (3D) | read |
 
-<!-- PENDING: phys, tools, gates rows -->
+<!-- PENDING: tools, gates rows -->
 
 ## Details
 
@@ -256,7 +260,52 @@ call). The MPI reviewer's open question (a cut node ring at a ghost node in
 `find_elems_to_segment`) is not reachable: the only release that uses it
 (`lgrpps`) is refused under MPI before the first release.
 
-<!-- PENDING: phys, tools, gates details -->
+### Core: physics and ecology
+
+All four findings are in code older than July; the reviewer read every
+change since July in these files (k-epsilon wall conditions, turbulence
+initialisation, TVD, `iheat = 8`, the `sedimt` reduction, the ring
+rotation, the mercury diffs) and found nothing wrong in them.
+
+**PHYS-1 (medium) Threads making MPI calls.** July's N11 fix put
+`TASK IF(btask)` on the scalar tasks so that, on several processes, they run
+on the master thread. Four older loops have no such guard:
+`toxical.f90:310`, `mercury.f90:590` and `:608`,
+`aquabc_II_fem_interface.f90:1157`. Each is an `!$OMP PARALLEL` loop over
+state variables calling `scal_adv`, which reaches `shympi_exchange_3d_node`,
+`shympi_max` and `shympi_sum`; MPI is initialised `MPI_THREAD_FUNNELED`.
+With a hybrid build (the live binary is one), several processes and
+`nomp != 0`, threads of one rank run collectives of different variables at
+once: a hang, or one variable's stability maximum or halo used for another.
+Only toxi is built into the live binary. weutro's loop was removed for the
+same reason in June (50aa62a6). *Fix:* `IF(.not. shympi_is_parallel())` on
+the four regions, or serial loops as weutro. Not run; one 2-rank × 4-thread
+toxi run against `nomp = 0` settles it.
+
+**PHYS-2 (low) Simple-sediment restart.** `read_restart_ssedi`
+(`simple_sedi.f90:670-679`) initialises, which zeroes `conzs`, `conza`,
+`conzh`, then reads `conza` only; nothing rebuilds the other two
+(`convert_bottom_sediments` has no caller). In the July restart runs in the
+live tree the bed mass of the `sedimt:` line falls from 0.575525E+10 to
+0.206175E+07 at the restart. Erosion is still limited correctly (it uses
+`conza`), but the `.ssed.shy` variables 851 and 853 and the mass balance
+restart from zero. The MPI gates compare serial with MPI, which lose it the
+same way. *Fix:* write all three, or rebuild at the first step after a
+restart.
+
+**PHYS-3 (low; WW3 is not compiled here).** `ww3.f90:568-569` passes
+`(sxx, sxy, syy)` to `diffxy(SXX3D, SYY3D, SXY3D, …)` (`:831`), so with
+`iwave = 11` the force uses Syy where Sxy belongs; the WWM call
+(`waves_admin.f90:542`) has the right order. The same code is upstream. A
+matching swap inside the WW3 library cannot be ruled out without its
+source: check that before changing the call (the #395 lesson).
+
+**PHYS-4 (low).** `simple_sedi.f90:246-247` moves the sinking concentration
+`dc` from layer `l` to `l+1` unchanged; mass is conserved only if both
+layers have the same thickness. 2D runs are not affected. *Fix:* scale by
+`h_l / h_(l+1)`.
+
+<!-- PENDING: tools, gates details -->
 
 ## Improvements (not defects)
 
