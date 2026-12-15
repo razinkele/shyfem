@@ -23,9 +23,11 @@ report; its raw material is in the same evidence folder.
 1. **SEC-6: any user can read one line of any file the service can read,
    through Post-process → Custom Options.** On laguna that includes the
    UI's `.env`, which is world-readable (`-rw-rw-r--`) and holds the
-   bootstrap admin password on a line that the trick prints. Needs the
-   owner: restrict the `.env`, rotate that password if it is still in use,
-   and replace the free-text options with a list.
+   bootstrap admin password on a line that the trick prints. The tools run
+   as the same user (`shiny`) that must read the `.env`, so tightening its
+   mode (0640, group `shiny`) keeps other local accounts out but does not
+   stop this. The fix is in the code: replace the free-text options with a
+   list. Until then, rotate that password if it is still the admin's.
 2. **SEC-2 and SEC-1: a run can write outside the user's folders.** The STR's
    run name (and basin, `restrt`) is never confined, and an Ensemble
    parameter name that starts with `/` moves a member's run folder anywhere
@@ -88,8 +90,12 @@ first line without a `:` as `cannot parse string: <line>`
 (`src/tools/shynetcdf/netcdf.f90:2956`) and exits 0. The page shows the
 tool's stdout in its log on success and on failure. The only gate is the
 editor role, which every user has on a project of their own.
-*Fix:* a fixed list of flag-only options, or confine every file argument;
-`.env` to 0640 with group `shiny`; rotate the bootstrap admin password.
+*Fix:* a fixed list of flag-only options, or confine every file argument.
+Also: rotate the bootstrap admin password if it is still in use; `.env` to
+0640 with group `shiny` (`shyfem-ui/` is already `razinka:shiny` setgid),
+which stops other local accounts but not this path, because the tools run
+as `shiny`; for that, run the tools under an account that cannot read the
+`.env` (improvement below).
 
 **SEC-2 (high) STR paths.** Line 2 of `$title` is the run name and every
 output is `<runnam>.<ext>`; line 3 (basin), `$name` files and `restrt` are
