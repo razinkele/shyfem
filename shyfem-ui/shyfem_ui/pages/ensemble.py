@@ -34,6 +34,7 @@ from shyfem_ui.config import Config
 from shyfem_ui.services.access_control import editor_denied_reason
 from shyfem_ui.services.job_queue import JobInfo, JobQueue, JobQueueFactory, JobSpec, JobStatus
 from shyfem_ui.services.parser_str import COMMON_PARAMS, StrFile, StrParser
+from shyfem_ui.services.str_paths import checked_str_for_run, core_title_line_indexes
 from shyfem_ui.services.str_validator import validate_str
 
 logger = logging.getLogger(__name__)
@@ -700,11 +701,25 @@ def ensemble_server(
                     notes.append((f"Skipped run {run_label}: {e}", "error", 8))
                     continue
 
+                # The member runs the server copy of its checked STR (the run
+                # name and every path it names; see run.py _submit_job).
+                try:
+                    run_input = checked_str_for_run(
+                        run_str_path,
+                        run_dir,
+                        lambda p, for_write=False: config.confine_path(
+                            p, _usr, for_write=for_write
+                        ),
+                    )
+                except (ValueError, OSError) as e:
+                    notes.append((f"Skipped run {run_label}: {e}", "error", 10))
+                    continue
+
                 # Submit job
                 spec = JobSpec(
                     name=f"{name}/{run_label}",
                     tool_name=tool,
-                    args=[str(run_str_path)],
+                    args=[str(run_input)],
                     working_dir=run_dir,
                     mpi_enabled=mpi_enabled,
                     mpi_np=mpi_np,
@@ -1127,7 +1142,7 @@ def _relocate_member_paths(str_file: StrFile, base_dir: Path, run_dir: Path) -> 
 
     title = str_file.sections.get("title")
     if title is not None:
-        lines = [i for i, line in enumerate(title.raw_lines) if line.strip()]
+        lines = core_title_line_indexes(title.raw_lines)
         if len(lines) >= 3:
             k = lines[2]
             old = title.raw_lines[k]

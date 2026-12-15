@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from shyfem_ui.services.str_paths import core_title_lines, run_name_problem
+
 
 @dataclass
 class ValidationMessage:
@@ -96,6 +98,15 @@ def validate_str(sections: dict) -> list[ValidationMessage]:
     raw_sections = sections  # keeps raw_lines, which the line-length rule measures
     sections, present = _normalize_sections(sections)
     para = sections.get("para", {})
+
+    # --- The run name ($title line 2, as the core reads it) names every
+    # output <run name>.<ext> in the working folder: one name, no '/' ---
+    title_lines = getattr(raw_sections.get("title"), "raw_lines", None) or []
+    run_lines = core_title_lines(title_lines)
+    if len(run_lines) >= 2:
+        problem = run_name_problem(run_lines[1])
+        if problem:
+            msgs.append(ValidationMessage("error", problem))
 
     # --- Boundaries are numbered: the core stops on a bare $bound
     # ("bnd: ibc out of bounds") ---

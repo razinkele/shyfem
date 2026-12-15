@@ -204,6 +204,12 @@ def template_uses_input_grd(template_key: str) -> bool:
     return bool(tpl) and any("{input_grd}" in a for s in tpl["steps"] for a in s.args_template)
 
 
+def template_uses_input_str(template_key: str) -> bool:
+    """Whether the template's steps take a launch-time ``{input_str}``."""
+    tpl = WORKFLOW_TEMPLATES.get(template_key)
+    return bool(tpl) and any("{input_str}" in a for s in tpl["steps"] for a in s.args_template)
+
+
 def basin_grid_for_str(str_path: "str | Path | None", working_dir: Path) -> Path:
     """The ``.grd`` of the basin an STR names, as the core reads the name.
 
@@ -224,16 +230,13 @@ def basin_grid_for_str(str_path: "str | Path | None", working_dir: Path) -> Path
     str_name = Path(str_path).name
 
     from shyfem_ui.services.parser_str import StrParser
+    from shyfem_ui.services.str_paths import core_title_lines
 
     try:
         title = StrParser.parse_file(str_path).sections.get("title")
     except OSError:
         title = None
-    lines = [
-        line.strip()
-        for line in (title.raw_lines if title else [])
-        if line.strip() and line.strip()[0] not in "#!"
-    ]
+    lines = core_title_lines(title.raw_lines) if title else []
     if len(lines) < 3:
         raise ValueError(
             f"Cannot find the basin name in {str_name}: "

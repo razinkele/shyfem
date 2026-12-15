@@ -20,6 +20,7 @@ from shiny import ui
 from shyfem_ui.services.job_queue import JobInfo, JobQueue, JobSpec, JobStatus
 from shyfem_ui.services.parser_grd import GrdParser
 from shyfem_ui.services.parser_str import StrParser
+from shyfem_ui.services.str_paths import core_title_line_indexes, core_title_lines, run_name_problem
 
 logger = logging.getLogger(__name__)
 
@@ -396,14 +397,18 @@ def write_restart_str(
         )
 
     title = base_str.sections.get("title")
-    lines = [i for i, line in enumerate(title.raw_lines) if line.strip()] if title else []
+    lines = core_title_line_indexes(title.raw_lines) if title else []
     if len(lines) < 2:
         raise ValueError("The STR has no run name ($title line 2) to continue from")
     k = lines[1]
     old = title.raw_lines[k]
-    runnam = old.strip()
+    runnam = core_title_lines([old])[0]
+    problem = run_name_problem(runnam)
+    if problem:
+        raise ValueError(problem)
     dest_dir = Path(dest_dir)
-    title.raw_lines[k] = old[: len(old) - len(old.lstrip())] + _continuation_name(runnam, dest_dir)
+    indent = len(old) - len(old.replace("\t", " ").lstrip(" "))
+    title.raw_lines[k] = old[:indent] + _continuation_name(runnam, dest_dir)
 
     try:
         restrt = str(Path(restart_file).resolve().relative_to(dest_dir.resolve()))
