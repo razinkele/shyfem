@@ -1,0 +1,13 @@
+LEADS (uisvc) - from reading, to confirm
+L1 queued job orphaned by second worker: job_local 261-263,293-297 vs 700-701,774-775,784-790 -> memory RUNNING forever
+L2 _finalize_row except branch 432-439 + _adopt_row 491 copies active row back -> RUNNING in memory (extends #415)
+L3 job_runner 96/120/130 vs 227-235: pid write fails -> tool left running, row FAILED; exit write fails -> rc0 becomes Job runner failed
+L3b job_local 209-225 failed commit loses _reattach_ids
+L4 shyfem-petsc: OUTPUT_EXTENSIONS/PROGRESS_PATTERNS key 'shyfem' only
+L5 SIGTERM always cancel (reboot) -> CANCELLED at next start
+L6 workflow driver cancelled at worker stop -> CANCELLED recorded, step continues, later steps never run
+CONFIRMED by probe:
+L1 probe1.py: second job never run, row failed 'orphaned at server restart', A memory running, no task, tool starts 1 of 2
+L2 probe2.py: cancel with one failed finalize -> cancel() False, tool dead, memory+row running, event (running,running)
+L3 probe3.py pid: supervisor returns 1 at once, row failed 'Job runner failed: [Errno 28]', tool runs on. exit: rc0 run -> failed
+No free-space check anywhere: grep disk_usage|statvfs -> 0 hits in shyfem_ui

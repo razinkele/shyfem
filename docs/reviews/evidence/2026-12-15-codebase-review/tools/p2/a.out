@@ -1,0 +1,16 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyelab - elaborates SHY files
+
+ ----------------------------------------------
+
+ error reading header, ierr =           21
+ file = trunc.ts.shy
+ error stop open_next_file: reading header

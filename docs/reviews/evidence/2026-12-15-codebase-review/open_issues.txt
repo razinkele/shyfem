@@ -1,0 +1,30 @@
+#441 Restart version 19: upstream uses the number for another layout (nzadapt, 8.2.7)
+#440 conzstab: the stability index of the horizontal diffusion takes the node's thickness (upstream fix in 8.2.7)
+#436 test_wrapper_cancel.py: with the wrapper's group kill broken, tests leave their stand-in tool running; a zombie counts as alive
+#435 check_lgr_mpi.sh perturb: mpirun crashes under MALLOC_PERTURB_ in the NVIDIA OpenCL library that hwloc loads (laguna)
+#431 rstinf and rst2shy cut a file name at 80 characters; nc2fem (132) and three debug tools (60) have short names too
+#423 shyelab -node / -split: all-nodes surface files carry the last variable's name; trace lines and fort.999; closing lists inexact in three more places
+#421 E2E: test_mesh_builder_bathymetry_points_load timed out once waiting for #mesh_builder-bathy_file
+#420 Tests and Submit: test_job_local.py alone has no jobs table, the E2E job gets no row, a Submit cut at its first write leaves a job PENDING
+#417 test_job_detached.py: two tests wait a fixed second to decide whether a tool was started
+#415 Local queue: a record reads the job in its worker thread (after a failed first write a cancel can answer False for a job it cancelled; a completed job can keep the cancel's message)
+#413 $close on several processes: a node of the section is not found by the processes that do not hold it (a valid kin stops the run; kref and kout are dropped)
+#411 A cancel() that is cut during its record leaves the tool running and no end event (the Run page awaits it unshielded)
+#410 ckclos forgets every error of a $close section but a kin node that is not in the basin (convk resets the flag)
+#409 A stop through MPI_Abort leaves the other output files unflushed (.inf and .ext empty where the bare stop left 573 and 1672 bytes)
+#408 adjust_levels refuses two level set-ups that its header lists as valid (`not enough layers`): only dzreg; zeta levels with nsigma and hsigma
+#406 `-proj LCC` adds the x/y shift where UTM and GB subtract it (the comment of init_coords says subtracted)
+#405 Option values that still end the tools with SIGFPE, and projections with a result of no use (left over from #397)
+#401 shyelab -outformat nc labels coordinates in metres as longitude and latitude in degrees
+#399 shyelab -proj with shy output (-out, -split) exits 0 and writes the old coordinates; the -split velocity files change
+#398 -rfreq is read but not used by extelab, flxelab, tselab and lgrelab
+#396 A quoted list for an array parameter (sedgrs, tauin, percin) is stored as a text and not used; the manual and a UI template show that form
+#393 shyproj takes a geographic grid for a cartesian one unless it has a (FEM-SPHER) line, which shyproj does not write; UTM-nonstd is listed but unknown
+#391 A forcing file that does not exist ends shyfem with exit status 0 (iff_init; 1 under mpirun)
+#389 E2E physics_save: 'save did not write' in the remapped-selectize/assimilation test, intermittent (third occurrence)
+#388 STR errors caught outside the reader (unknown section, $title without $end, a section given twice, ...) still end shyfem with exit 0
+#368 Lagrangian: particles held in elements with no outflow (vel = 0 in a layer), plus four untraced node holds
+#362 Lagrangian xit_start_end: a particle on a wall side jumps 270-450 m to a node in zero time at a floating-point tie
+#361 Lagrangian deposition (rule A, #311/#360) follow-ups: stress effect depends on mixing, gate never tests the stress, taubot before dtmsed
+#338 Bare stop 'error stop ...' sweep: about 3500 error stops still exit 0 (model, shared utils, tools)
+#315 Lagrangian: a particle circling a node outward is held there by the single-precision re-snap of x, y each step

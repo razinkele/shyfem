@@ -1,0 +1,21 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: femelab - elaborates FEM files
+
+ ----------------------------------------------
+
+ fem_file_read_open: error opening file 
+ nvar =            0
+ debug info for file: /home/razinka/shyfem/testcases/examples/mar_menor/mm_hyd_assim.ts.shy                                                                                                                                                                                           
+ formatted read: 
+ fem_file_write_info: error reading file
+ debug info for file: /home/razinka/shyfem/testcases/examples/mar_menor/mm_hyd_assim.ts.shy                                                                                                                                                                                           
+ unformatted read: 
+ fem_file_write_info: error reading file

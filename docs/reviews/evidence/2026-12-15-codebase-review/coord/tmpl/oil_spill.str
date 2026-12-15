@@ -1,0 +1,42 @@
+
+#------------------------------------------------------------------------
+# Oil Spill Simulation Template
+#------------------------------------------------------------------------
+
+$title
+        Oil Spill Simulation
+        oil_spill_sim
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-06'
+        idt = '300s'
+        idtout = '1h'           idtext = '300s'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3              dragco = 2.5e-3
+        ireib = 5               czdef = 2.5e-3
+$end
+
+$lagrg
+        ilagr = 3
+        nbdy = 1000
+        nbdymax = 50000
+        idtl = 3600
+        rwhpar = 1.0
+        ioil = 1
+        lbeach = 0.5
+        ldecay = 86400
+        idtlgr = 3600
+$end
+
+$extra
+        1       'spill source'
+$end
+
+$name
+        wind = 'INPUT/wind.txt'
+$end

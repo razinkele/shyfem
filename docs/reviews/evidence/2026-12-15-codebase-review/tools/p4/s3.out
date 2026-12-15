@@ -1,0 +1,37 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyparts - partitioning a SHYFEM grid
+
+ ----------------------------------------------
+
+ reading GRD file g.grd
+ grd file has been read:         1402        2545           9
+ partitioning with METIS...
+ checking connectivity and connections...
+ ========================================
+ checking total domain... total domains =            2
+ ========================================
+ ========================================
+ finished checking domain...
+ ========================================
+ writing information on partion to terminal...
+ min/max:            1           2
+
+ total number of nodes:         1402
+ total number of elems:         2545
+
+ Information on domains:            2
+
+    domain      area     nodes   percent  elements     ghost   percent   areas
+         0         1       696     49.64      1285        46      3.58       1
+         1         2       706     50.36      1306        46      3.52       1
+
+ error opening file: partition.2.txt
+ error opening file

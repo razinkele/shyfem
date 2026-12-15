@@ -1,0 +1,23 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyfem - 3D hydrodynamic SHYFEM routine
+
+ ----------------------------------------------
+
+ compiled with parallel support: MPI
+ matrix solver: sparsekit
+ compiler: gfortran (13.3.0)
+ compiler profile: normal
+ local commit: 2026-12-08
+
+ simulation start:   2026-12-15::00:58:10
+ setget_bnd_par:
+ ibc, nbc :            0           0
+ error stop bnd: ibc out of bounds

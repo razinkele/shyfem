@@ -1,0 +1,22 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shypre - pre-processing of GRD grid
+
+ ----------------------------------------------
+
+ grdfile: g.grd
+ grid info:         1402        2545           0
+ nhe,nhn:         2545           0
+ nkn,nel   :         1402        2545
+ nknh,nelh :            0        2545
+  ...depths are processed elementwise
+ error opening file : g.bas
+ unit :           20   iostat :           13
+ error :           13

@@ -1,0 +1,24 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyfem - 3D hydrodynamic SHYFEM routine
+
+ ----------------------------------------------
+
+ compiled with parallel support: MPI
+ matrix solver: sparsekit
+ compiler: gfortran (13.3.0)
+ compiler profile: normal
+ local commit: 2026-12-08
+
+ simulation start:   2026-12-15::00:57:03
+ reading basin: GRID/MM_coarse
+ *** no basin or grid file found for: GRID/MM_coarse
+ need either .bas or .grd file
+ error stop handle_basin_read: no bas or grd file

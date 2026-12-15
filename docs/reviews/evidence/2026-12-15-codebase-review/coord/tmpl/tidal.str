@@ -1,0 +1,36 @@
+
+#------------------------------------------------------------------------
+# Tidal Simulation Template
+#------------------------------------------------------------------------
+
+$title
+        Tidal Simulation
+        simulation_name
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-03'
+        idt = '300s'
+        idtout = '1h'
+        idtext = '300s'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3     dragco = 2.5e-3
+        ireib = 5      czdef = 2.5e-3
+$end
+
+$bound
+        ! Boundary conditions (type value)
+        1  1  1  0.5    ! Open boundary with M2 tide
+$end
+
+$extra
+        1     'tidal gauge'
+$end
+
+$name
+        ! bound = 'INPUT/tide.txt'
+$end

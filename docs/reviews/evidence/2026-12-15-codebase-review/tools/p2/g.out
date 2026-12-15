@@ -1,0 +1,47 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyelab - elaborates SHY files
+
+ ----------------------------------------------
+
+ information on shy file:
+ id:                  1
+ filename: /home/razinka/shyfem/testcases/examples/mar_menor/mm_hyd_assim.ts.shy
+ iunit:              20
+ nvers:              15
+ ftype:               2
+ nkn:              1402
+ nel:              2545
+ npr:                 1
+ nlv:                 1
+ nvar:                2
+ nfix:                0
+ date:         20090101
+ time:                0
+ nsimpar:             4
+ hzmin/off:   9.99999978E-03   5.00000007E-02
+ nzadapt:             0
+ dtaver :     0.00000000    
+ title:    2D sim for Mar Menor - T/S assimilation test
+ femver:   8.4.1 - 2026-07-22
+ allocated: T
+ opened:    T
+  nkn =         1402   nel =         2545
+  mbw =            0   ngr =            9
+  dcor =    0.00000000       dirn =    0.00000000    
+  isphe =            0
+  xmin/max =    688589.125       710073.125    
+  ymin/max =    4167284.75       4192997.25    
+ total number of available variables:            2
+    varnum     varid      varname
+         1        11      salinity
+         2        12      temperature
+ cannot find node:        99999
+ error stop convert_to_internal_nodes: no such node

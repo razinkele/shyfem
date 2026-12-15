@@ -1,0 +1,35 @@
+
+#------------------------------------------------------------------------
+# Basic 3D Simulation Template
+#------------------------------------------------------------------------
+
+$title
+        Basic 3D Simulation
+        simulation_name
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-02'
+        idt = '300s'
+        idtout = '1h'
+        idtext = '300s'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3     dragco = 2.5e-3
+        ireib = 5      czdef = 2.5e-3
+
+        ! 3D settings
+        nlv = 10
+        hlv = 1 2 3 4 5 6 8 10 15 20
+$end
+
+$extra
+        1     'output node 1'
+$end
+
+$name
+        ! wind = 'INPUT/wind.txt'
+$end

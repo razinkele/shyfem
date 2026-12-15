@@ -1,0 +1,36 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shybas - elaborates GRD/BAS files
+
+ ----------------------------------------------
+
+ reading BAS file: /home/razinka/shyfem/testcases/examples/mar_menor/GRID/MM_coarse.bas
+  nkn =         1402   nel =         2545
+  mbw =         1372   ngr =            9
+  dcor =    0.00000000       dirn =    0.00000000    
+  isphe =            0
+  xmin/max =    688589.125       710073.125    
+  ymin/max =    4167284.75       4192997.25    
+ Area code min/max:                 0           1
+ Node code min/max:                 0           0
+ Node number min/max:               1        1402
+ Element number min/max:            1        2545
+ Area min/max:              32659.8672       275801.000    
+ Total area (all/h>0):      338792864.       338534624.    
+ Total volume (all/h>0):    6.35111066E+09   6.35116134E+09
+ X-Coordinates min/max:     688589.125       710073.125    
+ Y-Coordinates min/max:     4167284.75       4192997.25    
+ Element dxmax/dymax:       866.562500       787.250000    
+ Depth min/max:           -0.199834004       74.6232452    
+ Depth average (all/h>0):   18.7462940       18.7607441    
+ min node distance:         156.276810              43          42
+ explicit time-step                  time-step [s]   element (ext)
+ max explicit time-step (gravity):      12.1900616             483
+ max explicit time-step (transport):    156.276810             805

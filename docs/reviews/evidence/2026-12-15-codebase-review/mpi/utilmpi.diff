@@ -1,0 +1,255 @@
+diff --git a/src/utils/shyutilmpi/bnd_admin.f90 b/src/utils/shyutilmpi/bnd_admin.f90
+index e049680a..53d5fa0b 100644
+--- a/src/utils/shyutilmpi/bnd_admin.f90
++++ b/src/utils/shyutilmpi/bnd_admin.f90
+@@ -145,6 +145,7 @@
+ ! 20.03.2023	ggu	relax condition of no holes for ibtyp == 3
+ ! 24.05.2023	ggu	in ckbnds() more debug, new boundary_debug()
+ ! 03.12.2024	ggu	do not complain for holes in zeta boundary
++! 07.12.2026	arb	rdbnds, chkibc: errors stop every process (exit 33, #388)
+ !
+ !************************************************************************
+ 
+@@ -205,7 +206,7 @@
+         call get_bnd_ipar(ibc,'kranf',kranf)
+ 	if( kranf > 0 ) then
+ 	  write(6,*) 'ibc = ',ibc
+-	  stop 'error stop rdbnds: boundary defined twice'
++	  call shympi_abort_internal('error stop rdbnds: boundary defined twice')
+ 	end if
+ 
+ !------------------------------------------------------
+@@ -489,6 +490,9 @@
+ ! tilted around |ktilt|, e.g., $-|ztilt|$ at the first boundary node,
+ ! 0 at |ktilt|, and $+|ztilt|$ at the last boundary node.
+ !
++! Tilting is not supported with MPI: a run on more than one process
++! that sets |ktilt| or |ztilt| stops at start-up.
++!
+ ! |ktilt|		Node of boundary around which tilting should
+ !			take place. (Default 0, i.e., no tilting)
+ ! |ztilt|		Explicit value for tilting (unit meters).
+@@ -619,13 +623,13 @@
+ 	return
+    92	continue
+ 	write(6,*) 'Error in name list read : ',iweich
+-	stop 'error stop : rdbnds'
++	call shympi_abort_internal('error stop rdbnds: error in name list read')
+    93	continue
+ 	write(6,*) 'Variable not allowed in vector context : ',name
+-	stop 'error stop : rdbnds'
++	call shympi_abort_internal('error stop rdbnds: variable not allowed in vector context')
+    94   continue
+         write(6,*) 'Boundary conditions out of order : ',ibc
+-        stop 'error stop : rdbnds'
++        call shympi_abort_internal('error stop rdbnds: boundary conditions out of order')
+ 	end
+ 
+ !********************************************************************
+@@ -709,7 +713,23 @@
+ 	 end if
+ 
+          call get_bnd_ipar(ibc,'ktilt',ktilt)
+-	 if( ktilt .gt. 0 ) then
++         call get_bnd_par(ibc,'ztilt',ztilt)
++	 if( shympi_is_parallel() .and. &
++     &		( ktilt .gt. 0 .or. ztilt .ne. 0. ) ) then
++	   ! z_tilt and c_tilt walk the whole boundary node list, which
++	   ! MPI splits across domains; ktilt is also not found on the
++	   ! domains that do not hold it. Every domain reads the same
++	   ! STR file, so all of them stop here.
++	   if( shympi_is_master() ) then
++		write(6,'(a,i2,a)') 'Section BOUND ',i,' :'
++		write(6,*) '   boundary tilting (ktilt/ztilt) is not' &
++     &			,' supported with MPI'
++		write(6,*) '   run this simulation on one process' &
++     &			,' (serially), or remove ktilt and ztilt'
++		write(6,*) '   ktilt = ',ktilt,'   ztilt = ',ztilt
++	   end if
++	   bstop=.true.
++	 else if( ktilt .gt. 0 ) then
+ 	   knode=ipint(ktilt)		!$$EXTINW
+ 	   if(knode.le.0) then
+ 		write(6,'(a,i2,a)') 'Section BOUND ',i,' :'
+@@ -1271,7 +1291,7 @@
+         if( ibc .lt. 1 .or. ibc .gt. nbc ) then
+ 	    write(6,*) errtext
+             write(6,*) 'ibc, nbc : ',ibc,nbc
+-            stop 'error stop bnd: ibc out of bounds'
++            call shympi_abort_internal('error stop bnd: ibc out of bounds')
+         end if
+ 
+ 	end
+diff --git a/src/utils/shyutilmpi/io_off.f90 b/src/utils/shyutilmpi/io_off.f90
+index 4fe51e8b..a924375f 100644
+--- a/src/utils/shyutilmpi/io_off.f90
++++ b/src/utils/shyutilmpi/io_off.f90
+@@ -939,8 +939,10 @@
+ 
+ ! this checks if the requested offline data (itype) is wanted and available
+ !
+-! itype: 1 hydro, 2 T/S, 4 turb, combinations are possible: 3,7
+-! itype == 0 -> any offline
++! itype: 1 hydro, 2 T/S, 4 turb (a single type per call)
++! itype outside 1..4 is rejected: itype == 0 ("any offline") was never
++! supported (iwant/itype would divide by zero), and the test below is
++! only a bit test for the powers of two 1,2,4 - all callers use these
+ !
+ ! iwant is what we want for offline
+ ! iread is what has been read
+@@ -956,9 +958,10 @@
+ 
+         iwant = ioffline                !this is what we want (from idtoff)
+ 
+-        if( itype < 1 .and. itype > 4 ) then         	!check itype
++        if( itype /= 1 .and. itype /= 2 .and. itype /= 4 ) then         	!check itype
+           write(6,*) 'value for itype not allowed: ',itype
+-          stop 'error stop is_offline: itype'
++          flush(6)
++          call shympi_abort_internal('error stop is_offline: itype')
+         else if( iwant .le. 0 ) then        		!no offline
+           boff = .false.
+         else
+diff --git a/src/utils/shyutilmpi/shy_util.f90 b/src/utils/shyutilmpi/shy_util.f90
+index 47d39cf9..99998dc7 100644
+--- a/src/utils/shyutilmpi/shy_util.f90
++++ b/src/utils/shyutilmpi/shy_util.f90
+@@ -74,6 +74,7 @@
+ ! 07.12.2024    ggu     reduce only to root (not all)
+ ! 01.04.2025    ggu     write subrange of variables
+ ! 10.04.2025    ggu     new routine shyfem_init_scalar_fix_file() (nfix)
++! 24.11.2026    arb     output gathers labelled for the ghost check (#268)
+ !
+ ! contents :
+ !
+@@ -996,9 +997,11 @@
+ 
+ 	logical bdebug,b2d,bopen
+ 	integer ierr,nn,nl,i,ng,nfix
++	integer islash
+ 	real, allocatable :: cl(:,:),cg(:,:)
+ 	real, allocatable :: cl2d(:),cg2d(:)
+ 	character*256 file
++	character*300 label		!long enough for any file name
+ 
+ 	bdebug = .true.					!mpi_debug_ggguuu
+ 	bdebug = .false.				!mpi_debug_ggguuu
+@@ -1080,16 +1083,25 @@
+ 
+ 	call trace_point('before shy_write_record')
+ 
++	! names the array in reports of the ghost check of the gather (#268)
++	label = ' '
++	if( shympi_ghost_check_on() ) then
++	  call shy_get_filename(id,file)	!blank where the file is not open
++	  islash = index(file,'/',back=.true.)
++	  write(label,'(a,i0)') 'shy file ' // trim(file(islash+1:)) &
++     &				// ' var ',ivar
++	end if
++
+ 	call shympi_operate_all(.false.)
+ 
+ 	if( m > 1 ) then
+-	  call shympi_l2g_array(m,cl,cg)
++	  call shympi_l2g_array(m,cl,cg,label)
+ 	  call shy_write_record(id,dtime,ivar,belem,nn,m,lmax,nl,cg,ierr)
+ 	else if( b2d ) then
+-	  call shympi_l2g_array(cl2d,cg2d)
++	  call shympi_l2g_array(cl2d,cg2d,label)
+ 	  call shy_write_record(id,dtime,ivar,belem,nn,1,1,1,cg2d,ierr)
+ 	else
+-	  call shympi_l2g_array(cl,cg)
++	  call shympi_l2g_array(cl,cg,label)
+ 	  call shy_write_record(id,dtime,ivar,belem,nn,1,lmax,ng,cg,ierr)
+ 	end if
+ 
+diff --git a/src/utils/shyutilmpi/shy_util1.f90 b/src/utils/shyutilmpi/shy_util1.f90
+index 75586e7e..194fbc87 100644
+--- a/src/utils/shyutilmpi/shy_util1.f90
++++ b/src/utils/shyutilmpi/shy_util1.f90
+@@ -261,8 +261,8 @@
+ 	    write(6,*) ivar,nn,lmax,nkn,nel,nlvddi
+ 	    stop 'error stop shy_make_basin_aver: level must have lmax=1'
+ 	  end if
+-	  if( nn == nkn ) then
+-	    call make_aver_2d(nlvdi,nn,cv3,areak,iflag,perc &
++	  if( nn == nkn ) then		!#386: nlvddi (1), not the file's nlvdi
++	    call make_aver_2d(nlvddi,nn,cv3,areak,iflag,perc &
+      &				,cmin,cmax,cmed,cstd,atot,vtot)
+ 	    vtot = sum(vol2k,mask=iflag>0)
+ 	  else if( nn == nel ) then
+@@ -314,7 +314,7 @@
+ 	real cmin,cmax,cmed,cstd,atot,vtot
+ 
+ 	logical bpercentile
+-	integer i
++	integer i,np
+ 	integer ierr
+ 	double precision c,v
+ 	double precision cctot,vvtot,c2tot,ccmin,ccmax
+@@ -327,16 +327,18 @@
+ 	vvtot = 0.
+ 	c2tot = 0.
+ 
+-	if( perc > 0. ) bpercentile = .true.
++	bpercentile = ( perc > 0. )	!#380: was set only if true
+ 	if( bpercentile ) then
+ 	  allocate(cperc(nn),stat=ierr)
+ 	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+ 	end if
++	np = 0				!#382: only the nodes of the area
+ 
+ 	do i=1,nn
+ 	    if( iflag(i) <= 0 ) cycle
+ 	    c = cv3(1,i)
+-	    if( bpercentile ) cperc(i) = c
++	    np = np + 1
++	    if( bpercentile ) cperc(np) = c
+ 	    v = area(i)
+ 	    ccmin = min(ccmin,c)
+ 	    ccmax = max(ccmax,c)
+@@ -355,7 +357,7 @@
+ 	if( cstd < 0 ) cstd = 0.
+ 	cstd = sqrt( cstd )
+ 
+-	if( bpercentile ) call compute_percentile(nn,cperc,perc,cmed)
++	if( bpercentile ) call compute_percentile(np,cperc,perc,cmed)
+ 
+ 	end
+ 
+@@ -396,7 +398,7 @@
+ 	vvtot = 0.
+ 	aatot = 0.
+ 
+-	if( perc > 0. ) bpercentile = .true.
++	bpercentile = ( perc > 0. )	!#380: was set only if true
+ 	if( bpercentile ) then
+ 	  allocate(cperc(nn*nlvddi),stat=ierr)
+ 	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+@@ -412,12 +414,12 @@
+ 	  a = area(i)
+ 	  do l=1,lmax
+ 	    c = cv3(l,i)
+-	    np = np + 1
+-	    if( bpercentile ) cperc(np) = c
+ 	    v = vol(l,i)
+ 	    c2 = c2 + v*c
+ 	    v2 = v2 + v
+ 	    if( bcompute ) then
++	      np = np + 1		!#382: only the nodes of the area
++	      if( bpercentile ) cperc(np) = c
+ 	      ccmin = min(ccmin,c)
+ 	      ccmax = max(ccmax,c)
+ 	      cctot = cctot + v*c
+@@ -847,8 +849,11 @@
+ 
+ 	integer nperc
+ 
++	if( nn <= 0 ) return		!nothing to sort (an -areas line
++				!around no node)
+ 	call sort(nn,cperc)
+ 	nperc = nint(nn*perc/100)
++	nperc = max(1,min(nn,nperc))	!#380: a perc below 50/nn gave index 0
+ 	cmed = cperc(nperc)
+ 	
+ 	end

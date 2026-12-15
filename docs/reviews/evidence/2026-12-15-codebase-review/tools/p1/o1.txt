@@ -1,0 +1,14 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: femelab - elaborates FEM files
+
+ ----------------------------------------------
+
+ file does not exist: nosuch.fem                                                                                                                                                                                                                                                      

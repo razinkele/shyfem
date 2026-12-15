@@ -1,0 +1,80 @@
+
+#------------------------------------------------------------------------
+# Tidal Estuary Template
+# 3D baroclinic with tidal boundary, river inflow, and salinity
+#------------------------------------------------------------------------
+
+$title
+        Tidal Estuary
+        simulation_name
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-10'
+        idt = '300s'
+        idtout = '1h'
+        idtext = '300s'
+        idtcon = '1h'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3     dragco = 2.5e-3
+        ireib = 5      czdef = 2.5e-3
+
+        ! 3D baroclinic mode
+        ibarcl = 1
+        itemp = 1
+        isalt = 1
+        temref = 15.0
+        salref = 35.0
+
+        ! Vertical layers
+        nlv = 10
+
+        ! Turbulence (GOTM)
+        iturb = 1
+        difmol = 1.0e-6
+        vismol = 1.0e-6
+
+        ! Horizontal mixing (Smagorinsky)
+        idhtyp = 2
+        ahpar = 1.0
+        dhpar = 1.0
+
+        ! Coriolis
+        icor = 1
+        dlat = 45.0
+$end
+
+$levels
+        1.0
+        2.0
+        3.0
+        5.0
+        7.0
+        10.0
+        15.0
+        20.0
+        30.0
+        50.0
+$end
+
+$bound
+        ! Open boundary: tidal forcing
+        1  1  1  0.5    ! M2 tidal amplitude [m]
+        ! River inflow boundary
+        ! 2  3  0  100.0  ! Discharge [m3/s], salinity = 0
+$end
+
+$extra
+        1     'estuary mouth'
+        2     'upstream station'
+$end
+
+$name
+        wind = 'INPUT/wind.txt'
+        ! bound = 'INPUT/tide.txt'
+        ! saltin = 'INPUT/salt_init.shy'
+$end

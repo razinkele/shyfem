@@ -1,0 +1,58 @@
+
+#------------------------------------------------------------------------
+# Data Assimilation Simulation Template
+#------------------------------------------------------------------------
+
+$title
+        Data Assimilation Simulation
+        assim_sim
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-02-01'
+        idt = '300s'
+        idtout = '1h'           idtext = '300s'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3              dragco = 2.5e-3
+        ireib = 5               czdef = 2.5e-3
+
+        ibarcl = 3
+        itemp = 1
+        isalt = 1
+$end
+
+$levels
+        0.5 1 2 3 5 7 10 15 20
+$end
+
+$assimil1
+        nobs = 1
+        ivar = 12
+        mode = 0
+        tau = 1800.
+        corlength = 2000.
+        sigobs = 0.1
+        sigback = 1.0
+        filecoords = 'INPUT/assim_coords.dat'
+        fileobs = 'INPUT/assim_obs_temp.dat'
+$end
+
+$assimil2
+        nobs = 1
+        ivar = 11
+        mode = 0
+        tau = 1800.
+        corlength = 2000.
+        sigobs = 0.1
+        sigback = 1.0
+        filecoords = 'INPUT/assim_coords.dat'
+        fileobs = 'INPUT/assim_obs_salt.dat'
+$end
+
+$name
+        wind = 'INPUT/wind.txt'
+$end

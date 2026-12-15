@@ -1,0 +1,74 @@
+
+#------------------------------------------------------------------------
+# Water Quality (EUTRO) Template
+# 3D baroclinic with 9-variable eutrophication model
+#------------------------------------------------------------------------
+
+$title
+        Water Quality
+        simulation_name
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-30'
+        idt = '300s'
+        idtout = '1h'
+        idtext = '300s'
+        idtcon = '1h'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3     dragco = 2.5e-3
+        ireib = 5      czdef = 2.5e-3
+
+        ! 3D baroclinic
+        ibarcl = 1
+        itemp = 1
+        isalt = 1
+        temref = 15.0
+        salref = 35.0
+
+        ! Vertical layers
+        nlv = 10
+
+        ! Turbulence
+        iturb = 1
+        difmol = 1.0e-6
+
+        ! Water quality (WASP/EUTRO 9-variable model)
+        ! Variables: NH3, NO3, OPO4, PHYT, CBOD, DO, ON, OP, ZOO
+        ibio = 1
+
+        ! Heat flux for temperature evolution
+        iheat = 1
+
+        ! Horizontal mixing
+        idhtyp = 2
+        ahpar = 1.0
+        dhpar = 1.0
+$end
+
+$levels
+        1.0
+        2.0
+        3.0
+        5.0
+        7.0
+        10.0
+        15.0
+        20.0
+        30.0
+        50.0
+$end
+
+$extra
+        1     'monitoring station'
+$end
+
+$name
+        wind = 'INPUT/wind.txt'
+        ! bio2dn = 'INPUT/bio_boundary.txt'
+        ! bioin = 'INPUT/bio_initial.shy'
+$end
