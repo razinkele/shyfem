@@ -38,6 +38,34 @@ def test_every_flag_the_page_sends_is_a_real_shyelab_option(op):
     assert not unknown, f"{op}: not shyelab options: {unknown}"
 
 
+def _help_lines() -> dict[str, str]:
+    """shyelab -h option lines: '-opt' -> the text after it ('' for no value)."""
+    out = subprocess.run([str(SHYELAB), "-h"], capture_output=True, text=True, timeout=30)
+    lines = {}
+    for line in out.stdout.splitlines():
+        parts = line.split(None, 1)
+        if parts and parts[0].startswith("-") and len(line) - len(line.lstrip()) == 3:
+            # "   -tmin time            only process ..." -> value word "time"
+            head = line[: line.find("  ", 4)] if "  " in line[4:] else line
+            lines[parts[0].split("|")[0]] = head.split(None, 1)[1] if " " in head.strip() else ""
+    return lines
+
+
+@pytest.mark.skipif(not SHYELAB.exists(), reason="needs the built shyelab")
+def test_custom_choices_are_real_options_without_a_value():
+    from shyfem_ui.services.postprocess_logic import CUSTOM_OPTION_CHOICES
+
+    help_lines = _help_lines()
+    assert "-tmin" in help_lines and help_lines["-tmin"] == "time", "help format changed"
+    assert help_lines["-aver"] == "", "help format changed"
+    for key, (args, _label) in CUSTOM_OPTION_CHOICES.items():
+        assert args[0] in help_lines, f"{key}: {args[0]} is not a shyelab option"
+        if args[0] == "-outformat":
+            assert help_lines["-outformat"] == "form", key
+        else:
+            assert help_lines[args[0]] == "", f"{key}: {args[0]} takes a value"
+
+
 def test_the_operations_mean_what_their_labels_say():
     f = {k: v["flags"] for k, v in SHYELAB_OPERATIONS.items()}
     assert f["spatial_avg"] == ["-averbas"]

@@ -147,6 +147,24 @@ class TestPostProcessInteractions:
         pw_page.wait_for_timeout(300)
         assert op.input_value() == "extract_nc"
 
+    def test_custom_options_is_a_list(self, pw_page):
+        """Custom Options offers a fixed list of shyelab options, no text box."""
+        _switch_tab(pw_page, "Post-Process")
+        op = pw_page.locator("#postprocess-operation")
+        op.select_option("custom")
+        try:
+            expect(pw_page.locator("select#postprocess-custom_options")).to_have_count(
+                1, timeout=15000
+            )
+            keys = pw_page.evaluate(
+                "() => Object.keys(document.querySelector("
+                "'#postprocess-custom_options').selectize.options)"
+            )
+            assert {"aver", "out", "split", "outformat_nc"} <= set(keys)
+            assert pw_page.locator("input#postprocess-custom_options").count() == 0
+        finally:
+            op.select_option("extract_nc")
+
     def test_output_picker_present(self, pw_page):
         """The output file is chosen via a dropdown picker, not a text box."""
         _switch_tab(pw_page, "Post-Process")

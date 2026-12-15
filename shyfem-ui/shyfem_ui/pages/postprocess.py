@@ -23,6 +23,7 @@ from shyfem_ui.components.timeseries import timeseries_server, timeseries_ui
 from shyfem_ui.config import Config
 from shyfem_ui.services.access_control import editor_denied_reason
 from shyfem_ui.services.postprocess_logic import (
+    CUSTOM_OPTION_CHOICES,
     build_shyelab_options,
     discover_shy_files,
     format_size,
@@ -89,7 +90,7 @@ SHYELAB_OPERATIONS = {
     "custom": {
         "label": "Custom Options",
         "flags": [],
-        "description": "Specify custom shyelab command-line options",
+        "description": "Combine shyelab options from a list",
     },
 }
 
@@ -387,10 +388,11 @@ def postprocess_server(
     def custom_options_field():
         if input.operation() != "custom":
             return ui.span()
-        return ui.input_text(
+        return ui.input_selectize(
             "custom_options",
-            "Custom CLI Options",
-            placeholder="-split -outformat nc -tmin 0",
+            "Options",
+            choices={k: label for k, (_args, label) in CUSTOM_OPTION_CHOICES.items()},
+            multiple=True,
         )
 
     @render.ui
@@ -465,9 +467,9 @@ def postprocess_server(
     def _build_options() -> list[str]:
         """Build shyelab CLI options from current UI state."""
         op = input.operation()
-        return _options_for(op, input.custom_options() if op == "custom" else "")
+        return _options_for(op, input.custom_options() if op == "custom" else ())
 
-    def _options_for(op: str, custom: str = "") -> list[str]:
+    def _options_for(op: str, custom=()) -> list[str]:
         """shyelab options for operation ``op`` (ValueError: missing nodes)."""
         return build_shyelab_options(
             operation=op,

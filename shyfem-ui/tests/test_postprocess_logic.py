@@ -1,6 +1,9 @@
 """Tests for pure helpers extracted from pages/postprocess.py."""
 
+import pytest
+
 from shyfem_ui.services.postprocess_logic import (
+    CUSTOM_OPTION_CHOICES,
     build_shyelab_options,
     discover_shy_files,
     format_size,
@@ -69,21 +72,114 @@ class TestDiscoverShyFiles:
 
 
 class TestBuildShyelabOptions:
-    def test_custom_mode_splits_text(self):
+    def test_custom_mode_expands_the_chosen_keys(self):
         opts = build_shyelab_options(
             operation="custom",
             op_flags=[],
-            custom_options="-foo 1 -bar baz",
+            custom_options=("aver", "out", "outformat_nc"),
         )
-        assert opts == ["-foo", "1", "-bar", "baz"]
+        assert opts == ["-aver", "-out", "-outformat", "nc"]
 
-    def test_custom_mode_empty(self):
-        opts = build_shyelab_options(
-            operation="custom",
-            op_flags=[],
-            custom_options="",
-        )
+    @pytest.mark.parametrize("chosen", [(), None, ""])
+    def test_custom_mode_empty(self, chosen):
+        opts = build_shyelab_options(operation="custom", op_flags=[], custom_options=chosen)
         assert opts == []
+
+    @pytest.mark.parametrize(
+        "chosen",
+        [
+            ("-foo 1 -bar baz",),
+            "-split -out",
+            ("-aver",),
+            ("AVER",),
+            ("aver ",),
+            ("outformat_xyz",),
+            ("aver", "-tmin 0"),
+        ],
+    )
+    def test_custom_mode_refuses_anything_not_in_the_list(self, chosen):
+        # The value of a select comes from the client: the builder decides.
+        with pytest.raises(ValueError, match="Not an option of the list"):
+            build_shyelab_options(operation="custom", op_flags=[], custom_options=chosen)
+
+    def test_custom_mode_takes_one_output_format(self):
+        with pytest.raises(ValueError, match="one output format"):
+            build_shyelab_options(
+                operation="custom",
+                op_flags=[],
+                custom_options=("outformat_nc", "outformat_gis"),
+            )
+
+    # shyelab options that take no value (`shyelab -h`); a new choice must be
+    # one of them. test_shyelab_contract.py checks this set's members against
+    # the built shyelab where one exists (UI CI has none).
+    _NO_VALUE = {
+        "-out", "-aver", "-sum", "-min", "-max", "-std", "-rms", "-sumvar", "-2d",
+        "-averbas", "-split", "-vorticity", "-inclusive", "-write", "-verbose",
+    }  # fmt: skip
+
+    def test_every_choice_is_options_and_fixed_values(self):
+        for key, (args, label) in CUSTOM_OPTION_CHOICES.items():
+            assert args and label.startswith(args[0]), key
+            if args[0] == "-outformat":
+                assert len(args) == 2 and args[1] in {"nc", "gis", "shy"}, key
+            else:
+                assert (
+                    len(args) == 1 and args[0] in self._NO_VALUE
+                ), f"{key}: only options without a value"
+
+    def test_custom_mode_adds_the_time_range(self):
+        opts = build_shyelab_options(
+            operation="custom", op_flags=[], custom_options=("split",), tmin="0", tmax="86400"
+        )
+        assert opts == ["-split", "-tmin", "0", "-tmax", "86400"]
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "0",
+            "-3600",
+            "86400",
+            "2020-01-01",
+            "2020-01-01::12",
+            "2020-01-01::12:30:45",
+            "2024-02-29::23:59:59",
+        ],
+    )
+    def test_times_shyelab_reads_are_passed(self, value):
+        opts = build_shyelab_options(
+            operation="info", op_flags=["-info"], tmin=f" {value} ", tmax=value
+        )
+        assert opts == ["-info", "-tmin", value, "-tmax", value]
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "yesterday",
+            "2020-01-01 12:00",
+            "2020-1-1",
+            "1e5",
+            "-out",
+            "0 -split",
+            "\u0661\u0662\u0663",  # digits, but not ASCII ones
+            "2020-02-31",
+            "2023-02-29",
+            "2020-13-01",
+            "2020-01-01::24",
+            "2020-01-01::99:00",
+            "2020-01-01::12:60",
+            "2020-01-01::12:30:60",
+        ],
+    )
+    @pytest.mark.parametrize("field", ["tmin", "tmax"])
+    def test_other_times_are_refused(self, field, value):
+        with pytest.raises(ValueError, match="must be a date"):
+            build_shyelab_options(operation="info", op_flags=["-info"], **{field: value})
+
+    @pytest.mark.parametrize("nodes", ["\u0661\u0668\u0662\u0663", "1823\n", "1823,"])
+    def test_node_lists_need_ascii_numbers_only(self, nodes):
+        with pytest.raises(ValueError, match="node numbers"):
+            build_shyelab_options(operation="extract_ts", op_flags=[], nodes=nodes)
 
     def test_named_mode_uses_op_flags(self):
         opts = build_shyelab_options(
@@ -119,9 +215,9 @@ class TestBuildShyelabOptions:
         opts = build_shyelab_options(
             operation="custom",
             op_flags=["-taver"],
-            custom_options="-myopt",
+            custom_options=("split",),
         )
-        assert opts == ["-myopt"]
+        assert opts == ["-split"]
         assert "-taver" not in opts
 
 
