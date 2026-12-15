@@ -19,8 +19,12 @@ report; its raw material is in the same evidence folder.
 **Result: 56 findings, all re-checked: 3 high, 20 medium, 33 low**, plus
 improvements. The areas: UI security (8), UI services (11), the coordinator's
 own (2), restart (9), MPI (2), Lagrangian (3), physics (4), tools (6),
-build/CI/gates/documents (12); SVC-8 and SEC-5 are one fault, counted once. Most findings are in older code; what changed since the last
-whole-codebase reviews mostly held up, and each section says so where it did.
+build/CI/gates/documents (12); SVC-8 and SEC-5 are one fault, counted once. 
+Where the defects are new: in the UI, most job findings come from the
+detached-job work since the 2026-10-20 baseline (J-01/J-08: SVC-1, 2, 3, 4,
+7; SVC-5 became reachable through it), plus SVC-10, SVC-11 and SEC-5. The
+three high findings and almost all core and tool findings are in older code;
+the core changes since July held up wherever the reviewers probed them.
 
 **This branch is not pushed.** The GitHub repository is public, and SEC-6,
 SEC-2 and SEC-1 are not fixed on the live server; the report and its
@@ -30,8 +34,10 @@ evidence describe how to use them.
 
 1. **SEC-6: any user can read one line of any file the service can read,
    through Post-process → Custom Options.** On laguna that includes the
-   UI's `.env`, which is world-readable (`-rw-rw-r--`) and holds the
-   bootstrap admin password on a line that the trick prints. The tools run
+   UI's `.env`, which is world-readable (`-rw-rw-r--`, checked with `stat`)
+   and, by the reviewer's key-name check, holds the bootstrap admin password
+   on a line that the trick prints (the coordinator showed the leak with a
+   fake file only and did not open the real one). The tools run
    as the same user (`shiny`) that must read the `.env`, so tightening its
    mode (0640, group `shiny`) keeps other local accounts out but does not
    stop this. The fix is in the code: replace the free-text options with a
@@ -45,6 +51,16 @@ evidence describe how to use them.
    failed clone leaves an orphan copy outside every quota (SVC-8), failed job
    records leave jobs running for ever or tools running unsupervised
    (SVC-2, SVC-3, SVC-4).
+4. **Results that are silently wrong (exit 0, no warning).** TOOL-5 (basin
+   and node averages of a 2D variable in a 3D file, 9.5× too small), TOOL-6
+   (NetCDF writes 0.0 below the bed, read as water), TOOL-4 (a long node
+   list loses nodes), TOOL-1 ("identical" files that are not), RST-1 and
+   RST-2 (the ice model, the sediment-transport state and AQUABC restart
+   from their initial state), PHYS-2 (the
+   simple-sediment bed mass lost at a restart). Anyone with results from
+   these paths should re-check them. TOOL-2 belongs here too: a valid grid
+   whose title has a Lithuanian letter makes eight tools spin for ever, and
+   the UI sets no timeout on tool runs.
 
 ## Findings
 
@@ -52,9 +68,9 @@ Severity is the reviewer's, adjusted by the coordinator where noted.
 
 | ID | Sev. | Area | Finding | Checked |
 |---|---|---|---|---|
-| SEC-6 | high | UI | Custom Options reach any shyelab flag; `-ncglobal <file>` prints a line of any readable file | probe (fake file) |
+| SEC-6 | high | UI | Custom Options reach any shyelab flag; `-ncglobal <file>` prints a line of any readable file | probe (fake file, through the page's option builder and `run_shyelab`) |
 | SEC-2 | high | UI + core | STR run name / basin / `restrt` not confined; the model writes where the STR points | probe (live model) |
-| SEC-1 | high | UI | Ensemble member folder escapes through a parameter name starting with `/` | probe |
+| SEC-1 | high | UI | Ensemble member folder escapes through a parameter name starting with `/` | probe (folder name); copy + submit read |
 | COORD-1 | medium | UI | 9 of 17 simulation templates are refused by the model; a test requires the faulty key | probe (live model) |
 | COORD-2 | medium | UI | Physics → Wave Coupling saves `iwave`/`dtwave` in `$para`; the model stops (exit 7) | probe (live model) |
 | SVC-8 / SEC-5 | medium | UI | Clone: no size or free-space check, partial copy left on failure or closed tab, outside every quota | probe |
@@ -98,7 +114,7 @@ Severity is the reviewer's, adjusted by the coordinator where noted.
 | TOOL-6 | low | tools | NetCDF output writes 0.0 below the bottom instead of the declared `_FillValue` | probe |
 
 | GATE-1 | medium | CI | CI never compiles a non-default build: not production's `NETCDF=true`, not EUTRO, MERCURY or PETSC | read |
-| GATE-2 | medium | gates | weutro `check_eco.sh`: the NaN and Inf rows cannot fail with gawk; the pipe hides a shyelab crash | probe |
+| GATE-2 | medium | gates | weutro `check_eco.sh`: the NaN and Inf rows cannot fail with gawk; the pipe hides a shyelab crash | probe (the awk); shyelab runs: reviewer's |
 | GATE-3 | low | build | "Clean build" `make clean && make fem` keeps every compiled module (`cleanall` is needed) | read |
 | GATE-4 | low | CI | CI's first model test judges the exit status only (an error stop exits 0) | read |
 | GATE-5 | low | build | `OMP=false` changes nothing (`-fopenmp` is always on), yet CI and CLAUDE.md pass it | probe |
@@ -448,3 +464,17 @@ reviewers, the seven MPI gates (MPI-2) and a restart row that requires
   `override.conf`) and `KillMode=process`; UI job supervisors stay in that
   cgroup, so all model runs started from the UI share half a CPU. Intended?
 - `.boxmodel_cache` has no size limit (702 MB per Curonian project).
+- GATE-1: a NetCDF + EUTRO (and MERCURY) compile step in `fortran-ci.yml`;
+  a workflow change, so yours to approve.
+- `CLAUDE.md` is out of date in four places: "clean build" needs
+  `make cleanall` (GATE-3), `OMP=false` does nothing (GATE-5), the constants
+  path and the Intel MPI note (GATE-7: the top-level `make fem` now refuses
+  Intel MPI). Production also needs `NETCDF=true …`, which its build
+  commands leave out (GATE-1).
+- `bin/shyfem-petsc` is 8.2.0 while the Run page offers it (GATE-6): rebuild
+  with `make petsc`, or hide PETSc.
+- PHYS-3 (WW3 argument order): someone with the WW3 sources should check
+  for a matching swap inside the library before it is changed (the #395
+  lesson).
+- Disclosure: no public issue for SEC-6, SEC-2 or SEC-1 until the fix is
+  live; this report stays off GitHub until then.

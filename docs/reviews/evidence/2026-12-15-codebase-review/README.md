@@ -25,3 +25,12 @@ coordinator before it goes into the report.
 
 Left out: binary files (`*.nc`, `*.shy`, `*.db`, `*.grd`, `*.bas`, `fort.999`),
 `*.pid`, and `phys/diff.txt` (156 KB; a `git diff` that can be made again).
+
+## Paths in the check commands
+
+The reviewers' and the coordinator's check commands name scratch folders
+under `/tmp/claude-1000/s/612974136047/scratchpad/review/` (and
+`.../review/coord/` for the coordinator's own re-runs). Those folders are
+gone after a reboot. The scripts and their outputs are kept here, under
+`round2/<area>/` and `coord-verify/`; to re-run one, copy it to a scratch
+folder and change the path it names.
