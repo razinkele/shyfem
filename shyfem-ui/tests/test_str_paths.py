@@ -162,6 +162,10 @@ def test_lgrini_is_created_when_missing_so_it_must_be_writable(home, tmp_path):
         "\tlgrini = 'l.shy'\n\t'../../bob/proj/l.shy'\n",
         "\twind = '../../bob/proj/w.win'  lgrini = 0\n\t'../../bob/proj/l.shy'\n",
         "\tLGRINI = 'l.shy' '../../bob/proj/l.shy'\n",
+        # The model reads the "=" and the value on a later line too, past
+        # blank and comment lines (nls_read_assignment).
+        "\tlgrini\n\t= '../../bob/proj/l.shy'\n",
+        "\tlgrini\n! a note\n\n\t=\n\t'../../bob/proj/l.shy'\n",
     ],
 )
 def test_a_value_continuing_lgrini_must_be_writable(home, tmp_path, lines):
@@ -178,6 +182,19 @@ def test_a_value_after_another_name_is_not_lgrini(home, tmp_path):
     confine = _confine_to(home, tmp_path / "users" / "bob" / "proj")
     text = "$lagrg\n\tlgrini = 'l.shy'  lgrtrj = 0\n\t'../../bob/proj/t.dat'\n$end\n"
     assert str_path_problems(_with(text), home / "proj", confine) == []
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        "\tpetsc_zcfg\n\t= 'z.rc'\n",
+        "\tpetsc_zcfg\n! a note\n\t= 'z.rc'\n",
+        "\twind = ''\n\tpetsc_zcfg\n\t= 'z.rc'\n",
+    ],
+)
+def test_a_refused_key_with_its_value_on_a_later_line(home, lines):
+    problems = _problems(_with(f"$name\n{lines}$end\n"), home)
+    assert any("petsc_zcfg" in p for p in problems), problems
 
 
 @pytest.mark.parametrize("key", ["petsc_zcfg", "amgx_zcfg", "bioaow", "bioaos"])

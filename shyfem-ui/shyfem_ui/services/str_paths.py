@@ -37,8 +37,9 @@ Confine = Callable[..., object]
 
 # Section name after "$" or "&" (nls_read_name), without its number.
 _SECTION_NAME = re.compile(r"[A-Za-z0-9_]*")
-# The parameter name before an "=" (ASCII: the model's names are).
-_NAME_BEFORE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)[ \t]*$")
+# Parameter names (nls_read_name, is_alpha): ASCII letters, digits and _.
+_NAME_START = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_"
+_NAME_CHARS = _NAME_START + "0123456789"
 
 # Values the model opens so that a missing file is created (lagrange_inout:
 # shy_init opens lgrini with status 'unknown').
@@ -110,28 +111,48 @@ def _section_name(line: str) -> str | None:
     return name
 
 
-def _quoted_values(
-    line: str, key: str | None = None
-) -> tuple[list[tuple[str | None, str]], str | None]:
-    """The texts between quotes on a line, up to a comment (istos), each with
-    the parameter it is assigned to, and the last parameter named on the line.
+class _Names:
+    """Which parameter the next value belongs to, across the lines of a
+    section: ``key`` is the last name assigned, ``pending`` a name read whose
+    ``=`` has not come yet (the model reads the ``=`` and the value on a
+    later line too, past blank and comment lines: nls_read_assignment)."""
 
-    A value without a name of its own belongs to the name before it, as in
-    the model (nls_next_item): ``key`` is that name from the lines before.
-    """
+    def __init__(self) -> None:
+        self.key: str | None = None
+        self.pending: str | None = None
+
+
+def _quoted_values(line: str, names: _Names | None = None) -> list[tuple[str | None, str]]:
+    """The texts between quotes on a line, up to a comment (istos), each with
+    the parameter it is assigned to; ``names`` carries the names from line to
+    line. A value without a name of its own belongs to the name before it
+    (nls_next_item)."""
+    names = names if names is not None else _Names()
     values: list[tuple[str | None, str]] = []
     i, n = 0, len(line)
-    start = 0
     while i < n:
         c = line[i]
         if c in "!#":
             break
+        if c in _NAME_START and (i == 0 or line[i - 1] not in _NAME_CHARS + "."):
+            # A name (nls_read_name): letters, digits and _; not the
+            # letters of a number such as 1.e-3 or 300s.
+            j = i
+            while j < n and line[j] in _NAME_CHARS:
+                j += 1
+            names.pending = line[i:j].lower()
+            i = j
+            continue
         if c == "=":
-            m = _NAME_BEFORE.search(line, start, i)
-            if m:
-                key = m.group(1).lower()
-            start = i + 1
+            if names.pending is not None:
+                names.key = names.pending
+            names.pending = None
         elif c in "'\"":
+            # A name without "=" stops the model; taking it as the key here
+            # only makes the check stricter.
+            if names.pending is not None:
+                names.key = names.pending
+                names.pending = None
             text = []
             i += 1
             while i < n:
@@ -143,10 +164,9 @@ def _quoted_values(
                     break
                 text.append(line[i])
                 i += 1
-            values.append((key, "".join(text)))
-            start = i + 1
+            values.append((names.key, "".join(text)))
         i += 1
-    return values, key
+    return values
 
 
 def _outside(confine: Confine, path: Path, for_write: bool = False) -> bool:
@@ -184,7 +204,7 @@ def str_path_problems(data: bytes, working_dir: Path, confine: Confine) -> list[
     section: str | None = None
     first_section = True
     title: list[str] = []
-    key: str | None = None
+    names = _Names()
     for line in lines:
         name = _section_name(line)
         if name is not None:
@@ -193,9 +213,8 @@ def str_path_problems(data: bytes, working_dir: Path, confine: Confine) -> list[
                 None if name == "end" else ("title" if first_section and name == "title" else name)
             )
             first_section = False
-            key = None
-            values, _ = _quoted_values(line)
-            for _key, value in values:
+            names = _Names()
+            for _key, value in _quoted_values(line):
                 problem = _value_problem(confine, working_dir, "A section header", None, value)
                 if problem:
                     problems.append(problem)
@@ -205,8 +224,7 @@ def str_path_problems(data: bytes, working_dir: Path, confine: Confine) -> list[
         if section == "title":
             title.append(line.strip(" "))
             continue
-        values, key = _quoted_values(line, key)
-        for value_key, value in values:
+        for value_key, value in _quoted_values(line, names):
             problem = _value_problem(confine, working_dir, f"${section}", value_key, value)
             if problem:
                 problems.append(problem)
