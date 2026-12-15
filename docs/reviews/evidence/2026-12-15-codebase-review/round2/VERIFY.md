@@ -48,3 +48,9 @@ claim holds; PLAUSIBLE = the code path reads as claimed, not run.
 - SEC-8 low, Import Grid overwrites a different GRID/<name>.grd: CONFIRMED by reading (home.py:1338-1339).
 - SEC-3 low, OSError from confine_path (name > 255 bytes) closes the session at 47 ValueError-only call sites: CONFIRMED (probe_long: OSError Errno 36, not a ValueError).
 - SEC-4 low, Run/Ensemble accept any tool of the wrapper's allowlist (answers the shyparts remark: true for the Run page): CONFIRMED (RUN_TOOL_CHOICES used only for the select; run.py:836 takes input.tool_select() unchecked).
+
+## lgr (report 09:38 EET; checked 10:00)
+- LGR-1 medium, connectivity (icnn > 0) indexes i_connect_elems with the negative release element; idtcnn = 0 divides by zero: CONFIRMED by reading (lagrange_inout.f90:159 init%ie = -ie, flipped only in lgr_output at 1019, which runs only at output steps (lagrange_main.f90:417-424); lagr_connect_count is called from the trackers every step (main:1115/1307/1320/1349) and does i_connect_elems(ie_orig) unchanged at connect.f90:559; idtcnn default 0 (def_para.f90:2095), mod(it,itout) at connect.f90:227). Correction to the reviewer: idtcnn is read in seconds (connect.f90:112), not days*86400. Not run.
+- LGR-2 low, the MPI refusal tests ilagr == 3 only, while ilagr = 4 or < 0 runs the 3D path: CONFIRMED by reading (lagrange_mpi.f90:425; main.f90:502-506; bvdiff default .true.). The UI offers only 0-3.
+- LGR-3 low, lintop is ignored by the regular and random vertical releases: CONFIRMED by reading (lsrf used only at inout.f90:381).
+- Hand-over question from mpi (find_elems_to_segment at a cut ring): settled, not reachable under MPI (lgrpps refused at lagrange_mpi.f90:434-440 before the first release).

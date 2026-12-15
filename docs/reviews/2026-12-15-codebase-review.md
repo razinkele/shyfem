@@ -16,7 +16,7 @@ verification log are in `docs/reviews/evidence/2026-12-15-codebase-review/`
 A first attempt at this review stopped at a usage limit at 01:04 with no
 report; its raw material is in the same evidence folder.
 
-<!-- STATUS: areas done = mpi, rst, uisvc, uisec, coordinator; pending = lgr, phys, tools, gates -->
+<!-- STATUS: areas done = mpi, rst, uisvc, uisec, lgr, coordinator; pending = phys, tools, gates -->
 
 ## Act first
 
@@ -75,8 +75,11 @@ Severity is the reviewer's, adjusted by the coordinator where noted.
 | SEC-3 | low | UI | A name over 255 bytes raises OSError past 47 ValueError-only handlers; the session closes | probe |
 | SEC-4 | low | UI | Run/Ensemble accept any allowlisted tool, not the page's list (the shyparts remark is true for Run) | read |
 | MPI-1 | low | build | `mpi_dummy.f90` is compiled by nothing and no longer compiles | read |
+| LGR-1 | medium | core | Connectivity (`icnn > 0`): negative release element used as an index; default `idtcnn = 0` divides by zero | read |
+| LGR-2 | low | core | Under MPI only `ilagr = 3` is refused; `ilagr = 4` or `< 0` runs the refused 3D path | read |
+| LGR-3 | low | core | `lintop` is ignored by the regular and random vertical releases | read |
 
-<!-- PENDING: lgr, phys, tools, gates rows -->
+<!-- PENDING: phys, tools, gates rows -->
 
 ## Details
 
@@ -227,7 +230,33 @@ The reviewer found the main MPI changes of November (#238, #263, #268)
 sound: the ghost check is reached by every process, colouring is global,
 and no MPI call is reachable from a deferred OpenMP task.
 
-<!-- PENDING: lgr, phys, tools, gates details -->
+### Core: Lagrangian module
+
+**LGR-1 (medium) Connectivity.** A particle's release element is stored
+negative until its release record is written (`lagrange_inout.f90:159`),
+and the sign is turned only in `lgr_output`, at output steps (1019).
+`lagr_connect_count`, called by the trackers every step, uses the element
+unchanged as an index (`lagrange_connect.f90:559`,
+`i_connect_elems(ie_orig)`), so a fresh particle reads outside the array:
+a garbage value stops the run with a misleading "no source", a positive
+one lets the atomic counters write out of bounds. Separately the default
+`idtcnn = 0` (`def_para.f90:2095`) gives `mod(it,0)` at
+`lagrange_connect.f90:227`, an integer division by zero. The UI's Physics
+page offers `icnn`. No gate runs connectivity on one process.
+*Fix:* `abs()` of the stored element, as `lgr_release_depth` already does;
+refuse `idtcnn <= 0`. Not run.
+
+**LGR-2, LGR-3 (low)** as in the table.
+
+The reviewer checked every field of the particle record against pack and
+unpack, the particle file, the restart reader, copy, remove and insert,
+and found no gap; no shared `save` or unprotected counter in the OpenMP
+particle loop; no argument-count mismatch in `src/` (a probe over every
+call). The MPI reviewer's open question (a cut node ring at a ghost node in
+`find_elems_to_segment`) is not reachable: the only release that uses it
+(`lgrpps`) is refused under MPI before the first release.
+
+<!-- PENDING: phys, tools, gates details -->
 
 ## Improvements (not defects)
 
