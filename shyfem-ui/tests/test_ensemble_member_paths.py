@@ -95,7 +95,7 @@ def test_the_submit_handler_relocates_and_validates_each_member():
     src = inspect.getsource(ensemble)
     # The loop lives inside the handler's shielded `_submit_all()` unit, so
     # anchor on the loop head, whatever its indentation.
-    m = re.search(r"for i, combo in enumerate\(combos\):\n\s*# Create a modified", src)
+    m = re.search(r"for i, \(combo, run_dir\) in enumerate\(.*\):\n\s*# Create a modified", src)
     assert m, "member loop not found in ensemble.py"
     body = src[m.start() :]
     body = body[: body.index("spec = JobSpec(")]
