@@ -17,6 +17,10 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 
+# PETSc option that stops it reading options files (see run_command).
+PETSC_SKIP_RC = "-skip_petscrc"
+
+
 @dataclass
 class CommandResult:
     """Result of a SHYFEM command execution."""
@@ -356,6 +360,12 @@ class ShyfemWrapper:
         run_env["SHYFEMDIR"] = str(self.shyfem_dir)
         if env:
             run_env.update(env)
+
+        # PETSc reads ~/.petscrc, .petscrc and petscrc (the working folder's)
+        # unless -skip_petscrc is on the command line. shyfem stops on it
+        # before the STR name but leaves it to PETSc after the STR name.
+        if tool_name == "shyfem-petsc" and PETSC_SKIP_RC not in args:
+            args = [*args, PETSC_SKIP_RC]
 
         # Build command
         if command_prefix:
