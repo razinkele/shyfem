@@ -1,0 +1,50 @@
+# Coordinator's verification log, 2026-12-15 (second attempt)
+
+Each reviewer finding, re-checked by the coordinator before it goes into the
+report. CONFIRMED = the coordinator ran the check or read the lines and the
+claim holds; PLAUSIBLE = the code path reads as claimed, not run.
+
+## mpi (report 09:18 EET)
+- MPI-2 medium, 7 MPI gates run by nothing automated: CONFIRMED (grep of the 7 names in workflows, check_mpi.sh, Makefile = none; other refs are CHANGELOG, a plan, comments).
+- MPI-1 low, mpi_dummy.f90 compiled by nothing and no longer compilable: CONFIRMED (Rules.make fixes PARALLEL_MPI = NODE, MPI=false is $(error); mpi_basin.f90:1222 calls shympi_env_is_set, defined only in mpi_node.f90:795).
+- I-1 shympi_exit reaches MPI_BARRIER despite "do not call barrier": CONFIRMED, no callers (cleanup only).
+
+## rst (report 09:27 EET)
+- RST-1 ice + sediment-transport state silently re-initialised on restart: CONFIRMED by reading (no restart refs in ice.f90/icemodel.f90; restart.f90 has no block; sedim_admin.f90:3923 icall=1 makes the bed_change read dead).
+- RST-2 AQUABC restart stubs empty while ieco = ibio is written: CONFIRMED (aquabc_II_fem_interface.f90:4815-4829; restart.f90:737-738, 805-808).
+- RST-3 CI restart rows pass on a cold start: CONFIRMED (fortran-ci.yml:64-73 and check_mpi.sh:183-190 test only "simulation end"; both read STRs ityrst = 1; restart.f90:236-245 continues cold with exit 0).
+- RST-4 flgrst through real getpar: CONFIRMED (restart.f90:215; float32 of 1000000001 = 1000000000, 1011111111 = 1011111104).
+- RST-5 no v18/v19 fixture, skipped cases exit 0: CONFIRMED (0 tracked .rst; lines 860/1997 SKIPPED; tally prints PASS with skips).
+- RST-6 tracer-count mismatch -> unguarded deallocate: CONFIRMED by reading (restart read at shyfem_subs.f90:423 before tracer_init at 486; baccum fixed .false.; conz_common.f90:118 deallocates conz_aver allocated only under baccum). Not run.
+- RST-7 no upper bound on restart version: CONFIRMED (reviewer probe: rstinf reads a v21 file with the v20 layout, exit 0; restart.f90 checks only nvers < 3).
+- RST-8 rstinf -checkval checks nothing: CONFIRMED (probe: NaN file, no NaN mentioned, exit 0).
+- RST-9 ityrst = 2 logs the requested time: CONFIRMED by reading (only atrst = alast in the blast branch).
+
+## coordinator's own (re-run 09:03 EET on the live binary; files in ../coord-verify/)
+- COORD-1 9/17 UI simulation templates refused by the model while reading the STR: CONFIRMED (nlv in $para: basic_3d, baroclinic, sediment_transport, water_quality, tidal_estuary; tempn in $name: thermal, ice_model; iwave in $para: wave_coupled; unnumbered $bound: tidal, and tidal_estuary once nlv is removed). UI validator flags only the 2 $bound ones.
+- COORD-1b tests/test_str_templates.py:60-62 asserts "nlv" in the 3D templates: the test requires the faulty key.
+- COORD-2 Physics Wave Coupling saves iwave/dtwave under $para (physics.py:210); model: "parameter is in wrong section", exit 7. physics.py:1603 also reads iwave from $para for the Waves indicator, so writer and reader must move to $waves together.
+
+## uisvc (report 09:30 EET; probes re-run by the coordinator 09:35-09:40, same output; no stand-in tool left running)
+- SVC-8 medium, clone copies everything (cache included) before any size/free-space check, partial folder left on failure: CONFIRMED (probe9 on the real clone_project with copyfile raising ENOSPC on file 3; project_export.py:336-339, home.py:1474-1482).
+- SVC-1 medium, a queued job lives only in its worker's memory; lost at worker stop, failed by a second worker: CONFIRMED (probe6, probe1: 1 tool start of 2 submitted, row 'orphaned at server restart'). Pinned by tests/test_job_reconciliation.py:115-141.
+- SVC-9 medium, STR/GRD saves rewrite in place, a failed write cuts the file: CONFIRMED (probe11: 6472 -> 1000 bytes, last $end gone; parser_str.py:596-601, parser_grd.py:578, str_editor.py:281).
+- SVC-5 medium, workflow driver records CANCELLED at a worker stop, later steps never run, escapes reconcile: CONFIRMED (probe5: row cancelled, 1 tool start of 2 steps, reconcile 0). Extends #104.
+- SVC-2 medium, _adopt_row puts RUNNING back after a failed end write: CONFIRMED (probe2b, probe2: memory running, no task, last event running->running). Extends #415.
+- SVC-3 medium, failed pid write leaves the tool running unsupervised, row FAILED: CONFIRMED (probe3 pid: marker appears 3 s after the supervisor returned 1).
+- SVC-10 low, failed shyelab output renamed over the earlier result: CONFIRMED (probe13, real bin/shyelab, rc 7, target replaced).
+- SVC-4 low, failed commit of the first history load drops the re-attach list: CONFIRMED (probe4).
+- SVC-6 low, PETSc runs judged as 'shyfem-petsc' with no outputs/progress keys: CONFIRMED (probe7).
+- SVC-7 low, any SIGTERM to a supervisor recorded as a user's cancel: CONFIRMED (probe8: exit record cancelled True, row 'Job was cancelled').
+- SVC-11 low, Mesh Builder shybas method writes/parses on the event loop: CONFIRMED by reading (mesh_builder.py:1500-1526, no to_thread).
+- Ops note, not a defect: shiny-server runs with CPUQuota=50% (CPUQuotaPerSecUSec=500ms, from a drop-in outside override.conf) and KillMode=process; UI job supervisors stay in that cgroup. Owner to say whether intended.
+
+## uisec (report 09:32 EET; checked 09:45-09:55; no secret was read: .env checked by stat only)
+- SEC-6 high, Post-process Custom Options passes any shyelab option; -ncglobal <file> echoes a colon-less line of any readable file into the page log: CONFIRMED (postprocess_logic.py:210-211 custom_options.split(); netcdf.f90:2956 'cannot parse string:'; postprocess.py shows result.stdout on success and failure; gate is editor role = any user on own project; probe on a fake .env, line 51 shows the fake password). Live .env is -rw-rw-r-- razinka:razinka (world-readable); shiny-server run_as shiny.
+- SEC-2 high, STR run name / basin / restrt never confined; the core writes where the STR points: CONFIRMED (live shyfem run with runnam ../elsewhere/escaped wrote escaped.hydro.shy + .inf outside cwd; run.py confines only the STR and the work dir; str_validator has no runnam check; workflow.py:257-285 has the rule for the basin only).
+- SEC-1 high/medium, Ensemble member folder escapes via a parameter name starting with '/': CONFIRMED (_combo_label keeps '/', probe prints /data/shyfem/bob/loot_1).
+- SEC-5 medium, clone cut by a closed tab or a failed copy leaves an orphan outside quota; _do_clone not in the shield list: CONFIRMED (test_effect_units_shielded.py:34 lists only _do_import_project). Same fault as SVC-8: merge in the report.
+- SEC-7 low, a deleted user's home is inherited by a new account of the same name: CONFIRMED by reading (auth_service.py:143 exist_ok=True; delete_user keeps the home).
+- SEC-8 low, Import Grid overwrites a different GRID/<name>.grd: CONFIRMED by reading (home.py:1338-1339).
+- SEC-3 low, OSError from confine_path (name > 255 bytes) closes the session at 47 ValueError-only call sites: CONFIRMED (probe_long: OSError Errno 36, not a ValueError).
+- SEC-4 low, Run/Ensemble accept any tool of the wrapper's allowlist (answers the shyparts remark: true for the Run page): CONFIRMED (RUN_TOOL_CHOICES used only for the select; run.py:836 takes input.tool_select() unchecked).

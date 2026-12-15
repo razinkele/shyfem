@@ -1,0 +1,721 @@
+
+=== app.py
+ 1000 _maybe_show_whats_new                    ev=input._whatsnew_seen)                                  
+        G=[]
+        S=[] R=[]
+ 1024 _dismiss_whats_new                       ev=input._whatsnew_ok)                                    
+        G=[]
+        S=[] R=[]
+ 1056 _resolve_ws_identity                     ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1102 _watch_live_identity                     ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1115 _signal_ws_identity_ready                ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1283 _poll_job_notifications                  ev=-                                                      
+        G=[]
+        S=[] R=[]
+
+=== components/__init__.py
+
+=== components/boundary_editor.py
+  242 _load_from_str                           ev=-                                                      
+        G=[]
+        S=[] R=[]
+  306 _add_boundary                            ev=input.add_boundary_btn)                                
+        G=[]
+        S=[] R=[]
+  339 _register_remove_handlers                ev=-                                                      
+        G=[]
+        S=[] R=[]
+  357 _toggle_csv_import                       ev=input.import_csv_btn)                                  
+        G=[]
+        S=[] R=[]
+  362 _import_csv                              ev=input.do_csv_import_btn)                               
+        G=[]
+        S=[] R=[]
+  388 _generate_bound                          ev=input.generate_str_btn)                                
+        G=[]
+        S=[] R=[]
+  351 _remove                                  ev=input[f'remove_bound_{bid}'])                          
+        G=[]
+        S=[] R=[]
+
+=== components/file_browser.py
+  187 _handle_file_selection                   ev=input.file_input)                                      
+        G=[]
+        S=[] R=[]
+
+=== components/grid_map.py
+ 2066 _set_basemap                             ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 2071 _update_map                              ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 2173 _handle_click                            ev=-                                                      
+        G=[]
+        S=[] R=[]
+
+=== components/job_feed.py
+
+=== components/job_status.py
+
+=== components/log_viewer.py
+  156 _sync_content                            ev=-                                                      
+        G=[]
+        S=[] R=[]
+  161 _auto_poll_effect                        ev=-                                                      
+        G=[]
+        S=[] R=[]
+  171 _handle_refresh                          ev=input.refresh_btn)                                     
+        G=[]
+        S=[] R=[]
+  176 _handle_clear                            ev=input.clear_btn)                                       
+        G=[]
+        S=[] R=[]
+  181 _handle_download                         ev=input.download_btn)                                    
+        G=[]
+        S=[] R=[]
+
+=== components/next_step_card.py
+
+=== components/plot_widget.py
+  126 _handle_export                           ev=input.export_btn)                                      
+        G=[]
+        S=[] R=[]
+
+=== components/project_select.py
+
+=== components/results_map.py
+  288 _ranges                                  ev=-                                                      
+        G=[]
+        S=[] R=[]
+  320 _theme                                   ev=-                                                      
+        G=[]
+        S=[] R=[]
+  331 _scene                                   ev=-                                                      
+        G=[]
+        S=['cancel@403', 'cancel@336'] R=[]
+  421 _ranges_done                             ev=-                                                      
+        G=[]
+        S=[] R=[]
+  440 _slider                                  ev=input.t_index)                                         
+        G=[]
+        S=[] R=[]
+  458 _play_button                             ev=input.play)                                            
+        G=[]
+        S=[] R=[]
+  473 _ticker                                  ev=-                                                      
+        G=[]
+        S=[] R=[]
+  491 _frame                                   ev=-                                                      
+        G=[]
+        S=[] R=[]
+  555 _step_back                               ev=input.step_back)                                       
+        G=[]
+        S=[] R=[]
+  565 _step_fwd                                ev=input.step_fwd)                                        
+        G=[]
+        S=[] R=[]
+  575 _play_state                              ev=-                                                      
+        G=[]
+        S=[] R=[]
+
+=== components/results_map_layers.py
+
+=== components/sample_data.py
+
+=== components/str_editor.py
+  157 _load_file                               ev=-                                                      
+        G=[]
+        S=[] R=[]
+  174 _track_changes                           ev=input.editor_content)                                  
+        G=[]
+        S=[] R=[]
+  192 _apply_form_changes                      ev=input.apply_form_btn)                                  
+        G=[]
+        S=[] R=[]
+  225 _handle_load                             ev=input.load_btn)                                        
+        G=[]
+        S=[] R=[]
+  233 _handle_save                             ev=input.save_btn)                                        
+        G=['editor_denied_reason@247', 'confine_path(W)@260']
+        S=['write_text@281'] R=[]
+  295 _handle_validate                         ev=input.validate_btn)                                    
+        G=[]
+        S=[] R=[]
+  302 _handle_insert_section                   ev=input.insert_section)                                  
+        G=[]
+        S=[] R=[]
+
+=== components/themed_widget.py
+
+=== components/timeseries.py
+  408 _load_obs                                ev=input.load_obs_btn)                                    
+        G=['confine_path(R)@424']
+        S=[] R=[]
+  446 _clear_obs                               ev=input.clear_obs_btn)                                   
+        G=[]
+        S=[] R=[]
+  453 _export_csv                              ev=input.export_csv_btn)                                  
+        G=[]
+        S=[] R=[]
+
+=== pages/__init__.py
+
+=== pages/about.py
+  141 _show_about_core_modal                   ev=input.show_about_core)                                 
+        G=[]
+        S=[] R=[]
+  148 _show_about_ui_modal                     ev=input.show_about_ui)                                   
+        G=[]
+        S=[] R=[]
+  156 _show_changelog_core_modal               ev=input.show_changelog_core)                             
+        G=[]
+        S=[] R=[]
+  164 _show_changelog_ui_modal                 ev=input.show_changelog_ui)                               
+        G=[]
+        S=[] R=[]
+  172 _show_feedback_modal                     ev=input.show_feedback)                                   
+        G=[]
+        S=[] R=[]
+  186 _submit_feedback                         ev=input.fb_submit)                                       
+        G=[]
+        S=[] R=[]
+
+=== pages/admin.py
+  293 _load_users                              ev=-                                                      
+        G=[]
+        S=[] R=[]
+  575 _register_all_user_actions               ev=-                                                      
+        G=[]
+        S=[] R=[]
+  592 _show_create_modal                       ev=input.create_user_btn)                                 
+        G=[]
+        S=[] R=[]
+  615 _do_create_user                          ev=input.confirm_create_user)                             
+        G=[]
+        S=['create_user@632'] R=[]
+  671 _populate_log_filters                    ev=-                                                      
+        G=[]
+        S=[] R=[]
+  687 _on_log_refresh                          ev=input.log_refresh_btn)                                 
+        G=[]
+        S=[] R=[]
+  693 _on_log_filter_change                    ev=input.log_user_filter, input.log_action_filter)        
+        G=[]
+        S=[] R=[]
+  700 _on_log_prev                             ev=input.log_prev_btn)                                    
+        G=[]
+        S=[] R=[]
+  706 _on_log_next                             ev=input.log_next_btn)                                    
+        G=[]
+        S=[] R=[]
+  415 _reset_pw                                ev=input[f'reset_pw_{user_id}'])                          
+        G=[]
+        S=[] R=[]
+  434 _do_reset_pw                             ev=input[f'confirm_reset_pw_{user_id}'])                  
+        G=[]
+        S=[] R=[]
+  459 _toggle_active                           ev=input[f'toggle_active_{user_id}'])                     
+        G=[]
+        S=['update_user@468'] R=[]
+  479 _toggle_role                             ev=input[f'toggle_role_{user_id}'])                       
+        G=[]
+        S=['update_user@494'] R=[]
+  505 _send_test_email                         ev=input[f'send_test_email_{user_id}'])                   
+        G=[]
+        S=[] R=[]
+  536 _delete_user                             ev=input[f'delete_user_{user_id}'])                       
+        G=[]
+        S=[] R=[]
+  558 _do_delete_user                          ev=input[f'confirm_delete_{user_id}'])                    
+        G=[]
+        S=['delete_user@563'] R=[]
+
+=== pages/boxmodel.py
+ 1340 _forget_cached_run_on_project_change     ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1355 _fill_runs                               ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1364 _load_grd                                ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1436 _poll                                    ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1477 _watch_published                         ev=-                                                      
+        G=[]
+        S=[] R=['_run_states_key@1516']
+ 1564 _build                                   ev=input.build)                                           
+        G=['editor_denied_reason@1571']
+        S=[] R=['_run_entry@1566', 'start_build@1576']
+ 1593 _cancel                                  ev=input.cancel)                                          
+        G=['editor_denied_reason@1599']
+        S=[] R=['_run_entry@1595']
+ 1639 _load_cached_run                         ev=-                                                      
+        G=[]
+        S=[] R=['_run_entry@1650']
+ 1715 _fill_period_and_boxes                   ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1897 _seed_runs_rows                          ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 2058 _add_run_row                             ev=input.mf_add_run)                                      
+        G=[]
+        S=[] R=[]
+ 2065 _remove_run_row                          ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 2093 _save_manifest                           ev=input.mf_save)                                         
+        G=['editor_denied_reason@2099']
+        S=[] R=[]
+ 2151 _load_hourly_window                      ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 2299 _layers                                  ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 2547 _load_run_states                         ev=-                                                      
+        G=[]
+        S=[] R=['_run_states_key@2554']
+ 2758 _cmp_layers                              ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 3178 _setup_layers                            ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 3265 _pick                                    ev=input[f'setup_pick_{number}'])                         
+        G=[]
+        S=[] R=[]
+
+=== pages/compare.py
+  131 _load_jobs                               ev=-                                                      
+        G=[]
+        S=[] R=[]
+  205 _compare_jobs                            ev=input.compare_jobs_btn)                                
+        G=[]
+        S=[] R=[]
+  225 _compare_str_files                       ev=input.compare_str_btn)                                 
+        G=['confine_path(R)@234', 'confine_path(R)@235']
+        S=[] R=[]
+  248 _compare_ts_files                        ev=input.compare_ts_btn)                                  
+        G=['confine_path(R)@256', 'confine_path(R)@257']
+        S=[] R=[]
+  489 _generate_comparison_report              ev=input.generate_report_btn)                             
+        G=['editor_denied_reason@492']
+        S=['mkdir@515'] R=[]
+
+=== pages/ensemble.py
+  323 _add_variation                           ev=input.add_var_btn)                                     
+        G=[]
+        S=[] R=[]
+  329 _register_remove_var_handlers            ev=-                                                      
+        G=[]
+        S=[] R=[]
+  349 _preset_friction                         ev=input.preset_friction)                                 
+        G=[]
+        S=[] R=[]
+  358 _preset_timestep                         ev=input.preset_timestep)                                 
+        G=[]
+        S=[] R=[]
+  367 _preset_viscosity                        ev=input.preset_viscosity)                                
+        G=[]
+        S=[] R=[]
+  424 _preview                                 ev=input.preview_btn)                                     
+        G=['confine_path(R)@453']
+        S=[] R=[]
+  541 _submit_ensemble                         ev=input.submit_btn)                                      
+        G=['editor_denied_reason@544', 'confine_path(R)@560', 'confine_path(W)@569']
+        S=['mkdir@644', 'mkdir@661', 'save@688', 'submit@715'] R=[]
+  808 _stop_all_ensemble                       ev=input.stop_all_btn)                                    
+        G=[]
+        S=[] R=[]
+  341 _remove                                  ev=input[f'remove_var_{index}'])                          
+        G=[]
+        S=[] R=[]
+  751 _mirror_member_ids                       ev=-                                                      
+        G=[]
+        S=[] R=[]
+  764 _load_ensemble_jobs                      ev=-                                                      
+        G=[]
+        S=[] R=[]
+  783 _poll_ensemble                           ev=-                                                      
+        G=[]
+        S=[] R=[]
+
+=== pages/files.py
+  141 _track_upload_project                    ev=-                                                      
+        G=[]
+        S=[] R=[]
+  399 _seed_tutorial                           ev=input.seed_tutorial_btn)                               
+        G=['editor_denied_reason@406']
+        S=[] R=[]
+  515 _set_filter                              ev=getattr(input, btn_id))                                
+        G=[]
+        S=[] R=[]
+  429 _download                                ev=getattr(input, btn_id))                                
+        G=['editor_denied_reason@439']
+        S=[] R=[]
+  465 _confirm_delete                          ev=getattr(input, rm_btn))                                
+        G=[]
+        S=[] R=[]
+  483 _do_delete                               ev=getattr(input, confirm_btn))                           
+        G=['editor_denied_reason@496']
+        S=[] R=[]
+
+=== pages/grid_prep.py
+  155 _drop_preselect_on_project_change        ev=-                                                      
+        G=[]
+        S=[] R=[]
+  201 _on_tutorial_context                     ev=-                                                      
+        G=[]
+        S=[] R=[]
+  250 _load_sample_data                        ev=input.load_sample_btn)                                 
+        G=[]
+        S=[] R=[]
+  279 _load_from_path                          ev=input.load_path_btn)                                   
+        G=['confine_path(R)@286']
+        S=[] R=[]
+  306 _run_shypre                              ev=input.run_shypre_btn)                                  
+        G=['editor_denied_reason@310', 'confine_path(W)@330']
+        S=['mkdir@336'] R=['run_shypre@375']
+  419 _run_shybas                              ev=input.run_shybas_btn)                                  
+        G=['editor_denied_reason@424', 'confine_path(R)@459', 'confine_path(W)@440']
+        S=[] R=['run_shybas@476']
+  633 _export_stats                            ev=input.export_stats_btn)                                
+        G=[]
+        S=[] R=[]
+
+=== pages/home.py
+  504 _load_data                               ev=-                                                      
+        G=[]
+        S=[] R=[]
+  540 _poll_visible_projects                   ev=-                                                      
+        G=[]
+        S=[] R=[]
+  578 _poll_jobs                               ev=-                                                      
+        G=[]
+        S=[] R=[]
+  735 _show_new_project_modal                  ev=input.new_project_btn)                                 
+        G=[]
+        S=[] R=[]
+  777 _create_project                          ev=input.create_project_btn)                              
+        G=['identity_denied_reason@801', 'new_project_path@812', 'validate_save_path@816']
+        S=['mkdir@828'] R=[]
+  859 _show_tutorial_modal                     ev=input.tutorial_btn)                                    
+        G=[]
+        S=[] R=[]
+  903 _create_tutorial_project                 ev=input.confirm_tutorial_btn)                            
+        G=['identity_denied_reason@915', 'new_project_path@931', 'load_project_context@1002']
+        S=['mkdir@943', 'copytree@946', 'rmtree@1017'] R=[]
+ 1050 _show_open_project_modal                 ev=input.open_project_btn)                                
+        G=[]
+        S=[] R=[]
+ 1088 _register_open_proj_handlers             ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1106 _register_load_handlers                  ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1123 _register_details_handlers               ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1214 _register_project_link_handlers          ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1234 _show_import_grid_modal                  ev=input.import_grid_btn)                                 
+        G=[]
+        S=[] R=[]
+ 1281 _do_import_grid                          ev=input.import_confirm_btn)                              
+        G=['editor_denied_reason@1313', 'load_project_context@1321', 'confine_path(R)@1298']
+        S=['mkdir@1328', 'copy2@1339'] R=[]
+ 1369 _register_export_handlers                ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1420 _register_clone_handlers                 ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1503 _show_import_project_modal               ev=input.import_project_btn)                              
+        G=[]
+        S=[] R=[]
+ 1527 _do_import_project                       ev=input.confirm_import_project_btn)                      
+        G=['identity_denied_reason@1539', 'user_projects_root@1568']
+        S=[] R=[]
+ 1603 _register_share_handlers                 ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1101 _open                                    ev=input[key])                                            
+        G=[]
+        S=[] R=[]
+ 1119 _load                                    ev=input[key])                                            
+        G=[]
+        S=[] R=[]
+ 1136 _show_details                            ev=input[key])                                            
+        G=['load_project_context@1144']
+        S=[] R=[]
+ 1227 _click                                   ev=input[key])                                            
+        G=[]
+        S=[] R=[]
+ 1382 _export                                  ev=input[key])                                            
+        G=[]
+        S=[] R=[]
+ 1433 _clone                                   ev=input[key])                                            
+        G=[]
+        S=[] R=[]
+ 1617 _share                                   ev=input[key])                                            
+        G=[]
+        S=[] R=[]
+ 1630 _do_share                                ev=input[key])                                            
+        G=[]
+        S=['share_project@1644'] R=[]
+ 1741 _unshare                                 ev=input[key])                                            
+        G=[]
+        S=['unshare_project@1748'] R=[]
+
+=== pages/ibm.py
+  406 _load_trajectories                       ev=input.load_btn)                                        
+        G=['editor_denied_reason@409', 'confine_path(R)@422']
+        S=[] R=[]
+  449 _set_basemap                             ev=-                                                      
+        G=[]
+        S=[] R=[]
+  454 _update_ibm_map                          ev=-                                                      
+        G=[]
+        S=[] R=[]
+
+=== pages/mesh_builder.py
+  514 _sync_wizard_panels                      ev=input.wizard_step)                                     
+        G=[]
+        S=[] R=[]
+  622 _on_boundary_upload                      ev=input.boundary_file)                                   
+        G=[]
+        S=[] R=[]
+  676 _go_to_refine                            ev=input.next_to_refine)                                  
+        G=[]
+        S=[] R=[]
+  772 _remember_which_import_the_line_was_chosen_for ev=input.refine_line)                                     
+        G=[]
+        S=[] R=[]
+  777 _on_smooth                               ev=input.apply_smooth)                                    
+        G=[]
+        S=[] R=[]
+  804 _on_reduce                               ev=input.apply_reduce)                                    
+        G=[]
+        S=[] R=[]
+  834 _on_reset_refine                         ev=input.reset_refine)                                    
+        G=[]
+        S=[] R=[]
+  843 _go_to_mesh                              ev=input.next_to_mesh)                                    
+        G=[]
+        S=[] R=[]
+  969 _on_generate_mesh                        ev=input.generate_mesh)                                   
+        G=[]
+        S=[] R=[]
+ 1132 _go_to_bathy                             ev=input.next_to_bathy)                                   
+        G=[]
+        S=[] R=[]
+ 1233 _on_bathy_upload                         ev=input.bathy_file)                                      
+        G=[]
+        S=[] R=[]
+ 1268 _on_contour_upload                       ev=input.bathy_contour_file)                              
+        G=[]
+        S=[] R=[]
+ 1313 _on_interpolate                          ev=input.interpolate_btn)                                 
+        G=[]
+        S=[] R=[]
+ 1519 _on_comparison_run                       ev=input.comparison_run)                                  
+        G=[]
+        S=[] R=[]
+ 1529 _on_apply_adjustments                    ev=input.apply_adjustments_btn)                           
+        G=[]
+        S=[] R=[]
+ 1558 _on_accept_depths                        ev=input.accept_depths_btn)                               
+        G=[]
+        S=[] R=[]
+ 1602 _on_save                                 ev=input.save_to_project)                                 
+        G=['editor_denied_reason@1614', 'confine_path(W)@1629']
+        S=['mkdir@1637', 'export_grd@1638'] R=[]
+
+=== pages/partitioning.py
+  167 _load_grid                               ev=input.load_grid_btn)                                   
+        G=['confine_path(R)@174']
+        S=[] R=[]
+  192 _run_shyparts                            ev=input.run_shyparts_btn)                                
+        G=['editor_denied_reason@200', 'confine_path(R)@214', 'confine_path(W)@223']
+        S=['mkdir@228', 'unlink@273'] R=['run_shyparts@249']
+  284 _validate_partitions                     ev=input.validate_btn)                                    
+        G=[]
+        S=[] R=[]
+
+=== pages/physics.py
+ 1402 load_file                                ev=input.load_btn)                                        
+        G=['confine_path(R)@1407']
+        S=[] R=[]
+ 1424 save_file                                ev=input.save_btn)                                        
+        G=['editor_denied_reason@1427', 'confine_path(W)@1441', 'confine_path(R)@1449']
+        S=[] R=[]
+ 1514 save_into_other_file                     ev=input.save_other_confirm)                              
+        G=['editor_denied_reason@1523', 'confine_path(W)@1532']
+        S=[] R=[]
+ 1552 preview_str                              ev=input.preview_btn)                                     
+        G=[]
+        S=[] R=[]
+
+=== pages/postprocess.py
+  243 _on_project_changed                      ev=-                                                      
+        G=[]
+        S=[] R=[]
+  318 _on_tutorial_context                     ev=-                                                      
+        G=[]
+        S=[] R=[]
+  330 _load_sample_data                        ev=input.load_sample_btn)                                 
+        G=[]
+        S=[] R=[]
+  374 _reset_next_step_on_project_change       ev=-                                                      
+        G=[]
+        S=[] R=[]
+  413 _scan_file                               ev=input.scan_btn)                                        
+        G=['confine_path(R)@421']
+        S=[] R=['run_command@430']
+  483 _run_shyelab                             ev=input.run_btn)                                         
+        G=['editor_denied_reason@486', 'confine_path(R)@499', 'confine_path(W)@506']
+        S=['mkdir@510'] R=['run_shyelab_and_name@525']
+  592 _batch_run                               ev=input.batch_run_btn)                                   
+        G=['editor_denied_reason@596', 'confine_path(R)@619', 'confine_path(W)@633']
+        S=['mkdir@645'] R=['run_shyelab_and_name@652']
+  760 _batch_convert                           ev=input.batch_convert_btn)                               
+        G=['editor_denied_reason@764', 'confine_path(R)@785', 'confine_path(W)@799']
+        S=['mkdir@811'] R=['run_shyelab_and_name@816']
+ 1049 _auto_load_timeseries                    ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1090 _run_preset                              ev=input[f'preset_{preset_key}'])                         
+        G=['editor_denied_reason@1095', 'confine_path(R)@1108', 'confine_path(W)@1115']
+        S=['mkdir@1119'] R=['run_shyelab_and_name@1149']
+
+=== pages/run.py
+  301 _drop_preselects_on_project_switch       ev=-                                                      
+        G=[]
+        S=[] R=[]
+  401 _on_tutorial_context                     ev=-                                                      
+        G=[]
+        S=[] R=[]
+  418 _load_sample_data                        ev=input.load_sample_btn)                                 
+        G=[]
+        S=[] R=[]
+  707 _manual_refresh                          ev=input.refresh_btn)                                     
+        G=[]
+        S=[] R=[]
+  815 _submit_job                              ev=input.submit_btn)                                      
+        G=['editor_denied_reason@828', 'confine_path(R)@845', 'confine_path(W)@880']
+        S=['submit@958'] R=[]
+  993 _reset_next_step_on_project_change       ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1161 _view_active_job                         ev=input.view_active_job_btn)                             
+        G=[]
+        S=[] R=[]
+ 1169 _cancel_active_job                       ev=input.cancel_active_job_btn)                           
+        G=['job_cancel_denied_reason@1182']
+        S=['cancel@1195'] R=[]
+ 1225 _update_job_history                      ev=-                                                      
+        G=[]
+        S=[] R=[]
+ 1439 _view_job_log                            ev=input.view_log_btn)                                    
+        G=['job_read_denied_reason@1447']
+        S=[] R=[]
+ 1467 _cancel_selected_job                     ev=input.cancel_selected_btn)                             
+        G=['job_cancel_denied_reason@1475']
+        S=['cancel@1485'] R=[]
+ 1498 _generate_report                         ev=input.generate_report_btn)                             
+        G=[]
+        S=[] R=[]
+ 1562 _launch_workflow                         ev=input.wf_launch_btn)                                   
+        G=['editor_denied_reason@1570', 'confine_path(W)@1588', 'confine_path(R)@1602', 'confine_path(R)@1609']
+        S=['mkdir@1593'] R=[]
+ 1727 _cancel_workflow                         ev=input.wf_cancel_btn)                                   
+        G=['editor_denied_reason@1735']
+        S=[] R=[]
+  670 _refresh_on_job_events                   ev=-                                                      
+        G=[]
+        S=[] R=[]
+  686 _auto_refresh                            ev=-                                                      
+        G=[]
+        S=[] R=[]
+
+=== pages/simulation.py
+  197 _drop_preselect_on_project_change        ev=-                                                      
+        G=[]
+        S=[] R=[]
+  228 _on_tutorial_context                     ev=-                                                      
+        G=[]
+        S=[] R=[]
+  245 _sync_project_id                         ev=-                                                      
+        G=[]
+        S=[] R=[]
+  287 _sync_editor_to_simulation               ev=-                                                      
+        G=[]
+        S=[] R=[]
+  306 _load_sample_data                        ev=input.load_sample_btn)                                 
+        G=['confine_path(R)@314']
+        S=[] R=[]
+  336 _load_file                               ev=input.load_btn)                                        
+        G=['confine_path(R)@344']
+        S=[] R=[]
+  361 _new_file                                ev=input.new_btn)                                         
+        G=[]
+        S=[] R=[]
+  375 _show_save_modal                         ev=input.save_as_btn)                                     
+        G=[]
+        S=[] R=[]
+  417 _confirm_save                            ev=input.confirm_save_btn)                                
+        G=['editor_denied_reason@421', 'confine_path(W)@441']
+        S=['mkdir@447', 'save@452'] R=[]
+  470 _apply_quick_settings                    ev=input.apply_quick_btn)                                 
+        G=[]
+        S=[] R=[]
+  575 _load_template                           ev=input.apply_template_btn)                              
+        G=[]
+        S=[] R=[]
+
+=== pages/tutorial.py
+  350 _on_mark_complete                        ev=input.mark_complete)                                   
+        G=[]
+        S=['copy@352'] R=[]
+  341 _                                        ev=input[f'select_{name}'])                               
+        G=[]
+        S=[] R=[]
+  377 _                                        ev=input[f'nav_{target}'])                                
+        G=[]
+        S=['replace@378'] R=[]
+
+=== pages/visualize.py
+  296 _on_tutorial_context                     ev=-                                                      
+        G=[]
+        S=[] R=[]
+  387 _convert                                 ev=-                                                      
+        G=[]
+        S=[] R=[]
+  419 _convert_done                            ev=-                                                      
+        G=[]
+        S=[] R=[]
+  463 _convert_status                          ev=-                                                      
+        G=[]
+        S=[] R=[]
+  476 _on_data_type                            ev=input.data_type)                                       
+        G=[]
+        S=[] R=[]
+  731 _load_data                               ev=input.load_data_btn)                                   
+        G=['editor_denied_reason@734']
+        S=[] R=[]
+  758 _load_compare                            ev=input.load_compare_btn)                                
+        G=['editor_denied_reason@762']
+        S=[] R=[]

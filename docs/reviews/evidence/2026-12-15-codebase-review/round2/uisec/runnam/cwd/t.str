@@ -1,0 +1,13 @@
+$title
+        runnam escape probe
+        ../elsewhere/escaped
+        ../b.bas
+$end
+
+$para
+        itanf = '2009-01-01'    itend = '2009-01-01::01:00:00'
+        idt = '300s'
+        date = 20090101
+        ilin = 1
+        idtout = '1h'
+$end

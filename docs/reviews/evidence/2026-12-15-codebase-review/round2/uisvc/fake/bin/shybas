@@ -1,0 +1,5 @@
+#!/bin/sh
+# stand-in tool: sleeps, then says it ran
+echo "tool started $$ in $(pwd)" > ran_$$.txt
+sleep ${PROBE_SLEEP:-3}
+echo done

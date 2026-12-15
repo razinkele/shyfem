@@ -1,0 +1,52 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyelab - elaborates SHY files
+
+ ----------------------------------------------
+
+ information on shy file:
+ id:                  1
+ filename: in.shy
+ iunit:              20
+ nvers:              15
+ ftype:               1
+ nkn:              1402
+ nel:              2545
+ npr:                 3
+ nlv:                 1
+ nvar:                4
+ nfix:                0
+ date:         20090101
+ time:                0
+ nsimpar:             4
+ hzmin/off:   9.99999978E-03   5.00000007E-02
+ nzadapt:             0
+ dtaver :     0.00000000    
+ title:    runnam escape probe
+ femver:   8.7.0 - 2026-12-08
+ allocated: T
+ opened:    T
+STOP error stop nc_user_defined_global: cannot parse
+  nkn =         1402   nel =         2545
+  mbw =            0   ngr =            9
+  dcor =    0.00000000       dirn =    0.00000000    
+  isphe =            0
+  xmin/max =    688589.125       710073.125    
+  ymin/max =    4167284.75       4192997.25    
+ total number of available variables:            4
+    varnum     varid      varname
+         1         1      water level
+         2         1      water level (elemental)
+         3         3 (2)  transport (velocity) x
+         4         3 (2)  transport (velocity) y
+ cdate: 2026-12-15 09:17:37 MET  20261215    091737.230
+ ncglobal file: /tmp/claude-1000/s/612974136047/scratchpad/review/uisec/ncg/fake.env
+ cannot parse string: SHYFEM_UI_DEFAULT_ADMIN_PASSWORD=hunter2-not-real
+ expecting key: text

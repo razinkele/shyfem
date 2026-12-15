@@ -1,0 +1,44 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: rstinf - info on restart file
+
+ ----------------------------------------------
+
+version nrec       nkn       nel       nlv     iflag
+     21    1         4         2         1        11
+
+   irec                         atime     date
+      1                          0.00     0                   
+
+ Number of records read:            1
+ Initial time in file:      0.0000000000000000      0                   
+ Final time in file:        0.0000000000000000      0                   
+
+version nrec       nkn       nel       nlv     iflag
+     21    1         4         2         1        11
+
+ Meaning of iflag:
+          id        flag   set   description
+           1           1     T   hydrodynamics       
+           2          10     T   depth               
+           3         100     F   T/S/rho             
+           4        1000     F   tracer concentration
+           5       10000     F   vertical velocities 
+           6      100000     F   ecological model    
+           7     1000000     F   mercury model       
+           8    10000000     F   gotm turb model     
+           9   100000000     F   bfm model           
+          10  1000000000     F   sediment bed mass   
+ records of version 21 (#303 #304), in the last record read:
+   hydro block, after vtlnv: iwetv, evapv, itdrag, windcd, heat flag, tws, dtw
+   itdrag of the writer: 0  (the windcd record is applied only with the same itdrag, and with 4 only if the heat flag is set)
+   heat flag: 0  (1: qflux3d ran in the writer; tws and dtw hold its state)
+   turbulence block, after iturb = 0: no k-epsilon state
+
