@@ -57,11 +57,13 @@ from shyfem_ui.services.run_logic import (  # re-exported for backward compat (t
     write_restart_str,
 )
 from shyfem_ui.services.shyfem_wrapper import ShyfemWrapper
+from shyfem_ui.services.str_paths import checked_str_for_run
 from shyfem_ui.services.str_validator import validate_str
 from shyfem_ui.services.workflow import (
     WorkflowEngine,
     WorkflowStatus,
     template_uses_input_grd,
+    template_uses_input_str,
 )
 
 logger = logging.getLogger(__name__)
@@ -82,6 +84,9 @@ RUN_TOOL_CHOICES = {
     "exgrd": "exgrd (Grid Extraction)",
     "shyadj": "shyadj (Mesh Adjustment)",
 }
+
+# The model binaries: they read their argument as an STR, whatever its name.
+STR_TOOLS = ("shyfem", "shyfem-petsc")
 
 
 @module.ui
@@ -936,6 +941,22 @@ def run_server(
             ui.notification_show(f"Could not stage the input grid: {e}", type="error", duration=6)
             return
 
+        # The model writes every output as <run name>.<ext> and reads the
+        # basin and each file the STR names: check them for this user (after
+        # the restart selection is applied), and run the server copy of the
+        # bytes checked, so an edit of the STR while the job waits does not
+        # reach the run.
+        if tool in STR_TOOLS or validated_input.suffix == ".str":
+            try:
+                validated_input = checked_str_for_run(
+                    validated_input,
+                    validated_workdir,
+                    lambda p, for_write=False: config.confine_path(p, _usr, for_write=for_write),
+                )
+            except (ValueError, OSError) as e:
+                ui.notification_show(f"STR error: {e}", type="error", duration=10)
+                return
+
         spec = build_job_spec(
             name=name,
             tool_name=tool,
@@ -1610,6 +1631,23 @@ def run_server(
         except (ValueError, FileNotFoundError) as e:
             ui.notification_show(str(e), type="error", duration=6)
             return
+        # The simulation step runs the server copy of the checked STR (see
+        # _submit_job). Only for templates that run it: a hidden picker keeps
+        # its last value on the server.
+        if "input_str" in params and template_uses_input_str(template_key):
+            try:
+                params["input_str"] = str(
+                    checked_str_for_run(
+                        Path(params["input_str"]),
+                        validated_workdir,
+                        lambda p, for_write=False: config.confine_path(
+                            p, _usr, for_write=for_write
+                        ),
+                    )
+                )
+            except (ValueError, OSError) as e:
+                ui.notification_show(f"STR error: {e}", type="error", duration=10)
+                return
         if mpi_np:
             params["mpi_np"] = str(mpi_np)
 
