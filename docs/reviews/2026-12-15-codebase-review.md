@@ -16,7 +16,15 @@ verification log are in `docs/reviews/evidence/2026-12-15-codebase-review/`
 A first attempt at this review stopped at a usage limit at 01:04 with no
 report; its raw material is in the same evidence folder.
 
-<!-- STATUS: areas done = mpi, rst, uisvc, uisec, lgr, phys, tools, coordinator; pending = gates -->
+**Result: 56 findings, all re-checked: 3 high, 20 medium, 33 low**, plus
+improvements. The areas: UI security (8), UI services (11), the coordinator's
+own (2), restart (9), MPI (2), Lagrangian (3), physics (4), tools (6),
+build/CI/gates/documents (12); SVC-8 and SEC-5 are one fault, counted once. Most findings are in older code; what changed since the last
+whole-codebase reviews mostly held up, and each section says so where it did.
+
+**This branch is not pushed.** The GitHub repository is public, and SEC-6,
+SEC-2 and SEC-1 are not fixed on the live server; the report and its
+evidence describe how to use them.
 
 ## Act first
 
@@ -89,7 +97,18 @@ Severity is the reviewer's, adjusted by the coordinator where noted.
 | TOOL-3 | low | tools | An option after the file name is ignored: `shyelab FILE -split` does nothing, exit 0 | probe |
 | TOOL-6 | low | tools | NetCDF output writes 0.0 below the bottom instead of the declared `_FillValue` | probe |
 
-<!-- PENDING: gates rows -->
+| GATE-1 | medium | CI | CI never compiles a non-default build: not production's `NETCDF=true`, not EUTRO, MERCURY or PETSC | read |
+| GATE-2 | medium | gates | weutro `check_eco.sh`: the NaN and Inf rows cannot fail with gawk; the pipe hides a shyelab crash | probe |
+| GATE-3 | low | build | "Clean build" `make clean && make fem` keeps every compiled module (`cleanall` is needed) | read |
+| GATE-4 | low | CI | CI's first model test judges the exit status only (an error stop exits 0) | read |
+| GATE-5 | low | build | `OMP=false` changes nothing (`-fopenmp` is always on), yet CI and CLAUDE.md pass it | probe |
+| GATE-6 | low | build | `bin/shyfem-petsc` is version 8.2.0; the Run page offers it in an 8.7.0 deployment | probe |
+| GATE-7 | low | docs | Documents out of date (constants path, build variables, versions, the Intel MPI note) | read |
+| GATE-8 | low | docs | Three "complete" claims of `CODEBASE_ANALYSIS.md` are false | probe (counts) |
+| GATE-9 | low | repo | Two unused root scripts rewrite the live tree's sources by hard-coded path when run | read |
+| GATE-10 | low | gates | weutro `check_omp.sh` says "bit-identical" but compares 6-digit means; never checks the thread count | read |
+| GATE-11 | low | gates | `check_iheat8.sh` cleanup glob also matches another run's files | read |
+| GATE-12 | low | gates | `check_lgr_bounds.sh` leaves a registered work tree on three error exits, and its scratch always | read |
 
 ## Details
 
@@ -365,7 +384,47 @@ layers 2..n of a 2D variable, the NetCDF output holds 0.0 while
 `_FillValue` is -999, so readers that mask by `_FillValue` (xarray, CDO,
 ncview) take those zeros as water values.
 
-<!-- PENDING: gates details -->
+### Build, CI, gates, documents
+
+**GATE-1 (medium) What CI compiles.** CI installs the NetCDF libraries but
+both builds use the default `NETCDF = false` (`fortran-ci.yml:46`, `:145`;
+`Rules.make:281`), so `elab_nc.f90`, `nc2fem`, `ts2nc` and everything under
+`ECOLOGICAL=EUTRO`, `MERCURY=true`, `SOLVER=PETSC` reach `main` uncompiled.
+Production is built with NetCDF (the UI's map viewer needs it). This has
+happened: `ts2nc.f90` was broken from March to October (45834b6c: "only
+compiled with NetCDF, which is why nobody saw it"). *Fix:* a compile-only
+step with `NETCDF=true … ECOLOGICAL=EUTRO`, and one with `MERCURY=true`
+(owner's decision: it is a workflow change).
+
+**GATE-2 (medium) `weutro_box/check_eco.sh`.** The awk converts each value
+with `+0` before testing it for `NaN` (`:54-61`); gawk, this host's awk,
+turns "NaN" and "Infinity" into 0, so the "no NaN" and "DO in range" rows
+pass on a field that has gone NaN or Inf. The status is awk's, so a
+shyelab that dies part way also passes. The reviewer ran the gate's lines
+on a file with one NaN (shyelab died with SIGFPE after 168 records: PASS)
+and one Inf (PASS). *Fix:* test the text before converting; `pipefail`.
+
+**GATE-3 … GATE-12 (low)** as in the table. Worth knowing:
+
+- GATE-7 corrects `CLAUDE.md`: since 73e03b20 the top-level `make fem` runs
+  `check_mpi_vendor` and refuses Intel MPI; only builds started in a
+  sub-folder (`cd src && make`) still skip that check.
+- GATE-8: of the 1061 `stop` statements counted in `src/shyfem`, 1030 are
+  `stop 'error stop …'` lines, which is the known #338 class; the finding is
+  that the document says "all replaced", "0 remaining" (there are 119
+  numbered `go to`, 96 of them in `matrix_inv.f90`) and "100 %" (12
+  `allocate` without `stat=`).
+- GATE-9: `add_allocate_checks.py` and `fix_allocate.py` are not used by
+  anything; running either one from any checkout edits the live tree.
+
+The reviewer's table of every gate script against CI is in
+`evidence/…/round2/gates/report.txt`. The cheapest additions that would
+have caught a fix commit of the last two months: `test_lgr_drivers.sh`
+(fake programs, seconds), `bin/test_convert_error_stop.py` (run by
+nothing), `check_make_init.sh`, the NetCDF/EUTRO compile step, and
+`grep "simulation end"` in `util.sh`'s `Run`; plus, from the other
+reviewers, the seven MPI gates (MPI-2) and a restart row that requires
+"A restart has been performed" (RST-3).
 
 ## Improvements (not defects)
 

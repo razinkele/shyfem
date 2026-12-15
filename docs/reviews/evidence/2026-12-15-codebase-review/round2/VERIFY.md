@@ -68,3 +68,17 @@ claim holds; PLAUSIBLE = the code path reads as claimed, not run.
 - TOOL-1 medium, shyelab -diff says "files are identical" (exit 99) when the second file has more records: CONFIRMED (exit 99, "files are identical").
 - TOOL-3 low, an option after the file name is ignored without a word: CONFIRMED (shyelab FILE -split: exit 0, 8 lines, 0 files).
 - TOOL-6 low, -outformat nc writes 0.0 below the bottom and in layers 2..n of a 2D variable instead of _FillValue -999: CONFIRMED (regenerated: node 241 [0.02005, 0.0 x11], node 340 ten values then 0.0 x2; _FillValue -999, 0 masked cells).
+
+## gates (report 10:04 EET; checked 10:30)
+- GATE-1 medium, CI never compiles NETCDF=true (production's build), EUTRO, MERCURY or PETSC: CONFIRMED (fortran-ci.yml:46 and :145 pass no NETCDF=; Rules.make:281 NETCDF = false; 45834b6c's message: "only compiled with NetCDF, which is why nobody saw it").
+- GATE-2 medium, check_eco.sh NaN/Inf rows cannot fail with gawk, and the pipe hides a shyelab crash: CONFIRMED (the gate's awk on "NaN"/"Infinity" lines prints no FAIL, exit 0; GNU Awk 5.2.1; check_eco.sh:54-61 converts with +0 before the regex).
+- GATE-3 low, "make clean && make fem" keeps lib/mod/*.mod: CONFIRMED (lib/Makefile:26 clean: nothing; only cleanall removes mod).
+- GATE-4 low, CI's first model test (util.sh Run) judges exit status only: CONFIRMED (no "simulation end" in util.sh:15-27).
+- GATE-5 low, OMP=false changes nothing (-fopenmp always in FFLAGS): CONFIRMED (make print-FFLAGS OMP=false shows -fopenmp).
+- GATE-6 low (known item, new evidence), bin/shyfem-petsc is 8.2.0 while bin/shyfem is 8.7.0, and the Run page offers PETSc: CONFIRMED (both -version banners).
+- GATE-7 low, documents out of date: CONFIRMED for the checked items (mod_physical_constants moved; Makefile:142-143 fem -> shyfem -> check_mpi_vendor, so CLAUDE.md's "bare make fem silently links Intel MPI" is out of date for the top-level build).
+- GATE-8 low, three CODEBASE_ANALYSIS.md claims false: CONFIRMED with a caveat: the 1061 "bare stop statements" in src/shyfem include 1030 `stop 'error stop ...'` lines (the known #338 class); 119 numeric go to (96 in matrix_inv.f90) against "0 remaining"; 12 allocate without stat=.
+- GATE-9 low, add_allocate_checks.py and fix_allocate.py rewrite the live tree's sources by hard-coded path: CONFIRMED (1 and 5 hard-coded /home/razinka/shyfem paths; not run).
+- GATE-10 low, weutro check_omp.sh promises bit-identical but compares 6-digit means, never checks the thread count: CONFIRMED (:10, :40, no "used OMP").
+- GATE-11 low, check_iheat8.sh cleanup glob ih8$$ also matches a longer PID: CONFIRMED (check_stress_wind.sh already uses sw$$_ with the reason).
+- GATE-12 low, check_lgr_bounds.sh leaves its work tree on three error exits and its scratch always: CONFIRMED by reading (worktree remove only at :49 and :85, no trap).
