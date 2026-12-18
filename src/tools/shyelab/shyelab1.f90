@@ -84,7 +84,8 @@
 ! 18.12.2026    arb     -diff: a record more in one file and a pair of
 !                       records with different times are differences;
 !                       with a window the records each file gives to
-!                       the elaboration are compared
+!                       the elaboration are compared; a record that
+!                       cannot be read stops it (exit 7)
 !
 !**************************************************************
 
@@ -129,7 +130,7 @@
 	integer nwrite,nwtime,nread,nelab,nrec,nin,nold,ndiff
 	integer datetime_diff(2)
 	integer nbrec
-	double precision dbold
+	double precision dbold,dblast,adlast
 	integer nvers
 	integer nvar,npr
 	integer ierr
@@ -174,6 +175,8 @@
 	bdiffend = .false.
 	nbrec = 0
 	dbold = 0.
+	dblast = 0.
+	adlast = 0.
 	rnull=0.
 	rnull=-1.
 	bopen = .false.
@@ -447,18 +450,26 @@
 	 !--------------------------------------------------------------
 
 	 if( bdiff ) then
-	   ! with a window the records each file gives to the elaboration
-	   ! are compared in their order: a record of the first file in the
-	   ! time window (-tmin, -tmax, -inclusive: the test of the loop
-	   ! below) and in the record range (-rmin, -rmax) is compared with
-	   ! the next record of the second file that passes the same test
+	   ! the records each file gives to the elaboration are compared in
+	   ! their order: a record of the first file later than every
+	   ! record before it (else the loop below skips it), in the time
+	   ! window (-tmin, -tmax, -inclusive: the test of the loop below)
+	   ! and in the record range (-rmin, -rmax) is compared with the
+	   ! next record of the second file that passes the same test
 	   ! (diff_next_record); one file with more such records, a pair
 	   ! with different times or values is a difference. -rfreq and
-	   ! -extract do not narrow it
+	   ! -extract do not narrow it. A record that cannot be read stops
+	   ! (the read that follows a failed peek is at the end of the file)
 	   call shy_peek_record(id,dtnew,iaux,iaux,iaux,iaux,ierr)
-	   if( ierr .ne. 0 ) dtnew = dtime
+	   if( ierr > 0 ) then
+	     write(6,*) 'cannot read record in first file'
+	     call tool_error_stop('shyelab','no record in diffing')
+	   end if
+	   if( ierr < 0 ) dtnew = dtime
 	   call dts_convert_to_atime(datetime_elab,dtnew,atnew)
-	   bwindow = elabtime_in_time(atime,atnew,atold)
+	   bwindow = nread == 0 .or. atime > adlast
+	   if( bwindow ) adlast = atime
+	   bwindow = bwindow .and. elabtime_in_time(atime,atnew,atold)
 	   bwindow = bwindow .and. nread+1 >= rmin
 	   bwindow = bwindow .and. ( rmax <= 0 .or. nread+1 <= rmax )
 	   if( bwindow ) then
@@ -759,11 +770,13 @@
 	subroutine diff_next_record(bnext)
 
 ! reads the second file of -diff (iddiff) up to its next record that the
-! elaboration would take: in the time window as the loop tests it, with
+! elaboration would take: later than every record before it in that file
+! (else the loop skips it), in the time window as the loop tests it, with
 ! the times of the records before and after it in that file (so also
 ! -inclusive), and in the record range -rmin, -rmax (its index nbrec in
 ! that file). Its time is in datime, its values in cv3diff. bnext is
-! false when no such record is left; the file is then not read again
+! false when no such record is left; the file is then not read again.
+! A record that cannot be read stops (exit 7)
 
 	logical, intent(out) :: bnext
 
@@ -782,10 +795,16 @@
 	  call dts_convert_to_atime(datetime_diff,ddtime,datime)
 	  if( nbrec == 1 ) dbold = datime
 	  call shy_peek_record(iddiff,ddnext,iaux,iaux,iaux,iaux,ierrd)
-	  if( ierrd /= 0 ) ddnext = ddtime
+	  if( ierrd > 0 ) then
+	    write(6,*) 'cannot read record in diff file'
+	    call tool_error_stop('shyelab','no record in diffing')
+	  end if
+	  if( ierrd < 0 ) ddnext = ddtime
 	  call dts_convert_to_atime(datetime_diff,ddnext,danext)
 	  dbprev = dbold
 	  dbold = datime
+	  if( nbrec > 1 .and. datime <= dblast ) cycle	!skipped
+	  dblast = datime
 	  if( elabtime_over_time(datime,danext,dbprev) ) then
 	    bdiffend = .true.			!past the time window
 	  else if( elabtime_in_time(datime,danext,dbprev) ) then
