@@ -674,7 +674,7 @@
 	if( binpar .and. .not. bmaster ) return
 
 	bclaim = .false.
-!$OMP CRITICAL (tvd_error_record)
+!$OMP CRITICAL (tvd_err_lock)
 	if( tvd_err_n > 0 .and. .not. tvd_err_reported ) then
 	  tvd_err_reported = .true.
 	  bclaim = .true.
@@ -686,7 +686,7 @@
 	  x = tvd_err_x
 	  y = tvd_err_y
 	end if
-!$OMP END CRITICAL (tvd_error_record)
+!$OMP END CRITICAL (tvd_err_lock)
 	if( .not. bclaim ) return
 
 	write(text,'(a,i0,a,i0,a,i0,a,i0,a,2g14.6,a,i0,a)')		&
