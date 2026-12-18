@@ -17,11 +17,15 @@
 #
 # The script writes small debug files with python3, in the layout of
 # mpi_debug.f90 (3 time records; variables ipv and ipev, which the
-# comparer needs to number nodes and elements, an integer, a real and a 3D
-# double precision variable), and asserts:
+# comparer needs to number nodes and elements, two reals, zenv and zov,
+# and a 3D double precision variable), and asserts:
 #   the file and a copy: exit 0, "time records read: 3", 0 differences
 #   a value changed in time record 1 (double), 2 (real) or 3 (double):
 #     exit 1 and the variable named (the comparer stops at that record)
+#   zov changed in time records 1 and 2, where the comparer skips it
+#     (handle_exception): exit 0, "ignoring zov in time record 2", and it
+#     reads on: "time records read: 3", 0 differences; zov changed in time
+#     record 3: exit 1
 #   with -nostop, a value changed in time records 1 and 3: exit 1,
 #     "time records read: 3", 2 differences
 #   a file with 2 time records against one with 3, both orders: exit 7
@@ -65,15 +69,19 @@ def write(name, ntime=3, change=(), drop_last_in=0, time_moved_in=0):
         for it in range(1, ntime + 1):
             dtime = 60.0 * it + (1.0 if it == time_moved_in else 0.0)
             zenv = [0.01 * it * k for k in range(1, 5)]
+            zov = [0.02 * it * k for k in range(1, 5)]
             tempv = [10.0 + it + 0.1 * k for k in range(8)]  # nv = 2 levels, nh = 4 nodes
             if (it, "zenv") in change:
                 zenv[2] += 0.5
+            if (it, "zov") in change:
+                zov[0] += 1.0
             if (it, "tempv") in change:
                 tempv[5] += 0.25
             rec(f, struct.pack("<d", dtime))
             var(f, "ipv", 1, 4, 1, [11, 12, 13, 14])
             var(f, "ipev", 1, 3, 1, [21, 22, 23])
             var(f, "zenv", 2, 4, 1, zenv)
+            var(f, "zov", 2, 4, 1, zov)
             if it != drop_last_in:
                 var(f, "tempv", 3, 4, 2, tempv)
             rec(f, struct.pack("<3i", 0, 0, 0))
@@ -85,6 +93,8 @@ write("t1.dbg", change=[(1, "tempv")])
 write("t2.dbg", change=[(2, "zenv")])
 write("t3.dbg", change=[(3, "tempv")])
 write("t13.dbg", change=[(1, "tempv"), (3, "tempv")])
+write("z12.dbg", change=[(1, "zov"), (2, "zov")])
+write("z3.dbg", change=[(3, "zov")])
 write("short.dbg", ntime=2)
 write("cut.dbg", drop_last_in=3)
 write("moved.dbg", time_moved_in=2)
@@ -114,6 +124,9 @@ run record2   1 "differences found reading zenv" -- a.dbg t2.dbg
 run record3   1 "differences found reading tempv" -- a.dbg t3.dbg
 run record3r  1 "differences found reading tempv" -- t3.dbg a.dbg
 run nostop13  1 "time records read: +3 +differences found: +2" -- -nostop a.dbg t13.dbg
+run zov12     0 "$all3" -- a.dbg z12.dbg
+run zov12msg  0 "ignoring zov in time record +2" -- a.dbg z12.dbg
+run zov3      1 "differences found reading zov" -- a.dbg z3.dbg
 run short2    7 "error stop" -- a.dbg short.dbg
 run short1    7 "error stop" -- short.dbg a.dbg
 run cut2      7 "error stop" -- a.dbg cut.dbg
