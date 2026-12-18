@@ -52,6 +52,7 @@
 ! 03.03.2018	ggu	determine nvar for versions < 6
 ! 03.04.2018	ggu	changed VERS_7_5_43
 ! 16.02.2019	ggu	changed VERS_7_5_60
+! 18.12.2026	arb	flx_check_header looks at the first record first
 !
 !************************************************************
 
@@ -253,6 +254,7 @@
 ! checks version of flx file and returns number of points
 
 	use flxfile
+	use mod_unf_check, only : unf_first_record_ok
 
 	implicit none
 
@@ -268,6 +270,9 @@
 	nlmax = 0
 	nvar = 0
 	ierr = -1
+
+	!no whole first record: no FLX file (the read never returned)
+	if( .not. unf_first_record_ok(iunit) ) return
 
 	read(iunit,iostat=ierr) ntype,nvers
 	if( ierr .ne. 0 ) goto 99

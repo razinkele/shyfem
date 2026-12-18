@@ -67,6 +67,7 @@
 ! 25.11.2024    ggu     can use shy_[sg]et_simpar() with flexible nsimpar
 ! 04.12.2024    ggu     new routine shy_get_status()
 ! 10.04.2025    ggu     new nfix introduced for fixed vertical structure
+! 18.12.2026    arb     the file type probes look at the first record first
 !
 !**************************************************************
 !**************************************************************
@@ -831,6 +832,8 @@
 
 	function shy_is_shy_file_by_unit(iunit)
 
+	use mod_unf_check, only : unf_first_record_ok
+
 	logical shy_is_shy_file_by_unit
 	integer iunit
 
@@ -838,8 +841,12 @@
 
 	shy_is_shy_file_by_unit = .false.
 	if( iunit .le. 0 ) return
+	!no whole first record: no SHY file (the read never returned)
+	if( .not. unf_first_record_ok(iunit) ) return
 
 	read(iunit,iostat=ios) ntype,nvers
+	if( ios /= 0 ) return
+	if( ntype /= idshy ) return	!(before the next read, as above)
         read(iunit,iostat=ios) ftype
 
 	!write(6,*) 'shy_is_shy_file: ',ios,ntype,nvers,ftype
@@ -878,6 +885,8 @@
 
 	function shy_is_lgr_file_by_unit(iunit)
 
+	use mod_unf_check, only : unf_first_record_ok
+
 	logical shy_is_lgr_file_by_unit
 	integer iunit
 
@@ -885,8 +894,12 @@
 
 	shy_is_lgr_file_by_unit = .false.
 	if( iunit .le. 0 ) return
+	!no whole first record: no SHY file (the read never returned)
+	if( .not. unf_first_record_ok(iunit) ) return
 
 	read(iunit,iostat=ios) ntype,nvers
+	if( ios /= 0 ) return
+	if( ntype /= idshy ) return	!(before the next read, as above)
         read(iunit,iostat=ios) ftype
 
 	!write(6,*) 'shy_is_lgr_file: ',ios,ntype,nvers,ftype

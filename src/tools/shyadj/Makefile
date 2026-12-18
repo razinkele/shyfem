@@ -33,11 +33,13 @@ LIBL	 = -L$(LIBDIR)
 LIBL	+= -l$(LIBPOST)
 LIBF	+= $(LIBDIR)/lib$(LIBPOST).a
 
-LIBL	+= -l$(LIBUTIL)
-LIBF	+= $(LIBDIR)/lib$(LIBUTIL).a
-
+# shyutil before util: shyutil uses util (basin.o mod_unf_check), and
+# the linker resolves a library only from the ones after it
 LIBL	+= -l$(LIBSHYUTIL)
 LIBF	+= $(LIBDIR)/lib$(LIBSHYUTIL).a
+
+LIBL	+= -l$(LIBUTIL)
+LIBF	+= $(LIBDIR)/lib$(LIBUTIL).a
 
 #--------------------------------------------- macros
 
