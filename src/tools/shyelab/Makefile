@@ -228,6 +228,7 @@ femdate.o: ../../../lib/mod/clo.mod ../../../lib/mod/fem_util.mod
 femelab1.o: ../../../lib/mod/clo.mod ../../../lib/mod/elabtime.mod \
 		../../../lib/mod/elabutil.mod \
 		../../../lib/mod/iso8601.mod \
+		../../../lib/mod/mod_error_stop.mod \
 		../../../lib/mod/shyfem_strings.mod 
 femelab2.o: ../../../lib/mod/clo.mod ../../../lib/mod/elabtime.mod \
 		../../../lib/mod/elabutil.mod \

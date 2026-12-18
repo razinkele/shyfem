@@ -25,10 +25,37 @@
 #        lgrelab   missing.lgr, wrong.lgr       (shy_util2.f)
 #        extelab   missing.ext                  (extelab1.f90, #355)
 #        flxelab   missing.flx                  (flxelab1.f90, #355)
-#      a wrong file is "junk line" / "1 2 3"; and the two clo.f90 messages:
+#      a wrong file is "junk line" / "1 2 3"; and the clo.f90 messages:
 #        shyelab -  and  shyelab - FILE   (no option name after "-")
 #        shyplot -tmin <1100 characters> FILE (value too long for option)
+#        shyelab -node <291 characters> FILE (longer than its variable,
+#          character*256: it was cut, 89 nodes, the last one wrong, exit 0;
+#          254 characters give 88 nodes, exit 0)
+#        shyelab <a path of over 300 characters> (longer than its file name
+#          variable: it was cut, "file does not exist")
+#      a file that starts with a negative record length (int32 -12345, then
+#      2996 bytes 0x01) given to shybas, shyparts -np 2, shyelab, shyplot,
+#      femelab, lgrelab, extelab and flxelab: exit 7 within 20 s (their
+#      file type probes read it unformatted, and that read never returned;
+#      femelab ended with exit 0 on a file that is not FEM); and a valid
+#      grid whose title starts with a letter outside ASCII (its first 4
+#      bytes are 30 20 c4 84, a negative integer): shybas and shyparts
+#      -np 2 exit 0 within 20 s, as on the same grid with an ASCII title
+#      (they never ended)
 #        shyelab   option and output errors     (shyelab_*.f90, elabutil.f90, ... #338)
+#        shyelab -diff: each pair of files in both orders, with the same
+#          verdict, and the verdict checked against what shyelab elaborates
+#          from each file with the same options: 99 ("files are identical")
+#          for a file and itself and when the files differ only outside
+#          -tmin/-tmax (also -inclusive) or -rmin/-rmax; 1 when one file has
+#          more records (the second longer gave 99, the first longer exit
+#          7), when the record times differ (the file with its date moved a
+#          day gave 99) and for each changed file inside the window; the
+#          verdict follows the records shyelab elaborates also when times
+#          are not in order (it skips a record not later than those before
+#          it, and with -catmode -1 one not later than the record before
+#          it); 7 in both orders for a file cut inside a record, also right
+#          after a record header (99 or 1)
 #        shyfem    ibio = 1 and imerc = 1 on a build without that module: exit 33
 #                  (#338; a probe run that reaches the end of the simulation means the
 #                  build links the module: skipped; any other probe result fails)
@@ -88,7 +115,8 @@
 #          basin: the result is not longitude and latitude. Also refused
 #          with -quiet, which ran to the end before
 #
-# Needs shyfem, extelab, flxelab, femelab, shyproj and the seven tools on PATH.
+# Needs shyfem, extelab, flxelab, femelab, tselab, shyproj and the seven
+# tools on PATH; od, dd, python3 and (for no core dumps) prlimit.
 # Leaves nothing in this folder.
 # Usage:  ./check_tool_exit.sh
 #         PATH=<other bin>:$PATH ./check_tool_exit.sh   (checks that build)
@@ -99,7 +127,7 @@ TOOLS="shypre shybas shyparts shyelab shyplot shyadj lgrelab"
 verdict() { echo "=================================================================="
   if [ "$1" -eq 0 ]; then echo "TOOL EXIT: PASS"; else echo "TOOL EXIT: FAIL"; fi; }
 
-for t in shyfem extelab flxelab femelab shyproj $TOOLS; do
+for t in shyfem extelab flxelab femelab tselab shyproj python3 $TOOLS; do
   command -v "$t" > /dev/null || { echo "FAIL: $t not on PATH"; verdict 1; exit 1; }
 done
 echo "binaries: $(dirname "$(command -v shypre)")"
@@ -114,13 +142,20 @@ nfail=0
 
 # row WANT PATTERN CMD...: CMD exits WANT; PATTERN ("" for none) is a fixed
 # string that its stdout must contain. A good row (WANT 0) must also print
-# no "error stop" on stdout or stderr.
+# no "error stop" on stdout or stderr. CMD runs under timeout ROW_TIMEOUT
+# (300 s; a row that must end at once sets it lower) and, where prlimit is
+# found, with a core file limit of 1 byte: a crash leaves no core dump
+# (systemd-coredump keeps one even with ulimit -c 0).
+ROW_TIMEOUT=300
+NOCORE=""
+command -v prlimit > /dev/null && NOCORE="prlimit --core=1:1"
 row() {
   local want=$1 pat=$2; shift 2
   n=$((n + 1))
-  timeout 300 "$@" > "$TMP/out.$n" 2> "$TMP/err.$n"
+  timeout "$ROW_TIMEOUT" $NOCORE "$@" > "$TMP/out.$n" 2> "$TMP/err.$n"
   local st=$? why=""
   [ "$st" -eq "$want" ] || why="exit $st, want $want"
+  [ "$st" -eq 124 ] && [ "$want" -ne 124 ] && why="no end within $ROW_TIMEOUT s (timeout), want exit $want"
   if [ -z "$why" ] && [ -n "$pat" ] && ! grep -qF -- "$pat" "$TMP/out.$n"; then
     why="no \"$pat\" on stdout"
   fi
@@ -183,6 +218,24 @@ cp "$HERE/GRID/MM_coarse.grd" "$HERE/GRID/MM_coarse.bas" "$HERE/GRID/MM_geo.grd"
   || { echo "FAIL: cannot copy the inputs"; verdict 1; exit 1; }
 for e in grd bas shy lgr; do printf 'junk line\n1 2 3\n' > "wrong.$e"; done
 rm -f missing.grd missing.bas missing.shy missing.lgr
+# le32 N: the 4 bytes of the integer N (little endian) as printf escapes
+le32() { local h; h=$(printf '%08x' $(( $1 & 0xffffffff )))
+  printf '\\x%s\\x%s\\x%s\\x%s' "${h:6:2}" "${h:4:2}" "${h:2:2}" "${h:0:2}"; }
+# a file that starts with a negative record length (int32 -12345, then 2996
+# bytes 0x01): an unformatted read of it never returned
+{ printf "$(le32 -12345)"; head -c 2996 /dev/zero | tr '\0' '\1'; } > neg.bin
+[ "$(od -A n -t d4 -N 4 neg.bin | tr -d ' ')" = -12345 ] && [ "$(wc -c < neg.bin)" -eq 3000 ] \
+  || { echo "FAIL: cannot write neg.bin"; verdict 1; exit 1; }
+for e in grd bas shy lgr fem ext flx; do cp neg.bin "neg.$e"; done
+# a valid grid of 4 triangles whose title starts with a letter outside ASCII
+# (UTF-8 c4 84, A with ogonek: the first 4 bytes of the file are 30 20 c4
+# 84, the 4th above 7f, so they read as a negative integer), and the same
+# grid with an ASCII title
+grd5='1 1 0 0.0 0.0\n1 2 0 1000.0 0.0\n1 3 0 1000.0 1000.0\n1 4 0 0.0 1000.0\n1 5 0 500.0 500.0\n2 1 0 3 1 2 5 5.0\n2 2 0 3 2 3 5 5.0\n2 3 0 3 3 4 5 5.0\n2 4 0 3 4 1 5 5.0\n'
+printf "0 \xc4\x84\xc5\xbeuolas test grid\n$grd5" > nonascii.grd
+printf "0 Azuolas test grid\n$grd5" > ascii.grd
+[ "$(od -A n -t d4 -N 4 nonascii.grd | tr -d ' ')" -lt 0 ] \
+  || { echo "FAIL: the first 4 bytes of nonascii.grd are not a negative integer"; verdict 1; exit 1; }
 # two grids shyadj cannot adjust (#338): a square of two triangles (too few
 # nodes, the grades do not add up: "element layout") and MM_coarse.grd with
 # node 3 of element 100 moved onto node 1 of it (an element of zero area)
@@ -309,6 +362,29 @@ row 7 "error stop shyelab: not a valid shy file"                 lgrelab wrong.l
 row 7 "error stop extelab: cannot open file"                     extelab missing.ext
 row 7 "error stop flxelab: cannot open file"                     flxelab missing.flx
 
+echo "=== a file that starts with a negative record length: exit 7 at once (the file type probes never ended)"
+# the probes of basin.f90, io_shy.f90, io_ext.f90, io_flx.f90 and
+# femfile.f90 read a file of unknown type unformatted, and libgfortran's
+# read loops on a negative length without its continuation (no iostat, no
+# end). Each tool ends in well under a second: 20 s is a hang.
+ROW_TIMEOUT=20
+row 7 "error stop read_command_line_file: unknown format"        shybas neg.bas
+row 7 "error stop read_given_file: format not recognized"        shyparts -np 2 neg.grd
+row 7 "error stop shyelab: unknown file type"                    shyelab neg.shy
+row 7 "error stop nls_check_line_length: line too long"          shyplot neg.shy
+row 7 "error stop femelab: not a valid fem file"                 femelab neg.fem
+row 7 "error stop shyelab: not a valid shy file"                 lgrelab neg.lgr
+row 7 "error stop extelab: not a valid ext file"                 extelab neg.ext
+row 7 "error stop flxelab: not a valid flx file"                 flxelab neg.flx
+# a valid grid: its title made the first 4 bytes a negative integer
+mkdir grid_title && cd grid_title || exit 1
+row 0 ""                                    shybas ../ascii.grd
+row 0 ""                                    shybas ../nonascii.grd
+row 0 "domain successfully partitioned"     shyparts -np 2 ../ascii.grd
+row 0 "domain successfully partitioned"     shyparts -np 2 ../nonascii.grd
+cd .. || exit 1
+ROW_TIMEOUT=300
+
 echo "=== shyelab option and output errors (exit 7, message on stdout; #338)"
 H=mm_lgr.hydro.shy
 printf '' > nodes_empty.txt
@@ -348,6 +424,246 @@ else
   cd .. || exit 1
 fi
 chmod u+w ro
+
+echo "=== shyelab -diff: 99 identical, 1 different, also in the number of records, the record times and in a window"
+mkdir diff && cd diff || exit 1
+# setdate FILE OLD NEW: the date of the header of a SHY file (the int32 OLD
+# in its first 200 bytes) set to NEW, so every record time moves with it
+setdate() { local off
+  off=$(od -A d -t d4 -v -w4 -N 200 "$1" | awk -v d="$2" '$2 == d { print $1 + 0; exit }')
+  [ -n "$off" ] && printf "$(le32 "$3")" | dd of="$1" bs=1 seek="$off" conv=notrunc 2> /dev/null \
+    && [ "$(od -A n -t d4 -j "$off" -N 4 "$1" | tr -d ' ')" = "$3" ]; }
+# setlast FILE: the last value of a SHY file (the float before the closing
+# record length) set to 1000.0
+setlast() { local sz; sz=$(wc -c < "$1")
+  printf '\x00\x00\x7a\x44' | dd of="$1" bs=1 seek=$((sz - 8)) conv=notrunc 2> /dev/null \
+    && [ "$(od -A n -t x1 -j $((sz - 8)) -N 4 "$1" | tr -d ' ')" = 00007a44 ]; }
+# elab DIR FILE OPTS...: shyelab OPTS -out FILE in DIR (new); prints the
+# number of time records it elaborates (out.shy holds them)
+elab() { local d=$1 f=$2; shift 2
+  rm -rf "$d"; mkdir "$d" || return
+  (cd "$d" && timeout 60 $NOCORE shyelab "$@" -out "../$f" > log.txt 2>&1)
+  awk '/time records elaborated/ { print $1 }' "$d/log.txt"; }
+# shypy MODE FILE...: a reader of SHY files of its own, not shyelab
+# (Fortran unformatted records: the 22 header records shy_write_header
+# writes, then per variable a record dtime,ivar,n,m,lmax and one of values;
+# a time record ends with its nvar-th variable whose ivar is not -1)
+#   shypy cmp A B       99 when A and B hold the same time records (absolute
+#                       time, the variable headers but dtime, the values byte
+#                       by byte, in order), else 1
+#   shypy settime F K S the time of time record K of F set to S seconds
+#   shypy offset F K    the byte offset where time record K of F starts
+shypy() { python3 -I - "$@" <<'PY'
+import struct, sys, datetime
+def timerecs(path):
+    b = open(path, 'rb').read()
+    recs, p = [], 0
+    while p < len(b):
+        (l,) = struct.unpack_from('<i', b, p)
+        if l < 0 or p + 8 + l > len(b) or struct.unpack_from('<i', b, p + 4 + l)[0] != l:
+            sys.exit('%s: no whole record at byte %d' % (path, p))
+        recs.append((p, b[p + 4:p + 4 + l]))
+        p += 8 + l
+    nvar = struct.unpack('<5i', recs[2][1][:20])[4]
+    date, time = struct.unpack('<2i', recs[4][1][:8])
+    trs, cur, nv = [], None, 0
+    for i in range(22, len(recs), 2):
+        hp, h = recs[i]
+        if len(h) != 24 or i + 1 >= len(recs):
+            sys.exit('%s: no variable header at byte %d' % (path, hp))
+        dtime, ivar, n, m, lmax = struct.unpack('<d4i', h)
+        if cur is None:
+            cur, nv = {'dtime': dtime, 'pos': [], 'vars': []}, 0
+        cur['pos'].append(hp)
+        cur['vars'].append((ivar, n, m, lmax, recs[i + 1][1]))
+        nv += ivar != -1
+        if nv == nvar:
+            trs.append(cur)
+            cur = None
+    if cur is not None:
+        sys.exit('%s: last time record not whole' % path)
+    return b, date, time, trs
+def abstime(date, time, dtime):
+    if date <= 0:
+        return dtime
+    t0 = datetime.datetime(date // 10000, date // 100 % 100, date % 100,
+                           time // 10000, time // 100 % 100, time % 100)
+    return (t0 - datetime.datetime(1970, 1, 1)).total_seconds() + dtime
+mode = sys.argv[1]
+if mode == 'cmp':
+    series = []
+    for f in sys.argv[2:4]:
+        _, date, time, trs = timerecs(f)
+        series.append([(abstime(date, time, t['dtime']), t['vars']) for t in trs])
+    print(99 if series[0] == series[1] else 1)
+elif mode == 'settime':
+    f, k, sec = sys.argv[2], int(sys.argv[3]), float(sys.argv[4])
+    b, _, _, trs = timerecs(f)
+    b = bytearray(b)
+    for hp in trs[k - 1]['pos']:
+        struct.pack_into('<d', b, hp + 4, sec)
+    open(f, 'wb').write(b)
+elif mode == 'offset':
+    _, _, _, trs = timerecs(sys.argv[2])
+    print(trs[int(sys.argv[3]) - 1]['pos'][0])
+PY
+}
+# diff2 WANT A B [OPTS...]: shyelab -diff OPTS A B and shyelab -diff OPTS B A
+# both exit WANT (99 identical, 1 different; two rows). The verdict must be
+# what shyelab elaborates from each file with OPTS (shyelab OPTS -out),
+# compared by shypy cmp, not by -diff (a check of its own, not a row)
+diff2() { local want=$1 a=$2 b=$3 pat na nb ov; shift 3
+  pat="files are identical"; [ "$want" -eq 1 ] && pat="files are different"
+  echo "  -diff $* $a $b, both orders:"
+  row "$want" "$pat" shyelab -diff "$@" "$a" "$b"
+  row "$want" "$pat" shyelab -diff "$@" "$b" "$a"
+  na=$(elab ea "$a" "$@"); nb=$(elab eb "$b" "$@")
+  ov=$(shypy cmp ea/out.shy eb/out.shy 2>&1)
+  if [ "$ov" = "$want" ]; then
+    echo "ok   elaborated with $*: $na and $nb records, the same: $ov"
+  else
+    echo "FAIL elaborated with $*: $na and $nb records, the same: $ov, want $want"
+    rc=1; nfail=$((nfail + 1))
+  fi; }
+# diff2err A B: a damaged file (the records of a file cut) stops -diff with
+# exit 7 in both orders; it never says identical (99) or different (1)
+diff2err() {
+  echo "  -diff $1 $2, both orders:"
+  row 7 "error stop shyelab:" shyelab -diff "$1" "$2"
+  row 7 "error stop shyelab:" shyelab -diff "$2" "$1"; }
+# the hydro file has 2 records: short.shy is the first (time t1), rec2.shy
+# the second (time t2), cut.shy the file cut with -tmax t1; date.shy is the
+# hydro file a day later (every value the same); four.shy the hydro file
+# and date.shy: 4 records at t1, t2 and a day later (d2 03:00, 06:00)
+row 0 "time records elaborated" shyelab -rmax 1 -out ../$H
+mv out.shy short.shy 2> /dev/null
+row 0 "time records elaborated" shyelab -rmin 2 -out ../$H
+mv out.shy rec2.shy 2> /dev/null
+t1=$(timeout 60 $NOCORE shyelab short.shy 2> /dev/null | awk '/last time record/ { print $NF }')
+t2=$(timeout 60 $NOCORE shyelab rec2.shy 2> /dev/null | awk '/first time record/ { print $NF }')
+row 0 "time records elaborated" shyelab -tmax "$t1" -out ../$H
+mv out.shy cut.shy 2> /dev/null
+# a record of short.shy or rec2.shy with its last value 1000 (val1, val2) or
+# its time a day earlier (time1) or later (time2): the hydro file with one
+# record changed before t2 (before_*) or after t1 (after_*); after_time.shy
+# is also records 1 and 4 of four.shy; four_v1 and four_v4 are four.shy
+# with the last value of record 1 or 4 changed
+cp ../$H date.shy; cp short.shy val1.shy; cp short.shy time1.shy; cp rec2.shy val2.shy; cp rec2.shy time2.shy
+if setdate date.shy 20090101 20090102 && setlast val1.shy && setdate time1.shy 20090101 20081231 \
+   && setlast val2.shy && setdate time2.shy 20090101 20090102 && cp date.shy date_v.shy && setlast date_v.shy; then
+  row 0 "time records elaborated" shyelab -out val1.shy rec2.shy;   mv out.shy before_val.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out time1.shy rec2.shy;  mv out.shy before_time.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out short.shy val2.shy;  mv out.shy after_val.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out short.shy time2.shy; mv out.shy after_time.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out time1.shy short.shy; mv out.shy early.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out ../$H date.shy;      mv out.shy four.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out before_val.shy date.shy; mv out.shy four_v1.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out ../$H date_v.shy;    mv out.shy four_v4.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out short.shy date.shy;  mv out.shy four_134.shy 2> /dev/null
+  # four.shy with times not in order (shyelab skips a record whose time is
+  # not later than every time before it): nm.shy with record 1 at d2 06:00
+  # (records 2 to 4 skipped; nm_1.shy is that record alone), rep2 and rep3
+  # with record 2 at the time of
+  # record 1 or record 3 at that of record 2 (skipped); four.shy cut inside
+  # the variable header of time record 3 (cut_head), inside the length of
+  # its first record (cut_len) and right after that header, before its
+  # values (cut_vals)
+  cp four.shy nm.shy; cp short.shy nm_1.shy; cp four.shy rep2.shy; cp four.shy rep3.shy
+  shypy settime nm.shy 1 108000 && shypy settime nm_1.shy 1 108000 \
+    && shypy settime rep2.shy 2 10800 && shypy settime rep3.shy 3 21600 \
+    || { echo "FAIL: cannot write nm.shy, nm_1.shy, rep2.shy, rep3.shy"; rc=1; nfail=$((nfail + 1)); }
+  off3=$(shypy offset four.shy 3)
+  head -c $((off3 + 14)) four.shy > cut_head.shy; head -c $((off3 + 3)) four.shy > cut_len.shy
+  head -c $((off3 + 32)) four.shy > cut_vals.shy
+  diff2 99 ../$H ../$H
+  # the loop followed the first file: a longer second file was "identical"
+  # (99), a longer first file an error (7, "no record in diffing")
+  row 1 "the second file has more records than the first"      shyelab -diff short.shy ../$H
+  row 1 "the first file has more records than the second"      shyelab -diff ../$H short.shy
+  diff2 99 short.shy ../$H -tmax "$t1"
+  # the record times were not compared (the check was commented out)
+  row 1 "record times differ"                                  shyelab -diff ../$H date.shy
+  diff2 1 ../$H date.shy
+  # with a window -diff compares the records shyelab elaborates from each
+  # file: outside -tmin/-tmax and -rmin/-rmax nothing is compared (the
+  # record of the first file past -tmax was still compared, exit 1)
+  diff2 99 ../$H cut.shy -tmax "$t1"
+  diff2 99 ../$H cut.shy -rmax 1
+  row 1 "record differing"                                     shyelab -diff ../$H after_val.shy
+  diff2 1 ../$H after_val.shy
+  diff2 99 ../$H after_val.shy -tmax "$t1"
+  diff2 1 ../$H after_val.shy -tmin "$t2"
+  diff2 1 ../$H after_time.shy
+  diff2 99 ../$H after_time.shy -tmax "$t1"
+  diff2 1 ../$H before_val.shy
+  diff2 99 ../$H before_val.shy -tmin "$t2"
+  diff2 99 ../$H before_val.shy -rmin 2
+  diff2 1 ../$H before_time.shy
+  diff2 99 ../$H before_time.shy -tmin "$t2"
+  diff2 1 ../$H before_time.shy -tmax "$t1"
+  diff2 1 ../$H early.shy -tmin "$t2"
+  # records 1 and 4 against all 4, -tmin d1 12:00 -tmax d2 04:00: only
+  # four.shy has a record inside (d2 03:00). With records 1 and 4 first,
+  # its record 4 is past -tmax and ends the loop: the records left in the
+  # second file were not looked at (99; the other order 1)
+  diff2 1 after_time.shy four.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-02::04:00:00
+  # -tmin d1 12:00 -tmax d1 18:00 holds no record; with -inclusive
+  # shyelab takes the record before it (t2, the next is after -tmin) and
+  # the one after it (d2 03:00): four.shy has both, the hydro file and
+  # short.shy none (their last record has no next one), records 1 and 4
+  # two others. Records of the second file were tested without -inclusive
+  # (99 in one order, 1 in the other)
+  diff2 99 ../$H four.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00
+  diff2 1 ../$H four.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00 -inclusive
+  diff2 1 short.shy four.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00 -inclusive
+  diff2 1 after_time.shy four.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00 -inclusive
+  diff2 1 four.shy four_v1.shy
+  diff2 99 four.shy four_v1.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00 -inclusive
+  diff2 99 four.shy four_v4.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00 -inclusive
+  # -rmin/-rmax count the records of each file: the loop ends at -rmax or
+  # at the end of the shorter file, the records left in the other are
+  # counted from there
+  diff2 99 ../$H four.shy -rmax 2
+  diff2 1 ../$H four.shy -rmax 3
+  diff2 1 ../$H four.shy -rmin 3
+  diff2 99 four.shy four_v4.shy -rmax 3
+  diff2 1 four.shy four_v4.shy -rmax 4
+  diff2 99 four.shy four_v1.shy -rmin 2
+  diff2 99 four.shy four_v4.shy -tmax 2009-01-02::04:00:00
+  diff2 1 after_time.shy four.shy -tmin 2009-01-01::12:00:00 -rmax 3
+  # times not in order: compared are the records shyelab elaborates (it
+  # skips the record), not the records in their order
+  diff2 1 nm.shy four.shy
+  diff2 1 nm.shy four.shy -rmin 2
+  diff2 99 nm.shy nm_1.shy
+  diff2 99 rep2.shy four_134.shy
+  diff2 1 rep2.shy four.shy
+  diff2 1 rep3.shy four.shy -tmin 2009-01-01::12:00:00 -inclusive
+  diff2 99 rep3.shy time2.shy -tmin 2009-01-01::12:00:00 -inclusive
+  # -catmode -1 leaves out a record not later than the one before it
+  # before it is counted for -rmin/-rmax, in both files (the second file
+  # counted it: rep2.shy with itself was different)
+  diff2 99 rep2.shy rep2.shy -catmode -1 -rmax 2
+  diff2 99 rep2.shy four_134.shy -catmode -1 -rmax 2
+  diff2 1 rep2.shy four.shy -catmode -1 -rmax 2
+  # a file cut in a record: its record could not be read (the read of the
+  # record that follows a record went on as at the end of the file)
+  diff2err ../$H cut_head.shy
+  diff2err four.shy cut_head.shy
+  diff2err ../$H cut_len.shy
+  diff2err four.shy cut_len.shy
+  # a record header without its values: read_records gives the end of the
+  # file (identical or different, 99 or 1); shyelab alone still ends there
+  diff2err ../$H cut_vals.shy
+  diff2err four.shy cut_vals.shy
+  row 0 "2  time records elaborated"        shyelab cut_vals.shy
+  # -rfreq (and -extract) do not narrow the comparison: every record in
+  # the window is compared, also one shyelab does not elaborate
+  row 1 "record differing"                     shyelab -diff -rfreq 2 ../$H after_val.shy
+else
+  echo "FAIL: cannot write the changed copies (date 20090101 not found in a header, or a value not written)"; rc=1; nfail=$((nfail + 1))
+fi
+cd .. || exit 1
 
 echo "=== shyelab -rfreq, -smooth and -proj (#372: each ended with SIGFPE, status 136)"
 mkdir o372 && cd o372 || exit 1
@@ -494,6 +810,23 @@ row 7 'error stop clo_parse_options: no option name after "-"'   shyelab -
 row 7 'error stop clo_parse_options: no option name after "-"'   shyelab - mm_lgr.hydro.shy
 row 7 "error stop clo_parse_options: value too long for option: tmin" \
   shyplot -tmin "$long" mm_lgr.hydro.shy
+# a value longer than the program's variable (character*256 for -node)
+# was cut in it: 291 characters gave 89 nodes, the 89th node 8, exit 0.
+# 254 characters fit: 88 nodes.
+mkdir clo_len && cd clo_len || exit 1
+row 7 "error stop clo_error: value longer than 256 characters for option: node" \
+  shyelab -node "$(seq -s, 1 100)" ../mm_lgr.hydro.shy
+row 0 "Nodes to be extracted" shyelab -node "$(seq -s, 1 88)" ../mm_lgr.hydro.shy
+nn=$(awk '/Nodes to be extracted/ { print $NF }' "$TMP/out.$n")
+[ "$nn" = 88 ] || { echo "FAIL: -node with 88 nodes extracted '$nn' nodes"; rc=1; nfail=$((nfail + 1)); }
+# a file name longer than the program's variable (shyelab: 256) was cut:
+# "file does not exist" for a file that exists
+LONG300="$TMP"
+while [ "${#LONG300}" -le 300 ]; do LONG300="$LONG300/segment_of_a_path_over_300_characters"; done
+mkdir -p "$LONG300" && ln -s "$TMP/mm_lgr.hydro.shy" "$LONG300/" \
+  || { echo "FAIL: cannot make the path of over 300 characters"; verdict 1; exit 1; }
+row 7 "error stop clo_get_argument: file name too long" shyelab "$LONG300/mm_lgr.hydro.shy"
+cd .. || exit 1
 
 # a model run that asks for an ecology module the build does not link (#338,
 # ecological_dummy.f90, mercury_dummy.f90) must stop with exit 33 (shympi_abort_internal),

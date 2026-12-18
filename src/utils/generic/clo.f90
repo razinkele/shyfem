@@ -57,6 +57,8 @@
 ! 26.11.2026	arb	errors exit 7 through mod_error_stop, --help (#332)
 ! 07.12.2026	arb	a number that does not fit an integer is refused (#397)
 ! 26.11.2026	arb	a lone "-" and a too long value say what is wrong (#336)
+! 18.12.2026	arb	a value or file name longer than the variable that
+!			receives it is refused, not cut
 !
 ! notes :
 !
@@ -72,7 +74,13 @@
 ! model parses the same command line, so all of them stop the same way;
 ! in the standalone model this is before MPI is initialized (the NUOPC
 ! cap starts after ESMF has started MPI)
-! 
+!
+! a value is too long when parsing at more than nlen characters; when a
+! program takes it, in clo_get_option (a string) and in clo_get_file,
+! clo_get_next_file, clo_peek_next_file and clo_get_last_file (a file
+! name), at more characters than the program's variable has: it is
+! refused there (exit 7), the copy cut it without a word
+!
 ! in clo_add/set/get_option numbers can be integer, real or double precision
 ! in clo_add_option give extra information for number or string (see example)
 !
@@ -146,6 +154,8 @@
 	character*256, save, private :: routine_name = ' '
 	character*256, save, private :: files_name = ' '
 	character*256, save, private :: version_name = ' '
+
+	private :: clo_get_argument
 
 	INTERFACE clo_add_option
         MODULE PROCEDURE clo_add_option_d, clo_add_option_r,  &
@@ -775,15 +785,28 @@
 
 	subroutine clo_get_option_s(name,string)
 
-	character*(*) name
-	character*(*) string
+! a value longer than string is refused (exit 7): the assignment cut it
+! without a word, e.g. a list of nodes inside a number
 
-	integer id
+	character*(*), intent(in) :: name
+	character*(*), intent(out) :: string
+
+	integer id,nl
+	character*80 text
 
 	id = clo_get_id(name)
 	if( id == 0 ) call clo_error(name,'option not existing')
 	if( pentry(id)%itype /= clo_itype_string ) then
 	  call clo_error(name,'wrong type for option')
+	end if
+
+	nl = len_trim(pentry(id)%string)
+	if( nl > len(string) ) then
+	  write(6,*) '*** value too long for option ',trim(name)
+	  write(6,*) 'length, maximum length: ',nl,len(string)
+	  write(text,'(a,i0,a)') 'value longer than ',len(string) &
+     &				,' characters for option'
+	  call clo_error(name,text)
 	end if
 
 	string = pentry(id)%string
@@ -872,12 +895,36 @@
 	logical clo_exist_file
 	integer i
 
-	character*256 file
+	character(len=nlen) file
 
 	call clo_get_file(i,file)
 	clo_exist_file = (file /= ' ' )
 
 	end function clo_exist_file
+
+!******************************************************************
+
+	subroutine clo_get_argument(n,file)
+
+! argument n of the command line into file; a name longer than file is
+! refused (exit 7): get_command_argument cut it, and the program went on
+! with another name, or stopped with "file not found" on it
+
+	use mod_error_stop, only : error_stop
+
+	integer, intent(in) :: n
+	character*(*), intent(out) :: file
+
+	integer nl,istatus
+
+	call get_command_argument(n,file,nl,istatus)
+	if( istatus == -1 ) then
+	  write(6,*) '*** file name too long: ',file,'...'
+	  write(6,*) 'length, maximum length: ',nl,len(file)
+	  call error_stop('clo_get_argument','file name too long')
+	end if
+
+	end subroutine clo_get_argument
 
 !******************************************************************
 
@@ -891,7 +938,7 @@
 	if( i_file < 1 ) return
 	if( last_option + i_file > last_item ) return
 
-	call get_command_argument(last_option+i_file,file)
+	call clo_get_argument(last_option+i_file,file)
 
 	end subroutine clo_get_file
 
@@ -915,7 +962,7 @@
 	i_file = i_file + 1
 	if( last_option + i_file > last_item ) return
 
-	call get_command_argument(last_option+i_file,file)
+	call clo_get_argument(last_option+i_file,file)
 
 	end subroutine clo_get_next_file
 
@@ -933,7 +980,7 @@
 	i = i_file + 1
 	if( last_option + i > last_item ) return
 
-	call get_command_argument(last_option+i,file)
+	call clo_get_argument(last_option+i,file)
 
 	end subroutine clo_peek_next_file
 
@@ -961,7 +1008,7 @@
 	nc = command_argument_count()
 	if( nc < 1 ) return
 
-	call get_command_argument(nc,file)
+	call clo_get_argument(nc,file)
 	if( file(1:1) == '-' ) file = ' '
 
 	end subroutine clo_get_last_file

@@ -210,13 +210,17 @@ zip:	cleanall
 ../../../lib/mod/sigma.mod: sigma.o
 ../../../lib/mod/simul.mod: simul.o
 ../../../lib/mod/zadapt.mod: zadaptutil.o
-basin.o: ../../../lib/mod/mod_error_stop.mod
+basin.o: ../../../lib/mod/mod_error_stop.mod \
+		../../../lib/mod/mod_unf_check.mod 
 evgeom.o: ../../../lib/mod/basin.mod ../../../lib/mod/mod_error_stop.mod
 fast_find.o: ../../../lib/mod/basin.mod ../../../lib/mod/stack.mod
 fem_util.o: ../../../lib/mod/basin.mod
 find.o: ../../../lib/mod/basin.mod ../../../lib/mod/evgeom.mod \
 		../../../lib/mod/mod_geom.mod 
 grdutil.o: ../../../lib/mod/basin.mod ../../../lib/mod/grd.mod
+io_ext.o: ../../../lib/mod/mod_unf_check.mod
+io_flx.o: ../../../lib/mod/mod_unf_check.mod
+io_shy.o: ../../../lib/mod/mod_unf_check.mod
 line_util.o: ../../../lib/mod/basin.mod
 lnku.o: ../../../lib/mod/basin.mod ../../../lib/mod/mod_geom.mod
 quad_tree.o: ../../../lib/mod/basin.mod ../../../lib/mod/stack.mod
