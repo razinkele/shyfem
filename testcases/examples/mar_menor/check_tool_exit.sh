@@ -39,8 +39,9 @@
 #      file type probes read it unformatted, and that read never returned;
 #      femelab ended with exit 0 on a file that is not FEM); and a valid
 #      grid whose title starts with a letter outside ASCII (its first 4
-#      bytes are 30 20 c4 84, a negative integer): shybas and shyparts -np 2 exit 0 within 20 s, as on the same
-#      grid with an ASCII title (they never ended)
+#      bytes are 30 20 c4 84, a negative integer): shybas and shyparts
+#      -np 2 exit 0 within 20 s, as on the same grid with an ASCII title
+#      (they never ended)
 #        shyelab   option and output errors     (shyelab_*.f90, elabutil.f90, ... #338)
 #        shyelab -diff: 99 ("files are identical") for a file and itself
 #          and within a -tmax both files reach; 1 when one file has more

@@ -45,6 +45,9 @@
 ! the file cannot be opened, its size is not known): then the probe reads
 ! as before. The position of the unit iunit does not change (gfortran
 ! opens a file on a second unit while the first has it open).
+! That second open relies on gfortran's default standard (gnu, F2018
+! rules): with -std=f2008 it fails (iostat 5004), the check cannot look
+! and a probe of a unit could hang as before.
 !
 !**************************************************************
 
