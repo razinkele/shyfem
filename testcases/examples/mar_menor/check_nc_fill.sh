@@ -13,12 +13,19 @@
 #   2. the hydro file: the same for u_velocity and v_velocity
 #   3. a 2D variable in a file of more than one layer: the 3D weutro file
 #      of weutro_box (12 layers, written by an ECOLOGICAL=EUTRO build:
-#      weutro_box/check_light.sh; WEUTRO_3D_SHY names another copy; a SKIP
-#      line without it): ulva_nitrogen_quota (id 742, 2D) has a value in
-#      layer 1 and the fill in layers 2..12 at every node
+#      weutro_box/check_light.sh; WEUTRO_3D_SHY names another copy, a path
+#      from the caller's directory, and the gate fails if it names no
+#      readable file; rows 3 and 4 print a SKIP line without the file):
+#      ulva_nitrogen_quota (id 742, 2D) has a value in layer 1 and the
+#      fill in layers 2..12 at every node
+#   4. a 3D map that shyelab computes: -influencemap of that file (its
+#      last variable, 742, is 2D) has a value in layers 1..L and the fill
+#      below, L from the gis extract of the file's weutrop variables
 # Before the fix none of these cells was fill: below the bottom and under
 # a 2D record they were 0.0, which a reader that masks _FillValue (xarray,
-# the UI's results map) takes as a value.
+# the UI's results map) takes as a value.  Row 4 guards the computed map:
+# a fill after the layer count of the last input variable would hide
+# layers 2..L of it.
 #
 # Requires the mar_menor basin (make init).  A build without NetCDF
 # (NETCDF=false, the default of Rules.make and of CI) cannot write the
@@ -29,7 +36,16 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BIN="${SHYFEM_BIN:-$HERE/../../../bin}"
 export PATH="$BIN:/usr/bin:$PATH"
-ECO="${WEUTRO_3D_SHY:-$HERE/../weutro_box/eco_3d_light.eutro.shy}"
+# the 3D weutro file of rows 3 and 4, made absolute before any cd; empty
+# (the rows SKIP) when WEUTRO_3D_SHY is unset and the default is missing
+if [ -n "${WEUTRO_3D_SHY:-}" ]; then
+  case "$WEUTRO_3D_SHY" in /*) ECO="$WEUTRO_3D_SHY" ;; *) ECO="$PWD/$WEUTRO_3D_SHY" ;; esac
+  [ -r "$ECO" ] && [ -s "$ECO" ] || { echo "FAIL: WEUTRO_3D_SHY=$WEUTRO_3D_SHY: $ECO is no readable file"; exit 1; }
+else
+  ECO="$HERE/../weutro_box/eco_3d_light.eutro.shy"
+  [ -s "$ECO" ] || ECO=
+fi
+NOECO="no $HERE/../weutro_box/eco_3d_light.eutro.shy (an ECOLOGICAL=EUTRO build writes it: weutro_box/check_light.sh)"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/check_nc_fill.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 rc=0
@@ -49,9 +65,11 @@ if [ "$r" != 0 ] || ! grep -q "simulation end" run.log || grep -q "STOP" run.log
   echo "FAIL: shyfem did not complete (exit $r)"; tail -3 run.log; exit 1
 fi
 
-# nc_of DIR FILE: shyelab -outformat nc FILE in DIR (made); 0 if out.nc is there
+# nc_of DIR FILE [OPTION...]: shyelab -outformat nc OPTION... FILE in DIR
+# (made); 0 if out.nc is there
 nc_of() {
-  mkdir -p "$1" && ( cd "$1" && shyelab -outformat nc "$2" > nc.log 2>&1 ) && [ -s "$1/out.nc" ]
+  local d="$1" f="$2"; shift 2
+  mkdir -p "$d" && ( cd "$d" && shyelab -outformat nc "$@" "$f" > nc.log 2>&1 ) && [ -s "$d/out.nc" ]
 }
 
 nc_of nc_ts "$TMP/run/mm_hyd_41.ts.shy"; st=$?
@@ -113,14 +131,26 @@ else
 fi
 
 echo "=== 3. a 2D variable in a file of more than one layer: fill in layers 2..n"
-if [ ! -s "$ECO" ]; then
-  echo "  SKIP row 3: no $ECO (an ECOLOGICAL=EUTRO build writes it: weutro_box/check_light.sh)"
+if [ -z "$ECO" ]; then
+  echo "  SKIP row 3: $NOECO"
 elif nc_of nc_eco "$ECO"; then
   nkn=$(ncdump -h nc_eco/out.nc | awk '/nMesh2_node =/ { print $3; exit }')
   awk -v n="${nkn:-0}" 'BEGIN { for (i = 1; i <= n; i++) print 1 }' > ones.txt
   check_fill nc_eco/out.nc ulva_nitrogen_quota ones.txt eco || rc=1
 else
   echo "FAIL: shyelab -outformat nc on $ECO"; tail -4 nc_eco/nc.log; rc=1
+fi
+
+echo "=== 4. a computed 3D map (-influencemap) of that file: values to the bottom"
+if [ -z "$ECO" ]; then
+  echo "  SKIP row 4: $NOECO"
+elif nc_of nc_inf "$ECO" -influencemap; then
+  # layer counts of the file's nodes: the gis extract of its weutrop variables
+  mkdir egis && ( cd egis && shyelab -outformat gis -rmax 1 "$ECO" > gis.log 2>&1 )
+  awk '!/^#/ && NF >= 5 { print $4 }' egis/extract_weutrop_*.gis > elayers.txt 2> /dev/null
+  check_fill nc_inf/out.nc general_index elayers.txt influencemap || rc=1
+else
+  echo "FAIL: shyelab -outformat nc -influencemap on $ECO"; tail -4 nc_inf/nc.log; rc=1
 fi
 
 echo "=================================================================="
