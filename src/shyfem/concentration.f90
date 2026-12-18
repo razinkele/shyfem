@@ -1691,7 +1691,8 @@
         real, intent(in) :: rtauv(nlvddi,nkn)
 	real, intent(in) :: wsinkv(0:nlvddi,nkn)
 	real, intent(out) :: sindex
-	integer, intent(out) :: istot,isact
+	integer, intent(inout) :: istot		!read on entry, set at the end
+	integer, intent(in) :: isact		!read only
 	real, intent(out) :: saux(nlvddi,nkn)
 ! common
 ! local
