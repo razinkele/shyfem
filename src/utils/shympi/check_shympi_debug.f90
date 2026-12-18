@@ -133,7 +133,8 @@
 	end if
 
 	! exit status: 0 no differences, 1 differences found (ierr time
-	! records differ), 7 an error (shympi_abort_internal)
+	! records differ), 7 an error found (shympi_abort_internal); a file
+	! cut inside a record ends with a runtime error of the read (exit 2)
 	if( ierr > 0 ) then
 	  call exit(1)
 	else
@@ -521,9 +522,9 @@
 
 	implicit none
 
-	double precision dtime
-	integer ntime
-	integer ierr
+	double precision, intent(out) :: dtime
+	integer, intent(inout) :: ntime
+	integer, intent(out) :: ierr
 
 	double precision dtime1,dtime2
 	integer ios1,ios2
