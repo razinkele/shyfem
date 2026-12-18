@@ -43,6 +43,7 @@
 ! 09.11.2018	ggu	more general version of linear routines
 ! 18.12.2018	ggu	changed VERS_7_5_52
 ! 16.02.2019	ggu	changed VERS_7_5_60
+! 18.12.2026	arb	ext_check_header looks at the first record first
 !
 ! notes :
 !
@@ -234,9 +235,19 @@
 
 ! checks version of ext file and returns number of points
 
+	use mod_unf_check, only : unf_first_record_ok
+
 	implicit none
 
 	integer iunit,nvers,knausm,lmax,nvar,ierr
+
+	!no whole first record: no EXT file (the read never returned)
+	if( .not. unf_first_record_ok(iunit) ) then
+	  nvers = 0
+	  knausm = 0
+	  ierr = -1
+	  return
+	end if
 
 	call ext_check_new_header(iunit,nvers,knausm,lmax,nvar,ierr)
 	if( ierr == 0 ) return

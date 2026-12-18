@@ -28,6 +28,14 @@
 #      a wrong file is "junk line" / "1 2 3"; and the two clo.f90 messages:
 #        shyelab -  and  shyelab - FILE   (no option name after "-")
 #        shyplot -tmin <1100 characters> FILE (value too long for option)
+#      a file that starts with a negative record length (int32 -12345, then
+#      2996 bytes 0x01) given to shybas, shyparts -np 2, shyelab, shyplot,
+#      femelab, lgrelab, extelab and flxelab: exit 7 within 20 s (their
+#      file type probes read it unformatted, and that read never returned;
+#      femelab ended with exit 0 on a file that is not FEM); and a valid
+#      grid whose title starts with a letter outside ASCII (its first 4
+#      bytes are 30 20 c4 84, a negative integer): shybas and shyparts -np 2 exit 0 within 20 s, as on the same
+#      grid with an ASCII title (they never ended)
 #        shyelab   option and output errors     (shyelab_*.f90, elabutil.f90, ... #338)
 #        shyfem    ibio = 1 and imerc = 1 on a build without that module: exit 33
 #                  (#338; a probe run that reaches the end of the simulation means the
@@ -88,7 +96,8 @@
 #          basin: the result is not longitude and latitude. Also refused
 #          with -quiet, which ran to the end before
 #
-# Needs shyfem, extelab, flxelab, femelab, shyproj and the seven tools on PATH.
+# Needs shyfem, extelab, flxelab, femelab, tselab, shyproj and the seven
+# tools on PATH; od, dd and (for no core dumps) prlimit.
 # Leaves nothing in this folder.
 # Usage:  ./check_tool_exit.sh
 #         PATH=<other bin>:$PATH ./check_tool_exit.sh   (checks that build)
@@ -99,7 +108,7 @@ TOOLS="shypre shybas shyparts shyelab shyplot shyadj lgrelab"
 verdict() { echo "=================================================================="
   if [ "$1" -eq 0 ]; then echo "TOOL EXIT: PASS"; else echo "TOOL EXIT: FAIL"; fi; }
 
-for t in shyfem extelab flxelab femelab shyproj $TOOLS; do
+for t in shyfem extelab flxelab femelab tselab shyproj $TOOLS; do
   command -v "$t" > /dev/null || { echo "FAIL: $t not on PATH"; verdict 1; exit 1; }
 done
 echo "binaries: $(dirname "$(command -v shypre)")"
@@ -114,13 +123,20 @@ nfail=0
 
 # row WANT PATTERN CMD...: CMD exits WANT; PATTERN ("" for none) is a fixed
 # string that its stdout must contain. A good row (WANT 0) must also print
-# no "error stop" on stdout or stderr.
+# no "error stop" on stdout or stderr. CMD runs under timeout ROW_TIMEOUT
+# (300 s; a row that must end at once sets it lower) and, where prlimit is
+# found, with a core file limit of 1 byte: a crash leaves no core dump
+# (systemd-coredump keeps one even with ulimit -c 0).
+ROW_TIMEOUT=300
+NOCORE=""
+command -v prlimit > /dev/null && NOCORE="prlimit --core=1:1"
 row() {
   local want=$1 pat=$2; shift 2
   n=$((n + 1))
-  timeout 300 "$@" > "$TMP/out.$n" 2> "$TMP/err.$n"
+  timeout "$ROW_TIMEOUT" $NOCORE "$@" > "$TMP/out.$n" 2> "$TMP/err.$n"
   local st=$? why=""
   [ "$st" -eq "$want" ] || why="exit $st, want $want"
+  [ "$st" -eq 124 ] && [ "$want" -ne 124 ] && why="no end within $ROW_TIMEOUT s (timeout), want exit $want"
   if [ -z "$why" ] && [ -n "$pat" ] && ! grep -qF -- "$pat" "$TMP/out.$n"; then
     why="no \"$pat\" on stdout"
   fi
@@ -183,6 +199,24 @@ cp "$HERE/GRID/MM_coarse.grd" "$HERE/GRID/MM_coarse.bas" "$HERE/GRID/MM_geo.grd"
   || { echo "FAIL: cannot copy the inputs"; verdict 1; exit 1; }
 for e in grd bas shy lgr; do printf 'junk line\n1 2 3\n' > "wrong.$e"; done
 rm -f missing.grd missing.bas missing.shy missing.lgr
+# le32 N: the 4 bytes of the integer N (little endian) as printf escapes
+le32() { local h; h=$(printf '%08x' $(( $1 & 0xffffffff )))
+  printf '\\x%s\\x%s\\x%s\\x%s' "${h:6:2}" "${h:4:2}" "${h:2:2}" "${h:0:2}"; }
+# a file that starts with a negative record length (int32 -12345, then 2996
+# bytes 0x01): an unformatted read of it never returned
+{ printf "$(le32 -12345)"; head -c 2996 /dev/zero | tr '\0' '\1'; } > neg.bin
+[ "$(od -A n -t d4 -N 4 neg.bin | tr -d ' ')" = -12345 ] && [ "$(wc -c < neg.bin)" -eq 3000 ] \
+  || { echo "FAIL: cannot write neg.bin"; verdict 1; exit 1; }
+for e in grd bas shy lgr fem ext flx; do cp neg.bin "neg.$e"; done
+# a valid grid of 4 triangles whose title starts with a letter outside ASCII
+# (UTF-8 c4 84, A with ogonek: the first 4 bytes of the file are 30 20 c4
+# 84, the 4th above 7f, so they read as a negative integer), and the same
+# grid with an ASCII title
+grd5='1 1 0 0.0 0.0\n1 2 0 1000.0 0.0\n1 3 0 1000.0 1000.0\n1 4 0 0.0 1000.0\n1 5 0 500.0 500.0\n2 1 0 3 1 2 5 5.0\n2 2 0 3 2 3 5 5.0\n2 3 0 3 3 4 5 5.0\n2 4 0 3 4 1 5 5.0\n'
+printf "0 \xc4\x84\xc5\xbeuolas test grid\n$grd5" > nonascii.grd
+printf "0 Azuolas test grid\n$grd5" > ascii.grd
+[ "$(od -A n -t d4 -N 4 nonascii.grd | tr -d ' ')" -lt 0 ] \
+  || { echo "FAIL: the first 4 bytes of nonascii.grd are not a negative integer"; verdict 1; exit 1; }
 # two grids shyadj cannot adjust (#338): a square of two triangles (too few
 # nodes, the grades do not add up: "element layout") and MM_coarse.grd with
 # node 3 of element 100 moved onto node 1 of it (an element of zero area)
@@ -308,6 +342,29 @@ row 7 "error stop shyelab: file not existing"                    lgrelab missing
 row 7 "error stop shyelab: not a valid shy file"                 lgrelab wrong.lgr
 row 7 "error stop extelab: cannot open file"                     extelab missing.ext
 row 7 "error stop flxelab: cannot open file"                     flxelab missing.flx
+
+echo "=== a file that starts with a negative record length: exit 7 at once (the file type probes never ended)"
+# the probes of basin.f90, io_shy.f90, io_ext.f90, io_flx.f90 and
+# femfile.f90 read a file of unknown type unformatted, and libgfortran's
+# read loops on a negative length without its continuation (no iostat, no
+# end). Each tool ends in well under a second: 20 s is a hang.
+ROW_TIMEOUT=20
+row 7 "error stop read_command_line_file: unknown format"        shybas neg.bas
+row 7 "error stop read_given_file: format not recognized"        shyparts -np 2 neg.grd
+row 7 "error stop shyelab: unknown file type"                    shyelab neg.shy
+row 7 "error stop nls_check_line_length: line too long"          shyplot neg.shy
+row 7 "error stop femelab: not a valid fem file"                 femelab neg.fem
+row 7 "error stop shyelab: not a valid shy file"                 lgrelab neg.lgr
+row 7 "error stop extelab: not a valid ext file"                 extelab neg.ext
+row 7 "error stop flxelab: not a valid flx file"                 flxelab neg.flx
+# a valid grid: its title made the first 4 bytes a negative integer
+mkdir grid_title && cd grid_title || exit 1
+row 0 ""                                    shybas ../ascii.grd
+row 0 ""                                    shybas ../nonascii.grd
+row 0 "domain successfully partitioned"     shyparts -np 2 ../ascii.grd
+row 0 "domain successfully partitioned"     shyparts -np 2 ../nonascii.grd
+cd .. || exit 1
+ROW_TIMEOUT=300
 
 echo "=== shyelab option and output errors (exit 7, message on stdout; #338)"
 H=mm_lgr.hydro.shy

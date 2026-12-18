@@ -34,6 +34,7 @@ INCLUDE = -I$(INCDIR)
 MOD  = \
 	mod_physical_constants.o \
 	para.o \
+	unfcheck.o \
 
 OBJ  = \
 	chk_NaN.o \
@@ -208,6 +209,7 @@ zip:	cleanall
 ../../../lib/mod/mod_random.mod: random.o
 ../../../lib/mod/mod_reallocate.mod: reallocate.o
 ../../../lib/mod/mod_sort.mod: subsort.o
+../../../lib/mod/mod_unf_check.mod: unfcheck.o
 ../../../lib/mod/nls.mod: nls.o
 ../../../lib/mod/para.mod: para.o
 ../../../lib/mod/projection.mod: projection.o
@@ -218,6 +220,7 @@ zip:	cleanall
 clo.o: ../../../lib/mod/mod_error_stop.mod
 color_utils.o: ../../../lib/mod/mod_physical_constants.mod
 dates.o: ../../../lib/mod/iso8601.mod
+femfile.o: ../../../lib/mod/mod_unf_check.mod
 geometrical.o: ../../../lib/mod/mod_physical_constants.mod
 grd.o: ../../../lib/mod/mod_error_stop.mod
 heat_util.o: ../../../lib/mod/mod_error_stop.mod

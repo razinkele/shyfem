@@ -77,6 +77,8 @@
 ! 23.06.2021	ggu	more documentation
 ! 27.01.2022	ggu	new routine for skipping record, find last record
 ! 18.03.2025	ggu	deal with lmax == 0 in writing record
+! 18.12.2026	arb	fem_file_test_formatted and fem_file_write_info look at
+!			the first record first
 !
 ! notes :
 !
@@ -531,6 +533,7 @@
 ! writes information on file from header
 
 	use fem_file
+	use mod_unf_check, only : unf_first_record_ok
 
 	implicit none
 
@@ -564,6 +567,11 @@
 	  read(iunit,*,iostat=ios) dtime,nvers,id,np,lmax,nvar,ntype
 	  write(6,*) 'formatted read: '
 	else
+	  !no whole first record: the read would never return
+	  if( .not. unf_first_record_ok(file) ) then
+	    write(6,*) 'unformatted read: not an unformatted file'
+	    return
+	  end if
 	  open(iunit,file=file,form='unformatted',status='old',iostat=ios)
 	  if( ios /= 0 ) then
 	    write(6,*) 'error opening file: ',trim(file)
@@ -592,6 +600,8 @@
 	subroutine fem_file_test_formatted(file,np,nvar,ntype,iformat)
 
 ! checks if file is readable and formatted or unformatted
+
+	use mod_unf_check, only : unf_first_record_ok
 
 	implicit none
 
@@ -640,20 +650,23 @@
 !------------------------------------------------------
 
 	ierr = 77
-	open(iunit,file=file,form='unformatted',status='old' &
+	!no whole first record: not unformatted (the read never returned)
+	if( unf_first_record_ok(file) ) then
+	  open(iunit,file=file,form='unformatted',status='old' &
      &			,err=2,iostat=ios)
 
-	iformat = 0
-	call fem_file_read_params(iformat,iunit,dtime         &
+	  iformat = 0
+	  call fem_file_read_params(iformat,iunit,dtime         &
          &     ,nvers,np,lmax,nvar,ntype,datetime,ierr)
 
-	close(iunit)
-	!write(6,*) 'ierrrr ',ierr
+	  close(iunit)
+	  !write(6,*) 'ierrrr ',ierr
 
-	if( ierr .ne. 0 ) then
-	  if( bdebug ) write(6,*) 'unformatted read error ',ierr
-	else	!ok, probably unformatted
-	  return
+	  if( ierr .ne. 0 ) then
+	    if( bdebug ) write(6,*) 'unformatted read error ',ierr
+	  else	!ok, probably unformatted
+	    return
+	  end if
 	end if
 
     2	continue
