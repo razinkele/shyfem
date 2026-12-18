@@ -43,15 +43,14 @@
 #      -np 2 exit 0 within 20 s, as on the same grid with an ASCII title
 #      (they never ended)
 #        shyelab   option and output errors     (shyelab_*.f90, elabutil.f90, ... #338)
-#        shyelab -diff: 99 ("files are identical") for a file and itself
-#          and within a -tmax both files reach; 1 when one file has more
-#          records (the second longer gave 99, the first longer exit 7) and
-#          when the record times differ (the file with its date moved a
-#          day gave 99); 99 when the files differ only outside -tmin/-tmax
-#          or -rmin/-rmax (a record count, a value or a time; the record of
-#          the first file past the window was still compared: exit 1), and
-#          1 for each such file without the window and inside it, and for
-#          a record only the second file has inside the window
+#        shyelab -diff: each pair of files in both orders, with the same
+#          verdict, and the verdict checked against what shyelab elaborates
+#          from each file with the same options: 99 ("files are identical")
+#          for a file and itself and when the files differ only outside
+#          -tmin/-tmax (also -inclusive) or -rmin/-rmax; 1 when one file has
+#          more records (the second longer gave 99, the first longer exit
+#          7), when the record times differ (the file with its date moved a
+#          day gave 99) and for each changed file inside the window
 #        shyfem    ibio = 1 and imerc = 1 on a build without that module: exit 33
 #                  (#338; a probe run that reaches the end of the simulation means the
 #                  build links the module: skipped; any other probe result fails)
@@ -421,7 +420,7 @@ else
 fi
 chmod u+w ro
 
-echo "=== shyelab -diff: 99 identical, 1 different, also in the number of records and in the record times"
+echo "=== shyelab -diff: 99 identical, 1 different, also in the number of records, the record times and in a window"
 mkdir diff && cd diff || exit 1
 # setdate FILE OLD NEW: the date of the header of a SHY file (the int32 OLD
 # in its first 200 bytes) set to NEW, so every record time moves with it
@@ -434,9 +433,38 @@ setdate() { local off
 setlast() { local sz; sz=$(wc -c < "$1")
   printf '\x00\x00\x7a\x44' | dd of="$1" bs=1 seek=$((sz - 8)) conv=notrunc 2> /dev/null \
     && [ "$(od -A n -t x1 -j $((sz - 8)) -N 4 "$1" | tr -d ' ')" = 00007a44 ]; }
+# elab DIR FILE OPTS...: shyelab OPTS -out FILE in DIR (new); prints the
+# number of time records it elaborates (out.shy holds them)
+elab() { local d=$1 f=$2; shift 2
+  rm -rf "$d"; mkdir "$d" || return
+  (cd "$d" && timeout 60 $NOCORE shyelab "$@" -out "../$f" > log.txt 2>&1)
+  awk '/time records elaborated/ { print $1 }' "$d/log.txt"; }
+# diff2 WANT A B [OPTS...]: shyelab -diff OPTS A B and shyelab -diff OPTS B A
+# both exit WANT (99 identical, 1 different; two rows). The verdict must be
+# what shyelab elaborates from each file with OPTS: a different number of
+# records is 1, none in both 99, else shyelab -diff of the two elaborated
+# files (no window) gives it (a check of its own, not a row)
+diff2() { local want=$1 a=$2 b=$3 pat na nb ov; shift 3
+  pat="files are identical"; [ "$want" -eq 1 ] && pat="files are different"
+  echo "  -diff $* $a $b, both orders:"
+  row "$want" "$pat" shyelab -diff "$@" "$a" "$b"
+  row "$want" "$pat" shyelab -diff "$@" "$b" "$a"
+  na=$(elab ea "$a" "$@"); nb=$(elab eb "$b" "$@")
+  if [ -z "$na" ] || [ -z "$nb" ]; then ov=none
+  elif [ "$na" != "$nb" ]; then ov=1
+  elif [ "$na" -eq 0 ]; then ov=99
+  else timeout 60 $NOCORE shyelab -diff ea/out.shy eb/out.shy > /dev/null 2>&1; ov=$?
+  fi
+  if [ "$ov" = "$want" ]; then
+    echo "ok   elaborated with $*: $na and $nb records, -diff of them $ov"
+  else
+    echo "FAIL elaborated with $*: $na and $nb records, -diff of them $ov, want $want"
+    rc=1; nfail=$((nfail + 1))
+  fi; }
 # the hydro file has 2 records: short.shy is the first (time t1), rec2.shy
 # the second (time t2), cut.shy the file cut with -tmax t1; date.shy is the
-# hydro file a day later (every value the same)
+# hydro file a day later (every value the same); four.shy the hydro file
+# and date.shy: 4 records at t1, t2 and a day later (d2 03:00, 06:00)
 row 0 "time records elaborated" shyelab -rmax 1 -out ../$H
 mv out.shy short.shy 2> /dev/null
 row 0 "time records elaborated" shyelab -rmin 2 -out ../$H
@@ -447,45 +475,79 @@ row 0 "time records elaborated" shyelab -tmax "$t1" -out ../$H
 mv out.shy cut.shy 2> /dev/null
 # a record of short.shy or rec2.shy with its last value 1000 (val1, val2) or
 # its time a day earlier (time1) or later (time2): the hydro file with one
-# record changed before t2 (before_*) or after t1 (after_*)
+# record changed before t2 (before_*) or after t1 (after_*); after_time.shy
+# is also records 1 and 4 of four.shy; four_v1 and four_v4 are four.shy
+# with the last value of record 1 or 4 changed
 cp ../$H date.shy; cp short.shy val1.shy; cp short.shy time1.shy; cp rec2.shy val2.shy; cp rec2.shy time2.shy
 if setdate date.shy 20090101 20090102 && setlast val1.shy && setdate time1.shy 20090101 20081231 \
-   && setlast val2.shy && setdate time2.shy 20090101 20090102; then
+   && setlast val2.shy && setdate time2.shy 20090101 20090102 && cp date.shy date_v.shy && setlast date_v.shy; then
   row 0 "time records elaborated" shyelab -out val1.shy rec2.shy;   mv out.shy before_val.shy 2> /dev/null
   row 0 "time records elaborated" shyelab -out time1.shy rec2.shy;  mv out.shy before_time.shy 2> /dev/null
   row 0 "time records elaborated" shyelab -out short.shy val2.shy;  mv out.shy after_val.shy 2> /dev/null
   row 0 "time records elaborated" shyelab -out short.shy time2.shy; mv out.shy after_time.shy 2> /dev/null
   row 0 "time records elaborated" shyelab -out time1.shy short.shy; mv out.shy early.shy 2> /dev/null
-  row 99 "files are identical"                                  shyelab -diff ../$H ../$H
+  row 0 "time records elaborated" shyelab -out ../$H date.shy;      mv out.shy four.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out before_val.shy date.shy; mv out.shy four_v1.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out ../$H date_v.shy;    mv out.shy four_v4.shy 2> /dev/null
+  diff2 99 ../$H ../$H
   # the loop followed the first file: a longer second file was "identical"
   # (99), a longer first file an error (7, "no record in diffing")
   row 1 "the second file has more records than the first"      shyelab -diff short.shy ../$H
   row 1 "the first file has more records than the second"      shyelab -diff ../$H short.shy
-  # up to -tmax t1 both files have the same records
-  row 99 "files are identical"                    shyelab -diff -tmax "$t1" short.shy ../$H
+  diff2 99 short.shy ../$H -tmax "$t1"
   # the record times were not compared (the check was commented out)
   row 1 "record times differ"                                  shyelab -diff ../$H date.shy
-  # a difference outside -tmin/-tmax or -rmin/-rmax is not one: the record
-  # of the first file past the window was still compared (exit 1). Each
-  # file differs without the window (1), and inside it (1)
-  row 99 "files are identical"              shyelab -diff -tmax "$t1" ../$H cut.shy
-  row 99 "files are identical"              shyelab -diff -rmax 1 ../$H cut.shy
-  row 1 "record differing"                  shyelab -diff ../$H after_val.shy
-  row 99 "files are identical"              shyelab -diff -tmax "$t1" ../$H after_val.shy
-  row 1 "record differing"                  shyelab -diff -tmin "$t2" ../$H after_val.shy
-  row 1 "record times differ"               shyelab -diff ../$H after_time.shy
-  row 99 "files are identical"              shyelab -diff -tmax "$t1" ../$H after_time.shy
-  row 1 "record differing"                  shyelab -diff ../$H before_val.shy
-  row 99 "files are identical"              shyelab -diff -tmin "$t2" ../$H before_val.shy
-  row 99 "files are identical"              shyelab -diff -rmin 2 ../$H before_val.shy
-  row 1 "record times differ"               shyelab -diff ../$H before_time.shy
-  row 99 "files are identical"              shyelab -diff -tmin "$t2" ../$H before_time.shy
-  row 1 "record times differ"               shyelab -diff -tmax "$t1" ../$H before_time.shy
-  # early.shy is time1.shy and short.shy, both before t2: in -tmin t2 only
-  # the hydro file has a record, a difference in both orders (the pair whose
-  # first record is outside the window counts when the second is inside)
-  row 1 "record times differ"               shyelab -diff -tmin "$t2" ../$H early.shy
-  row 1 "record times differ"               shyelab -diff -tmin "$t2" early.shy ../$H
+  diff2 1 ../$H date.shy
+  # with a window -diff compares the records shyelab elaborates from each
+  # file: outside -tmin/-tmax and -rmin/-rmax nothing is compared (the
+  # record of the first file past -tmax was still compared, exit 1)
+  diff2 99 ../$H cut.shy -tmax "$t1"
+  diff2 99 ../$H cut.shy -rmax 1
+  row 1 "record differing"                                     shyelab -diff ../$H after_val.shy
+  diff2 1 ../$H after_val.shy
+  diff2 99 ../$H after_val.shy -tmax "$t1"
+  diff2 1 ../$H after_val.shy -tmin "$t2"
+  diff2 1 ../$H after_time.shy
+  diff2 99 ../$H after_time.shy -tmax "$t1"
+  diff2 1 ../$H before_val.shy
+  diff2 99 ../$H before_val.shy -tmin "$t2"
+  diff2 99 ../$H before_val.shy -rmin 2
+  diff2 1 ../$H before_time.shy
+  diff2 99 ../$H before_time.shy -tmin "$t2"
+  diff2 1 ../$H before_time.shy -tmax "$t1"
+  diff2 1 ../$H early.shy -tmin "$t2"
+  # records 1 and 4 against all 4, -tmin d1 12:00 -tmax d2 04:00: only
+  # four.shy has a record inside (d2 03:00). With records 1 and 4 first,
+  # its record 4 is past -tmax and ends the loop: the records left in the
+  # second file were not looked at (99; the other order 1)
+  diff2 1 after_time.shy four.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-02::04:00:00
+  # -tmin d1 12:00 -tmax d1 18:00 holds no record; with -inclusive
+  # shyelab takes the record before it (t2, the next is after -tmin) and
+  # the one after it (d2 03:00): four.shy has both, the hydro file and
+  # short.shy none (their last record has no next one), records 1 and 4
+  # two others. Records of the second file were tested without -inclusive
+  # (99 in one order, 1 in the other)
+  diff2 99 ../$H four.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00
+  diff2 1 ../$H four.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00 -inclusive
+  diff2 1 short.shy four.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00 -inclusive
+  diff2 1 after_time.shy four.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00 -inclusive
+  diff2 1 four.shy four_v1.shy
+  diff2 99 four.shy four_v1.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00 -inclusive
+  diff2 99 four.shy four_v4.shy -tmin 2009-01-01::12:00:00 -tmax 2009-01-01::18:00:00 -inclusive
+  # -rmin/-rmax count the records of each file: the loop ends at -rmax or
+  # at the end of the shorter file, the records left in the other are
+  # counted from there
+  diff2 99 ../$H four.shy -rmax 2
+  diff2 1 ../$H four.shy -rmax 3
+  diff2 1 ../$H four.shy -rmin 3
+  diff2 99 four.shy four_v4.shy -rmax 3
+  diff2 1 four.shy four_v4.shy -rmax 4
+  diff2 99 four.shy four_v1.shy -rmin 2
+  diff2 99 four.shy four_v4.shy -tmax 2009-01-02::04:00:00
+  diff2 1 after_time.shy four.shy -tmin 2009-01-01::12:00:00 -rmax 3
+  # -rfreq (and -extract) do not narrow the comparison: every record in
+  # the window is compared, also one shyelab does not elaborate
+  row 1 "record differing"                     shyelab -diff -rfreq 2 ../$H after_val.shy
 else
   echo "FAIL: cannot write the changed copies (date 20090101 not found in a header, or a value not written)"; rc=1; nfail=$((nfail + 1))
 fi

@@ -82,8 +82,9 @@
 ! 01.04.2025    ggu     better error message
 ! 07.12.2026    arb     -smooth is refused for values on elements (#372)
 ! 18.12.2026    arb     -diff: a record more in one file and a pair of
-!                       records with different times are differences,
-!                       counted in the time window and record range only
+!                       records with different times are differences;
+!                       with a window the records each file gives to
+!                       the elaboration are compared
 !
 !**************************************************************
 
@@ -124,10 +125,11 @@
 
 	logical bhydro,bscalar,belem
 	logical blastrecord,bforce,btskip
-	logical beof,bdiffend,bwindow,brange
+	logical bdiffend,bwindow,bfound
 	integer nwrite,nwtime,nread,nelab,nrec,nin,nold,ndiff
 	integer datetime_diff(2)
 	integer nbrec
+	double precision dbold
 	integer nvers
 	integer nvar,npr
 	integer ierr
@@ -169,8 +171,9 @@
 	nelab=0
 	nrec=0
 	ndiff = 0
-	beof = .false.
 	bdiffend = .false.
+	nbrec = 0
+	dbold = 0.
 	rnull=0.
 	rnull=-1.
 	bopen = .false.
@@ -426,10 +429,7 @@
      &				,cv3,cv3all,ierr)
 
          if(ierr.ne.0) then	!EOF - see if we have to read another file
-	   if( ierr > 0 .or. atstart == -1. ) then
-	     beof = ierr < 0		!the (last) file has ended
-	     exit
-	   end if
+	   if( ierr > 0 .or. atstart == -1. ) exit
 	   call open_new_file(ifile,id,atstart)
 	   call shy_get_date(id,date,time)
 	   call elabtime_date_and_time(date,time)
@@ -447,44 +447,37 @@
 	 !--------------------------------------------------------------
 
 	 if( bdiff ) then
-	   ! records are paired in their order: the second file is read for
-	   ! every record of the first. A second file that ends first, a
-	   ! pair with different times or values is a difference (they
-	   ! ended with exit 7, and the time was not compared), but only in
-	   ! the record range (-rmin, -rmax) and when the record of the
-	   ! first file is in the time window (-tmin, -tmax, the test of the
-	   ! loop below) or the record of the second is: a file cut there
-	   ! is identical, a record only the second has there is not
+	   ! with a window the records each file gives to the elaboration
+	   ! are compared in their order: a record of the first file in the
+	   ! time window (-tmin, -tmax, -inclusive: the test of the loop
+	   ! below) and in the record range (-rmin, -rmax) is compared with
+	   ! the next record of the second file that passes the same test
+	   ! (diff_next_record); one file with more such records, a pair
+	   ! with different times or values is a difference. -rfreq and
+	   ! -extract do not narrow it
 	   call shy_peek_record(id,dtnew,iaux,iaux,iaux,iaux,ierr)
 	   if( ierr .ne. 0 ) dtnew = dtime
 	   call dts_convert_to_atime(datetime_elab,dtnew,atnew)
-	   brange = nread+1 >= rmin .and. ( rmax <= 0 .or. nread+1 <= rmax )
-	   bwindow = brange .and. elabtime_in_time(atime,atnew,atold)
-	   if( .not. bdiffend ) then
-	     call read_records(iddiff,ddtime,bhydro,nvar,nndim,nlvdi,idims &
-     &				,cv3,cv3diff,ierr)
-	     bdiffend = ierr /= 0	!end of the second file
-	   end if
-	   if( bdiffend ) then
-	     if( bwindow ) then
+	   bwindow = elabtime_in_time(atime,atnew,atold)
+	   bwindow = bwindow .and. nread+1 >= rmin
+	   bwindow = bwindow .and. ( rmax <= 0 .or. nread+1 <= rmax )
+	   if( bwindow ) then
+	     call diff_next_record(bfound)
+	     if( .not. bfound ) then
 	       write(6,*) '*** the first file has more records' &
      &				,' than the second, from ',aline
 	       ndiff = ndiff + 1
 	       exit
 	     end if
-	   else
-	     call dts_convert_to_atime(datetime_diff,ddtime,datime)
-	     bwindow = bwindow .or. ( brange .and. elabtime_in_time(datime) )
-	     if( bwindow ) then
-	       if( datime /= atime ) then
-	         call dts_format_abs_time(datime,dline)
-	         write(6,*) '*** record times differ: ',aline,'  ',dline
-	         ndiff = ndiff + 1
-	       end if
-	       cv3all = cv3all - cv3diff
-	       call check_diff(nlv,nndim,nvar,cv3all,deps,ierr)
-	       ndiff = ndiff + ierr
+	     if( datime /= atime ) then
+	       call dts_format_abs_time(datime,dline)
+	       write(6,*) '*** record times differ: ',aline,'  ',dline
+	       ndiff = ndiff + 1
 	     end if
+	     cv3all = cv3all - cv3diff
+	     ierr = 0			!check_diff adds to it
+	     call check_diff(nlv,nndim,nvar,cv3all,deps,ierr)
+	     ndiff = ndiff + ierr
 	   end if
 	   if( ndiff > 0 .and. .not. boutput ) goto 60
 	 end if
@@ -632,33 +625,17 @@
 ! end of loop on data
 !--------------------------------------------------------------
 
-	!a record left in the second file, in the time window and the
-	!record range, is a difference: the loop ends with the first file
-	!(it said identical)
-	if( bdiff .and. beof .and. .not. bdiffend ) then
-	  nbrec = nread
-	  do
-	    call shy_peek_record(iddiff,ddtime,iaux,iaux,iaux,iaux,ierr)
-	    if( ierr > 0 ) then
-	      write(6,*) 'cannot read record in diff file'
-	      call tool_error_stop('shyelab','no record in diffing')
-	    end if
-	    if( ierr /= 0 ) exit		!end of the second file
-	    nbrec = nbrec + 1
-	    if( rmax > 0 .and. nbrec > rmax ) exit
-	    call dts_convert_to_atime(datetime_diff,ddtime,datime)
-	    if( elabtime_over_time(datime) ) exit
-	    if( nbrec >= rmin .and. elabtime_in_time(datime) ) then
-	      call dts_format_abs_time(datime,dline)
-	      write(6,*) '*** the second file has more records' &
+	!a record of the second file left for the elaboration is a
+	!difference, however the loop ended (end of the first file, -tmax
+	!or -rmax): the loop followed the first file (it said identical)
+	if( bdiff ) then
+	  call diff_next_record(bfound)
+	  if( bfound ) then
+	    call dts_format_abs_time(datime,dline)
+	    write(6,*) '*** the second file has more records' &
      &				,' than the first, from ',dline
-	      ndiff = ndiff + 1
-	      exit
-	    end if
-	    call read_records(iddiff,ddtime,bhydro,nvar,nndim,nlvdi &
-     &				,idims,cv3,cv3diff,ierr)	!skip it
-	    if( ierr /= 0 ) exit
-	  end do
+	    ndiff = ndiff + 1
+	  end if
 	end if
 
 !--------------------------------------------------------------
@@ -774,6 +751,55 @@
 	call shy_get_filename(id,file)
 	write(6,*) 'file = ',trim(file)
 	call tool_error_stop('shyelab','reading first record')
+
+!--------------------------------------------------------------
+	contains
+!--------------------------------------------------------------
+
+	subroutine diff_next_record(bnext)
+
+! reads the second file of -diff (iddiff) up to its next record that the
+! elaboration would take: in the time window as the loop tests it, with
+! the times of the records before and after it in that file (so also
+! -inclusive), and in the record range -rmin, -rmax (its index nbrec in
+! that file). Its time is in datime, its values in cv3diff. bnext is
+! false when no such record is left; the file is then not read again
+
+	logical, intent(out) :: bnext
+
+	integer ierrd
+	double precision ddnext,danext,dbprev
+
+	bnext = .false.
+	do while( .not. bdiffend )
+	  call read_records(iddiff,ddtime,bhydro,nvar,nndim,nlvdi,idims &
+     &				,cv3,cv3diff,ierrd)
+	  if( ierrd /= 0 ) then			!end of the second file
+	    bdiffend = .true.
+	    exit
+	  end if
+	  nbrec = nbrec + 1
+	  call dts_convert_to_atime(datetime_diff,ddtime,datime)
+	  if( nbrec == 1 ) dbold = datime
+	  call shy_peek_record(iddiff,ddnext,iaux,iaux,iaux,iaux,ierrd)
+	  if( ierrd /= 0 ) ddnext = ddtime
+	  call dts_convert_to_atime(datetime_diff,ddnext,danext)
+	  dbprev = dbold
+	  dbold = datime
+	  if( elabtime_over_time(datime,danext,dbprev) ) then
+	    bdiffend = .true.			!past the time window
+	  else if( elabtime_in_time(datime,danext,dbprev) ) then
+	    if( rmax > 0 .and. nbrec > rmax ) then
+	      bdiffend = .true.			!past the record range
+	    else if( nbrec >= rmin ) then
+	      bnext = .true.
+	      exit
+	    end if
+	  end if
+	end do
+
+	end subroutine diff_next_record
+
 	end
 
 !***************************************************************
