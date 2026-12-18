@@ -495,7 +495,6 @@ end subroutine INIT_BSED_MODEL_CONSTANTS
 !*******************************************************************
 
 subroutine SEDIMENT_MODEL_1 &
-           use para
            (nkn,INIT_SED_STATE_VARS, SED_DEPTHS , SED_POROSITIES,  &
             SED_DENSITIES          , PART_MIXING_COEFFS         ,  &
             SED_DIFFUSIONS         , SURF_MIXLEN, SED_BURRIALS  ,  &
@@ -519,6 +518,7 @@ subroutine SEDIMENT_MODEL_1 &
     use AQUABC_II_CO2SYS_CDIAC
     use AQUABC_II_GLOBAL
     use AQUABC_II_BSED_MODEL_CONSTANTS
+    use para, only : getpar
     !use aquabc_II_para_aqua
 
     !use basin, only: ipv !0d correction

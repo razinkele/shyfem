@@ -135,7 +135,7 @@ subroutine AQUABC_II(nkn,lmax_fast, nlayers, &
     use basin, only: ipv, nkndi
     use aquabc_II_pel_state_var_indexes
     use aquabc_II_layers_data
-    use para
+    use para, only : getpar
 
     implicit none
 

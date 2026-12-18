@@ -42,10 +42,10 @@
 
 !===============================================================
 	module aquabc_II_aout
-	implicit none
 !===============================================================
 
 	use aquabc_II_vars
+	implicit none
 
 	      integer NBIOTSMX             !Maximal number of time series(nodes) for WC 
 		  parameter(NBIOTSMX=100)    
