@@ -97,5 +97,17 @@
 	call skip_restart_eco(iunit)
 	end
 
+	function eco_writes_restart()
+! true if write_restart_eco writes the ecological state into the restart
+! file. This dummy writes nothing, so the writer stores ieco = 0, and a
+! reader does not mark ecological data available (its read and skip
+! above still stop when a file says ieco > 0). Each ECOLOGICAL choice
+! provides this function: this file (NONE, BFM), weutro.f90 (EUTRO),
+! aquabc_II_fem_interface.f90 (AQUABC)
+	implicit none
+	logical eco_writes_restart
+	eco_writes_restart = .false.
+	end
+
 !**************************************************************
 
