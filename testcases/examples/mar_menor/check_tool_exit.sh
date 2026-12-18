@@ -25,9 +25,14 @@
 #        lgrelab   missing.lgr, wrong.lgr       (shy_util2.f)
 #        extelab   missing.ext                  (extelab1.f90, #355)
 #        flxelab   missing.flx                  (flxelab1.f90, #355)
-#      a wrong file is "junk line" / "1 2 3"; and the two clo.f90 messages:
+#      a wrong file is "junk line" / "1 2 3"; and the clo.f90 messages:
 #        shyelab -  and  shyelab - FILE   (no option name after "-")
 #        shyplot -tmin <1100 characters> FILE (value too long for option)
+#        shyelab -node <291 characters> FILE (longer than its variable,
+#          character*256: it was cut, 89 nodes, the last one wrong, exit 0;
+#          254 characters give 88 nodes, exit 0)
+#        shyelab <a path of over 300 characters> (longer than its file name
+#          variable: it was cut, "file does not exist")
 #      a file that starts with a negative record length (int32 -12345, then
 #      2996 bytes 0x01) given to shybas, shyparts -np 2, shyelab, shyplot,
 #      femelab, lgrelab, extelab and flxelab: exit 7 within 20 s (their
@@ -582,6 +587,23 @@ row 7 'error stop clo_parse_options: no option name after "-"'   shyelab -
 row 7 'error stop clo_parse_options: no option name after "-"'   shyelab - mm_lgr.hydro.shy
 row 7 "error stop clo_parse_options: value too long for option: tmin" \
   shyplot -tmin "$long" mm_lgr.hydro.shy
+# a value longer than the program's variable (character*256 for -node)
+# was cut in it: 291 characters gave 89 nodes, the 89th node 8, exit 0.
+# 254 characters fit: 88 nodes.
+mkdir clo_len && cd clo_len || exit 1
+row 7 "error stop clo_error: value longer than 256 characters for option: node" \
+  shyelab -node "$(seq -s, 1 100)" ../mm_lgr.hydro.shy
+row 0 "Nodes to be extracted" shyelab -node "$(seq -s, 1 88)" ../mm_lgr.hydro.shy
+nn=$(awk '/Nodes to be extracted/ { print $NF }' "$TMP/out.$n")
+[ "$nn" = 88 ] || { echo "FAIL: -node with 88 nodes extracted '$nn' nodes"; rc=1; nfail=$((nfail + 1)); }
+# a file name longer than the program's variable (shyelab: 256) was cut:
+# "file does not exist" for a file that exists
+LONG300="$TMP"
+while [ "${#LONG300}" -le 300 ]; do LONG300="$LONG300/segment_of_a_path_over_300_characters"; done
+mkdir -p "$LONG300" && ln -s "$TMP/mm_lgr.hydro.shy" "$LONG300/" \
+  || { echo "FAIL: cannot make the path of over 300 characters"; verdict 1; exit 1; }
+row 7 "error stop clo_get_argument: file name too long" shyelab "$LONG300/mm_lgr.hydro.shy"
+cd .. || exit 1
 
 # a model run that asks for an ecology module the build does not link (#338,
 # ecological_dummy.f90, mercury_dummy.f90) must stop with exit 33 (shympi_abort_internal),
