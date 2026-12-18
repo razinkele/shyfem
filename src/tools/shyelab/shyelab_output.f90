@@ -401,7 +401,7 @@
 	    ncid = idout
 	    call nc_output_get_var_id(iv,var_id)
 	    call nc_output_get_var_dim(iv,var_dim)
-	    call nc_output_record(ncid,var_id,var_dim,np,svalue)
+	    call nc_output_record(ncid,var_id,var_dim,np,lmax,svalue)
 	  else if( outformat == 'off' ) then
 	    ! nothing to be done
 	  else

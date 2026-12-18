@@ -114,7 +114,7 @@
 !***************************************************************
 !***************************************************************
 
-	subroutine write_nodes(atime,ftype,nndim,nvar,ivars,cv3all)
+	subroutine write_nodes(atime,ftype,nndim,nvar,ivars,lmaxs,cv3all)
 
 ! manages writing of nodes
 
@@ -123,12 +123,13 @@
 
 	implicit none
 
-	double precision atime
-	integer ftype
-	integer nndim
-	integer nvar
-	integer ivars(nvar)
-	real cv3all(nlvdi,nndim,0:nvar)
+	double precision, intent(in) :: atime
+	integer, intent(in) :: ftype
+	integer, intent(in) :: nndim
+	integer, intent(in) :: nvar
+	integer, intent(in) :: ivars(nvar)
+	integer, intent(in) :: lmaxs(nvar)	!layers of each record (1: 2D)
+	real, intent(in) :: cv3all(nlvdi,nndim,0:nvar)
 
 	logical bhydro,bscalar
 	real znv(nkn)
@@ -143,7 +144,7 @@
           call write_nodes_hydro_ts(atime,znv,uprv,vprv)
           call write_nodes_hydro_fem(atime,znv,uprv,vprv)
         else if( bscalar ) then
-          call write_nodes_scalar_ts(atime,nndim,nvar,ivars,cv3all)
+          call write_nodes_scalar_ts(atime,nndim,nvar,ivars,lmaxs,cv3all)
           call write_nodes_scalar_fem(atime,nndim,nvar,ivars,cv3all)
         end if
 
@@ -463,7 +464,7 @@
 !***************************************************************
 !***************************************************************
 
-	subroutine write_nodes_scalar_ts(atime,nndim,nvar,ivars,cv3all)
+	subroutine write_nodes_scalar_ts(atime,nndim,nvar,ivars,lmaxs,cv3all)
 
 ! writes scalar values for single nodes
 
@@ -474,10 +475,11 @@
 
 	implicit none
 
-	double precision atime
-	integer nvar,nndim
-	integer ivars(nvar)
-	real cv3all(nlvdi,nndim,0:nvar)
+	double precision, intent(in) :: atime
+	integer, intent(in) :: nvar,nndim
+	integer, intent(in) :: ivars(nvar)
+	integer, intent(in) :: lmaxs(nvar)	!layers of each record (1: 2D)
+	real, intent(in) :: cv3all(nlvdi,nndim,0:nvar)
 
 	logical b3d
 	integer j,node,it,i,ivar,iv
@@ -593,7 +595,11 @@
 	  do iv=1,nvar
 	    ivar = ivars(iv)
 	    scal = cv3all(:,ki,iv)
-	    call average_vertical_node(lmax,hlv,z,h,scal,s0)
+	    if( lmaxs(iv) == 1 ) then	!2D record: layers 2.. are zero fill
+	      s0 = scal(1)
+	    else
+	      call average_vertical_node(lmax,hlv,z,h,scal,s0)
+	    end if
 	    iu = ius(iv,j,2)
 	    write(iu,format) dline,s0
             write(iuall2d,'(a20,5i10)') dline,j,ke,ki,lmax,ivar

@@ -619,9 +619,11 @@
 	   iv = 1
            call comp_influence_map(nlvdi,nkn,nvar,pthresh,cthresh &
      &					,cv3all,cv3)
+	   ! the map has the layers of the deepest input variable, not
+	   ! lmax of the last one (a 2D last record would cut it to 1)
 	   call shyelab_record_output(id,idout,dtime,ivar,iv &
      &						,belem,n,m &
-     &						,lmax,nlvdi,cv3)
+     &						,maxval(idims(3,1:nvar)),nlvdi,cv3)
 	 end if
 
 	 if( bvorticity ) then
@@ -635,7 +637,8 @@
 	 end if
 
 	 if( bnodes ) then	!nodal output
-           call write_nodes(atime,ftype,nndim,nvar,ivars,cv3all)
+           call write_nodes(atime,ftype,nndim,nvar,ivars,idims(3,1:nvar) &
+     &				,cv3all)
 	 end if
  
 	 ! this handles hydro files - bsumvar is also handled in here

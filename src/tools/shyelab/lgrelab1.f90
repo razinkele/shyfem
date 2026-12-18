@@ -812,7 +812,8 @@
 	  do i=1,nvar
 	    call nc_output_get_var_id(i,var_id)
 	    call nc_output_get_var_dim(i,var_dim)
-            call nc_output_record(ncid,var_id,var_dim,np,density(:,:,i))
+            call nc_output_record(ncid,var_id,var_dim,np,lmax &
+     &				,density(:,:,i))
 	  end do
         else if( outformat == 'off' ) then
           ! nothing to be done
