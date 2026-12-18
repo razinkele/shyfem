@@ -95,14 +95,39 @@
 #      message, also on NP processes when only one of them meets the
 #      stop (before the second batch of #388: exit 0); PASS line
 #      "STR ERRORS CHECK: PASS"
-#   Checks 6 to 14 are separate scripts in this folder; each counts as
+#  15. check_tool_exit.sh (serial only, no NP): the tools the web UI runs
+#      end with exit 7 and a message on input they cannot use (a missing
+#      or wrong file, an option value or a file name longer than the
+#      program keeps, a damaged file), and
+#      shyelab -diff gives 99 (identical), 1 (different) or 7 (error) as
+#      the elaborated records of the two files say, the same in both
+#      orders of the files; PASS line "TOOL EXIT: PASS"
+#  16. check_nc_fill.sh (serial only, no NP): shyelab -outformat nc writes
+#      the declared fill value, not 0.0, below the bottom of each node
+#      and in layers 2..n of a 2D record; PASS line "NC FILL GATE: PASS".
+#      A shyelab without NetCDF (NETCDF=false, the default of Rules.make
+#      and of CI) cannot write the file: the script prints "NC FILL GATE:
+#      SKIP", which counts as passed and is printed, so the log says the
+#      check did not run.  Its rows of the 3D weutro file SKIP when the
+#      file is not there (it is not in the repository)
+#  17. check_rst_cold_start_warn.sh NP: a run read from a restart file
+#      says when the ice model, the sediment transport or the ecological
+#      model start from their initial values (the file holds no state of
+#      theirs) and goes on; the sediment warning says whether the depth is
+#      restored; serial and on NP processes; the AQUABC rows SKIP without
+#      AQUABC_BIN_DIR; PASS line "COLD START WARNING CHECK: PASS"
+#   Checks 6 to 17 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
-#   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors; the wall time of each is printed).  A failure of one makes
+#   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
+#   rst_cold_start_warn; the wall time of each is printed, and the rows it
+#   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
-#   themselves need: shyelab and shypre on PATH, python3 (with netCDF4 only
+#   themselves need: shyelab and shypre on PATH (check 15: the other tools
+#   the UI runs too), python3 (with netCDF4 only
 #   for the optional variable-by-variable report of check 6), git (check 7
-#   finds the d5 partitions through the checkout); they work in scratch
+#   finds the d5 partitions through the checkout), ncdump (check 16, only
+#   with a NetCDF build); they work in scratch
 #   folders and find their inputs relative to their own folder.
 # The runs of checks 1 to 3 on NP > 1 processes must also show NP
 # processes: the line "shympi initialized: ID NP" once from each rank 0
@@ -235,8 +260,24 @@ fi
 # folder after it).  The scratch folder of a passed check is removed; that
 # of a failed one is kept and named in the log.
 sub_check() {
-  local n="$1" name="$2" pass="$3" script="$4" log t0 st last
-  shift 4
+  sub_check_or_skip "$1" "$2" "$3" "" "${@:4}"
+}
+
+# print_skips N LOG: the rows a check did not run (its lines "skip ...",
+# "SKIP: ...", "SKIP row ...", "...: SKIPPED (...)"), at most 5, so the log
+# of a passed check also says what it left out (a build without NetCDF,
+# AQUABC or EUTRO).
+print_skips() {
+  grep -E '^ *(SKIP|skip)[ :]|: SKIPPED' "$2" | head -n 5 | sed "s/^ */check $1: /" | cut -c1-200
+}
+
+# sub_check_or_skip N NAME PASSLINE SKIPLINE SCRIPT [ARGS...]: as sub_check,
+# but SKIPLINE (the script's own line for a build it cannot check, such as
+# NETCDF=false), with exit 0, also counts as passed; it is printed, so the
+# log says the check did not run.  An empty SKIPLINE is never accepted.
+sub_check_or_skip() {
+  local n="$1" name="$2" pass="$3" skip="$4" script="$5" log t0 st last
+  shift 5
   log="$name.gate.log"
   t0=$(date +%s)
   if ! [ -f "$script" ]; then
@@ -247,11 +288,15 @@ sub_check() {
   echo "check $n ($script $*): exit $st, $(( $(date +%s) - t0 )) s"
   if [ "$st" = 0 ] && grep -qxF "$pass" "$log"; then
     echo "check $n: $pass"
+    print_skips "$n" "$log"
     last=$(tail -n 1 "$log")
     case "$last" in
       */mpi3d.*|*/setnod.*)   # the sub-script's own scratch folder, directly in TMPDIR
         if [ "${last%/*}" = "${TMPDIR:-/tmp}" ] && [ -d "$last" ]; then rm -rf "$last"; fi ;;
     esac
+  elif [ "$st" = 0 ] && [ -n "$skip" ] && grep -qxF "$skip" "$log"; then
+    echo "check $n: $skip"
+    print_skips "$n" "$log"
   else
     tail -n 25 "$log"; fail "check $n ($name): $script did not end with exit 0 and '$pass' (log: $log)"
   fi
@@ -283,6 +328,15 @@ sub_check 13 averbas "AVERBAS CHECK: PASS" check_averbas.sh
 
 echo "=== 14. an STR the model cannot read or refuses: exit 7 (a line) or 33 (a section, a set-up) and the message, serial and on $NP processes"
 sub_check 14 str_errors "STR ERRORS CHECK: PASS" check_str_errors.sh "$NP"
+
+echo "=== 15. the tools on input they cannot use: exit 7 and the message; shyelab -diff: 99, 1 or 7, the same in both orders"
+sub_check 15 tool_exit "TOOL EXIT: PASS" check_tool_exit.sh
+
+echo "=== 16. shyelab -outformat nc: the fill value, not 0.0, where a node has no data (SKIP without NetCDF)"
+sub_check_or_skip 16 nc_fill "NC FILL GATE: PASS" "NC FILL GATE: SKIP" check_nc_fill.sh
+
+echo "=== 17. a restart without ice, sediment-transport or ecology state says so and goes on, serial and on $NP processes"
+sub_check 17 rst_cold_start_warn "COLD START WARNING CHECK: PASS" check_rst_cold_start_warn.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
