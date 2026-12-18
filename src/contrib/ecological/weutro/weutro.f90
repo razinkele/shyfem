@@ -2705,6 +2705,15 @@
         brst_loaded = .true.
         end
 
+        function eco_writes_restart()
+        ! true: write_restart_eco writes the EUTRO state, so the writer
+        ! stores ieco = ibio and a reader marks the ecological data
+        ! available (restart.f90)
+        implicit none
+        logical eco_writes_restart
+        eco_writes_restart = .true.
+        end
+
 !***************************************************************
 
 !        program main

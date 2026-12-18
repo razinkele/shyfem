@@ -121,6 +121,12 @@
 ! 26.11.2026    arb     the skip line names the seven records (#323)
 ! 26.11.2026    arb     windcd log lines: equal itdrag (not 3 or 4) no
 !			longer reads like a mismatch; i0 format (#330)
+! 18.12.2026    arb     rst_warn_cold_start: a restart says that the ice
+!			model, sediment transport and an ecological model
+!			whose data the file lacks start from their initial
+!			values; ieco = 0 for a model that writes no records
+!			(AQUABC), and such a file's ecology is not
+!			available
 !
 ! notes :
 !
@@ -339,6 +345,7 @@
 	  buse = bwant .and. bavail
 	  write(6,*) id,'   ',bwant,'   ',bavail,'   ', buse, '  ',descript_rst(id)
 	end do
+	call rst_warn_cold_start	!models whose state the file lacks
 	call dts_format_abs_time(atime0+dtanf,aline)
         write(6,*) ' itanf = ',aline
 	call dts_format_abs_time(atime0+dtend,aline)
@@ -355,6 +362,95 @@
 
         return
         end
+
+!*******************************************************************
+
+	subroutine rst_warn_cold_start
+
+! Called by rst_perform_restart after its table (on every process, as the
+! table): says which models of this run start from their initial values
+! because the restart file holds no state of theirs. The run goes on; the
+! restart format has no record for them (yet).
+!   - ice model (icemod > 0, when qflux3d runs): its values per node (ice
+!     and snow thickness, temperatures, ...) are in no record; qflux3d's
+!     first call (shyice_init) sets them to the initial values
+!   - sediment transport (isedi > 0, section $sedtr): the suspended
+!     sediment and the sediment bed are in no record; sedi's first call
+!     sets them from the STR and sedcon data, while the depth (id 2) is
+!     restored if wanted (flgrst) and in the file (the warning says
+!     which). Not the simple sediment module (issedi), whose bed mass
+!     is record 10
+!   - ecological model (ibio > 0, id 6 wanted): the file holds no
+!     ecological data this program reads (id 6 not available), e.g. any
+!     file read by an AQUABC build, as AQUABC writes no records
+! Not warned about, as no state of theirs is reset: waves (iwave = 1 is
+! computed from the wind at every step, iwave 2-5 keep their state in
+! WWM), fluid mud (a dummy in this code) and the non-hydrostatic pressure
+! (solved at every step; only the first step after a restart lacks the
+! pressure of the step before, which is a step that is not exact).
+
+	use mod_restart
+
+	use para
+	implicit none
+
+	integer icemod,isedi,ibio
+
+	integer itspar
+	logical heat_flux_active,offline_reads_ts,rst_is_set
+
+	! ice model: shyice_init runs in qflux3d, which runs only if the heat
+	! flux is computed (the same test as rst_read_hydro_v20's)
+	icemod = nint(dgetpar('icemod'))
+	if( icemod > 0 ) then
+	  if( heat_flux_active() .and. .not. offline_reads_ts() ) then
+	    write(6,'(a,i0,a)') ' *** warning: the restart file holds no' &
+     &			//' ice model state (icemod = ',icemod,'):'
+	    write(6,'(a)') ' ***   the ice model starts from its initial' &
+     &			//' values'
+	  end if
+	end if
+
+	! sediment transport: isedi is a parameter of $sedtr, made known
+	! (initsed) only by that section or after the restart; without it
+	! the module is off
+	isedi = 0
+	if( itspar('isedi') > 0 ) isedi = nint(dgetpar('isedi'))
+	if( isedi > 0 ) then
+	  write(6,'(a,i0,a)') ' *** warning: the restart file holds no' &
+     &			//' sediment-transport state (isedi = ',isedi,'):'
+	  ! the depth (id 2) is restored only if wanted (flgrst) and in
+	  ! the file, as the table's buse
+	  if( rst_is_set(id_depth_rst,iflag_want_rst) .and. &
+     &	      rst_is_set(id_depth_rst,iflag_avail_rst) ) then
+	    write(6,'(a)') ' ***   suspended sediment and the sediment' &
+     &			//' bed start from their initial values (the depth' &
+     &			//' is restored)'
+	  else
+	    write(6,'(a)') ' ***   suspended sediment and the sediment' &
+     &			//' bed start from their initial values (the depth' &
+     &			//' is not restored)'
+	  end if
+	end if
+
+	! ecological model
+	ibio = nint(dgetpar('ibio'))
+	if( ibio > 0 .and. rst_is_set(id_eco_rst,iflag_want_rst) ) then
+	  if( .not. rst_is_set(id_eco_rst,iflag_avail_rst) ) then
+	    write(6,'(a,i0,a)') ' *** warning: the restart file holds no' &
+     &			//' ecological model data this program reads' &
+     &			//' (ibio = ',ibio,'):'
+	    if( ieco_rst > 0 ) then
+	      write(6,'(a,i0,a)') ' ***   the file says ieco = ',ieco_rst &
+     &			,', but the ecological model of this program' &
+     &			//' (AQUABC) writes no restart records and reads none'
+	    end if
+	    write(6,'(a)') ' ***   the ecological model starts from its' &
+     &			//' initial conditions'
+	  end if
+	end if
+
+	end subroutine rst_warn_cold_start
 
 !*******************************************************************
 
@@ -718,6 +814,7 @@
 	logical, parameter :: be = .true.
 	logical, parameter :: bn = .false.
 
+	logical eco_writes_restart
 
         nvers = nvmax
 	b3d = nlv_global > 1
@@ -734,8 +831,11 @@
         date = nint(dgetpar('date'))
         time = nint(dgetpar('time'))
 
-	ieco = ibio + ibfm
-	ieco = ibio
+	! ieco > 0 tells a reader that ecological records follow. A model
+	! that writes none (AQUABC; the NONE dummy) stores ieco = 0, so that
+	! no reader takes its file for one with ecological data
+	ieco = 0
+	if( eco_writes_restart() ) ieco = ibio
 
 	if( bmaster ) then
           write(iunit,iostat=ios) idfrst,nvers,1
@@ -883,6 +983,8 @@
 	real, allocatable :: rval3d1(:)
 	real, allocatable :: rval3d2(:)
 	real, allocatable :: rval3d3(:)
+
+	logical eco_writes_restart
 
 	iuout = 0		!set > 0 to dump the records read to this unit
 	brewrite = iuout > 0
@@ -1155,7 +1257,9 @@
           read(iunit,iostat=ios) ieco
           call rst_check_read(ios,'ieco')
           if( ieco .gt. 0 ) then
-	    call rst_add_flag(id,iflag)
+	    ! as rst_read_record: available only if this build's model
+	    ! writes ecological records (an AQUABC file holds none)
+	    if( eco_writes_restart() ) call rst_add_flag(id,iflag)
 	    call skip_restart_eco(iunit)
           end if
         end if
@@ -1232,6 +1336,7 @@
 	logical, parameter :: bn = .false.
 
 	logical rst_want_restart
+	logical eco_writes_restart
 
         read(iunit,iostat=ios) idfile,nvers,nrec
         if( ios < 0 ) then
@@ -1454,7 +1559,15 @@
 	    call rst_check_read(ios,'ieco')
 	    ieco_rst = ieco
             if( ieco .gt. 0 ) then
-	      call rst_add_flag(id,iflag)
+	      ! id 6 is available only if this build's ecological model
+	      ! writes records (eco_writes_restart). AQUABC writes none: its
+	      ! newer files say ieco = 0, its older ones ieco > 0 with no
+	      ! record, so its read and skip read nothing, the table shows id
+	      ! 6 not available and not used, and rst_warn_cold_start says
+	      ! that the ecology starts from its initial conditions. The NONE
+	      ! dummy's read and skip still stop (the records of a real model
+	      ! cannot be skipped there).
+	      if( eco_writes_restart() ) call rst_add_flag(id,iflag)
 	      if( rst_want_restart(id) ) then
 	        call read_restart_eco(iunit)
 	      else

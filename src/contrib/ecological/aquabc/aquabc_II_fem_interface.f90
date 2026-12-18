@@ -4811,20 +4811,40 @@
 !*******************************************************************
 !*******************************************************************
 ! These routines should be written in order to use restart. Fixme
+!
+! Until then AQUABC writes no state into the restart file and
+! eco_writes_restart is false: the writer (restart.f90) stores
+! ieco = 0 and does not call write_restart_eco, so a reader sees no
+! ecological data. A file written by an AQUABC build before that says
+! ieco = ibio > 0 but holds no ecological record: read_restart_eco and
+! skip_restart_eco read nothing, the reader does not mark the
+! ecological data available, and rst_perform_restart warns that the
+! ecology starts from its initial conditions; no run stops.
+! A file written by an EUTRO build (ieco > 0 and EUTRO's records, as
+! many as its state variables) can be neither read nor skipped here:
+! the records stay in the stream and the reads after them get out of
+! step with the file (so before as well).
        subroutine read_restart_eco(iunit)
-       ! dummy routine for reading restart file. fixme
-       ! check number of state variables
-       integer iunit
+       ! reads nothing: an AQUABC file holds no ecological record
+       implicit none
+       integer, intent(in) :: iunit
        end
 
        subroutine write_restart_eco(iunit)
-       ! dummy routine for writing restart file. fixme
-       ! check number of state variables
-       integer iunit
+       ! writes nothing (not called: eco_writes_restart is false)
+       implicit none
+       integer, intent(in) :: iunit
        end
 
        subroutine skip_restart_eco(iunit)
-       ! dummy routine for empty reading restart file. fixme
-       ! check number of state variables
-       integer iunit
+       ! skips nothing: an AQUABC file holds no ecological record
+       implicit none
+       integer, intent(in) :: iunit
+       end
+
+       function eco_writes_restart()
+       ! false: AQUABC writes no ecological state into restart files
+       implicit none
+       logical eco_writes_restart
+       eco_writes_restart = .false.
        end
