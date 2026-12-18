@@ -58,7 +58,8 @@
 #   - .inf: r's sedimt: lines (suspended, bed and total mass) are as many
 #     as c's after the restart time, each has the line of c with the same
 #     time, and every column agrees within RTOL (relative to c), the last
-#     line included.
+#     line included; a value of c or r that is not a finite number (NaN,
+#     an infinity, a field that is no number) fails.
 # RTOL = 5e-5.  Measured with the fix, serially and on 2 (and for 2d 4)
 # processes, the largest relative difference is 2.96e-6 (851) and 2.54e-6
 # (853) in 2d, 1.30e-6 and 1.36e-6 in 3d, at the first output after the
@@ -74,7 +75,8 @@
 # Usage:  ./check_ssedi_restart.sh [NP ...]
 # Needs shyfem, shypre, python3 (with numpy) and prlimit on PATH, and
 # mpirun (an OpenMPI build) for NP > 1; SHYFEM_BIN=DIR puts DIR first on
-# PATH.  Every model run has timeout and prlimit --core=1:1 (a crash
+# PATH (a relative DIR, and a program found through a relative PATH
+# entry, are taken from the caller's folder).  Every model run has timeout and prlimit --core=1:1 (a crash
 # leaves no core dump); mpirun runs with --oversubscribe --bind-to none
 # and HWLOC_COMPONENTS=-opencl (unless set).  Works in a folder made with
 # mktemp -d under ${TMPDIR:-/tmp} (GRID/MM_coarse.grd and
@@ -91,7 +93,14 @@ set -u
 NPS="${*:-1 2}"
 RTOL=5e-5
 HERE="$(cd "$(dirname "$0")" && pwd)" || exit 1
-[ -n "${SHYFEM_BIN:-}" ] && PATH="$SHYFEM_BIN:$PATH"
+# the runs work in folders of their own: SHYFEM_BIN, AQUABC_BIN_DIR and
+# the programs found on PATH are made absolute here, from the caller's
+# folder (a relative PATH entry would no longer find them)
+abspath() { case "$1" in /*) printf '%s\n' "$1" ;; *) printf '%s\n' "$PWD/$1" ;; esac; }
+if [ -n "${SHYFEM_BIN:-}" ]; then
+  d="$(cd "$SHYFEM_BIN" 2> /dev/null && pwd)" || { echo "SSEDI RESTART CHECK: FAIL (SHYFEM_BIN=$SHYFEM_BIN is not a folder)"; exit 1; }
+  PATH="$d:$PATH"
+fi
 export HWLOC_COMPONENTS="${HWLOC_COMPONENTS:--opencl}"
 needmpi=no
 for np in $NPS; do
@@ -109,7 +118,8 @@ for f in GRID/MM_coarse.grd GRID/MM_coarse_smooth.grd mm_rst_ssedi_write.str mm_
          INPUT/river.txt INPUT/wind09.txt INPUT/qflux09.txt INPUT/rain09.txt INPUT/gotmturb.nml; do
   [ -f "$HERE/$f" ] || { echo "SSEDI RESTART CHECK: FAIL (missing $HERE/$f)"; exit 1; }
 done
-SHY="$(command -v shyfem)"
+SHY="$(abspath "$(command -v shyfem)")"; SHYPRE="$(abspath "$(command -v shypre)")"
+MPIRUN="$(command -v mpirun)" && MPIRUN="$(abspath "$MPIRUN")"
 P="$(mktemp -d "${TMPDIR:-/tmp}/ssedrst.XXXXXX")" || exit 1
 T0=$(date +%s)
 echo "ssedi restart check: $SHY, NP $NPS, in $P  $(date +%H:%M:%S)"
@@ -128,7 +138,7 @@ verdict() {
 mkdir "$P/GRID" || exit 1
 for g in MM_coarse MM_coarse_smooth; do
   cp "$HERE/GRID/$g.grd" "$P/GRID/" || exit 1
-  ( cd "$P/GRID" && timeout 300 prlimit --core=1:1 shypre "$g.grd" < /dev/null > "shypre_$g.log" 2>&1 )
+  ( cd "$P/GRID" && timeout 300 prlimit --core=1:1 "$SHYPRE" "$g.grd" < /dev/null > "shypre_$g.log" 2>&1 )
   [ -s "$P/GRID/$g.bas" ] || { fail "shypre failed on $g.grd (log $P/GRID/shypre_$g.log)"; verdict; }
 done
 
@@ -197,7 +207,7 @@ run() {  # DIR NP NAME: NAME.str in DIR, log NAME.log, exit code in exit
   if [ "$2" = 1 ]; then
     ( cd "$d" && timeout 600 prlimit --core=1:1 "$SHY" "$3.str" < /dev/null > "$3.log" 2>&1 )
   else
-    ( cd "$d" && timeout 600 prlimit --core=1:1 mpirun --oversubscribe --bind-to none -np "$2" \
+    ( cd "$d" && timeout 600 prlimit --core=1:1 "$MPIRUN" --oversubscribe --bind-to none -np "$2" \
         "$SHY" "$3.str" < /dev/null > "$3.log" 2>&1 )
   fi
   r=$?
@@ -314,12 +324,19 @@ for iv in VARS:
         print('  ' + line)
 
 
+def number(x):
+    try:
+        return float(x)
+    except ValueError:      # e.g. a field of asterisks: no number
+        return float('nan')
+
+
 def sedimt(path):
     out = {}
     for ln in open(path, errors='replace'):
         w = ln.split()
         if len(w) == 5 and w[0] == 'sedimt:':
-            out[w[1]] = [float(x) for x in w[2:]]
+            out[w[1]] = [number(x) for x in w[2:]]
     return out
 
 
@@ -331,9 +348,17 @@ elif set(ri) != set(cafter):
     bad('r .inf: %d sedimt: lines, c %d after the restart time; %d times of r are not in c'
         % (len(ri), len(cafter), len(set(ri) - set(cafter))))
 else:
+    # a value that is not a finite number (NaN, an infinity, no number)
+    # fails: max() and the comparison with RTOL would let a NaN pass
+    nonfinite = sorted(k for k in ri if not np.isfinite(ri[k] + cafter[k]).all())
+    if nonfinite:
+        bad('sedimt: %d lines of c or r hold a value that is not a finite number, the first at %s: c %s, r %s'
+            % (len(nonfinite), nonfinite[0], cafter[nonfinite[0]], ri[nonfinite[0]]))
     worst = [0., 0., 0.]
     for k, b in ri.items():
         a = cafter[k]
+        if k in nonfinite:
+            continue
         for j in range(3):
             d = abs(b[j] - a[j]) / abs(a[j]) if a[j] != 0 else (0. if b[j] == 0 else np.inf)
             worst[j] = max(worst[j], d)

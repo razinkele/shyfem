@@ -16,7 +16,8 @@
 # (when the heat flux runs: the ice model is stepped only inside it),
 #   *** warning: the restart file holds no sediment-transport state (isedi = N):
 #   ***   suspended sediment and the sediment bed start from their initial values (the depth is restored)
-# and, for a model that reads no ecological record while ibio > 0,
+# (with "(the depth is not restored)" when flgrst leaves the depth out or
+# the file lacks it), and, for a model that reads no ecological record while ibio > 0,
 #   *** warning: the restart file holds no ecological model data this program reads (ibio = N):
 #   ***   the file says ieco = N, but the ecological model of this program (AQUABC) writes no restart records and reads none
 #   ***   the ecological model starts from its initial conditions
@@ -35,6 +36,12 @@
 #   sedi     a $sedtr section (isedi = 1, sedgrs = 0.1 0.2) in both: r has
 #            the two sediment lines once, no ice line, and says "Sediment
 #            model initialized"
+#   sedi_nodepth  sedi with flgrst = 11111101 in r (every record of ids 1
+#            to 8 but the depth, id 2): r's table has id 2 as "F T F",
+#            and r has the first sediment line once and the second with
+#            "(the depth is not restored)" once, not "(... is restored)"
+#            (flgrst is read in single precision, so a value of more
+#            than 8 digits, ids 9 and 10, is not exact; 11111101 is)
 #   both_npN icemod = 1 and the $sedtr section, on NP processes (default
 #            2; NP 1 leaves it out): r has the four lines from 1 to NP
 #            times each (every process writes the table and the
@@ -67,7 +74,9 @@
 # Usage:  [AQUABC_BIN_DIR=DIR] ./check_rst_cold_start_warn.sh [NP]
 # Needs shyfem, shypre and prlimit on PATH, and mpirun (an OpenMPI build)
 # for NP > 1, python3 for the AQUABC rows; SHYFEM_BIN=DIR puts DIR first
-# on PATH.  Every model run has timeout and prlimit --core=1:1 (a crash
+# on PATH (a relative DIR or AQUABC_BIN_DIR, and a program found through
+# a relative PATH entry, are taken from the caller's folder).  Every
+# model run has timeout and prlimit --core=1:1 (a crash
 # leaves no core dump); mpirun runs with --oversubscribe --bind-to none
 # and HWLOC_COMPONENTS=-opencl (unless set).  Works in a folder made with
 # mktemp -d under ${TMPDIR:-/tmp} (the basins are built there with shypre
@@ -83,9 +92,20 @@ set -u
 NP="${1:-2}"
 case "$NP" in ''|*[!0-9]*|0) echo "usage: [AQUABC_BIN_DIR=DIR] $0 [NP]"; exit 2 ;; esac
 HERE="$(cd "$(dirname "$0")" && pwd)" || exit 1
-[ -n "${SHYFEM_BIN:-}" ] && PATH="$SHYFEM_BIN:$PATH"
+# the runs work in folders of their own: SHYFEM_BIN, AQUABC_BIN_DIR and
+# the programs found on PATH are made absolute here, from the caller's
+# folder (a relative PATH entry would no longer find them)
+abspath() { case "$1" in /*) printf '%s\n' "$1" ;; *) printf '%s\n' "$PWD/$1" ;; esac; }
+if [ -n "${SHYFEM_BIN:-}" ]; then
+  d="$(cd "$SHYFEM_BIN" 2> /dev/null && pwd)" || { echo "COLD START WARNING CHECK: FAIL (SHYFEM_BIN=$SHYFEM_BIN is not a folder)"; exit 1; }
+  PATH="$d:$PATH"
+fi
 export HWLOC_COMPONENTS="${HWLOC_COMPONENTS:--opencl}"
-AQ="${AQUABC_BIN_DIR:-}"
+AQ=""
+if [ -n "${AQUABC_BIN_DIR:-}" ]; then
+  AQ="$(cd "$AQUABC_BIN_DIR" 2> /dev/null && pwd)" \
+    || { echo "COLD START WARNING CHECK: FAIL (AQUABC_BIN_DIR=$AQUABC_BIN_DIR is not a folder)"; exit 1; }
+fi
 tools="shyfem shypre prlimit"
 [ "$NP" -gt 1 ] && tools="$tools mpirun"
 [ -n "$AQ" ] && tools="$tools python3"
@@ -102,7 +122,8 @@ if [ -n "$AQ" ]; then
     [ -x "$AQ/$t" ] || { echo "COLD START WARNING CHECK: FAIL (AQUABC_BIN_DIR=$AQ has no $t)"; exit 1; }
   done
 fi
-SHY="$(command -v shyfem)"
+SHY="$(abspath "$(command -v shyfem)")"; SHYPRE="$(abspath "$(command -v shypre)")"
+MPIRUN="$(command -v mpirun)" && MPIRUN="$(abspath "$MPIRUN")"
 P="$(mktemp -d "${TMPDIR:-/tmp}/coldwarn.XXXXXX")" || exit 1
 T0=$(date +%s)
 echo "cold start warning check: $SHY, NP $NP, AQUABC_BIN_DIR ${AQ:-(not set)}, in $P  $(date +%H:%M:%S)"
@@ -122,6 +143,7 @@ ICE1=' *** warning: the restart file holds no ice model state (icemod = 1):'
 ICE2=' ***   the ice model starts from its initial values'
 SED1=' *** warning: the restart file holds no sediment-transport state (isedi = 1):'
 SED2=' ***   suspended sediment and the sediment bed start from their initial values (the depth is restored)'
+SED2N=' ***   suspended sediment and the sediment bed start from their initial values (the depth is not restored)'
 ECO1=' *** warning: the restart file holds no ecological model data this program reads (ibio = 1):'
 ECO2=' ***   the file says ieco = 1, but the ecological model of this program (AQUABC) writes no restart records and reads none'
 ECO3=' ***   the ecological model starts from its initial conditions'
@@ -130,7 +152,7 @@ ANY='the restart file holds no'
 #--- the basins
 for g in MM_coarse_smooth MM_coarse; do
   mkdir -p "$P/bas" && cp "$HERE/GRID/$g.grd" "$P/bas/" || exit 1
-  ( cd "$P/bas" && timeout 300 prlimit --core=1:1 shypre "$g.grd" < /dev/null > "shypre_$g.log" 2>&1 )
+  ( cd "$P/bas" && timeout 300 prlimit --core=1:1 "$SHYPRE" "$g.grd" < /dev/null > "shypre_$g.log" 2>&1 )
   [ -s "$P/bas/$g.bas" ] || { fail "shypre failed on $g.grd (log $P/bas/shypre_$g.log)"; verdict; }
 done
 
@@ -146,13 +168,14 @@ mk41() {
 strok() {  # FILE PATTERN COUNT
   [ "$(grep -c -- "$2" "$1")" = "$3" ] || fail "$(basename "$1"): expected $3 line(s) matching '$2' after the edit"
 }
-mkpair() {  # DIR ICE(yes/no) SEDTR(yes/no)
-  local d="$P/$1" f ice="" nice=0 nsed=0
+mkpair() {  # DIR ICE(yes/no) SEDTR(yes/no) [FLGRST of r]
+  local d="$P/$1" f ice="" nice=0 nsed=0 rl="" nfl=0
   [ "$2" = yes ] && { ice="        icemod = 1\n"; nice=1; }
   [ "$3" = yes ] && nsed=1
+  [ -n "${4:-}" ] && { rl="\n        flgrst = $4"; nfl=1; }
   mkdir -p "$d" && ln -s ../bas "$d/GRID" && ln -s "$HERE/INPUT" "$d/INPUT" || exit 1
   mk41 w "2009-01-01::01" "$ice        idtrst = -1\n        itmrst = -1" > "$d/w.str"
-  mk41 r "2009-01-01::02" "$ice        itrst = -1\n        ityrst = 0" \
+  mk41 r "2009-01-01::02" "$ice        itrst = -1\n        ityrst = 0$rl" \
     | sed -e "s/^\$name[[:space:]]*$/&\n        restrt = 'w.rst'/" > "$d/r.str"
   for f in w r; do
     [ "$3" = yes ] && sed -i -e "s/^\$extra[[:space:]]*$/\$sedtr\n        isedi = 1\n        sedgrs = 0.1 0.2\n\$end\n\n&/" "$d/$f.str"
@@ -166,10 +189,12 @@ mkpair() {  # DIR ICE(yes/no) SEDTR(yes/no)
   strok "$d/w.str" '^        itmrst = -1$' 1
   strok "$d/r.str" "itend = '2009-01-01::02'" 1; strok "$d/r.str" '^        itrst = -1$' 1
   strok "$d/r.str" '^        ityrst = 0$' 1; strok "$d/r.str" "^        restrt = 'w.rst'$" 1
+  strok "$d/r.str" "^        flgrst = ${4:-}$" "$nfl"; strok "$d/w.str" 'flgrst' 0
 }
 mkpair ctrl no no
 mkpair ice yes no
 mkpair sedi no yes
+mkpair sedi_nodepth no yes 11111101
 [ "$NP" -gt 1 ] && mkpair "both_np$NP" yes yes
 [ "$rc" = 0 ] || verdict
 
@@ -183,7 +208,7 @@ run() {  # DIR NAME NP [BIN]: run NAME.str in DIR, log NAME.log, exit code in NA
   if [ "$3" = 1 ]; then
     ( cd "$d" && timeout 600 prlimit --core=1:1 "$bin" "$2.str" < /dev/null > "$2.log" 2>&1 )
   else
-    ( cd "$d" && timeout 600 prlimit --core=1:1 mpirun --oversubscribe --bind-to none -np "$3" \
+    ( cd "$d" && timeout 600 prlimit --core=1:1 "$MPIRUN" --oversubscribe --bind-to none -np "$3" \
         "$bin" "$2.str" < /dev/null > "$2.log" 2>&1 )
   fi
   echo $? > "$d/$2.exit"
@@ -217,10 +242,11 @@ pair() {  # DIR NP: w, then r if w ended with exit 0 (judged below)
 pair ctrl 1 & p1=$!
 pair ice 1 & p2=$!
 pair sedi 1 & p3=$!
+pair sedi_nodepth 1 & p5=$!
 p4=""
 if [ "$NP" -gt 1 ]; then pair "both_np$NP" "$NP" & p4=$!; fi
-wait $p1 $p2 $p3 $p4
-for d in ctrl ice sedi $([ "$NP" -gt 1 ] && echo "both_np$NP"); do
+wait $p1 $p2 $p3 $p4 $p5
+for d in ctrl ice sedi sedi_nodepth $([ "$NP" -gt 1 ] && echo "both_np$NP"); do
   np=1; [ "$d" = "both_np$NP" ] && np="$NP"
   ended "$d" w "$np" && ended "$d" r "$np" || continue
   n0=$nf
@@ -230,6 +256,11 @@ for d in ctrl ice sedi $([ "$NP" -gt 1 ] && echo "both_np$NP"); do
           count ice r "shyice is active:" 1 1; count ice r "qflux3d: bqflux,bheat,bice:  T T T" 1 1 ;;
     sedi) count sedi r "$SED1" 1 1; count sedi r "$SED2" 1 1; count sedi r "$ANY" 1 1
           count sedi r "Sediment model initialized" 1 1 ;;
+    sedi_nodepth)
+          count "$d" r "$SED1" 1 1; count "$d" r "$SED2N" 1 1; count "$d" r "$SED2" 0 0
+          count "$d" r "$ANY" 1 1; count "$d" r "Sediment model initialized" 1 1
+          n="$(grep -cE '^ +2 +F +T +F +depth' "$P/$d/r.log")"
+          [ "$n" = 1 ] || fail "$d: r's table does not have id 2 (depth) as F T F ($P/$d/r.log)" ;;
     *)    for s in "$ICE1" "$ICE2" "$SED1" "$SED2"; do count "$d" r "$s" 1 "$NP"; done
           count "$d" r "$ANY" 2 $(( 2 * NP )) ;;
   esac

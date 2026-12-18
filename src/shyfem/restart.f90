@@ -377,7 +377,8 @@
 !   - sediment transport (isedi > 0, section $sedtr): the suspended
 !     sediment and the sediment bed are in no record; sedi's first call
 !     sets them from the STR and sedcon data, while the depth (id 2) is
-!     restored. Not the simple sediment module (issedi), whose bed mass
+!     restored if wanted (flgrst) and in the file (the warning says
+!     which). Not the simple sediment module (issedi), whose bed mass
 !     is record 10
 !   - ecological model (ibio > 0, id 6 wanted): the file holds no
 !     ecological data this program reads (id 6 not available), e.g. any
@@ -418,9 +419,18 @@
 	if( isedi > 0 ) then
 	  write(6,'(a,i0,a)') ' *** warning: the restart file holds no' &
      &			//' sediment-transport state (isedi = ',isedi,'):'
-	  write(6,'(a)') ' ***   suspended sediment and the sediment bed' &
-     &			//' start from their initial values (the depth is' &
-     &			//' restored)'
+	  ! the depth (id 2) is restored only if wanted (flgrst) and in
+	  ! the file, as the table's buse
+	  if( rst_is_set(id_depth_rst,iflag_want_rst) .and. &
+     &	      rst_is_set(id_depth_rst,iflag_avail_rst) ) then
+	    write(6,'(a)') ' ***   suspended sediment and the sediment' &
+     &			//' bed start from their initial values (the depth' &
+     &			//' is restored)'
+	  else
+	    write(6,'(a)') ' ***   suspended sediment and the sediment' &
+     &			//' bed start from their initial values (the depth' &
+     &			//' is not restored)'
+	  end if
 	end if
 
 	! ecological model
