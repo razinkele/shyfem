@@ -37,6 +37,11 @@
 #      bytes are 30 20 c4 84, a negative integer): shybas and shyparts -np 2 exit 0 within 20 s, as on the same
 #      grid with an ASCII title (they never ended)
 #        shyelab   option and output errors     (shyelab_*.f90, elabutil.f90, ... #338)
+#        shyelab -diff: 99 ("files are identical") for a file and itself
+#          and within a -tmax both files reach; 1 when one file has more
+#          records (the second longer gave 99, the first longer exit 7) and
+#          when the record times differ (the file with its date moved a
+#          day gave 99)
 #        shyfem    ibio = 1 and imerc = 1 on a build without that module: exit 33
 #                  (#338; a probe run that reaches the end of the simulation means the
 #                  build links the module: skipped; any other probe result fails)
@@ -405,6 +410,32 @@ else
   cd .. || exit 1
 fi
 chmod u+w ro
+
+echo "=== shyelab -diff: 99 identical, 1 different, also in the number of records and in the record times"
+mkdir diff && cd diff || exit 1
+# short.shy: the first record of the hydro file (it has 2); date.shy: the hydro
+# file with its date (the int32 20090101 of the header) moved to 20090102,
+# so every record time is a day later and every value the same
+row 0 "time records elaborated" shyelab -rmax 1 -out ../$H
+mv out.shy short.shy 2> /dev/null
+cp ../$H date.shy
+off=$(od -A d -t d4 -v -w4 -N 200 date.shy | awk '$2 == 20090101 { print $1 + 0; exit }')
+if [ -n "$off" ] && printf "$(le32 20090102)" | dd of=date.shy bs=1 seek="$off" conv=notrunc 2> /dev/null \
+   && [ "$(od -A n -t d4 -j "$off" -N 4 date.shy | tr -d ' ')" = 20090102 ]; then
+  row 99 "files are identical"                                  shyelab -diff ../$H ../$H
+  # the loop followed the first file: a longer second file was "identical"
+  # (99), a longer first file an error (7, "no record in diffing")
+  row 1 "the second file has more records than the first"      shyelab -diff short.shy ../$H
+  row 1 "the first file has more records than the second"      shyelab -diff ../$H short.shy
+  # up to -tmax (the last time of short.shy) both files have the same records
+  t2=$(timeout 60 $NOCORE shyelab short.shy 2> /dev/null | awk '/last time record/ { print $NF }')
+  row 99 "files are identical"                    shyelab -diff -tmax "$t2" short.shy ../$H
+  # the record times were not compared (the check was commented out)
+  row 1 "record times differ"                                  shyelab -diff ../$H date.shy
+else
+  echo "FAIL: cannot write date.shy (date 20090101 not found in the header of $H)"; rc=1; nfail=$((nfail + 1))
+fi
+cd .. || exit 1
 
 echo "=== shyelab -rfreq, -smooth and -proj (#372: each ended with SIGFPE, status 136)"
 mkdir o372 && cd o372 || exit 1

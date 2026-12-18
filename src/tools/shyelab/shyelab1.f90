@@ -81,6 +81,8 @@
 ! 17.10.2024    ggu     for shy_make_basin_aver() allow for percentile
 ! 01.04.2025    ggu     better error message
 ! 07.12.2026    arb     -smooth is refused for values on elements (#372)
+! 18.12.2026    arb     -diff: a record more in one file and a pair of
+!                       records with different times are differences
 !
 !**************************************************************
 
@@ -121,7 +123,9 @@
 
 	logical bhydro,bscalar,belem
 	logical blastrecord,bforce,btskip
+	logical beof
 	integer nwrite,nwtime,nread,nelab,nrec,nin,nold,ndiff
+	integer datetime_diff(2)
 	integer nvers
 	integer nvar,npr
 	integer ierr
@@ -137,11 +141,12 @@
 	integer nzadapt
 	character*256 title,name,file
 	character*256 basnam,simnam
-	character*20 aline
+	character*20 aline,dline
 	real rnull
 	real cmin,cmax,cmed,cstd,atot,vtot
 	real simpar(3),rzmov
 	double precision dtime,dtstart,dtnew,ddtime
+	double precision datime
 	double precision atfirst,atlast
 	double precision atime,atstart,atnew,atold,atime0out
 
@@ -162,6 +167,7 @@
 	nelab=0
 	nrec=0
 	ndiff = 0
+	beof = .false.
 	rnull=0.
 	rnull=-1.
 	bopen = .false.
@@ -197,6 +203,7 @@
 	  if( .not. clo_exist_file(ifile+1) ) goto 66
 	  if( clo_exist_file(ifile+2) ) goto 66
 	  call open_next_file(ifile+1,id,iddiff)
+	  call shy_get_date(iddiff,datetime_diff(1),datetime_diff(2))
 	  atstart = -1
 	end if
 
@@ -416,7 +423,10 @@
      &				,cv3,cv3all,ierr)
 
          if(ierr.ne.0) then	!EOF - see if we have to read another file
-	   if( ierr > 0 .or. atstart == -1. ) exit
+	   if( ierr > 0 .or. atstart == -1. ) then
+	     beof = ierr < 0		!the (last) file has ended
+	     exit
+	   end if
 	   call open_new_file(ifile,id,atstart)
 	   call shy_get_date(id,date,time)
 	   call elabtime_date_and_time(date,time)
@@ -434,14 +444,27 @@
 	 !--------------------------------------------------------------
 
 	 if( bdiff ) then
+	   ! records are paired in their order; a second file that ends
+	   ! first, or a pair with different times, is a difference (they
+	   ! ended with exit 7, and the time was not compared)
 	   call read_records(iddiff,ddtime,bhydro,nvar,nndim,nlvdi,idims &
      &				,cv3,cv3diff,ierr)
-	   if( ierr /= 0 ) goto 62
-	   !if( dtime /= ddtime ) goto 61
+	   if( ierr /= 0 ) then		!end of the second file
+	     write(6,*) '*** the first file has more records' &
+     &				,' than the second, from ',aline
+	     ndiff = ndiff + 1
+	     exit
+	   end if
+	   call dts_convert_to_atime(datetime_diff,ddtime,datime)
+	   if( datime /= atime ) then
+	     call dts_format_abs_time(datime,dline)
+	     write(6,*) '*** record times differ: ',aline,'  ',dline
+	     ndiff = ndiff + 1
+	   end if
 	   cv3all = cv3all - cv3diff
 	   call check_diff(nlv,nndim,nvar,cv3all,deps,ierr)
 	   ndiff = ndiff + ierr
-	   if( ierr /= 0 .and. .not. boutput ) goto 60
+	   if( ndiff > 0 .and. .not. boutput ) goto 60
 	 end if
 
 	 nread = nread + 1
@@ -587,6 +610,25 @@
 ! end of loop on data
 !--------------------------------------------------------------
 
+	!a record left in the second file (in the time window) is a
+	!difference: the loop ends with the first file (it said identical)
+	if( bdiff .and. beof ) then
+	  call shy_peek_record(iddiff,ddtime,iaux,iaux,iaux,iaux,ierr)
+	  if( ierr > 0 ) then
+	    write(6,*) 'cannot read record in diff file'
+	    call tool_error_stop('shyelab','no record in diffing')
+	  end if
+	  if( ierr == 0 ) then
+	    call dts_convert_to_atime(datetime_diff,ddtime,datime)
+	    if( .not. elabtime_over_time(datime) ) then
+	      call dts_format_abs_time(datime,dline)
+	      write(6,*) '*** the second file has more records' &
+     &				,' than the first, from ',dline
+	      ndiff = ndiff + 1
+	    end if
+	  end if
+	end if
+
 !--------------------------------------------------------------
 ! final write of variables
 !--------------------------------------------------------------
@@ -662,13 +704,6 @@
 	write(6,*) '*** files are different'
 	call exit(1)
 	stop 'stop shyelab: difference'
-   61	continue
-	write(6,*) 'difference of time between files'
-	write(6,*) 'time1,time2: ',dtime,ddtime
-	call tool_error_stop('shyelab','time record in diffing')
-   62	continue
-	write(6,*) 'cannot read record in diff file'
-	call tool_error_stop('shyelab','no record in diffing')
    66	continue
 	write(6,*) 'for computing difference need exactly 2 files'
 	call tool_error_stop('shyelab','need 2 files')
