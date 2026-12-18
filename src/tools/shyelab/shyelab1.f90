@@ -573,7 +573,8 @@
 	 end if
 
 	 if( bnodes ) then	!nodal output
-           call write_nodes(atime,ftype,nndim,nvar,ivars,cv3all)
+           call write_nodes(atime,ftype,nndim,nvar,ivars,idims(3,1:nvar) &
+     &				,cv3all)
 	 end if
  
 	 ! this handles hydro files - bsumvar is also handled in here

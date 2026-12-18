@@ -279,6 +279,19 @@
 	    write(6,*) ivar,nn,nkn,nel
 	    stop 'error stop shy_make_basin_aver: not possible'
 	  end if
+	else if( lmax == 1 .and. nlvddi > 1 ) then	! 2D record, 3D file
+	  ! only layer 1 holds data, layers 2..nlvddi are the zeros of
+	  ! read_records: average the surface values over the area (as
+	  ! the water level); the total is still average times volume.
+	  ! A file with one layer keeps make_aver_3d (volume weights).
+	  ! nndim == nkn (checked above): no element record gets here.
+	  if( nn /= nkn ) then
+	    write(6,*) ivar,nn,nkn,nel
+	    stop 'error stop shy_make_basin_aver: not possible'
+	  end if
+	  call make_aver_2d(nlvddi,nn,cv3,areak,iflag,perc &
+     &				,cmin,cmax,cmed,cstd,atot,vtot)
+	  vtot = sum(vol2k,mask=iflag>0)
 	else
 	  if( nlvddi /= nlvdi ) then
 	    write(6,*) ivar,nn,lmax,nkn,nel,nlvddi,nlvdi
