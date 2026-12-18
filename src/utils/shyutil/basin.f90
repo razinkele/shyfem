@@ -78,6 +78,7 @@
 ! 10.05.2024    ggu     handle spherical, new routine bas_check_spherical()
 ! 01.08.2024    ggu     more output for bas_info()
 ! 26.11.2026    arb     errors exit 7 through mod_error_stop (#332)
+! 18.12.2026    arb     basin_test looks at the first record first
 !
 ! notes :
 !
@@ -626,6 +627,8 @@
 !
 ! nvers > 0 if file is BAS file
 
+	use mod_unf_check, only : unf_first_record_ok
+
 	implicit none
 
 	integer nb	!unit number
@@ -636,6 +639,10 @@
 	nvers = 0
 
 	if(nb.le.0) return
+
+	!a file that does not start with a whole record is no BAS file:
+	!on a negative first length the read never returned
+	if( .not. unf_first_record_ok(nb) ) return
 
 !-----------------------------------------------------------
 ! try new format with ftype information

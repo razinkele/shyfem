@@ -63,6 +63,7 @@
 
         integer, save :: iwrite_nc = 0
         integer, save :: lmaxreg = 0
+        real, save :: ncflag = -999.	!_FillValue of the variables
 
         integer, save, allocatable :: var_ids(:)
         integer, save, allocatable :: var_dims(:)
@@ -97,7 +98,6 @@
 	logical bhydro
 	integer date0,time0
 	integer lmax,i,iztype,idim,ivar,ncnlv,idir,ierr,ntrac
-	real, save :: ncflag = -999.
 
 	logical has_direction_ivar
 	logical is_2d
@@ -182,7 +182,7 @@
 
 !********************************************************************
 
-	subroutine nc_output_record(ncid,var_id,var_dim,np,sv)
+	subroutine nc_output_record(ncid,var_id,var_dim,np,lmaxrec,sv)
 
 	use basin
 	use levels
@@ -190,12 +190,13 @@
 
 	implicit none
 
-	integer ncid
-	integer var_id
-	integer var_dim
-	integer np
+	integer, intent(in) :: ncid
+	integer, intent(in) :: var_id
+	integer, intent(in) :: var_dim
+	integer, intent(in) :: np
+	integer, intent(in) :: lmaxrec	!layers of the record (1: 2D record)
 	!real cv3(nlvdi,nkn)
-	real sv(nlvdi,np)
+	real, intent(in) :: sv(nlvdi,np)
 
 	integer lmax,nx,ny,iwrite,ierr
 	real, allocatable :: rncaux(:,:,:)
@@ -217,6 +218,9 @@
 	    allocate(rncaux(nx,ny,lmax),stat=ierr)
 	    if( ierr /= 0 ) stop 'error stop: allocation failed'
             call nc_rewrite_3d_reg(nlvdi,lmax,nx,ny,sv,rncaux)
+	    ! below the bottom the interpolation has set the flag already;
+	    ! the layers below the record's own (a 2D record has one) not
+	    if( lmaxrec < lmax ) rncaux(:,:,max(1,lmaxrec)+1:lmax) = ncflag
             call nc_write_data_3d_reg(ncid,var_id,iwrite &
      &					,lmax,nx,ny,rncaux)
 	  else
@@ -230,6 +234,7 @@
 	  if( nkn /= np ) stop 'error stop nc_output_record: nkn'
 	  if( var_dim == 3 ) then
             call nc_compact_3d(nlv,nlv,nkn,sv,var3d)
+	    call nc_fill_no_data(nlv,nkn,lmaxrec,var3d)
             call nc_write_data_3d(ncid,var_id,iwrite,nlv,nkn,var3d)
 	  else
 	    allocate(val2d(np),stat=ierr)
@@ -290,12 +295,43 @@
 
 	  var_id = var_ids(3)
           call nc_compact_3d(nlv,nlv,nkn,uprv,var3d)
+	  call nc_fill_no_data(nlv,nkn,nlv,var3d)
           call nc_write_data_3d(ncid,var_id,iwrite,nlv,nkn,var3d)
 
 	  var_id = var_ids(4)
           call nc_compact_3d(nlv,nlv,nkn,vprv,var3d)
+	  call nc_fill_no_data(nlv,nkn,nlv,var3d)
           call nc_write_data_3d(ncid,var_id,iwrite,nlv,nkn,var3d)
         end if
+
+	end
+
+!********************************************************************
+
+	subroutine nc_fill_no_data(nlvddi,nkn,lmaxrec,var3d)
+
+! sets the fill value (_FillValue) in the layers of a node that hold no
+! data: below the bottom (l > ilhkv(k)) and below the layers of the
+! record (l > lmaxrec: a 2D record of a 3D file has lmaxrec = 1).
+! read_records leaves 0. there, which a reader would take as a value.
+! A file with one layer is not changed.
+
+	use levels, only: ilhkv
+	use netcdf_out, only: ncflag
+
+	implicit none
+
+	integer, intent(in) :: nlvddi		!layers of var3d
+	integer, intent(in) :: nkn		!nodes
+	integer, intent(in) :: lmaxrec		!layers of the record
+	real, intent(inout) :: var3d(nlvddi,nkn)
+
+	integer k,lm
+
+	do k=1,nkn
+	  lm = max(1,min(ilhkv(k),lmaxrec))	!layer 1 always has data
+	  var3d(lm+1:nlvddi,k) = ncflag
+	end do
 
 	end
 

@@ -81,6 +81,12 @@
 ! 17.10.2024    ggu     for shy_make_basin_aver() allow for percentile
 ! 01.04.2025    ggu     better error message
 ! 07.12.2026    arb     -smooth is refused for values on elements (#372)
+! 18.12.2026    arb     -diff: a record more in one file and a pair of
+!                       records with different times are differences;
+!                       with a window the records each file gives to
+!                       the elaboration are compared; a record that
+!                       cannot be read (also a header without its
+!                       values) stops it (exit 7)
 !
 !**************************************************************
 
@@ -121,7 +127,11 @@
 
 	logical bhydro,bscalar,belem
 	logical blastrecord,bforce,btskip
+	logical bdiffend,bwindow,bfound,bheada
 	integer nwrite,nwtime,nread,nelab,nrec,nin,nold,ndiff
+	integer datetime_diff(2)
+	integer nbrec,nbraw
+	double precision dbold,dblast,adlast,dbcat
 	integer nvers
 	integer nvar,npr
 	integer ierr
@@ -137,11 +147,12 @@
 	integer nzadapt
 	character*256 title,name,file
 	character*256 basnam,simnam
-	character*20 aline
+	character*20 aline,dline
 	real rnull
 	real cmin,cmax,cmed,cstd,atot,vtot
 	real simpar(3),rzmov
 	double precision dtime,dtstart,dtnew,ddtime
+	double precision datime
 	double precision atfirst,atlast
 	double precision atime,atstart,atnew,atold,atime0out
 
@@ -162,6 +173,13 @@
 	nelab=0
 	nrec=0
 	ndiff = 0
+	bdiffend = .false.
+	nbrec = 0
+	nbraw = 0
+	dbold = 0.
+	dbcat = 0.
+	dblast = 0.
+	adlast = 0.
 	rnull=0.
 	rnull=-1.
 	bopen = .false.
@@ -197,6 +215,7 @@
 	  if( .not. clo_exist_file(ifile+1) ) goto 66
 	  if( clo_exist_file(ifile+2) ) goto 66
 	  call open_next_file(ifile+1,id,iddiff)
+	  call shy_get_date(iddiff,datetime_diff(1),datetime_diff(2))
 	  atstart = -1
 	end if
 
@@ -395,6 +414,11 @@
 
 	dtime = 0.
 	call shy_peek_record(id,dtime,iaux,iaux,iaux,iaux,ierr)
+	if( bdiff .and. ierr > 0 ) then
+	  write(6,*) 'cannot read record in first file'
+	  call tool_error_stop('shyelab','no record in diffing')
+	end if
+	bheada = ierr == 0		!the next record has a header
 	call dts_convert_to_atime(datetime_elab,dtime,atime)
 	it = dtime
 	atfirst = atime
@@ -416,6 +440,10 @@
      &				,cv3,cv3all,ierr)
 
          if(ierr.ne.0) then	!EOF - see if we have to read another file
+	   if( bdiff .and. bheada ) then	!a header without its values
+	     write(6,*) 'cannot read record in first file'
+	     call tool_error_stop('shyelab','no record in diffing')
+	   end if
 	   if( ierr > 0 .or. atstart == -1. ) exit
 	   call open_new_file(ifile,id,atstart)
 	   call shy_get_date(id,date,time)
@@ -434,14 +462,48 @@
 	 !--------------------------------------------------------------
 
 	 if( bdiff ) then
-	   call read_records(iddiff,ddtime,bhydro,nvar,nndim,nlvdi,idims &
-     &				,cv3,cv3diff,ierr)
-	   if( ierr /= 0 ) goto 62
-	   !if( dtime /= ddtime ) goto 61
-	   cv3all = cv3all - cv3diff
-	   call check_diff(nlv,nndim,nvar,cv3all,deps,ierr)
-	   ndiff = ndiff + ierr
-	   if( ierr /= 0 .and. .not. boutput ) goto 60
+	   ! the records each file gives to the elaboration are compared in
+	   ! their order: a record of the first file later than every
+	   ! record before it (else the loop below skips it), in the time
+	   ! window (-tmin, -tmax, -inclusive: the test of the loop below)
+	   ! and in the record range (-rmin, -rmax) is compared with the
+	   ! next record of the second file that passes the same test
+	   ! (diff_next_record); one file with more such records, a pair
+	   ! with different times or values is a difference. -rfreq and
+	   ! -extract do not narrow it. A record that cannot be read stops
+	   ! (the read that follows a failed peek is at the end of the file)
+	   call shy_peek_record(id,dtnew,iaux,iaux,iaux,iaux,ierr)
+	   if( ierr > 0 ) then
+	     write(6,*) 'cannot read record in first file'
+	     call tool_error_stop('shyelab','no record in diffing')
+	   end if
+	   if( ierr < 0 ) dtnew = dtime
+	   bheada = ierr == 0		!the next record has a header
+	   call dts_convert_to_atime(datetime_elab,dtnew,atnew)
+	   bwindow = nread == 0 .or. atime > adlast
+	   if( bwindow ) adlast = atime
+	   bwindow = bwindow .and. elabtime_in_time(atime,atnew,atold)
+	   bwindow = bwindow .and. nread+1 >= rmin
+	   bwindow = bwindow .and. ( rmax <= 0 .or. nread+1 <= rmax )
+	   if( bwindow ) then
+	     call diff_next_record(bfound)
+	     if( .not. bfound ) then
+	       write(6,*) '*** the first file has more records' &
+     &				,' than the second, from ',aline
+	       ndiff = ndiff + 1
+	       exit
+	     end if
+	     if( datime /= atime ) then
+	       call dts_format_abs_time(datime,dline)
+	       write(6,*) '*** record times differ: ',aline,'  ',dline
+	       ndiff = ndiff + 1
+	     end if
+	     cv3all = cv3all - cv3diff
+	     ierr = 0			!check_diff adds to it
+	     call check_diff(nlv,nndim,nvar,cv3all,deps,ierr)
+	     ndiff = ndiff + ierr
+	   end if
+	   if( ndiff > 0 .and. .not. boutput ) goto 60
 	 end if
 
 	 nread = nread + 1
@@ -557,9 +619,11 @@
 	   iv = 1
            call comp_influence_map(nlvdi,nkn,nvar,pthresh,cthresh &
      &					,cv3all,cv3)
+	   ! the map has the layers of the deepest input variable, not
+	   ! lmax of the last one (a 2D last record would cut it to 1)
 	   call shyelab_record_output(id,idout,dtime,ivar,iv &
      &						,belem,n,m &
-     &						,lmax,nlvdi,cv3)
+     &						,maxval(idims(3,1:nvar)),nlvdi,cv3)
 	 end if
 
 	 if( bvorticity ) then
@@ -573,7 +637,8 @@
 	 end if
 
 	 if( bnodes ) then	!nodal output
-           call write_nodes(atime,ftype,nndim,nvar,ivars,cv3all)
+           call write_nodes(atime,ftype,nndim,nvar,ivars,idims(3,1:nvar) &
+     &				,cv3all)
 	 end if
  
 	 ! this handles hydro files - bsumvar is also handled in here
@@ -586,6 +651,19 @@
 !--------------------------------------------------------------
 ! end of loop on data
 !--------------------------------------------------------------
+
+	!a record of the second file left for the elaboration is a
+	!difference, however the loop ended (end of the first file, -tmax
+	!or -rmax): the loop followed the first file (it said identical)
+	if( bdiff ) then
+	  call diff_next_record(bfound)
+	  if( bfound ) then
+	    call dts_format_abs_time(datime,dline)
+	    write(6,*) '*** the second file has more records' &
+     &				,' than the first, from ',dline
+	    ndiff = ndiff + 1
+	  end if
+	end if
 
 !--------------------------------------------------------------
 ! final write of variables
@@ -662,13 +740,6 @@
 	write(6,*) '*** files are different'
 	call exit(1)
 	stop 'stop shyelab: difference'
-   61	continue
-	write(6,*) 'difference of time between files'
-	write(6,*) 'time1,time2: ',dtime,ddtime
-	call tool_error_stop('shyelab','time record in diffing')
-   62	continue
-	write(6,*) 'cannot read record in diff file'
-	call tool_error_stop('shyelab','no record in diffing')
    66	continue
 	write(6,*) 'for computing difference need exactly 2 files'
 	call tool_error_stop('shyelab','need 2 files')
@@ -707,6 +778,83 @@
 	call shy_get_filename(id,file)
 	write(6,*) 'file = ',trim(file)
 	call tool_error_stop('shyelab','reading first record')
+
+!--------------------------------------------------------------
+	contains
+!--------------------------------------------------------------
+
+	subroutine diff_next_record(bnext)
+
+! reads the second file of -diff (iddiff) up to its next record that the
+! elaboration would take: later than every record before it in that file
+! (else the loop skips it), in the time window as the loop tests it, with
+! the times of the records before and after it in that file (so also
+! -inclusive), and in the record range -rmin, -rmax (its index nbrec in
+! that file). Its time is in datime, its values in cv3diff. bnext is
+! false when no such record is left; the file is then not read again.
+! A record that cannot be read stops (exit 7), also a record header
+! without its values (read_records gives the end of the file for it).
+! With -catmode -1 a record not later than the one before it is left
+! out before it is counted, as concat_cycle_a leaves it out of the loop
+
+	logical, intent(out) :: bnext
+
+	integer ierrd
+	logical bhead
+	double precision ddnext,danext,dbprev
+
+	bnext = .false.
+	do while( .not. bdiffend )
+	  call shy_peek_record(iddiff,ddnext,iaux,iaux,iaux,iaux,ierrd)
+	  if( ierrd > 0 ) then
+	    write(6,*) 'cannot read record in diff file'
+	    call tool_error_stop('shyelab','no record in diffing')
+	  end if
+	  bhead = ierrd == 0			!a record header is there
+	  call read_records(iddiff,ddtime,bhydro,nvar,nndim,nlvdi,idims &
+     &				,cv3,cv3diff,ierrd)
+	  if( ierrd /= 0 ) then			!end of the second file
+	    if( bhead ) then			!a header without its values
+	      write(6,*) 'cannot read record in diff file'
+	      call tool_error_stop('shyelab','no record in diffing')
+	    end if
+	    bdiffend = .true.
+	    exit
+	  end if
+	  nbraw = nbraw + 1
+	  call dts_convert_to_atime(datetime_diff,ddtime,datime)
+	  if( nbraw == 1 ) then
+	    dbold = datime
+	    dbcat = datime - 1
+	  end if
+	  call shy_peek_record(iddiff,ddnext,iaux,iaux,iaux,iaux,ierrd)
+	  if( ierrd > 0 ) then
+	    write(6,*) 'cannot read record in diff file'
+	    call tool_error_stop('shyelab','no record in diffing')
+	  end if
+	  if( ierrd < 0 ) ddnext = ddtime
+	  call dts_convert_to_atime(datetime_diff,ddnext,danext)
+	  dbprev = dbold
+	  dbold = datime
+	  if( catmode < 0 .and. datime <= dbcat ) cycle	!left out
+	  dbcat = datime
+	  nbrec = nbrec + 1
+	  if( nbrec > 1 .and. datime <= dblast ) cycle	!skipped
+	  dblast = datime
+	  if( elabtime_over_time(datime,danext,dbprev) ) then
+	    bdiffend = .true.			!past the time window
+	  else if( elabtime_in_time(datime,danext,dbprev) ) then
+	    if( rmax > 0 .and. nbrec > rmax ) then
+	      bdiffend = .true.			!past the record range
+	    else if( nbrec >= rmin ) then
+	      bnext = .true.
+	      exit
+	    end if
+	  end if
+	end do
+
+	end subroutine diff_next_record
+
 	end
 
 !***************************************************************

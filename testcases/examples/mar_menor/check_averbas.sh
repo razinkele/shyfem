@@ -103,6 +103,27 @@
 #      option that writes another output beside the node files shyelab
 #      printed, before #384, a second list in front of that one, with
 #      the names of the input's variables (zeta, zeta, transp, transp).
+#  10. a 2D variable (one layer per record) in a file of more than one
+#      layer: the 3D weutro file of weutro_box (12 layers; 742, the ulva
+#      nitrogen quota, is 2D: 35.0 on a patch of 8 nodes, 0 elsewhere;
+#      weutrop_001 is 3D).  No output of the default build is such a file
+#      (2D outputs go to files of one layer), so the row needs a run of
+#      an ECOLOGICAL=EUTRO build (weutro_box/check_light.sh writes
+#      eco_3d_light.eutro.shy) and prints a SKIP line without it.
+#      WEUTRO_3D_SHY names another copy (a path from the caller's
+#      directory; the row fails if it names no readable file), WEUTRO_GRD
+#      its grid if that is not weutro_box/GRID/MM_coarse.grd.  The 742
+#      average at the first record, and its total / volume to 0.0005, are
+#      the area-weighted mean of its surface values (shyelab -outformat gis
+#      of the -split 742.shy; the area of a node a third of each element
+#      around it in the grid, 0.1812; the oracle must match every node's
+#      place and the total area of volume_and_area.0d.0); and
+#      shyelab -node 340,628,241 (10, 8 and 1 layers) writes a
+#      "vertically averaged" 742.2d.<j> equal to the surface series
+#      742_s.2d.<j> at every record.  Before the fix both took the zero
+#      fill of layers 2..n: 742 average 0.019 at every record (surface
+#      value times top-layer volume over column volume), 742.2d.1 1.538
+#      where the field is 35.000.
 # Not checked: an -areas line around no node; in row 9 the pattern
 # lines of the list (what.dim.txt, what.dim.point); a call that
 # elaborates no record (it prints its lists and writes no file: #423).
@@ -112,9 +133,21 @@
 #------------------------------------------------------------------------
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)" || exit 1
-cd "$HERE" || exit 1
 rc=0
 fail() { echo "AVERBAS CHECK FAIL: $*"; rc=1; }
+
+# row 10's inputs, made absolute from the caller's directory before the cd
+# below: WEUTRO_3D_SHY (set: it must name a readable file, else row 10
+# fails) and WEUTRO_GRD, the grid of the oracle
+abspath() { case "$1" in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
+if [ -n "${WEUTRO_3D_SHY:-}" ]; then
+  ECO=$(abspath "$WEUTRO_3D_SHY"); ECOSET=1
+else
+  ECO="$HERE/../weutro_box/eco_3d_light.eutro.shy"; ECOSET=0
+fi
+ECOGRD=$(abspath "${WEUTRO_GRD:-$HERE/../weutro_box/GRID/MM_coarse.grd}")
+
+cd "$HERE" || exit 1
 
 TOL=0.002
 
@@ -370,6 +403,80 @@ nodelist nmeteo "$RUN.meteo.shy"
 nodelist nts "$RUN.ts.shy"
 nodelist nhydro "$RUN.hydro.shy"
 nodelist nsplit "$RUN.hydro.shy" -split
+
+# row 10: the 3D weutro file ECO and its grid ECOGRD (set at the top)
+echo "=== 10. a 2D variable in a file of more than one layer (weutro: 742 2D, weutrop_001 3D)"
+if [ "$ECOSET" = 0 ] && [ ! -s "$ECO" ]; then
+  echo "  SKIP row 10: no $ECO (an ECOLOGICAL=EUTRO build writes it: weutro_box/check_light.sh)"
+elif ! [ -r "$ECO" ] || ! [ -s "$ECO" ]; then
+  fail "row 10: WEUTRO_3D_SHY='${WEUTRO_3D_SHY:-}': $ECO is no readable file"
+elif ! [ -r "$ECOGRD" ] || ! [ -s "$ECOGRD" ]; then
+  fail "row 10: no grid $ECOGRD for the oracle (WEUTRO_GRD names the GRD of $ECO)"
+elif averbas 10 eco "$ECO"; then
+  nlv=$(awk '$1 == "nlv:" { print $2; exit }' "$SCR/eco/shyelab.log")
+  t1=; o=
+  if ! [ "${nlv:-0}" -gt 1 ] 2> /dev/null; then
+    fail "row 10: $ECO has '${nlv:-no}' layers, more than 1 needed"
+  elif ! { mkdir "$SCR/esplit" "$SCR/egis" \
+           && ( cd "$SCR/esplit" && shyelab -split "$ECO" > shyelab.log 2>&1 ) \
+           && ( cd "$SCR/egis" && shyelab -outformat gis -rmax 1 "$SCR/esplit/742.shy" > shyelab.log 2>&1 ); }; then
+    fail "row 10: shyelab -split or -outformat gis failed (logs in $SCR/esplit, $SCR/egis)"
+  else
+    gis=$(ls "$SCR/egis"/extract__*.gis 2> /dev/null | head -1)
+    t1=$(awk '$2 == "date:" { print $3; exit }' "${gis:-/dev/null}")
+    # the oracle: area-weighted mean of layer 1 at the first record, the
+    # area of a node a third of each element around it (GRD); prints
+    # mean, total area, nodes matched, nodes whose coordinates differ
+    o=$(awk 'FNR == NR {
+          if ($1 == 1) { x[$2] = $4; y[$2] = $5 }
+          else if ($1 == 2 && $4 == 3) { n++; e1[n] = $5; e2[n] = $6; e3[n] = $7 }
+          next }
+        FNR == 1 { for (i = 1; i <= n; i++) {
+            a = ((x[e2[i]]-x[e1[i]])*(y[e3[i]]-y[e1[i]]) - (x[e3[i]]-x[e1[i]])*(y[e2[i]]-y[e1[i]])) / 2
+            if (a < 0) a = -a
+            ar[e1[i]] += a/3; ar[e2[i]] += a/3; ar[e3[i]] += a/3 } }
+        /^#/ || NF < 5 { next }
+        { k = $1; dx = $2 - x[k]; dy = $3 - y[k]
+          if (!(k in x) || dx*dx + dy*dy > 100) { bad++; next }
+          num += ar[k] * $5; den += ar[k]; m++ }
+        END { if (den > 0) printf "%.6f %.6e %d %d\n", num/den, den, m, bad + 0 }' "$ECOGRD" "${gis:-/dev/null}")
+  fi
+  if [ -n "$t1" ] && [ -n "$o" ]; then
+    set -- $o
+    ref=$1; vol=$(at eco volume_and_area "$t1" 2); area=$(at eco volume_and_area "$t1" 3)
+    avg=$(at eco 742 "$t1" 3); tot=$(at eco 742 "$t1" 6)
+    if [ "$4" != 0 ] || ! awk -v a="$2" -v b="${area:-0}" 'BEGIN { exit !(b > 0 && (a-b)/b < 0.001 && (b-a)/b < 0.001) }'; then
+      fail "row 10: the oracle does not fit the file: $4 nodes of $gis not at their GRD place, area $2 against ${area:-none}"
+    else
+      echo "  eco 742 at $t1: oracle (area-weighted layer 1, $3 nodes) $ref"
+      near "$avg" "$ref" || fail "row 10: 742 average at $t1 is '$avg', the area-weighted surface value $ref"
+      awk -v t="${tot:-x}" -v v="${vol:-0}" -v r="$ref" 'BEGIN { if (v <= 0 || t !~ /^[0-9.]+E[-+][0-9]+$/) exit 1
+        d = t/v - r; exit !(d < 0.0005 && d > -0.0005) }' \
+        || fail "row 10: 742 total / volume at $t1 is ${tot:-none} / ${vol:-none}, not the oracle $ref"
+      echo "  eco 742: average $avg, total / volume $(awk -v t="${tot:-0}" -v v="${vol:-1}" 'BEGIN { printf "%.4f", t/v }')"
+    fi
+  else
+    fail "row 10: no oracle (gis extract '${gis:-none}', first time '${t1:-none}')"
+  fi
+  inside 10 eco weutrop_001 0
+  # -node: the "vertically averaged" series of a 2D variable is its value
+  # (the surface series) at every record; nodes of the 742 patch with 10,
+  # 8 and 1 layers
+  if mkdir "$SCR/enode" && ( cd "$SCR/enode" && shyelab -node 340,628,241 "$SCR/esplit/742.shy" > shyelab.log 2>&1 ); then
+    nl1=$(awk '!/^#/ { print NF - 1; exit }' "$SCR/enode/742.3d.1" 2> /dev/null)
+    [ "${nl1:-0}" -gt 1 ] 2> /dev/null || fail "row 10: node 340 has '${nl1:-no}' layers in 742.3d.1, more than 1 needed"
+    for j in 1 2 3; do
+      bad=$(paste "$SCR/enode/742.2d.$j" "$SCR/enode/742_s.2d.$j" 2> /dev/null | awk '
+        /^#/ { next }
+        { n++; if ($2 != $4) printf "%s: %s, surface %s; ", $1, $2, $4 }
+        END { if (n == 0) print "no records" }')
+      echo "  enode 742.2d.$j: ${bad:-the vertical average is the surface value at every record}"
+      [ -z "$bad" ] || fail "row 10: 742.2d.$j (records above)"
+    done
+  else
+    fail "row 10: shyelab -node 340,628,241 failed (log in $SCR/enode)"
+  fi
+fi
 
 if [ "$rc" = 0 ]; then
   echo "AVERBAS CHECK: PASS"

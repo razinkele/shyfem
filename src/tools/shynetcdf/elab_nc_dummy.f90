@@ -55,18 +55,19 @@
 
 !********************************************************************
 
-	subroutine nc_output_record(ncid,var_id,var_dim,np,cv3)
+	subroutine nc_output_record(ncid,var_id,var_dim,np,lmaxrec,cv3)
 
 	use basin
 	use levels
 
 	implicit none
 
-	integer ncid
-	integer var_id
-	integer var_dim
-	integer np
-	real cv3(nlvdi,np)
+	integer, intent(in) :: ncid
+	integer, intent(in) :: var_id
+	integer, intent(in) :: var_dim
+	integer, intent(in) :: np
+	integer, intent(in) :: lmaxrec
+	real, intent(in) :: cv3(nlvdi,np)
 
 	end
 

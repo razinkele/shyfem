@@ -71,6 +71,7 @@
 ! 30.11.2022	ggu	if facts or offset given set output
 ! 30.11.2022	ggu	rain_elab() revised
 ! 23.04.2024	ggu	conversion routines for wind implemented
+! 18.12.2026	arb	a file that is not a FEM file exits 7
 !
 !******************************************************************
 
@@ -85,6 +86,7 @@
 	use clo
 	use elabutil
 	use elabtime
+	use mod_error_stop, only : error_stop
 
 	implicit none
 
@@ -198,7 +200,8 @@
 
 	np = 0
 	call fem_file_read_open(infile,np,iformat,iunit)
-	if( iunit .le. 0 ) stop
+	!no FEM file: it ended with a bare stop, exit 0
+	if( iunit .le. 0 ) call error_stop('femelab','not a valid fem file')
 
 	if( .not. bquiet ) then
 	  write(6,*) 'file name: ',infile(1:len_trim(infile))
