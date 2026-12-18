@@ -285,6 +285,10 @@
 	  ! the water level); the total is still average times volume.
 	  ! A file with one layer keeps make_aver_3d (volume weights).
 	  ! nndim == nkn (checked above): no element record gets here.
+	  if( nlvddi /= nlvdi ) then
+	    write(6,*) ivar,nn,lmax,nkn,nel,nlvddi,nlvdi
+	    stop 'error stop shy_make_basin_aver: nlvdi/=nlvddi'
+	  end if
 	  if( nn /= nkn ) then
 	    write(6,*) ivar,nn,nkn,nel
 	    stop 'error stop shy_make_basin_aver: not possible'
