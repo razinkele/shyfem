@@ -43,6 +43,7 @@
 ! 20.02.2020	ggu	new routine compute_bottom_flux()
 ! 24.11.2026	arb	compute_bottom_flux, in_area: owner's values on ghosts (#262)
 ! 24.11.2026	arb	no more debug file fort.778 (#264)
+! 18.12.2026	arb	after a restart conzs and conzh are rebuilt from conza
 !
 ! notes :
 !
@@ -72,6 +73,8 @@
 
 	logical, save :: bssedi = .false.	!is running?
 	integer, save :: issedi = 0	!1 -> use module (set in STR file)
+	logical, save :: bconza_rst = .false.	!conza read from a restart:
+						!conzs, conzh to be rebuilt
 
 	double precision, save :: da_out(5)	!index for output file
 
@@ -204,6 +207,15 @@
 	  end if
 
 	  call simple_sediments_init(nkn)
+
+	  ! a restart restored the bed mass per area conza (its record holds
+	  ! conza only): the bed mass conzs and height conzh follow from it,
+	  ! as in the time step below. Not done when the record is read: the
+	  ! restart is read before set_area makes the node areas
+	  if( bconza_rst ) then
+	    call convert_bottom_sediments
+	    bconza_rst = .false.
+	  end if
 
 	  call get_first_dtime(dtime0)
 	  call simple_sedi_init_output
@@ -593,12 +605,19 @@
 
 	subroutine convert_bottom_sediments
 
-! converts conza to conzs and conzh
+! converts conza to conzs and conzh: rebuilds the bed mass conzs [kg] and
+! the bed height conzh [m] from the bed mass per area conza [kg/m**2]
 !
-! not called at present: simple_sedi called it in a check mode that
-! wrote the largest differences between conzs, conzh and the values
-! converted from conza to fort.778, on every process and every time
-! step; nothing read that file and the check was removed (#264)
+! simple_sedi calls it at its first step after a restart, which restores
+! conza only. A time step changes the three by vol*dc, h*dc and h*dc/rhos,
+! with h and vol = h*area the depth and volume of the node's bottom layer
+! (volnode = depnode*areanode), so from the bed of 0 of a cold start
+!	conzs = area*conza	conzh = conza/rhos
+! hold at every step, up to the rounding of the sums; area (= vol/h) is
+! the area of the bottom layer, areanode(lmax,k), constant in time (made
+! by set_area) unless the sediment transport module (isedi) changes the
+! depth. The areas are those of this process, ghost nodes included, as in
+! the time step.
 
 	use basin
 	use levels
@@ -607,27 +626,14 @@
 	implicit none
 
 	integer k,lmax
-	real h,vol
-	real auxs(nkn),auxh(nkn)
 
-	real depnode,volnode
+	real areanode
 
         do k=1,nkn
 	  lmax = ilhkv(k)
-          h = depnode(lmax,k,+1)
-          vol = volnode(lmax,k,+1)
-
-	  !conzs(k) = conzs(k) - vol*dc	! [kg]
-	  !conza(k) = conza(k) - h*dc		! [kg/m**2]
-	  !conzh(k) = conzh(k) - (h*dc)/rhos	! [m]
-
-	  auxs(k) = conza(k)*vol/h
-	  auxh(k) = conza(k)/rhos
-
+	  conzs(k) = conza(k)*areanode(lmax,k)
+	  conzh(k) = conza(k)/rhos
         end do
-
-	conzs = auxs
-	conzh = auxh
 
 	end
 
@@ -667,6 +673,10 @@
 ! runs before simple_sedi's own first-call initialization, so conza
 ! would otherwise still be unallocated at this point (mirrors how
 ! read_restart_conz calls mod_conz_init before reading)
+!
+! the record holds conza only; simple_sedi's first step rebuilds the bed
+! mass conzs and height conzh from it (convert_bottom_sediments: the node
+! areas it needs are made after the restart is read)
 
 	use basin
 	use mod_restart
@@ -676,6 +686,7 @@
 	logical, parameter :: bn = .false.
 	call simple_sediments_init(nkn)
 	call restart_read_value(iunit,bn,conza)
+	bconza_rst = .true.
         end
 
 !*****************************************************************
