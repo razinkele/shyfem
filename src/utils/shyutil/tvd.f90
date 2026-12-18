@@ -91,7 +91,7 @@
         integer, intent(in) :: ie,ienew,l,code
         double precision, intent(in) :: x,y
 
-!$OMP CRITICAL (tvd_error_record)
+!$OMP CRITICAL (tvd_err_lock)
         tvd_err_n = tvd_err_n + 1
         if( tvd_err_n == 1 ) then
           tvd_err_ie = ie
@@ -101,7 +101,7 @@
           tvd_err_x = x
           tvd_err_y = y
         end if
-!$OMP END CRITICAL (tvd_error_record)
+!$OMP END CRITICAL (tvd_err_lock)
 
         end subroutine tvd_error_record
 
@@ -121,12 +121,12 @@
         end if
         if( tvd_test_event /= kind ) return
 
-!$OMP CRITICAL (tvd_test_take)
+!$OMP CRITICAL (tvd_test_lock)
         if( tvd_test_left > 0 ) then
           tvd_test_left = 0
           tvd_test_take = .true.
         end if
-!$OMP END CRITICAL (tvd_test_take)
+!$OMP END CRITICAL (tvd_test_lock)
 
         end function tvd_test_take
 
