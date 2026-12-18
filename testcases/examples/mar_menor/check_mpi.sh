@@ -116,15 +116,21 @@
 #      theirs) and goes on; the sediment warning says whether the depth is
 #      restored; serial and on NP processes; the AQUABC rows SKIP without
 #      AQUABC_BIN_DIR; PASS line "COLD START WARNING CHECK: PASS"
-#   Checks 6 to 17 are separate scripts in this folder; each counts as
+#  18. check_debug_compare.sh (serial only, no NP): check_shympi_debug,
+#      which compares two debug files of shyfem -debout, compares every
+#      time record and exits 0 (no difference), 1 (differences) or 7 (an
+#      error: a file with fewer time records, a time record that ends
+#      early, another time), on small debug files the script writes;
+#      PASS line "DEBUG COMPARE CHECK: PASS"
+#   Checks 6 to 18 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
-#   the UI runs too), python3 (with netCDF4 only
+#   the UI runs too; check 18: check_shympi_debug), python3 (with netCDF4 only
 #   for the optional variable-by-variable report of check 6), git (check 7
 #   finds the d5 partitions through the checkout), ncdump (check 16, only
 #   with a NetCDF build); they work in scratch
@@ -337,6 +343,9 @@ sub_check_or_skip 16 nc_fill "NC FILL GATE: PASS" "NC FILL GATE: SKIP" check_nc_
 
 echo "=== 17. a restart without ice, sediment-transport or ecology state says so and goes on, serial and on $NP processes"
 sub_check 17 rst_cold_start_warn "COLD START WARNING CHECK: PASS" check_rst_cold_start_warn.sh "$NP"
+
+echo "=== 18. check_shympi_debug compares every time record of two debug files: exit 0, 1 (differences) or 7 (error)"
+sub_check 18 debug_compare "DEBUG COMPARE CHECK: PASS" check_debug_compare.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"

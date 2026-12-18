@@ -1,0 +1,130 @@
+#!/bin/bash
+#------------------------------------------------------------------------
+# check_shympi_debug compares every time record of two debug files and its
+# exit status says what it found.
+#
+# shyfem -debout (with itmdbg/idtdbg in the STR) writes the model state to
+# a debug file (module shympi_debug, src/utils/shympi/mpi_debug.f90): each
+# time record is the time, then for each variable [nh,nv,type], its name
+# (256 characters) and its values, and [0,0,0] at the end of the time
+# record.  check_shympi_debug A B compares two such files.  It took the
+# [0,0,0] of the first time record for the end of the files: it compared
+# that record only and exited 0, also when that record differed (the jump
+# skipped the count of differing time records that sets its exit status).
+# A file with fewer time records than the other gave no error, and its
+# error stops (another size, type or name of a variable, another time, a
+# time record that ends early in one file) ended with exit 0 too.
+#
+# The script writes small debug files with python3, in the layout of
+# mpi_debug.f90 (3 time records; variables ipv and ipev, which the
+# comparer needs to number nodes and elements, an integer, a real and a 3D
+# double precision variable), and asserts:
+#   the file and a copy: exit 0, "time records read: 3", 0 differences
+#   a value changed in time record 1 (double), 2 (real) or 3 (double):
+#     exit 1 and the variable named (the comparer stops at that record)
+#   with -nostop, a value changed in time records 1 and 3: exit 1,
+#     "time records read: 3", 2 differences
+#   a file with 2 time records against one with 3, both orders: exit 7
+#   time record 3 without its last variable, both orders: exit 7
+#   time record 2 at another time: exit 7
+#   one file alone (check_shympi_debug A): exit 0, "time records read: 3"
+#
+# Usage:  ./check_debug_compare.sh
+# Needs check_shympi_debug and python3 on PATH (it checks the binary found
+# on PATH).  Works in a folder from mktemp -d under ${TMPDIR:-/tmp},
+# removed on success and kept on failure.
+# PASS line: "DEBUG COMPARE CHECK: PASS"
+#------------------------------------------------------------------------
+for t in check_shympi_debug python3; do
+  command -v "$t" > /dev/null 2>&1 || { echo "DEBUG COMPARE CHECK: FAIL ($t is not on PATH)"; exit 1; }
+done
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/debug_compare.XXXXXX")" || exit 1
+
+python3 - "$WORK" << 'PYEOF' || { echo "DEBUG COMPARE CHECK: FAIL (cannot write the debug files, kept in $WORK)"; exit 1; }
+import os
+import struct
+import sys
+
+work = sys.argv[1]
+
+
+def rec(f, payload):
+    # one Fortran unformatted sequential record: length, data, length
+    n = struct.pack("<i", len(payload))
+    f.write(n + payload + n)
+
+
+def var(f, name, vtype, nh, nv, values):
+    rec(f, struct.pack("<3i", nh, nv, vtype))
+    rec(f, name.ljust(256).encode("ascii"))
+    rec(f, struct.pack("<%d%s" % (len(values), {1: "i", 2: "f", 3: "d"}[vtype]), *values))
+
+
+def write(name, ntime=3, change=(), drop_last_in=0, time_moved_in=0):
+    with open(os.path.join(work, name), "wb") as f:
+        for it in range(1, ntime + 1):
+            dtime = 60.0 * it + (1.0 if it == time_moved_in else 0.0)
+            zenv = [0.01 * it * k for k in range(1, 5)]
+            tempv = [10.0 + it + 0.1 * k for k in range(8)]  # nv = 2 levels, nh = 4 nodes
+            if (it, "zenv") in change:
+                zenv[2] += 0.5
+            if (it, "tempv") in change:
+                tempv[5] += 0.25
+            rec(f, struct.pack("<d", dtime))
+            var(f, "ipv", 1, 4, 1, [11, 12, 13, 14])
+            var(f, "ipev", 1, 3, 1, [21, 22, 23])
+            var(f, "zenv", 2, 4, 1, zenv)
+            if it != drop_last_in:
+                var(f, "tempv", 3, 4, 2, tempv)
+            rec(f, struct.pack("<3i", 0, 0, 0))
+
+
+write("a.dbg")
+write("copy.dbg")
+write("t1.dbg", change=[(1, "tempv")])
+write("t2.dbg", change=[(2, "zenv")])
+write("t3.dbg", change=[(3, "tempv")])
+write("t13.dbg", change=[(1, "tempv"), (3, "tempv")])
+write("short.dbg", ntime=2)
+write("cut.dbg", drop_last_in=3)
+write("moved.dbg", time_moved_in=2)
+PYEOF
+
+fail=0
+# run NAME WANT_EXIT [PATTERN] -- ARGS: one comparer run in $WORK; the exit
+# status must be WANT_EXIT and the output must hold PATTERN (if given)
+run() {
+  local name="$1" want="$2" pattern="$3" r
+  shift 4
+  ( cd "$WORK" && timeout 60 check_shympi_debug "$@" < /dev/null > "$name.log" 2>&1 )
+  r=$?
+  if [ "$r" != "$want" ]; then
+    echo "  $name: exit $r, $want expected (check_shympi_debug $*)"; fail=1
+  elif [ -n "$pattern" ] && ! grep -Eq "$pattern" "$WORK/$name.log"; then
+    echo "  $name: no line /$pattern/ in the output (check_shympi_debug $*)"; fail=1
+  else
+    echo "  ok  $name: exit $r"
+  fi
+}
+
+all3='time records read: +3 +differences found: +0'
+run same      0 "$all3" -- a.dbg copy.dbg
+run record1   1 "differences found reading tempv" -- a.dbg t1.dbg
+run record2   1 "differences found reading zenv" -- a.dbg t2.dbg
+run record3   1 "differences found reading tempv" -- a.dbg t3.dbg
+run record3r  1 "differences found reading tempv" -- t3.dbg a.dbg
+run nostop13  1 "time records read: +3 +differences found: +2" -- -nostop a.dbg t13.dbg
+run short2    7 "error stop" -- a.dbg short.dbg
+run short1    7 "error stop" -- short.dbg a.dbg
+run cut2      7 "error stop" -- a.dbg cut.dbg
+run cut1      7 "error stop" -- cut.dbg a.dbg
+run moved     7 "error stop" -- a.dbg moved.dbg
+run onefile   0 "time records read: +3" -- a.dbg
+
+if [ "$fail" = 0 ]; then
+  echo "DEBUG COMPARE CHECK: PASS"
+  rm -rf "$WORK"
+else
+  echo "DEBUG COMPARE CHECK: FAIL (kept in $WORK)"
+  exit 1
+fi

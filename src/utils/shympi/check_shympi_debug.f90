@@ -113,6 +113,8 @@
 
 	integer nc,ierr
 
+	ierr = 0
+
 	call check_shympi_debug_init
 
 	nc = clo_number_of_files()
@@ -130,8 +132,10 @@
 	  call shympi_abort_internal('error stop check_shympi_debug: wrong number of files')
 	end if
 
+	! exit status: 0 no differences, 1 differences found (ierr time
+	! records differ), 7 an error (shympi_abort_internal)
 	if( ierr > 0 ) then
-	  call exit(ierr)
+	  call exit(1)
 	else
 	  call exit(0)
 	end if
@@ -401,7 +405,7 @@
 	  end if
 
 	  call read_time_header(dtime,ntime,ierr)
-	  if( ierr == -1 ) goto 9
+	  if( ierr == -1 ) exit		!both files end here
 
 	  idiff_rec = 0
 	  rdiff_max = 0
@@ -411,7 +415,11 @@
 	  do while(.true.)
 
 	    call read_data_header(nh,nv,nt,ntot,nrec,text,ierr)
-	    if( nt == 0 .or. ierr == -1 ) goto 9
+	    if( ierr == -1 ) then
+	      call shympi_abort_internal('error stop check_debug: ' &
+     &			// 'a file ends inside a time record')
+	    end if
+	    if( nt == 0 ) exit		!end of this time record, go to the next
 
 	    call allocate_arrays(ntot,ndim &
      &			,ival1,ival2,rval1,rval2,dval1,dval2)
@@ -465,8 +473,6 @@
 	  if( bverbose ) write(6,*) 'nrecs checked: ',nrec
 	end do
 
-    9	continue
-
 	close(1)
 	close(2)
 
@@ -511,6 +517,7 @@
 	subroutine read_time_header(dtime,ntime,ierr)
 
 	use mod_shympi_debug
+	use iso_fortran_env, only: iostat_end
 
 	implicit none
 
@@ -519,9 +526,28 @@
 	integer ierr
 
 	double precision dtime1,dtime2
+	integer ios1,ios2
 
-	  read(iu1,end=9) dtime1
-	  read(iu2,end=9) dtime2
+	  read(iu1,iostat=ios1) dtime1
+	  read(iu2,iostat=ios2) dtime2
+	  if( ios1 == iostat_end .and. ios2 == iostat_end ) then
+	    ierr = -1		!both files end here
+	    return
+	  end if
+	  if( ios1 /= 0 .or. ios2 /= 0 ) then
+	    write(6,*) 'time records read: ',ntime &
+     &			,'  iostat file 1, 2: ',ios1,ios2
+	    if( ios1 == iostat_end ) then
+	      call shympi_abort_internal('error stop check_debug: ' &
+     &			// 'file 1 has fewer time records than file 2')
+	    else if( ios2 == iostat_end ) then
+	      call shympi_abort_internal('error stop check_debug: ' &
+     &			// 'file 2 has fewer time records than file 1')
+	    else
+	      call shympi_abort_internal('error stop check_debug: ' &
+     &			// 'cannot read the time of a time record')
+	    end if
+	  end if
 	  if( dtime1 .ne. dtime2 ) goto 99
 	  dtime = dtime1
 	  call write_time_info(dtime)
@@ -535,9 +561,6 @@
 	ierr = 0
 	return
 
-    9	continue
-	ierr = -1
-	return
    99	continue
 	write(6,*) 'times: ',dtime1,dtime2
 	call shympi_abort_internal('error stop check_debug: time mismatch')
@@ -592,7 +615,7 @@
 	    nt = nt1
 	    ntot = nh*nv
 
-	    if( nt .eq. 0 ) goto 9
+	    if( nt .eq. 0 ) return	!end of the time record (ierr = 0)
 	    nrec = nrec + 1
 
 	    !read(iu1,end=9) text1
@@ -1168,7 +1191,7 @@
 	  if( nt == 1 ) then
 	    if( allocated(ival) ) deallocate(ival)
 	    allocate(ival(nh*nv),stat=ierr)
-	    if( ierr /= 0 ) stop 'error stop: allocation failed'
+	    if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
 	    read(iunit) ival
 	    if( text == 'ipv' ) then
 	      if( allocated(ipv) ) then
@@ -1305,8 +1328,9 @@
 
 	integer ierr
 
+	if( allocated(iv) ) deallocate(iv)	!again in each time record
 	allocate(iv(n),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
 	iv = ival
 	niv = n
 
@@ -1340,17 +1364,17 @@
 	ndim = nsize
 
 	allocate(ival1(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
 	allocate(ival2(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
 	allocate(rval1(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
 	allocate(rval2(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
 	allocate(dval1(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
 	allocate(dval2(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
 
 	end
 
@@ -1405,7 +1429,9 @@
 
 	subroutine shympi_abort_internal(message)
 
-! local stub for standalone debug tool - just stops execution
+! local stub for standalone debug tool - stops with exit status 7
+
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1413,6 +1439,6 @@
 
 	write(6,*) 'ERROR: ',trim(message)
 	flush(6)
-	stop 'error stop'
+	call error_stop		!exit 7 (a stop gave exit 0)
 
 	end subroutine shympi_abort_internal

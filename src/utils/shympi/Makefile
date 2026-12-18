@@ -216,7 +216,8 @@ zip:	cleanall
 ../../../lib/mod/shympi_tripple.mod: mpi_tripple.o
 ../../../lib/mod/shympi_tvd.mod: mpi_tvd.o
 check_shympi_check.o: ../../../lib/mod/clo.mod
-check_shympi_debug.o: ../../../lib/mod/clo.mod
+check_shympi_debug.o: ../../../lib/mod/clo.mod \
+		../../../lib/mod/mod_error_stop.mod
 mpi_basin.o: ../../../lib/mod/basin.mod \
 		../../../lib/mod/shympi.mod 
 mpi_check.o: ../../../lib/mod/basin.mod \
