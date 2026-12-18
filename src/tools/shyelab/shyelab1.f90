@@ -85,7 +85,8 @@
 !                       records with different times are differences;
 !                       with a window the records each file gives to
 !                       the elaboration are compared; a record that
-!                       cannot be read stops it (exit 7)
+!                       cannot be read (also a header without its
+!                       values) stops it (exit 7)
 !
 !**************************************************************
 
@@ -126,11 +127,11 @@
 
 	logical bhydro,bscalar,belem
 	logical blastrecord,bforce,btskip
-	logical bdiffend,bwindow,bfound
+	logical bdiffend,bwindow,bfound,bheada
 	integer nwrite,nwtime,nread,nelab,nrec,nin,nold,ndiff
 	integer datetime_diff(2)
-	integer nbrec
-	double precision dbold,dblast,adlast
+	integer nbrec,nbraw
+	double precision dbold,dblast,adlast,dbcat
 	integer nvers
 	integer nvar,npr
 	integer ierr
@@ -174,7 +175,9 @@
 	ndiff = 0
 	bdiffend = .false.
 	nbrec = 0
+	nbraw = 0
 	dbold = 0.
+	dbcat = 0.
 	dblast = 0.
 	adlast = 0.
 	rnull=0.
@@ -411,6 +414,11 @@
 
 	dtime = 0.
 	call shy_peek_record(id,dtime,iaux,iaux,iaux,iaux,ierr)
+	if( bdiff .and. ierr > 0 ) then
+	  write(6,*) 'cannot read record in first file'
+	  call tool_error_stop('shyelab','no record in diffing')
+	end if
+	bheada = ierr == 0		!the next record has a header
 	call dts_convert_to_atime(datetime_elab,dtime,atime)
 	it = dtime
 	atfirst = atime
@@ -432,6 +440,10 @@
      &				,cv3,cv3all,ierr)
 
          if(ierr.ne.0) then	!EOF - see if we have to read another file
+	   if( bdiff .and. bheada ) then	!a header without its values
+	     write(6,*) 'cannot read record in first file'
+	     call tool_error_stop('shyelab','no record in diffing')
+	   end if
 	   if( ierr > 0 .or. atstart == -1. ) exit
 	   call open_new_file(ifile,id,atstart)
 	   call shy_get_date(id,date,time)
@@ -466,6 +478,7 @@
 	     call tool_error_stop('shyelab','no record in diffing')
 	   end if
 	   if( ierr < 0 ) dtnew = dtime
+	   bheada = ierr == 0		!the next record has a header
 	   call dts_convert_to_atime(datetime_elab,dtnew,atnew)
 	   bwindow = nread == 0 .or. atime > adlast
 	   if( bwindow ) adlast = atime
@@ -776,24 +789,41 @@
 ! -inclusive), and in the record range -rmin, -rmax (its index nbrec in
 ! that file). Its time is in datime, its values in cv3diff. bnext is
 ! false when no such record is left; the file is then not read again.
-! A record that cannot be read stops (exit 7)
+! A record that cannot be read stops (exit 7), also a record header
+! without its values (read_records gives the end of the file for it).
+! With -catmode -1 a record not later than the one before it is left
+! out before it is counted, as concat_cycle_a leaves it out of the loop
 
 	logical, intent(out) :: bnext
 
 	integer ierrd
+	logical bhead
 	double precision ddnext,danext,dbprev
 
 	bnext = .false.
 	do while( .not. bdiffend )
+	  call shy_peek_record(iddiff,ddnext,iaux,iaux,iaux,iaux,ierrd)
+	  if( ierrd > 0 ) then
+	    write(6,*) 'cannot read record in diff file'
+	    call tool_error_stop('shyelab','no record in diffing')
+	  end if
+	  bhead = ierrd == 0			!a record header is there
 	  call read_records(iddiff,ddtime,bhydro,nvar,nndim,nlvdi,idims &
      &				,cv3,cv3diff,ierrd)
 	  if( ierrd /= 0 ) then			!end of the second file
+	    if( bhead ) then			!a header without its values
+	      write(6,*) 'cannot read record in diff file'
+	      call tool_error_stop('shyelab','no record in diffing')
+	    end if
 	    bdiffend = .true.
 	    exit
 	  end if
-	  nbrec = nbrec + 1
+	  nbraw = nbraw + 1
 	  call dts_convert_to_atime(datetime_diff,ddtime,datime)
-	  if( nbrec == 1 ) dbold = datime
+	  if( nbraw == 1 ) then
+	    dbold = datime
+	    dbcat = datime - 1
+	  end if
 	  call shy_peek_record(iddiff,ddnext,iaux,iaux,iaux,iaux,ierrd)
 	  if( ierrd > 0 ) then
 	    write(6,*) 'cannot read record in diff file'
@@ -803,6 +833,9 @@
 	  call dts_convert_to_atime(datetime_diff,ddnext,danext)
 	  dbprev = dbold
 	  dbold = datime
+	  if( catmode < 0 .and. datime <= dbcat ) cycle	!left out
+	  dbcat = datime
+	  nbrec = nbrec + 1
 	  if( nbrec > 1 .and. datime <= dblast ) cycle	!skipped
 	  dblast = datime
 	  if( elabtime_over_time(datime,danext,dbprev) ) then

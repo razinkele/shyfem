@@ -53,7 +53,9 @@
 #          day gave 99) and for each changed file inside the window; the
 #          verdict follows the records shyelab elaborates also when times
 #          are not in order (it skips a record not later than those before
-#          it); 7 in both orders for a file cut inside a record (99 or 1)
+#          it, and with -catmode -1 one not later than the record before
+#          it); 7 in both orders for a file cut inside a record, also right
+#          after a record header (99 or 1)
 #        shyfem    ibio = 1 and imerc = 1 on a build without that module: exit 33
 #                  (#338; a probe run that reaches the end of the simulation means the
 #                  build links the module: skipped; any other probe result fails)
@@ -563,14 +565,16 @@ if setdate date.shy 20090101 20090102 && setlast val1.shy && setdate time1.shy 2
   # (records 2 to 4 skipped; nm_1.shy is that record alone), rep2 and rep3
   # with record 2 at the time of
   # record 1 or record 3 at that of record 2 (skipped); four.shy cut inside
-  # the variable header of time record 3 (cut_head) and inside the length
-  # of its first record (cut_len)
+  # the variable header of time record 3 (cut_head), inside the length of
+  # its first record (cut_len) and right after that header, before its
+  # values (cut_vals)
   cp four.shy nm.shy; cp short.shy nm_1.shy; cp four.shy rep2.shy; cp four.shy rep3.shy
   shypy settime nm.shy 1 108000 && shypy settime nm_1.shy 1 108000 \
     && shypy settime rep2.shy 2 10800 && shypy settime rep3.shy 3 21600 \
     || { echo "FAIL: cannot write nm.shy, nm_1.shy, rep2.shy, rep3.shy"; rc=1; nfail=$((nfail + 1)); }
   off3=$(shypy offset four.shy 3)
   head -c $((off3 + 14)) four.shy > cut_head.shy; head -c $((off3 + 3)) four.shy > cut_len.shy
+  head -c $((off3 + 32)) four.shy > cut_vals.shy
   diff2 99 ../$H ../$H
   # the loop followed the first file: a longer second file was "identical"
   # (99), a longer first file an error (7, "no record in diffing")
@@ -636,12 +640,23 @@ if setdate date.shy 20090101 20090102 && setlast val1.shy && setdate time1.shy 2
   diff2 1 rep2.shy four.shy
   diff2 1 rep3.shy four.shy -tmin 2009-01-01::12:00:00 -inclusive
   diff2 99 rep3.shy time2.shy -tmin 2009-01-01::12:00:00 -inclusive
+  # -catmode -1 leaves out a record not later than the one before it
+  # before it is counted for -rmin/-rmax, in both files (the second file
+  # counted it: rep2.shy with itself was different)
+  diff2 99 rep2.shy rep2.shy -catmode -1 -rmax 2
+  diff2 99 rep2.shy four_134.shy -catmode -1 -rmax 2
+  diff2 1 rep2.shy four.shy -catmode -1 -rmax 2
   # a file cut in a record: its record could not be read (the read of the
   # record that follows a record went on as at the end of the file)
   diff2err ../$H cut_head.shy
   diff2err four.shy cut_head.shy
   diff2err ../$H cut_len.shy
   diff2err four.shy cut_len.shy
+  # a record header without its values: read_records gives the end of the
+  # file (identical or different, 99 or 1); shyelab alone still ends there
+  diff2err ../$H cut_vals.shy
+  diff2err four.shy cut_vals.shy
+  row 0 "2  time records elaborated"        shyelab cut_vals.shy
   # -rfreq (and -extract) do not narrow the comparison: every record in
   # the window is compared, also one shyelab does not elaborate
   row 1 "record differing"                     shyelab -diff -rfreq 2 ../$H after_val.shy
