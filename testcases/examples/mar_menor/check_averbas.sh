@@ -109,13 +109,15 @@
 #      weutrop_001 is 3D).  No output of the default build is such a file
 #      (2D outputs go to files of one layer), so the row needs a run of
 #      an ECOLOGICAL=EUTRO build (weutro_box/check_light.sh writes
-#      eco_3d_light.eutro.shy; WEUTRO_3D_SHY names another copy) and
-#      prints a SKIP line without it.  The 742 average at the first
-#      record, and its total / volume to 0.0005, are the area-weighted
-#      mean of its surface values (shyelab -outformat gis of the -split
-#      742.shy; the area of a node a third of each element around it in
-#      weutro_box/GRID/MM_coarse.grd, 0.1812; the oracle must match every
-#      node's place and the total area of volume_and_area.0d.0); and
+#      eco_3d_light.eutro.shy) and prints a SKIP line without it.
+#      WEUTRO_3D_SHY names another copy (a path from the caller's
+#      directory; the row fails if it names no readable file), WEUTRO_GRD
+#      its grid if that is not weutro_box/GRID/MM_coarse.grd.  The 742
+#      average at the first record, and its total / volume to 0.0005, are
+#      the area-weighted mean of its surface values (shyelab -outformat gis
+#      of the -split 742.shy; the area of a node a third of each element
+#      around it in the grid, 0.1812; the oracle must match every node's
+#      place and the total area of volume_and_area.0d.0); and
 #      shyelab -node 340,628,241 (10, 8 and 1 layers) writes a
 #      "vertically averaged" 742.2d.<j> equal to the surface series
 #      742_s.2d.<j> at every record.  Before the fix both took the zero
@@ -131,9 +133,21 @@
 #------------------------------------------------------------------------
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)" || exit 1
-cd "$HERE" || exit 1
 rc=0
 fail() { echo "AVERBAS CHECK FAIL: $*"; rc=1; }
+
+# row 10's inputs, made absolute from the caller's directory before the cd
+# below: WEUTRO_3D_SHY (set: it must name a readable file, else row 10
+# fails) and WEUTRO_GRD, the grid of the oracle
+abspath() { case "$1" in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
+if [ -n "${WEUTRO_3D_SHY:-}" ]; then
+  ECO=$(abspath "$WEUTRO_3D_SHY"); ECOSET=1
+else
+  ECO="$HERE/../weutro_box/eco_3d_light.eutro.shy"; ECOSET=0
+fi
+ECOGRD=$(abspath "${WEUTRO_GRD:-$HERE/../weutro_box/GRID/MM_coarse.grd}")
+
+cd "$HERE" || exit 1
 
 TOL=0.002
 
@@ -390,12 +404,14 @@ nodelist nts "$RUN.ts.shy"
 nodelist nhydro "$RUN.hydro.shy"
 nodelist nsplit "$RUN.hydro.shy" -split
 
-# row 10: the 3D weutro file (see the header); WEUTRO_3D_SHY names another copy
-ECO="${WEUTRO_3D_SHY:-$HERE/../weutro_box/eco_3d_light.eutro.shy}"
-ECOGRD="$HERE/../weutro_box/GRID/MM_coarse.grd"
+# row 10: the 3D weutro file ECO and its grid ECOGRD (set at the top)
 echo "=== 10. a 2D variable in a file of more than one layer (weutro: 742 2D, weutrop_001 3D)"
-if [ ! -s "$ECO" ]; then
+if [ "$ECOSET" = 0 ] && [ ! -s "$ECO" ]; then
   echo "  SKIP row 10: no $ECO (an ECOLOGICAL=EUTRO build writes it: weutro_box/check_light.sh)"
+elif ! [ -r "$ECO" ] || ! [ -s "$ECO" ]; then
+  fail "row 10: WEUTRO_3D_SHY='${WEUTRO_3D_SHY:-}': $ECO is no readable file"
+elif ! [ -r "$ECOGRD" ] || ! [ -s "$ECOGRD" ]; then
+  fail "row 10: no grid $ECOGRD for the oracle (WEUTRO_GRD names the GRD of $ECO)"
 elif averbas 10 eco "$ECO"; then
   nlv=$(awk '$1 == "nlv:" { print $2; exit }' "$SCR/eco/shyelab.log")
   t1=; o=
