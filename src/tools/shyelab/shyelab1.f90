@@ -82,7 +82,8 @@
 ! 01.04.2025    ggu     better error message
 ! 07.12.2026    arb     -smooth is refused for values on elements (#372)
 ! 18.12.2026    arb     -diff: a record more in one file and a pair of
-!                       records with different times are differences
+!                       records with different times are differences,
+!                       counted in the time window and record range only
 !
 !**************************************************************
 
@@ -123,9 +124,10 @@
 
 	logical bhydro,bscalar,belem
 	logical blastrecord,bforce,btskip
-	logical beof
+	logical beof,bdiffend,bwindow,brange
 	integer nwrite,nwtime,nread,nelab,nrec,nin,nold,ndiff
 	integer datetime_diff(2)
+	integer nbrec
 	integer nvers
 	integer nvar,npr
 	integer ierr
@@ -168,6 +170,7 @@
 	nrec=0
 	ndiff = 0
 	beof = .false.
+	bdiffend = .false.
 	rnull=0.
 	rnull=-1.
 	bopen = .false.
@@ -444,26 +447,45 @@
 	 !--------------------------------------------------------------
 
 	 if( bdiff ) then
-	   ! records are paired in their order; a second file that ends
-	   ! first, or a pair with different times, is a difference (they
-	   ! ended with exit 7, and the time was not compared)
-	   call read_records(iddiff,ddtime,bhydro,nvar,nndim,nlvdi,idims &
+	   ! records are paired in their order: the second file is read for
+	   ! every record of the first. A second file that ends first, a
+	   ! pair with different times or values is a difference (they
+	   ! ended with exit 7, and the time was not compared), but only in
+	   ! the record range (-rmin, -rmax) and when the record of the
+	   ! first file is in the time window (-tmin, -tmax, the test of the
+	   ! loop below) or the record of the second is: a file cut there
+	   ! is identical, a record only the second has there is not
+	   call shy_peek_record(id,dtnew,iaux,iaux,iaux,iaux,ierr)
+	   if( ierr .ne. 0 ) dtnew = dtime
+	   call dts_convert_to_atime(datetime_elab,dtnew,atnew)
+	   brange = nread+1 >= rmin .and. ( rmax <= 0 .or. nread+1 <= rmax )
+	   bwindow = brange .and. elabtime_in_time(atime,atnew,atold)
+	   if( .not. bdiffend ) then
+	     call read_records(iddiff,ddtime,bhydro,nvar,nndim,nlvdi,idims &
      &				,cv3,cv3diff,ierr)
-	   if( ierr /= 0 ) then		!end of the second file
-	     write(6,*) '*** the first file has more records' &
+	     bdiffend = ierr /= 0	!end of the second file
+	   end if
+	   if( bdiffend ) then
+	     if( bwindow ) then
+	       write(6,*) '*** the first file has more records' &
      &				,' than the second, from ',aline
-	     ndiff = ndiff + 1
-	     exit
+	       ndiff = ndiff + 1
+	       exit
+	     end if
+	   else
+	     call dts_convert_to_atime(datetime_diff,ddtime,datime)
+	     bwindow = bwindow .or. ( brange .and. elabtime_in_time(datime) )
+	     if( bwindow ) then
+	       if( datime /= atime ) then
+	         call dts_format_abs_time(datime,dline)
+	         write(6,*) '*** record times differ: ',aline,'  ',dline
+	         ndiff = ndiff + 1
+	       end if
+	       cv3all = cv3all - cv3diff
+	       call check_diff(nlv,nndim,nvar,cv3all,deps,ierr)
+	       ndiff = ndiff + ierr
+	     end if
 	   end if
-	   call dts_convert_to_atime(datetime_diff,ddtime,datime)
-	   if( datime /= atime ) then
-	     call dts_format_abs_time(datime,dline)
-	     write(6,*) '*** record times differ: ',aline,'  ',dline
-	     ndiff = ndiff + 1
-	   end if
-	   cv3all = cv3all - cv3diff
-	   call check_diff(nlv,nndim,nvar,cv3all,deps,ierr)
-	   ndiff = ndiff + ierr
 	   if( ndiff > 0 .and. .not. boutput ) goto 60
 	 end if
 
@@ -610,23 +632,33 @@
 ! end of loop on data
 !--------------------------------------------------------------
 
-	!a record left in the second file (in the time window) is a
-	!difference: the loop ends with the first file (it said identical)
-	if( bdiff .and. beof ) then
-	  call shy_peek_record(iddiff,ddtime,iaux,iaux,iaux,iaux,ierr)
-	  if( ierr > 0 ) then
-	    write(6,*) 'cannot read record in diff file'
-	    call tool_error_stop('shyelab','no record in diffing')
-	  end if
-	  if( ierr == 0 ) then
+	!a record left in the second file, in the time window and the
+	!record range, is a difference: the loop ends with the first file
+	!(it said identical)
+	if( bdiff .and. beof .and. .not. bdiffend ) then
+	  nbrec = nread
+	  do
+	    call shy_peek_record(iddiff,ddtime,iaux,iaux,iaux,iaux,ierr)
+	    if( ierr > 0 ) then
+	      write(6,*) 'cannot read record in diff file'
+	      call tool_error_stop('shyelab','no record in diffing')
+	    end if
+	    if( ierr /= 0 ) exit		!end of the second file
+	    nbrec = nbrec + 1
+	    if( rmax > 0 .and. nbrec > rmax ) exit
 	    call dts_convert_to_atime(datetime_diff,ddtime,datime)
-	    if( .not. elabtime_over_time(datime) ) then
+	    if( elabtime_over_time(datime) ) exit
+	    if( nbrec >= rmin .and. elabtime_in_time(datime) ) then
 	      call dts_format_abs_time(datime,dline)
 	      write(6,*) '*** the second file has more records' &
      &				,' than the first, from ',dline
 	      ndiff = ndiff + 1
+	      exit
 	    end if
-	  end if
+	    call read_records(iddiff,ddtime,bhydro,nvar,nndim,nlvdi &
+     &				,idims,cv3,cv3diff,ierr)	!skip it
+	    if( ierr /= 0 ) exit
+	  end do
 	end if
 
 !--------------------------------------------------------------

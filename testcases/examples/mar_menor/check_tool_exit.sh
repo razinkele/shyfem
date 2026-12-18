@@ -47,7 +47,11 @@
 #          and within a -tmax both files reach; 1 when one file has more
 #          records (the second longer gave 99, the first longer exit 7) and
 #          when the record times differ (the file with its date moved a
-#          day gave 99)
+#          day gave 99); 99 when the files differ only outside -tmin/-tmax
+#          or -rmin/-rmax (a record count, a value or a time; the record of
+#          the first file past the window was still compared: exit 1), and
+#          1 for each such file without the window and inside it, and for
+#          a record only the second file has inside the window
 #        shyfem    ibio = 1 and imerc = 1 on a build without that module: exit 33
 #                  (#338; a probe run that reaches the end of the simulation means the
 #                  build links the module: skipped; any other probe result fails)
@@ -419,27 +423,71 @@ chmod u+w ro
 
 echo "=== shyelab -diff: 99 identical, 1 different, also in the number of records and in the record times"
 mkdir diff && cd diff || exit 1
-# short.shy: the first record of the hydro file (it has 2); date.shy: the hydro
-# file with its date (the int32 20090101 of the header) moved to 20090102,
-# so every record time is a day later and every value the same
+# setdate FILE OLD NEW: the date of the header of a SHY file (the int32 OLD
+# in its first 200 bytes) set to NEW, so every record time moves with it
+setdate() { local off
+  off=$(od -A d -t d4 -v -w4 -N 200 "$1" | awk -v d="$2" '$2 == d { print $1 + 0; exit }')
+  [ -n "$off" ] && printf "$(le32 "$3")" | dd of="$1" bs=1 seek="$off" conv=notrunc 2> /dev/null \
+    && [ "$(od -A n -t d4 -j "$off" -N 4 "$1" | tr -d ' ')" = "$3" ]; }
+# setlast FILE: the last value of a SHY file (the float before the closing
+# record length) set to 1000.0
+setlast() { local sz; sz=$(wc -c < "$1")
+  printf '\x00\x00\x7a\x44' | dd of="$1" bs=1 seek=$((sz - 8)) conv=notrunc 2> /dev/null \
+    && [ "$(od -A n -t x1 -j $((sz - 8)) -N 4 "$1" | tr -d ' ')" = 00007a44 ]; }
+# the hydro file has 2 records: short.shy is the first (time t1), rec2.shy
+# the second (time t2), cut.shy the file cut with -tmax t1; date.shy is the
+# hydro file a day later (every value the same)
 row 0 "time records elaborated" shyelab -rmax 1 -out ../$H
 mv out.shy short.shy 2> /dev/null
-cp ../$H date.shy
-off=$(od -A d -t d4 -v -w4 -N 200 date.shy | awk '$2 == 20090101 { print $1 + 0; exit }')
-if [ -n "$off" ] && printf "$(le32 20090102)" | dd of=date.shy bs=1 seek="$off" conv=notrunc 2> /dev/null \
-   && [ "$(od -A n -t d4 -j "$off" -N 4 date.shy | tr -d ' ')" = 20090102 ]; then
+row 0 "time records elaborated" shyelab -rmin 2 -out ../$H
+mv out.shy rec2.shy 2> /dev/null
+t1=$(timeout 60 $NOCORE shyelab short.shy 2> /dev/null | awk '/last time record/ { print $NF }')
+t2=$(timeout 60 $NOCORE shyelab rec2.shy 2> /dev/null | awk '/first time record/ { print $NF }')
+row 0 "time records elaborated" shyelab -tmax "$t1" -out ../$H
+mv out.shy cut.shy 2> /dev/null
+# a record of short.shy or rec2.shy with its last value 1000 (val1, val2) or
+# its time a day earlier (time1) or later (time2): the hydro file with one
+# record changed before t2 (before_*) or after t1 (after_*)
+cp ../$H date.shy; cp short.shy val1.shy; cp short.shy time1.shy; cp rec2.shy val2.shy; cp rec2.shy time2.shy
+if setdate date.shy 20090101 20090102 && setlast val1.shy && setdate time1.shy 20090101 20081231 \
+   && setlast val2.shy && setdate time2.shy 20090101 20090102; then
+  row 0 "time records elaborated" shyelab -out val1.shy rec2.shy;   mv out.shy before_val.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out time1.shy rec2.shy;  mv out.shy before_time.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out short.shy val2.shy;  mv out.shy after_val.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out short.shy time2.shy; mv out.shy after_time.shy 2> /dev/null
+  row 0 "time records elaborated" shyelab -out time1.shy short.shy; mv out.shy early.shy 2> /dev/null
   row 99 "files are identical"                                  shyelab -diff ../$H ../$H
   # the loop followed the first file: a longer second file was "identical"
   # (99), a longer first file an error (7, "no record in diffing")
   row 1 "the second file has more records than the first"      shyelab -diff short.shy ../$H
   row 1 "the first file has more records than the second"      shyelab -diff ../$H short.shy
-  # up to -tmax (the last time of short.shy) both files have the same records
-  t2=$(timeout 60 $NOCORE shyelab short.shy 2> /dev/null | awk '/last time record/ { print $NF }')
-  row 99 "files are identical"                    shyelab -diff -tmax "$t2" short.shy ../$H
+  # up to -tmax t1 both files have the same records
+  row 99 "files are identical"                    shyelab -diff -tmax "$t1" short.shy ../$H
   # the record times were not compared (the check was commented out)
   row 1 "record times differ"                                  shyelab -diff ../$H date.shy
+  # a difference outside -tmin/-tmax or -rmin/-rmax is not one: the record
+  # of the first file past the window was still compared (exit 1). Each
+  # file differs without the window (1), and inside it (1)
+  row 99 "files are identical"              shyelab -diff -tmax "$t1" ../$H cut.shy
+  row 99 "files are identical"              shyelab -diff -rmax 1 ../$H cut.shy
+  row 1 "record differing"                  shyelab -diff ../$H after_val.shy
+  row 99 "files are identical"              shyelab -diff -tmax "$t1" ../$H after_val.shy
+  row 1 "record differing"                  shyelab -diff -tmin "$t2" ../$H after_val.shy
+  row 1 "record times differ"               shyelab -diff ../$H after_time.shy
+  row 99 "files are identical"              shyelab -diff -tmax "$t1" ../$H after_time.shy
+  row 1 "record differing"                  shyelab -diff ../$H before_val.shy
+  row 99 "files are identical"              shyelab -diff -tmin "$t2" ../$H before_val.shy
+  row 99 "files are identical"              shyelab -diff -rmin 2 ../$H before_val.shy
+  row 1 "record times differ"               shyelab -diff ../$H before_time.shy
+  row 99 "files are identical"              shyelab -diff -tmin "$t2" ../$H before_time.shy
+  row 1 "record times differ"               shyelab -diff -tmax "$t1" ../$H before_time.shy
+  # early.shy is time1.shy and short.shy, both before t2: in -tmin t2 only
+  # the hydro file has a record, a difference in both orders (the pair whose
+  # first record is outside the window counts when the second is inside)
+  row 1 "record times differ"               shyelab -diff -tmin "$t2" ../$H early.shy
+  row 1 "record times differ"               shyelab -diff -tmin "$t2" early.shy ../$H
 else
-  echo "FAIL: cannot write date.shy (date 20090101 not found in the header of $H)"; rc=1; nfail=$((nfail + 1))
+  echo "FAIL: cannot write the changed copies (date 20090101 not found in a header, or a value not written)"; rc=1; nfail=$((nfail + 1))
 fi
 cd .. || exit 1
 
