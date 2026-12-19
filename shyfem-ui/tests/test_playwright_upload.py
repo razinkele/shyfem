@@ -73,6 +73,30 @@ def test_grid_prep_upload_is_parsed(pw_page, live_server):
     )
 
 
+def _upload_report(page, proj_dir, pid, engine) -> str:
+    """Where the uploads went and what the page sent, for a failure message:
+    CI keeps no server log or browser trace."""
+    files = sorted(str(p.relative_to(proj_dir)) for p in proj_dir.rglob("*") if p.is_file())
+    with Session(engine) as db:
+        rows = [
+            (f.filename, f.rel_path, f.file_type)
+            for f in db.query(ProjectFile).filter_by(project_id=pid)
+        ]
+    events = page.evaluate("() => window.__upload_events || []")
+    log = proj_dir.parent.parent / "server.log"
+    tail = log.read_text(errors="replace").splitlines()[-80:] if log.is_file() else ["(none)"]
+    return "\n".join(
+        [
+            f"files under the project: {files}",
+            f"ProjectFile rows (filename, rel_path, file_type): {rows}",
+            "page events (ms, what, value; 'sent' = Shiny.shinyapp.$inputValues):",
+            *(f"  {e}" for e in events),
+            "server.log tail:",
+            *tail,
+        ]
+    )
+
+
 @pytest.mark.e2e
 def test_files_page_type_and_subdir_hold_across_uploads(
     pw_page, live_server, upload_project, tmp_path
@@ -98,6 +122,16 @@ def test_files_page_type_and_subdir_hold_across_uploads(
         " return el && el.selectize; }",
         timeout=15000,
     )
+    # Record what the inputs fire and what the page has sent, for the report.
+    pw_page.evaluate("""() => {
+        window.__upload_events = [];
+        jQuery(document).off('shiny:inputchanged.uploadreport');
+        jQuery(document).on('shiny:inputchanged.uploadreport', (e) => {
+            if (String(e.name).startsWith('files-upload'))
+                window.__upload_events.push(
+                    [Math.round(performance.now()), 'changed ' + e.name, e.value]);
+        });
+    }""")
     pw_page.locator("#files-upload_type").select_option("forcing")
     pw_page.evaluate("""() => {
         const s = document.getElementById('files-upload_subdir').selectize;
@@ -107,6 +141,13 @@ def test_files_page_type_and_subdir_hold_across_uploads(
     pw_page.wait_for_timeout(500)
 
     for src in (first, second):
+        pw_page.evaluate(
+            """(name) => { const v = window.Shiny.shinyapp.$inputValues;
+                window.__upload_events.push([Math.round(performance.now()), 'upload ' + name,
+                    'sent type=' + JSON.stringify(v['files-upload_type'])
+                    + ' subdir=' + JSON.stringify(v['files-upload_subdir'])]); }""",
+            src.name,
+        )
         pw_page.locator("#files-file_upload-file_input").set_input_files(str(src))
         expect(
             pw_page.locator(".shiny-notification").filter(has_text=f"Uploaded: {src.name}")
@@ -120,9 +161,15 @@ def test_files_page_type_and_subdir_hold_across_uploads(
         return [s.getValue(), Object.keys(s.options).includes('meteo')];
     }""") == ["meteo", True]
     assert pw_page.locator("#files-upload_type").input_value() == "forcing"
-    for src in (first, second):
-        assert (proj_dir / "meteo" / src.name).is_file(), f"{src.name} not in meteo/"
-        assert not (proj_dir / src.name).exists(), f"{src.name} landed in the root"
+    pw_page.evaluate("() => jQuery(document).off('shiny:inputchanged.uploadreport')")
+    misplaced = [
+        src.name
+        for src in (first, second)
+        if not (proj_dir / "meteo" / src.name).is_file() or (proj_dir / src.name).exists()
+    ]
+    assert not misplaced, f"not (only) in meteo/: {misplaced}\n" + _upload_report(
+        pw_page, proj_dir, pid, engine
+    )
     with Session(engine) as db:
         rows = db.query(ProjectFile).filter_by(project_id=pid).all()
         assert sorted((r.filename, r.file_type) for r in rows) == [
