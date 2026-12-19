@@ -466,10 +466,6 @@
 
 	do while(.true.)
 
-	  if( bsummary .and. idiff_rec > 0 ) then
-	    write(6,*) '  nerr,maxerr: ',idiff_rec,rdiff_max
-	  end if
-
 	  call read_time_header(dtime,ntime,ierr)
 	  if( ierr == -1 ) exit		!both files end here
 
@@ -539,6 +535,9 @@
 	  end do
 
 	  if( idiff_rec > 0 ) ntrerr = ntrerr + 1
+	  if( bsummary .and. idiff_rec > 0 ) then	!before the stop below
+	    write(6,*) '  nerr,maxerr: ',idiff_rec,rdiff_max
+	  end if
 	  if( bstop .and. idiff_tot > 0 ) exit
 	  if( bverbose ) write(6,*) 'nrecs checked: ',nrec
 	end do

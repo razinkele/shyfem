@@ -63,6 +63,11 @@
 #     value): the node header and the line of node 13 (ipv), the element
 #     header and the line of element 21 (ipev), and of 24 differing values
 #     of a 3D variable (iwork) the first 20 lines, the 20th that of i 20
+#   -summary (it printed the line of a time record at the start of the
+#     next one, so never for the record the comparer stops after):
+#     "nerr,maxerr: 1 0.25" for a change in time record 1 and in time
+#     record 3; with -nostop and changes in time records 1 and 3, 2 such
+#     lines; the file and a copy: no such line
 #
 # Usage:  ./check_debug_compare.sh
 # Needs check_shympi_debug and python3 on PATH (it checks the binary found
@@ -272,6 +277,15 @@ run int_elem   1 "^diff: +1 +1 +1 +21 +21 +77 *$" -- a.dbg ipev2.dbg
 lines int_elem 1 "irec +ie +l +ieext"
 run int_many   1 "^diff: +20 +4 +2 +14 +119 +1019 *$" -- a.dbg iw1.dbg
 lines int_many 20 "^diff:"
+
+# -summary: a line "nerr,maxerr: N MAX" for each time record with
+# differences, also the one the comparer stops after
+run sum_stop1   1 "nerr,maxerr: +1 +0\.25" -- -summary a.dbg t1.dbg
+run sum_stop3   1 "nerr,maxerr: +1 +0\.25" -- -summary a.dbg t3.dbg
+run sum_nostop  1 "time records read: +3 +differences found: +2" -- -summary -nostop a.dbg t13.dbg
+lines sum_nostop 2 "nerr,maxerr: +1 +0\.25"
+run sum_same    0 "$all3" -- -summary a.dbg copy.dbg
+lines sum_same 0 "nerr,maxerr"
 
 if [ "$fail" = 0 ]; then
   echo "DEBUG COMPARE CHECK: PASS"
