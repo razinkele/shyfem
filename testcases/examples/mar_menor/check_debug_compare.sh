@@ -18,7 +18,9 @@
 # A NaN against a number counted as equal in a build without floating
 # point traps (|a-b| > maxdiff is false for a NaN), and in the default
 # build, which traps invalid operations, the comparer died of SIGFPE
-# (exit 136); so did the same infinity in both files (Inf - Inf).
+# (exit 136); so did the same infinity in both files (Inf - Inf), a
+# signalling NaN (it traps when it is converted, compared or written) and
+# two numbers whose difference overflows.
 #
 # The script writes small debug files with python3, in the layout of
 # mpi_debug.f90 (3 time records; variables ipv and ipev, which the
@@ -47,6 +49,10 @@
 #     "maximum difference: 0.25"
 #   +Infinity against a number, against -Infinity or against a NaN: exit
 #     1; the same infinity in both files, double or real: exit 0
+#   a signalling NaN against a number, double or real: exit 1; a
+#     signalling NaN in both files, or against a quiet NaN: exit 0
+#   1.7e308 against -1.7e308 (the difference overflows): exit 1 and
+#     "maximum difference: Infinity"
 #
 # Usage:  ./check_debug_compare.sh
 # Needs check_shympi_debug and python3 on PATH (it checks the binary found
@@ -76,7 +82,10 @@ def rec(f, payload):
 def var(f, name, vtype, nh, nv, values):
     rec(f, struct.pack("<3i", nh, nv, vtype))
     rec(f, name.ljust(256).encode("ascii"))
-    rec(f, struct.pack("<%d%s" % (len(values), {1: "i", 2: "f", 3: "d"}[vtype]), *values))
+    code = "<" + {1: "i", 2: "f", 3: "d"}[vtype]
+    # a value given as bytes goes in as it is: a signalling NaN, which
+    # struct would turn into a quiet one
+    rec(f, b"".join(v if isinstance(v, bytes) else struct.pack(code, v) for v in values))
 
 
 def write(name, ntime=3, change=(), drop_last_in=0, time_moved_in=0, setv=()):
@@ -128,6 +137,14 @@ for n in ("inf_t1.dbg", "inf_t1b.dbg"):
     write(n, setv=[(1, "tempv", 5, inf)])
 write("ninf_t1.dbg", setv=[(1, "tempv", 5, -inf)])
 write("inf_t2.dbg", setv=[(2, "tempv", 5, inf)])  # where nan_t2 has its NaN
+snan_r = struct.pack("<I", 0x7FA00000)  # signalling NaN, real
+snan_d = struct.pack("<Q", 0x7FF4000000000000)  # signalling NaN, double
+for n in ("snan_t2.dbg", "snan_t2b.dbg"):
+    write(n, setv=[(2, "tempv", 5, snan_d)])  # where nan_t2 has its NaN
+for n in ("snan_z2.dbg", "snan_z2b.dbg"):
+    write(n, setv=[(2, "zenv", 2, snan_r)])  # where nan_z2 has its NaN
+write("big_t1.dbg", setv=[(1, "tempv", 5, 1.7e308)])
+write("nbig_t1.dbg", setv=[(1, "tempv", 5, -1.7e308)])
 for n in ("inf_z1.dbg", "inf_z1b.dbg"):
     write(n, setv=[(1, "zenv", 1, inf)])
 PYEOF
@@ -182,6 +199,12 @@ run nan_plus     1 "maximum difference: +0\.25" -- nan_t2.dbg nan_t2c.dbg
 run inf_d        1 "differences found reading tempv" -- a.dbg inf_t1.dbg
 run inf_sign     1 "differences found reading tempv" -- inf_t1.dbg ninf_t1.dbg
 run nan_inf      1 "differences found reading tempv" -- nan_t2.dbg inf_t2.dbg
+run snan_d       1 "differences found reading tempv" -- a.dbg snan_t2.dbg
+run snan_r       1 "differences found reading zenv" -- snan_z2.dbg a.dbg
+run snan_both_d  0 "$all3" -- snan_t2.dbg snan_t2b.dbg
+run snan_both_r  0 "$all3" -- snan_z2.dbg snan_z2b.dbg
+run snan_qnan    0 "$all3" -- nan_t2.dbg snan_t2.dbg
+run big          1 "maximum difference: +Infinity" -- big_t1.dbg nbig_t1.dbg
 run inf_both_d   0 "$all3" -- inf_t1.dbg inf_t1b.dbg
 run inf_both_r   0 "$all3" -- inf_z1.dbg inf_z1b.dbg
 

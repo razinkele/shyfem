@@ -108,12 +108,13 @@
 
 ! d(i) is the difference of val1(i) and val2(i) for the comparison:
 ! |val1(i)-val2(i)| for two numbers, 0 for two NaN or the same infinity,
-! +Infinity for any other pair with a NaN or an infinity, so a NaN
-! against a number differs whatever -maxdiff is.  Only ieee_is_finite,
-! ieee_is_nan and == see a NaN: they raise no invalid exception, which
-! the default build traps (SIGFPE).  One call for a whole variable,
-! because gfortran saves and restores the floating point state at each
-! call of a procedure that uses ieee_arithmetic.
+! +Infinity for any other pair with a NaN or an infinity (and for two
+! numbers whose difference overflows), so a NaN against a number differs
+! whatever -maxdiff is (|a-b| > maxdiff is false for a NaN).  d is never
+! a NaN: the counts, maxima and the list of the largest differences use
+! it as it is.  One call for a whole variable, because gfortran saves
+! and restores the floating point state at each call of a procedure that
+! uses ieee_arithmetic.
 
 	use ieee_arithmetic, only: ieee_is_finite, ieee_is_nan &
      &				,ieee_value, ieee_positive_inf
@@ -152,10 +153,23 @@
 
         use clo
 	use mod_shympi_debug
+	use ieee_exceptions, only: ieee_set_halting_mode &
+     &				,ieee_support_halting, ieee_invalid, ieee_overflow
 
 	implicit none
 
 	integer nc,ierr
+
+	! the files can hold any value: a NaN (also a signalling one, which
+	! traps when it is converted, compared or written), an infinity, or
+	! numbers whose difference overflows; the default build stops on
+	! invalid and overflow (-ffpe-trap), so the comparer turns that off
+	if( ieee_support_halting(ieee_invalid) ) then
+	  call ieee_set_halting_mode(ieee_invalid,.false.)
+	end if
+	if( ieee_support_halting(ieee_overflow) ) then
+	  call ieee_set_halting_mode(ieee_overflow,.false.)
+	end if
 
 	ierr = 0
 
@@ -179,6 +193,10 @@
 	! exit status: 0 no differences, 1 differences found (ierr time
 	! records differ), 7 an error found (shympi_abort_internal); a file
 	! cut inside a record ends with a runtime error of the read (exit 2)
+	! keep the call exit: the end of the program would restore the
+	! halting mode of the start, and an invalid or overflow flag raised
+	! while comparing (a signalling NaN, a difference that overflows)
+	! would then stop it (SIGFPE, exit 136)
 	if( ierr > 0 ) then
 	  call exit(1)
 	else
