@@ -779,7 +779,7 @@
 	double precision, intent(in) :: dtime
 	integer, intent(in) :: nrec,nt
 	integer, intent(in) :: nh,nv
-	integer, intent(out) :: idiff		!values that differ
+	integer, intent(out) :: idiff		!values that differ (reals: by > maxdiff)
 	double precision, intent(out) :: diff	!largest difference
 	integer, intent(out) :: nnan		!values with a NaN in both files
 
@@ -839,7 +839,7 @@
 	integer, intent(in) :: nh,nv
 	double precision, intent(in) :: val1(nh*nv)
 	double precision, intent(in) :: val2(nh*nv)
-	integer, intent(out) :: idiff		!values that differ
+	integer, intent(out) :: idiff		!values that differ by > maxdiff
 	double precision, intent(out) :: diff	!largest difference
 	integer, intent(out) :: nnan		!values with a NaN in both files
 
@@ -880,20 +880,22 @@
 	integer, intent(in) :: nh,nv
 	real, intent(in) :: val1(nh*nv)
 	real, intent(in) :: val2(nh*nv)
-	integer, intent(out) :: idiff		!values that differ
+	integer, intent(out) :: idiff		!values that differ by > maxdiff
 	double precision, intent(out) :: diff	!largest difference
 	integer, intent(out) :: nnan		!values with a NaN in both files
 
 	integer i,k,l,ntot,ierr
-	double precision, allocatable :: d(:)
+	double precision, allocatable :: d(:),dv1(:),dv2(:)
 
 	idiff = 0
 	diff = 0.
 	ntot = nh*nv
 
-	allocate(d(ntot),stat=ierr)
+	allocate(d(ntot),dv1(ntot),dv2(ntot),stat=ierr)
 	if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
-	call value_diffs(ntot,dble(val1),dble(val2),d,nnan)	!no overflow
+	dv1 = val1			!in double a real difference cannot overflow
+	dv2 = val2
+	call value_diffs(ntot,dv1,dv2,d,nnan)
 
 	do i=1,ntot
 	  if( d(i) > maxdiff ) then
@@ -1032,7 +1034,7 @@
 	integer i,ih,iv,ierr,j,nnan,istat
 	integer ipvv(nh)
 	double precision maxdif
-	double precision, allocatable :: d(:)
+	double precision, allocatable :: d(:),dv1(:),dv2(:)
 	character*256 textk,texte,text1,text2
 
 	if( nh == size(ipv) ) then
@@ -1055,9 +1057,11 @@
 	write(6,*) 'differences found reading ',trim(text)
 	write(6,*) trim(text1) // trim(text2)
 
-	allocate(d(nh*nv),stat=istat)
+	allocate(d(nh*nv),dv1(nh*nv),dv2(nh*nv),stat=istat)
 	if( istat /= 0 ) call shympi_abort_internal('error stop: allocation failed')
-	call value_diffs(nh*nv,dble(val1),dble(val2),d,nnan)
+	dv1 = val1			!as check_rval
+	dv2 = val2
+	call value_diffs(nh*nv,dv1,dv2,d,nnan)
 
 	ierr = 0
 	maxdif = 0.
