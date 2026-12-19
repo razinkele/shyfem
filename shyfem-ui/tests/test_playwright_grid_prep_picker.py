@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from tests.conftest import expect_option
+from tests.conftest import expect_option, set_active_project, show_page
 
 # The bundled sample the "Load Sample Data" card points at, resolved the same
 # way the live app subprocess does (config.testcases_dir = shyfem_dir/testcases/examples).
@@ -20,17 +20,18 @@ _SAMPLE_GRD = (
 )
 
 
-def _set_project(pw_page, work_dir: str) -> str:
-    return pw_page.evaluate(
-        """(wd) => {
-            if (typeof window.__test_set_active_project !== 'function') return 'no-hook';
-            window.__test_set_active_project({
-                id: 1, name: 'p', work_dir: wd, description: null,
-                grids: [], simulations: [], files: [],
-            });
-            return 'set';
-        }""",
-        work_dir,
+def _set_project(pw_page, work_dir: str) -> None:
+    set_active_project(
+        pw_page,
+        {
+            "id": 1,
+            "name": "p",
+            "work_dir": work_dir,
+            "description": None,
+            "grids": [],
+            "simulations": [],
+            "files": [],
+        },
     )
 
 
@@ -38,19 +39,12 @@ def _set_project(pw_page, work_dir: str) -> str:
 class TestGridPrepDropdowns:
     @pytest.fixture(autouse=True)
     def _reset_active_project(self, pw_page):
-        pw_page.evaluate("""
-            if (typeof window.__test_set_active_project === 'function') {
-                window.__test_set_active_project("");
-            }
-        """)
-        pw_page.wait_for_timeout(200)
+        set_active_project(pw_page, None)
         yield
 
     def test_prompts_to_open_project_and_no_free_text_boxes(self, pw_page, live_server):
-        pw_page.locator(".sf-nav-item[data-nav='Grid Prep']").click(force=True)
-        pw_page.wait_for_timeout(1000)
+        show_page(pw_page, "Grid Prep")
         grd = pw_page.locator("#grid_prep-grd_path_picker")
-        grd.wait_for(state="attached", timeout=5000)
         assert "Open a project" in grd.inner_text()
         out = pw_page.locator("#grid_prep-output_dir_picker")
         assert "Open a project" in out.inner_text()
@@ -62,15 +56,11 @@ class TestGridPrepDropdowns:
     def test_lists_project_grd_and_dirs_when_project_active(self, pw_page, live_server, tmp_path):
         (tmp_path / "mesh.grd").write_text("x")
         (tmp_path / "out").mkdir()
-        if _set_project(pw_page, str(tmp_path)) == "no-hook":
-            pytest.skip("test_app.py does not expose __test_set_active_project")
-        pw_page.locator(".sf-nav-item[data-nav='Grid Prep']").click(force=True)
-        pw_page.wait_for_timeout(1000)
+        _set_project(pw_page, str(tmp_path))
+        show_page(pw_page, "Grid Prep")
         grd = pw_page.locator("select#grid_prep-grd_path")
-        grd.wait_for(state="attached", timeout=5000)
         expect_option(grd, "mesh.grd")
         out = pw_page.locator("select#grid_prep-output_dir")
-        out.wait_for(state="attached", timeout=5000)
         # Empty default keeps the handlers' "same directory as the grid" fallback ...
         expect_option(out, "same directory as the grid file")
         expect(out).to_have_value("")
@@ -86,12 +76,9 @@ class TestGridPrepDropdowns:
         if not _SAMPLE_GRD.exists():
             pytest.skip(f"sample grid not present: {_SAMPLE_GRD}")
         (tmp_path / "mesh.grd").write_text("x")
-        if _set_project(pw_page, str(tmp_path)) == "no-hook":
-            pytest.skip("test_app.py does not expose __test_set_active_project")
-        pw_page.locator(".sf-nav-item[data-nav='Grid Prep']").click(force=True)
-        pw_page.wait_for_timeout(1000)
+        _set_project(pw_page, str(tmp_path))
+        show_page(pw_page, "Grid Prep")
         grd = pw_page.locator("select#grid_prep-grd_path")
-        grd.wait_for(state="attached", timeout=5000)
         # Wait for THIS project's listing first, so the negative check below
         # judges the current render, not a stale or placeholder one.
         expect_option(grd, "mesh.grd")

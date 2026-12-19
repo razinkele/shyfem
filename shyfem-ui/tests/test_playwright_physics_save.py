@@ -12,7 +12,7 @@ import pytest
 from playwright.sync_api import expect
 
 from shyfem_ui.pages.physics import _IMETOUT_FIELDS, PHYSICS_PANELS, _imetout_encode
-from tests.conftest import wait_modal_shown
+from tests.conftest import set_active_project, show_page, wait_modal_shown
 
 # The render stamp of every panel the browser has bound, or null for a panel
 # whose stamp input is not bound yet (a panel that failed to render has no
@@ -107,43 +107,28 @@ class TestPhysicsSave:
         (wd / "scalar.str").write_text(_SCALAR)
         (wd / "array.str").write_text(_ARRAY)
         (wd / "e.str").write_text(_E)
-        result = pw_page.evaluate(
-            """(wd) => {
-                if (typeof window.__test_set_active_project !== 'function') return 'no-hook';
-                // Setting the project redraws the file picker; mark the
-                // picker on the page now, before any reply can replace it.
-                const old = document.querySelector('select#physics-str_path');
-                if (old) old.__before_set = true;
-                window.__test_set_active_project({
-                    id: 1, name: 'p', work_dir: wd, description: null,
-                    grids: [], simulations: [{name: 's', str_file: 'a.str'}], files: [],
-                });
-                return 'set';
-            }""",
-            str(wd),
+        set_active_project(
+            pw_page,
+            {
+                "id": 1,
+                "name": "p",
+                "work_dir": str(wd),
+                "description": None,
+                "grids": [],
+                "simulations": [{"name": "s", "str_file": "a.str"}],
+                "files": [],
+            },
         )
-        if result == "no-hook":
-            pytest.skip("test app does not expose __test_set_active_project")
-        pw_page.locator(".sf-nav-item[data-nav='Physics']").click(force=True)
-        # Wait for the picker drawn for this project. The previous test's
-        # picker lists the same files, but a file picked in it is undone when
-        # the new one arrives: that one preselects a.str and sends it, after
-        # a Load of another file, so Save asks about a.str (#389).
-        pw_page.wait_for_function(
-            """(a) => {
-                const s = document.querySelector('select#physics-str_path');
-                return !!s && !s.__before_set && s.classList.contains('shiny-bound-input')
-                    && [...s.options].some(o => o.value === a);
-            }""",
-            arg=str(wd / "a.str"),
-            timeout=15000,
-        )
+        # Both helpers wait until the page has drawn the picker for this
+        # project. The previous test's picker lists the same files, but a
+        # file picked in it is undone when the new one arrives: that one
+        # preselects a.str and sends it, after a Load of another file, so
+        # Save asks about a.str (#389).
+        show_page(pw_page, "Physics")
+        select = pw_page.locator("select#physics-str_path")
+        assert select.input_value() == str(wd / "a.str")
         yield wd
-        pw_page.evaluate("""
-            if (typeof window.__test_set_active_project === 'function') {
-                window.__test_set_active_project("");
-            }
-        """)
+        set_active_project(pw_page, None)
 
     def _stamps(self, page):
         """The current stamps, once every panel has one bound (never an empty list)."""

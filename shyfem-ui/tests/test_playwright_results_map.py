@@ -17,6 +17,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests._ugrid_fixture import write_ugrid
+from tests.conftest import set_active_project, show_page
 
 MAP_ID = "visualize-results_map-deckgl_map"
 LABEL = "#visualize-results_map-time_label"
@@ -39,21 +40,19 @@ def _project(work: Path, name: str) -> Path:
 
 
 def _open_project(page, proj: Path) -> None:
-    result = page.evaluate(
-        """(wd) => {
-            if (typeof window.__test_set_active_project !== 'function') return 'no-hook';
-            window.__test_set_active_project({
-                id: 1, name: 'p', work_dir: wd, description: null,
-                grids: [], simulations: [], files: [],
-            });
-            return 'set';
-        }""",
-        str(proj),
+    set_active_project(
+        page,
+        {
+            "id": 1,
+            "name": "p",
+            "work_dir": str(proj),
+            "description": None,
+            "grids": [],
+            "simulations": [],
+            "files": [],
+        },
     )
-    if result == "no-hook":
-        pytest.skip("test_app.py does not expose __test_set_active_project")
-    page.locator(".sf-nav-item[data-nav='Visualize']").click(force=True)
-    page.wait_for_timeout(500)
+    show_page(page, "Visualize")
 
 
 def _set_select(page, input_id: str, value: str) -> None:

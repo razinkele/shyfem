@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from shyfem_ui.models.project import Job, Project
 from shyfem_ui.services.job_queue import JobStatus
+from tests.conftest import set_active_project, show_page
 
 pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("live_server")]
 
@@ -62,19 +63,18 @@ def project(app_work_dir, tmp_path):
 
 
 def _set_project(pw_page, work_dir, pid: int) -> None:
-    result = pw_page.evaluate(
-        """([wd, pid]) => {
-            if (typeof window.__test_set_active_project !== 'function') return 'no-hook';
-            window.__test_set_active_project({
-                id: pid, name: 'p', work_dir: wd, description: null,
-                grids: [], simulations: [], files: [],
-            });
-            return 'set';
-        }""",
-        [str(work_dir), pid],
+    set_active_project(
+        pw_page,
+        {
+            "id": pid,
+            "name": "p",
+            "work_dir": str(work_dir),
+            "description": None,
+            "grids": [],
+            "simulations": [],
+            "files": [],
+        },
     )
-    if result == "no-hook":
-        pytest.skip("test_app.py does not expose __test_set_active_project")
 
 
 def _ended_row(engine, name: str, pid: int, timeout: float = 15.0) -> JobStatus:
@@ -103,7 +103,7 @@ def test_a_finished_job_reaches_the_history_without_refresh(pw_page, tmp_path, p
         "$title\n  push probe\n  push_probe\n  nobasin\n$end\n"
     )
     _set_project(pw_page, tmp_path, pid)
-    pw_page.locator(".sf-nav-item[data-nav='Run']").click(force=True)
+    show_page(pw_page, "Run")
 
     sel = pw_page.locator("select#run-input_file")
     expect(sel).to_be_attached(timeout=10000)
@@ -145,7 +145,7 @@ def test_a_sorted_history_keeps_its_sort_when_a_job_finishes(pw_page, tmp_path, 
     )
     pid, engine = project
     _set_project(pw_page, tmp_path, pid)
-    pw_page.locator(".sf-nav-item[data-nav='Run']").click(force=True)
+    show_page(pw_page, "Run")
     _submit_probe(pw_page, tmp_path, "alpha_sort_job")
     pw_page.locator("a[role='tab']:has-text('Job History')").click()
     grid = pw_page.locator("#run-job_history")

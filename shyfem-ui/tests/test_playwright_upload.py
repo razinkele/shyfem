@@ -13,6 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from shyfem_ui.models.project import Project, ProjectFile
+from tests.conftest import set_active_project, show_page
 
 _GRD = Path(__file__).resolve().parents[2] / "testcases/examples/mar_menor/GRID/MM_coarse.grd"
 
@@ -41,14 +42,19 @@ def test_files_page_upload_is_saved(pw_page, live_server, upload_project, tmp_pa
     src = tmp_path / "forcing.dat"
     payload = b"0 1.5\n3600 1.7\n" * 20000
     src.write_bytes(payload)
-    pw_page.evaluate(
-        """([pid, wd]) => window.__test_set_active_project({
-            id: pid, name: 'upload_project', work_dir: wd, description: null,
-            grids: [], simulations: [], files: [],
-        })""",
-        [pid, str(proj_dir)],
+    set_active_project(
+        pw_page,
+        {
+            "id": pid,
+            "name": "upload_project",
+            "work_dir": str(proj_dir),
+            "description": None,
+            "grids": [],
+            "simulations": [],
+            "files": [],
+        },
     )
-    pw_page.locator(".sf-nav-item[data-nav='Files']").click(force=True)
+    show_page(pw_page, "Files")
     pw_page.locator("#files-file_upload-file_input").set_input_files(str(src))
 
     expect(
@@ -64,7 +70,7 @@ def test_files_page_upload_is_saved(pw_page, live_server, upload_project, tmp_pa
 def test_grid_prep_upload_is_parsed(pw_page, live_server):
     if not _GRD.is_file():
         pytest.skip(f"sample grid missing: {_GRD}")
-    pw_page.locator(".sf-nav-item[data-nav='Grid Prep']").click(force=True)
+    show_page(pw_page, "Grid Prep")
     pw_page.locator("#grid_prep-grd_file-file_input").set_input_files(str(_GRD))
     # The log sits in the "Log" tab; a hidden output never re-renders.
     pw_page.locator("#sf-page-Grid-Prep a[role='tab']:has-text('Log')").click()
@@ -108,14 +114,19 @@ def test_files_page_type_and_subdir_hold_across_uploads(
     first, second = tmp_path / "wind_a.dat", tmp_path / "wind_b.dat"
     first.write_bytes(b"0 1.5\n")
     second.write_bytes(b"0 2.5\n")
-    pw_page.evaluate(
-        """([pid, wd]) => window.__test_set_active_project({
-            id: pid, name: 'upload_project', work_dir: wd, description: null,
-            grids: [], simulations: [], files: [],
-        })""",
-        [pid, str(proj_dir)],
+    set_active_project(
+        pw_page,
+        {
+            "id": pid,
+            "name": "upload_project",
+            "work_dir": str(proj_dir),
+            "description": None,
+            "grids": [],
+            "simulations": [],
+            "files": [],
+        },
     )
-    pw_page.locator(".sf-nav-item[data-nav='Files']").click(force=True)
+    show_page(pw_page, "Files")
     expect(pw_page.locator("#files-upload_type")).to_be_attached(timeout=15000)
     pw_page.wait_for_function(
         "() => { const el = document.getElementById('files-upload_subdir');"
@@ -184,14 +195,19 @@ def test_files_page_upload_failure_says_why(pw_page, live_server, upload_project
     pid, proj_dir, engine = upload_project
     reserved = tmp_path / "0f8fad5b-d9cb-469f-a165-70867728950e.stdout"
     reserved.write_bytes(b"not a job log\n")
-    pw_page.evaluate(
-        """([pid, wd]) => window.__test_set_active_project({
-            id: pid, name: 'upload_project', work_dir: wd, description: null,
-            grids: [], simulations: [], files: [],
-        })""",
-        [pid, str(proj_dir)],
+    set_active_project(
+        pw_page,
+        {
+            "id": pid,
+            "name": "upload_project",
+            "work_dir": str(proj_dir),
+            "description": None,
+            "grids": [],
+            "simulations": [],
+            "files": [],
+        },
     )
-    pw_page.locator(".sf-nav-item[data-nav='Files']").click(force=True)
+    show_page(pw_page, "Files")
     expect(pw_page.locator("#files-upload_type")).to_be_attached(timeout=15000)
     # Leave the type and folder as a fresh page has them (the test above sets both).
     pw_page.locator("#files-upload_type").select_option("")
@@ -208,4 +224,4 @@ def test_files_page_upload_failure_says_why(pw_page, live_server, upload_project
     assert not list(proj_dir.rglob(reserved.name))
     with Session(engine) as db:
         assert db.query(ProjectFile).filter_by(project_id=pid).count() == 0
-    pw_page.locator(".sf-nav-item[data-nav='Dashboard']").click(force=True)
+    show_page(pw_page, "Dashboard")

@@ -5,21 +5,18 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from tests.conftest import set_active_project, show_page
+
 
 @pytest.mark.e2e
 class TestIbmDropdownNoProject:
     @pytest.fixture(autouse=True)
     def _reset_active_project(self, pw_page):
-        pw_page.evaluate("""
-            if (typeof window.__test_set_active_project === 'function') {
-                window.__test_set_active_project("");
-            }
-        """)
-        pw_page.wait_for_timeout(200)
+        set_active_project(pw_page, None)
         yield
 
     def test_prompts_to_open_project_and_no_free_text_box(self, pw_page, live_server):
-        pw_page.locator(".sf-nav-item[data-nav='IBM']").click(force=True)
+        show_page(pw_page, "IBM")
         picker = pw_page.locator("#ibm-lgr_path_picker")
         # Poll rather than read once after a fixed wait: the picker is a
         # render.ui output. (The CI failures on #203/#205 were collateral: an
@@ -35,20 +32,19 @@ class TestIbmDropdownNoProject:
         (tmp_path / "traj.lgr").write_text("x")
         (tmp_path / "runs").mkdir()
         (tmp_path / "runs" / "later.lgr").write_text("x")
-        result = pw_page.evaluate(
-            """(wd) => {
-                if (typeof window.__test_set_active_project !== 'function') return 'no-hook';
-                window.__test_set_active_project({
-                    id: 1, name: 'p', work_dir: wd, description: null,
-                    grids: [], simulations: [], files: [],
-                });
-                return 'set';
-            }""",
-            str(tmp_path),
+        set_active_project(
+            pw_page,
+            {
+                "id": 1,
+                "name": "p",
+                "work_dir": str(tmp_path),
+                "description": None,
+                "grids": [],
+                "simulations": [],
+                "files": [],
+            },
         )
-        if result == "no-hook":
-            pytest.skip("test_app.py does not expose __test_set_active_project")
-        pw_page.locator(".sf-nav-item[data-nav='IBM']").click(force=True)
+        show_page(pw_page, "IBM")
         select = pw_page.locator("select#ibm-lgr_path")
         # Poll, never read once after a fixed wait: with no project the picker
         # is a disabled placeholder select with this SAME id ("Open a project

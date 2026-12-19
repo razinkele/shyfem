@@ -1,15 +1,15 @@
 """Sentinel for the file-picker path-traversal E2E tests (review H5).
 
-The 7 ``test_playwright_*_picker.py`` suites assert that file pickers reject
-path-traversal input, but each gates that assertion behind a probe for
-``window.__test_set_active_project`` and calls ``pytest.skip(...)`` when the
-hook is absent. If that debug hook in ``_test_app.py`` is ever renamed or
-removed, ALL of those security assertions would skip silently while the suite
-stays green — the path-traversal protection would go entirely unexercised.
+The 7 ``test_playwright_*_picker.py`` suites check the pages' project-file
+dropdowns. They open a project through conftest's ``set_active_project`` and
+``show_page``, which call the debug hooks ``window.__test_set_active_project``
+and ``window.__test_sync`` in ``_test_app.py`` and fail when one is missing.
+(The suites used to probe for the hook and skip, so a rename would have
+skipped them all while the suite stayed green.)
 
 This sentinel runs in the DEFAULT suite (the picker suites are Playwright and
-excluded via addopts), so a rename breaks the build loudly instead of silently
-disabling the security tests. Mirrors test_pages_access_control's
+excluded via addopts), so a rename breaks the fast unit run too, not only the
+browser suite. Mirrors test_pages_access_control's
 ``test_step2_handler_table_is_complete`` sentinel.
 """
 
@@ -18,10 +18,11 @@ import pathlib
 _TESTS_DIR = pathlib.Path(__file__).parent
 _TEST_APP = _TESTS_DIR / "_test_app.py"
 
-# The exact hook name the picker suites probe before asserting traversal rejection.
-_HOOK = "window.__test_set_active_project"
+# The hooks conftest's set_active_project / show_page call, as _test_app.py
+# defines them (the names alone also appear in its comments).
+_HOOKS = ("window.__test_set_active_project = function", "window.__test_sync = function")
 
-# Keep this list in sync with the picker suites; each gates on the hook.
+# Keep this list in sync with the picker suites; each opens a project.
 _PICKER_SUITES = [
     "test_playwright_run_picker.py",
     "test_playwright_ibm_picker.py",
@@ -33,15 +34,16 @@ _PICKER_SUITES = [
 ]
 
 
-def test_test_app_exposes_active_project_hook():
-    """_test_app.py must define the hook the picker traversal tests depend on."""
+def test_test_app_exposes_active_project_hooks():
+    """_test_app.py must define the hooks the picker traversal tests depend on."""
     src = _TEST_APP.read_text()
-    assert _HOOK in src, (
-        f"{_TEST_APP} no longer defines {_HOOK!r}. The picker path-traversal "
-        f"security tests skip themselves when this hook is missing — renaming or "
-        f"removing it silently disables those security assertions. Restore the "
-        f"hook or update both this sentinel and every picker suite."
-    )
+    for hook in _HOOKS:
+        assert hook in src, (
+            f"{_TEST_APP} no longer defines {hook!r}. conftest's "
+            f"set_active_project / show_page call it, and every picker "
+            f"suite opens its project through them. "
+            f"Restore the hook or update conftest, this sentinel and the suites."
+        )
 
 
 def test_picker_suites_present():
