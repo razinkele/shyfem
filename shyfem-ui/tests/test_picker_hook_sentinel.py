@@ -1,12 +1,11 @@
 """Sentinel for the file-picker path-traversal E2E tests (review H5).
 
-The 7 ``test_playwright_*_picker.py`` suites assert that file pickers reject
-path-traversal input. They open a project through conftest's
-``set_active_project`` and ``show_page``, which call the debug hooks
-``window.__test_set_active_project`` and ``window.__test_sync`` in
-``_test_app.py`` and fail when one is missing. (The suites used to probe for
-the hook and skip, so a rename would have skipped every security assertion
-while the suite stayed green.)
+The 7 ``test_playwright_*_picker.py`` suites check the pages' project-file
+dropdowns. They open a project through conftest's ``set_active_project`` and
+``show_page``, which call the debug hooks ``window.__test_set_active_project``
+and ``window.__test_sync`` in ``_test_app.py`` and fail when one is missing.
+(The suites used to probe for the hook and skip, so a rename would have
+skipped them all while the suite stayed green.)
 
 This sentinel runs in the DEFAULT suite (the picker suites are Playwright and
 excluded via addopts), so a rename breaks the fast unit run too, not only the
@@ -19,8 +18,9 @@ import pathlib
 _TESTS_DIR = pathlib.Path(__file__).parent
 _TEST_APP = _TESTS_DIR / "_test_app.py"
 
-# The hooks conftest's set_active_project / show_page call.
-_HOOKS = ("window.__test_set_active_project", "window.__test_sync")
+# The hooks conftest's set_active_project / show_page call, as _test_app.py
+# defines them (the names alone also appear in its comments).
+_HOOKS = ("window.__test_set_active_project = function", "window.__test_sync = function")
 
 # Keep this list in sync with the picker suites; each opens a project.
 _PICKER_SUITES = [
@@ -41,7 +41,7 @@ def test_test_app_exposes_active_project_hooks():
         assert hook in src, (
             f"{_TEST_APP} no longer defines {hook!r}. conftest's "
             f"set_active_project / show_page call it, and every picker "
-            f"path-traversal security test opens its project through them. "
+            f"suite opens its project through them. "
             f"Restore the hook or update conftest, this sentinel and the suites."
         )
 

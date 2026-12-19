@@ -432,12 +432,16 @@ def _reset_active_project_state(request):
     # A test may end while its modal is still fading out, and the backdrop
     # takes every click until Bootstrap removes it: the next test's first
     # menu click then misses and the page it waits for never opens. Wait
-    # for the fade to end. A modal that is open (shown) is left alone.
-    page.wait_for_function(
-        "() => !document.querySelector('.modal-backdrop')"
-        " || !!document.querySelector('.modal.show')",
-        timeout=5000,
-    )
+    # for any fade to end. A modal that is open (shown) is left alone; a
+    # backdrop that outlives the wait with no modal open is an orphan, and
+    # goes the way _dismiss_modals removes them.
+    from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+    try:
+        page.wait_for_function(_NO_MODAL_FADING_JS, timeout=5000)
+    except PlaywrightTimeoutError:
+        if not page.evaluate("() => !!document.querySelector('.modal.show')"):
+            _dismiss_modals(page)
     yield
 
 
@@ -493,10 +497,16 @@ _ROUND_TRIP_JS = """async ([fn, project, ms]) => {
     if (typeof window[fn] !== 'function') {
         throw new Error(fn + ' is missing: tests/_test_app.py defines it');
     }
+    if (!window.Shiny || !Shiny.shinyapp || !Shiny.shinyapp.isConnected()) {
+        throw new Error(fn + ': the page is not connected to the server');
+    }
     let timer;
     const late = new Promise((_, reject) => {
         timer = setTimeout(
-            () => reject(new Error(fn + ': the server did not acknowledge it in ' + ms + ' ms')),
+            () => reject(new Error(
+                fn + ': the server did not acknowledge it in ' + ms + ' ms'
+                + ' (still busy with an earlier effect, or the session ended?)'
+            )),
             ms,
         );
     });
@@ -507,13 +517,29 @@ _ROUND_TRIP_JS = """async ([fn, project, ms]) => {
     }
 }"""
 
+# True when no modal is fading in or out: no backdrop, or an open modal
+# that Bootstrap has finished showing.
+_NO_MODAL_FADING_JS = """() => {
+    if (!document.querySelector('.modal-backdrop')) return true;
+    const m = document.querySelector('.modal.show');
+    const i = m && window.bootstrap && bootstrap.Modal.getInstance(m);
+    return !!i && !i._isTransitioning;
+}"""
+
 
 def set_active_project(page, project: dict | None, timeout: int = 15000) -> None:
     """Make ``project`` the test app's active project (``None``: no project).
 
     Returns once the server has handled the change and the page has drawn
-    every output it redrew on the page that is showing. Outputs on a hidden
-    page are drawn when the page is shown: open it with :func:`show_page`.
+    the outputs the server sent in reply, on the page that is showing, with
+    the inputs inside them bound. Outputs on a hidden page are drawn when
+    the page is shown: open it with :func:`show_page`.
+
+    What follows from that reply can come later: an input drawn in a
+    redrawn output sends its value only once it is drawn, and whatever the
+    server redraws for that value goes out in a later reply; so does an
+    output first drawn inside a redrawn one. Check such content with a
+    polling ``expect()``.
 
     Do not follow a set with a fixed wait and a check that an element is
     "attached". The page is shared across tests, so the element drawn for
@@ -528,8 +554,24 @@ def show_page(page, name: str, timeout: int = 15000) -> None:
 
     Outputs on a hidden page are not redrawn while it is hidden; it shows
     what it last drew until the server has drawn it for the current state.
+    Returns once the server has done so, as :func:`set_active_project`
+    does (and with the same limits).
     """
+    from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
     page.locator(f".sf-nav-item[data-nav='{name}']").click(force=True)
+    page_id = "sf-page-" + name.replace(" ", "-")
+    try:
+        page.wait_for_function(
+            "(id) => !!document.getElementById(id)?.classList.contains('active')",
+            arg=page_id,
+            timeout=5000,
+        )
+    except PlaywrightTimeoutError:
+        raise AssertionError(
+            f"show_page: the click on the {name!r} menu item did not open #{page_id}"
+            " (an open modal or its backdrop in the way?)"
+        ) from None
     page.evaluate(_ROUND_TRIP_JS, ["__test_sync", None, timeout])
 
 
