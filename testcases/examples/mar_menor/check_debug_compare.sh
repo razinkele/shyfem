@@ -68,6 +68,27 @@
 #     "nerr,maxerr: 1 0.25" for a change in time record 1 and in time
 #     record 3; with -nostop and changes in time records 1 and 3, 2 such
 #     lines; the file and a copy: no such line
+#   files that start with a header (time -1) holding ipv and ipev, as
+#     shyfem writes them: the file and a copy: exit 0, "time records read:
+#     4"; a change in time record 3: exit 1 and the line of node 13; a run
+#     restarted at time record 2 against the whole run: exit 7 (time
+#     mismatch)
+#   -balance (it read unit 1 instead of the first file, for which gfortran
+#     opened an empty file fort.1, and so stopped with "no header found"; it
+#     also cleared the node numbers read from the headers, and skipped zov
+#     in the second time record compared): the file and a copy: exit 0,
+#     "time records read: 4"; the restarted run against the whole run, both
+#     orders: exit 0, "starting time found 1 120.0", "time records read:
+#     3"; a change in time record 3, both orders: exit 1 and the line of
+#     node 13; zov changed in time record 2, the first compared: exit 0,
+#     "ignoring zov in time record 2"; zov changed in time record 3: exit
+#     1; a restarted run whose first time is not in the other file: exit 7;
+#     another ipv in the header, one with 5 nodes, one with only the first
+#     3 (both orders; any() compared 3 values and found them equal),
+#     another ipev, or a header without ipv or without ipev, both orders
+#     (it took them from the other header): exit 7 ("headers are
+#     different"); a file without a header, either one: exit 7; no fort.*
+#     file in the work folder
 #
 # Usage:  ./check_debug_compare.sh
 # Needs check_shympi_debug and python3 on PATH (it checks the binary found
@@ -169,6 +190,48 @@ write("big_t1.dbg", setv=[(1, "tempv", 5, 1.7e308)])
 write("nbig_t1.dbg", setv=[(1, "tempv", 5, -1.7e308)])
 for n in ("inf_z1.dbg", "inf_z1b.dbg"):
     write(n, setv=[(1, "zenv", 1, inf)])
+
+
+def write_h(name, first=1, ntime=3, change=(), time_moved_in=0, ipv=(11, 12, 13, 14), ipev=(21, 22, 23), drop=()):
+    # as shyfem writes it: a header (time -1) with ipv, ipev and a real
+    # variable, then time records first..ntime without ipv and ipev; a run
+    # restarted at time record 2 writes the header and time records 2, 3
+    with open(os.path.join(work, name), "wb") as f:
+        rec(f, struct.pack("<d", -1.0))
+        if "ipv" not in drop:
+            var(f, "ipv", 1, len(ipv), 1, list(ipv))
+        if "ipev" not in drop:
+            var(f, "ipev", 1, len(ipev), 1, list(ipev))
+        var(f, "xgv", 2, 4, 1, [100.0 * k for k in range(1, 5)])
+        rec(f, struct.pack("<3i", 0, 0, 0))
+        for it in range(first, ntime + 1):
+            dtime = 60.0 * it + (1.0 if it == time_moved_in else 0.0)
+            zov = [0.02 * it * k for k in range(1, 5)]
+            tempv = [10.0 + it + 0.1 * k for k in range(8)]
+            if (it, "zov") in change:
+                zov[0] += 1.0
+            if (it, "tempv") in change:
+                tempv[5] += 0.25
+            rec(f, struct.pack("<d", dtime))
+            var(f, "zov", 2, 4, 1, zov)
+            var(f, "tempv", 3, 4, 2, tempv)
+            rec(f, struct.pack("<3i", 0, 0, 0))
+
+
+write_h("h.dbg")
+write_h("hcopy.dbg")
+write_h("h_t3.dbg", change=[(3, "tempv")])
+write_h("hlate.dbg", first=2)
+write_h("hlate_t3.dbg", first=2, change=[(3, "tempv")])
+write_h("hlate_z2.dbg", first=2, change=[(2, "zov")])
+write_h("hlate_z3.dbg", first=2, change=[(3, "zov")])
+write_h("hlate_moved.dbg", first=2, time_moved_in=2)  # 121 s: not in h.dbg
+write_h("hlate_ipv.dbg", first=2, ipv=(11, 12, 99, 14))
+write_h("hlate_ipv5.dbg", first=2, ipv=(11, 12, 13, 14, 15))
+write_h("hlate_ipv3.dbg", first=2, ipv=(11, 12, 13))  # the first 3 of ipv
+write_h("hlate_ipev.dbg", first=2, ipev=(21, 99, 23))
+write_h("hlate_noipv.dbg", first=2, drop=("ipv",))  # a header without ipv
+write_h("hlate_noipev.dbg", first=2, drop=("ipev",))
 PYEOF
 
 fail=0
@@ -286,6 +349,46 @@ run sum_nostop  1 "time records read: +3 +differences found: +2" -- -summary -no
 lines sum_nostop 2 "nerr,maxerr: +1 +0\.25"
 run sum_same    0 "$all3" -- -summary a.dbg copy.dbg
 lines sum_same 0 "nerr,maxerr"
+
+# files with a header (time -1), as shyfem writes them; without -balance
+# the header is time record 1 and a run restarted later does not match
+h4='time records read: +4 +differences found: +0'
+h3='time records read: +3 +differences found: +0'
+run hdr_same    0 "$h4" -- h.dbg hcopy.dbg
+run hdr_t3      1 "^diff: +6 +3 +2 +13 +13\.500000 +13\.750000" -- h.dbg h_t3.dbg
+run hdr_late    7 "time mismatch" -- h.dbg hlate.dbg
+# -balance: both headers are read and their ipv and ipev must be equal, the
+# earlier time records of one file are skipped to the first time of the
+# other, and the comparison goes on from there as without -balance (the
+# header counts as time record 1, zov is ignored in the first time record
+# compared, the node numbers come from the header)
+run bal_same    0 "$h4" -- -balance h.dbg hcopy.dbg
+run bal_late    0 "$h3" -- -balance h.dbg hlate.dbg
+run bal_latemsg 0 "starting time found +1 +120\.0" -- -balance h.dbg hlate.dbg
+run bal_late_r  0 "$h3" -- -balance hlate.dbg h.dbg
+run bal_t3      1 "^diff: +6 +3 +2 +13 +13\.500000 +13\.750000" -- -balance h.dbg hlate_t3.dbg
+run bal_t3_r    1 "^diff: +6 +3 +2 +13 +13\.750000 +13\.500000" -- -balance hlate_t3.dbg h.dbg
+run bal_z2      0 "ignoring zov in time record +2" -- -balance h.dbg hlate_z2.dbg
+run bal_z3      1 "differences found reading zov" -- -balance h.dbg hlate_z3.dbg
+run bal_moved   7 "no corresponding time record" -- -balance h.dbg hlate_moved.dbg
+run bal_ipv     7 "headers are different" -- -balance h.dbg hlate_ipv.dbg
+run bal_ipv5    7 "headers are different" -- -balance h.dbg hlate_ipv5.dbg
+run bal_ipv3    7 "headers are different" -- -balance h.dbg hlate_ipv3.dbg
+run bal_ipv3_r  7 "headers are different" -- -balance hlate_ipv3.dbg h.dbg
+run bal_ipev    7 "headers are different" -- -balance h.dbg hlate_ipev.dbg
+run bal_noipv   7 "headers are different" -- -balance h.dbg hlate_noipv.dbg
+run bal_noipv_r 7 "headers are different" -- -balance hlate_noipv.dbg h.dbg
+run bal_noipev  7 "headers are different" -- -balance h.dbg hlate_noipev.dbg
+run bal_noipev_r 7 "headers are different" -- -balance hlate_noipev.dbg h.dbg
+run bal_nohdr2  7 "does not start with a header" -- -balance h.dbg a.dbg
+run bal_nohdr1  7 "does not start with a header" -- -balance a.dbg h.dbg
+# it read unit 1, for which gfortran opened an empty file fort.1
+nfort=$(find "$WORK" -maxdepth 1 -name 'fort.*' | wc -l)
+if [ "$nfort" != 0 ]; then
+  echo "  fort_files: $nfort fort.* files in the work folder, none expected"; fail=1
+else
+  echo "  ok  fort_files: none"
+fi
 
 if [ "$fail" = 0 ]; then
   echo "DEBUG COMPARE CHECK: PASS"
