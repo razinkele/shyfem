@@ -58,6 +58,11 @@
 #     every file): exit 0 and dump.txt with VAR in the 3 time records,
 #     for a double (tempv), a real (zenv) and an integer (ipv) variable
 #     and for a signalling NaN in a double and in a real variable
+#   an integer variable that differs (its listing, i_info, never set its
+#     counter and its node/element switch: the default build listed no
+#     value): the node header and the line of node 13 (ipv), the element
+#     header and the line of element 21 (ipev), and of 24 differing values
+#     of a 3D variable (iwork) the first 20 lines, the 20th that of i 20
 #
 # Usage:  ./check_debug_compare.sh
 # Needs check_shympi_debug and python3 on PATH (it checks the binary found
@@ -101,6 +106,9 @@ def write(name, ntime=3, change=(), drop_last_in=0, time_moved_in=0, setv=()):
             zenv = [0.01 * it * k for k in range(1, 5)]
             zov = [0.02 * it * k for k in range(1, 5)]
             tempv = [10.0 + it + 0.1 * k for k in range(8)]  # nv = 2 levels, nh = 4 nodes
+            ipv = [11, 12, 13, 14]
+            ipev = [21, 22, 23]
+            iwork = [100 * it + k for k in range(24)]  # nv = 6 levels, nh = 4 nodes
             if (it, "zenv") in change:
                 zenv[2] += 0.5
             if (it, "zov") in change:
@@ -109,12 +117,13 @@ def write(name, ntime=3, change=(), drop_last_in=0, time_moved_in=0, setv=()):
                 tempv[5] += 0.25
             for t, v, i, value in setv:
                 if t == it:
-                    {"zenv": zenv, "tempv": tempv}[v][i] = value
+                    {"zenv": zenv, "tempv": tempv, "ipv": ipv, "ipev": ipev, "iwork": iwork}[v][i] = value
             rec(f, struct.pack("<d", dtime))
-            var(f, "ipv", 1, 4, 1, [11, 12, 13, 14])
-            var(f, "ipev", 1, 3, 1, [21, 22, 23])
+            var(f, "ipv", 1, 4, 1, ipv)
+            var(f, "ipev", 1, 3, 1, ipev)
             var(f, "zenv", 2, 4, 1, zenv)
             var(f, "zov", 2, 4, 1, zov)
+            var(f, "iwork", 1, 4, 6, iwork)
             if it != drop_last_in:
                 var(f, "tempv", 3, 4, 2, tempv)
             rec(f, struct.pack("<3i", 0, 0, 0))
@@ -131,6 +140,9 @@ write("z3.dbg", change=[(3, "zov")])
 write("short.dbg", ntime=2)
 write("cut.dbg", drop_last_in=3)
 write("moved.dbg", time_moved_in=2)
+write("ipv1.dbg", setv=[(1, "ipv", 2, 99)])  # node 13 in time record 1
+write("ipev2.dbg", setv=[(2, "ipev", 0, 77)])  # element 21 in time record 2
+write("iw1.dbg", setv=[(1, "iwork", k, 1000 + k) for k in range(24)])  # all 24
 nan = float("nan")
 inf = float("inf")
 for n in ("nan_t2.dbg", "nan_t2b.dbg"):
@@ -241,6 +253,25 @@ dump_row dump_r     zenv  a.dbg       12
 dump_row dump_i     ipv   a.dbg       12 "^ +4 +14 *$"
 dump_row dump_snand tempv snan_t2.dbg 24 "^ +6 +NaN"
 dump_row dump_snanr zenv  snan_z2.dbg 12 "^ +3 +NaN"
+
+# integer variables (i_info): the header for nodes or elements and the
+# first 20 values that differ, each with the number of its node or element
+# lines NAME N PATTERN: the output of run NAME has N lines with PATTERN
+lines() {
+  local name="$1" want="$2" pattern="$3" n
+  n=$(grep -cE "$pattern" "$WORK/$name.log")
+  if [ "$n" != "$want" ]; then
+    echo "  $name: $n lines /$pattern/ in the output, $want expected"; fail=1
+  else
+    echo "  ok  $name: $n lines /$pattern/"
+  fi
+}
+run int_node   1 "^diff: +3 +3 +1 +13 +13 +99 *$" -- a.dbg ipv1.dbg
+lines int_node 1 "irec +k +l +kext"
+run int_elem   1 "^diff: +1 +1 +1 +21 +21 +77 *$" -- a.dbg ipev2.dbg
+lines int_elem 1 "irec +ie +l +ieext"
+run int_many   1 "^diff: +20 +4 +2 +14 +119 +1019 *$" -- a.dbg iw1.dbg
+lines int_many 20 "^diff:"
 
 if [ "$fail" = 0 ]; then
   echo "DEBUG COMPARE CHECK: PASS"

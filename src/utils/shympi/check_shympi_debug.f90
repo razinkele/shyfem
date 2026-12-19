@@ -1112,8 +1112,10 @@
 	!if( present(iunit) ) iu = iunit
 
 	if( nh == size(ipv) ) then
+	  belem = .false.
 	  ipvv = ipv
 	else if( nh == size(ipev) ) then
+	  belem = .true.
 	  ipvv = ipev
 	else
 	  write(6,*) nh,size(ipv),size(ipev)
@@ -1130,6 +1132,7 @@
 	write(6,*) trim(text1) // trim(text2)
 	if( iu > 0 ) write(iu,*) trim(text1) // trim(text2)
 
+	ierr = 0			!values that differ, listed up to imax
 	do i=1,nh*nv
 	  iv = 1 + mod((i-1),nv)
 	  ih = 1 + (i-1)/nv
