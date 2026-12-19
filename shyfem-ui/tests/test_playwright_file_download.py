@@ -15,6 +15,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from shyfem_ui.models.project import Project, ProjectFile
+from tests.conftest import set_active_project, show_page
 
 
 @pytest.fixture
@@ -50,14 +51,19 @@ def seeded_file(app_work_dir):
 @pytest.mark.e2e
 def test_download_button_fetches_the_file_over_http(pw_page, live_server, seeded_file):
     (pid, fid), proj_dir, payload = seeded_file
-    pw_page.evaluate(
-        """([pid, wd]) => window.__test_set_active_project({
-            id: pid, name: 'dl_project', work_dir: wd, description: null,
-            grids: [], simulations: [], files: [],
-        })""",
-        [pid, str(proj_dir)],
+    set_active_project(
+        pw_page,
+        {
+            "id": pid,
+            "name": "dl_project",
+            "work_dir": str(proj_dir),
+            "description": None,
+            "grids": [],
+            "simulations": [],
+            "files": [],
+        },
     )
-    pw_page.locator(".sf-nav-item[data-nav='Files']").click(force=True)
+    show_page(pw_page, "Files")
     button = pw_page.locator(f"#files-dl_{fid}")
     expect(button).to_be_visible(timeout=10000)
 

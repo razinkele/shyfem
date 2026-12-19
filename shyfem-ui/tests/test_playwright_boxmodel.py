@@ -18,7 +18,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests._boxmodel_fixture import make_box_project, make_box_run
-from tests.conftest import _dismiss_modals
+from tests.conftest import _dismiss_modals, set_active_project, show_page
 
 pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("live_server")]
 
@@ -74,13 +74,11 @@ def box_project(app_work_dir):
 
 def test_boxmodel_page_builds_cache_and_renders(pw_page, box_project):
     """Pick the run, build the cache for real, and see the map + skill row."""
-    # The hook takes the active_project DICT (matching every other picker
-    # E2E test's `__test_set_active_project({...})` calls and how
-    # `_test_active_project_hook` in _test_app.py stores it verbatim) --
-    # not a bare project id string.
-    pw_page.evaluate("(proj) => window.__test_set_active_project(proj)", box_project)
-    pw_page.wait_for_timeout(300)
-    pw_page.evaluate("shyfemNavTo('Box-model')")
+    # set_active_project takes the active_project DICT (as every other
+    # picker E2E test passes it, and as `_test_active_project_hook` in
+    # _test_app.py stores it verbatim) -- not a bare project id string.
+    set_active_project(pw_page, box_project)
+    show_page(pw_page, "Box-model")
 
     run_select = pw_page.locator("#boxmodel-run")
     run_select.wait_for(state="visible", timeout=15000)
@@ -191,9 +189,8 @@ def test_boxmodel_manifest_tab_saves_an_edit(pw_page, box_project):
     """
     import json
 
-    pw_page.evaluate("(proj) => window.__test_set_active_project(proj)", box_project)
-    pw_page.wait_for_timeout(300)
-    pw_page.evaluate("shyfemNavTo('Box-model')")
+    set_active_project(pw_page, box_project)
+    show_page(pw_page, "Box-model")
 
     manifest_path = Path(box_project["work_dir"]) / "boxmodel.json"
     before = json.loads(manifest_path.read_text())
@@ -252,9 +249,8 @@ def test_boxmodel_page_notices_a_cache_rebuilt_elsewhere(pw_page, box_project):
 
     from shyfem_ui.services.boxmodel_cache import publish
 
-    pw_page.evaluate("(proj) => window.__test_set_active_project(proj)", box_project)
-    pw_page.wait_for_timeout(300)
-    pw_page.evaluate("shyfemNavTo('Box-model')")
+    set_active_project(pw_page, box_project)
+    show_page(pw_page, "Box-model")
     pw_page.get_by_role("tab", name="Map").click()
     run_select = pw_page.locator("#boxmodel-run")
     expect(run_select).to_have_value("fix", timeout=15000)

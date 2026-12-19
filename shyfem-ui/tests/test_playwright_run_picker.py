@@ -14,7 +14,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from tests.conftest import expect_option
+from tests.conftest import expect_option, set_active_project, show_page
 
 _PICKERS = ("input_file", "working_dir")
 # The grid picker is not here: it shows only for templates that use {input_grd}
@@ -29,8 +29,7 @@ def _select_template(pw_page, key):
 
 
 def _open_run(pw_page):
-    pw_page.locator(".sf-nav-item[data-nav='Run']").click(force=True)
-    pw_page.wait_for_timeout(1000)
+    show_page(pw_page, "Run")
 
 
 def _open_workflows_tab(pw_page):
@@ -39,46 +38,40 @@ def _open_workflows_tab(pw_page):
 
 
 def _set_project(pw_page, work_dir) -> None:
-    result = pw_page.evaluate(
-        """(wd) => {
-            if (typeof window.__test_set_active_project !== 'function') return 'no-hook';
-            window.__test_set_active_project({
-                id: 1, name: 'p', work_dir: wd, description: null,
-                grids: [], simulations: [], files: [],
-            });
-            return 'set';
-        }""",
-        str(work_dir),
+    set_active_project(
+        pw_page,
+        {
+            "id": 1,
+            "name": "p",
+            "work_dir": str(work_dir),
+            "description": None,
+            "grids": [],
+            "simulations": [],
+            "files": [],
+        },
     )
-    if result == "no-hook":
-        pytest.skip("test_app.py does not expose __test_set_active_project")
 
 
 def _set_project_id(pw_page, pid: int, work_dir) -> None:
-    pw_page.evaluate(
-        """([pid, wd]) => {
-            if (typeof window.__test_set_active_project === 'function') {
-                window.__test_set_active_project({
-                    id: pid, name: 'p', work_dir: wd, description: null,
-                    grids: [], simulations: [], files: [],
-                });
-            }
-        }""",
-        [pid, str(work_dir)],
+    set_active_project(
+        pw_page,
+        {
+            "id": pid,
+            "name": "p",
+            "work_dir": str(work_dir),
+            "description": None,
+            "grids": [],
+            "simulations": [],
+            "files": [],
+        },
     )
-    pw_page.wait_for_timeout(300)
 
 
 @pytest.mark.e2e
 class TestRunDropdownsNoProject:
     @pytest.fixture(autouse=True)
     def _reset_active_project(self, pw_page):
-        pw_page.evaluate("""
-            if (typeof window.__test_set_active_project === 'function') {
-                window.__test_set_active_project("");
-            }
-        """)
-        pw_page.wait_for_timeout(200)
+        set_active_project(pw_page, None)
         yield
 
     def test_prompts_to_open_project_and_no_free_text_boxes(self, pw_page, live_server):
@@ -162,12 +155,7 @@ class TestRunSamplePreselect:
         yield
         _set_project_id(pw_page, 901, tmp_path)
         _set_project_id(pw_page, 902, tmp_path)
-        pw_page.evaluate("""
-            if (typeof window.__test_set_active_project === 'function') {
-                window.__test_set_active_project("");
-            }
-        """)
-        pw_page.wait_for_timeout(300)
+        set_active_project(pw_page, None)
 
     def test_load_sample_without_project_offers_sample_str_and_dir(self, pw_page, live_server):
         """Both helpers offer the injected sample entries even with no project
@@ -220,12 +208,7 @@ class TestRunNoProjectFeedback:
 
     @pytest.fixture(autouse=True)
     def _reset_active_project(self, pw_page):
-        pw_page.evaluate("""
-            if (typeof window.__test_set_active_project === 'function') {
-                window.__test_set_active_project("");
-            }
-        """)
-        pw_page.wait_for_timeout(300)
+        set_active_project(pw_page, None)
 
     def test_submit_without_project_shows_required_notice(self, pw_page, live_server):
         _open_run(pw_page)

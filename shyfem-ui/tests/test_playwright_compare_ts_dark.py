@@ -9,6 +9,8 @@ for everyone).
 import pytest
 from playwright.sync_api import expect
 
+from tests.conftest import set_active_project, show_page
+
 DARK_PAPER = "#2A3545"
 LIGHT_PAPER = "#F5F0E8"
 
@@ -42,16 +44,21 @@ def test_compare_draws_text_series_in_session_theme(pw_page, live_server, app_wo
         "1990-01-01::00:00:00 12.5\n1990-01-01::06:00:00 13.0\n1990-01-01::12:00:00 12.0\n"
     )
     (work_dir / "obs.csv").write_text("time,level\n0,1.5\n3600,1.7\n7200,1.6\n")
-    page.evaluate(
-        """(wd) => window.__test_set_active_project({
-            id: 987654, name: 'compare_ts_project', work_dir: wd, description: null,
-            grids: [], simulations: [], files: [],
-        })""",
-        str(work_dir),
+    set_active_project(
+        page,
+        {
+            "id": 987654,
+            "name": "compare_ts_project",
+            "work_dir": str(work_dir),
+            "description": None,
+            "grids": [],
+            "simulations": [],
+            "files": [],
+        },
     )
     try:
         _toggle_dark(page, True)
-        page.locator(".sf-nav-item[data-nav='Compare']").click(force=True)
+        show_page(page, "Compare")
         page.locator("#sf-page-Compare a[role='tab']:has-text('Time Series')").click()
         expect(page.locator("#compare-ts_file_a option", has_text="river.txt")).to_have_count(
             1, timeout=15000
@@ -69,5 +76,5 @@ def test_compare_draws_text_series_in_session_theme(pw_page, live_server, app_wo
         )
     finally:
         _toggle_dark(page, False)
-        page.evaluate("window.__test_set_active_project('')")
+        set_active_project(page, None)
         page.locator(".sf-nav-item[data-nav='Dashboard']").click(force=True)

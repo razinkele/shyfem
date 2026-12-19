@@ -22,6 +22,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from tests.conftest import set_active_project, show_page
 from tests.test_parser_str import CURONIAN_STR
 
 pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("live_server")]
@@ -69,13 +70,8 @@ def _back_to_dashboard(pw_page):
     contract). Clearing the active project also stops a later picker test
     from inheriting this one's."""
     yield
-    pw_page.evaluate("""
-        if (typeof window.__test_set_active_project === 'function') {
-            window.__test_set_active_project("");
-        }
-        if (typeof shyfemNavTo === 'function') { shyfemNavTo('Dashboard'); }
-    """)
-    pw_page.wait_for_timeout(200)
+    set_active_project(pw_page, None)
+    show_page(pw_page, "Dashboard")
 
 
 def _expand_panel(pw_page, label: str):
@@ -96,15 +92,13 @@ def _expand_panel(pw_page, label: str):
 
 
 def _open_project(pw_page, project):
-    pw_page.evaluate("(proj) => window.__test_set_active_project(proj)", project)
-    pw_page.wait_for_timeout(300)
+    set_active_project(pw_page, project)
 
 
 def _load_on_page(pw_page, module: str, page_name: str, filename: str):
     """Navigate to *page_name*, pick *filename* in its STR dropdown, Load."""
-    pw_page.evaluate("(name) => shyfemNavTo(name)", page_name)
+    show_page(pw_page, page_name)
     select = pw_page.locator(f"select#{module}-str_path")
-    select.wait_for(state="attached", timeout=15000)
     # The dropdown is rebuilt from the active project over the websocket, so
     # the option lands a moment after the <select> itself; poll for it.
     expect(select.locator(f"option[value$='{filename}']")).to_have_count(1, timeout=15000)
