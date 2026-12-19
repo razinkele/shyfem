@@ -429,6 +429,15 @@ def _reset_active_project_state(request):
     # itself, which fires a fresh render against the now-None
     # active_project value.
     set_active_project(page, None)
+    # A test may end while its modal is still fading out, and the backdrop
+    # takes every click until Bootstrap removes it: the next test's first
+    # menu click then misses and the page it waits for never opens. Wait
+    # for the fade to end. A modal that is open (shown) is left alone.
+    page.wait_for_function(
+        "() => !document.querySelector('.modal-backdrop')"
+        " || !!document.querySelector('.modal.show')",
+        timeout=5000,
+    )
     yield
 
 
