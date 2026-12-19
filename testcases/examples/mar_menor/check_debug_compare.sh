@@ -54,6 +54,10 @@
 #   1.7e308 against -1.7e308 (the difference overflows): exit 1 and
 #     "maximum difference: Infinity"
 #   -maxdiff Inf or NaN (it hid a NaN, or every difference): exit 7
+#   one file with -dump VAR (it stopped with "Unit number is negative" on
+#     every file): exit 0 and dump.txt with VAR in the 3 time records,
+#     for a double (tempv), a real (zenv) and an integer (ipv) variable
+#     and for a signalling NaN in a double and in a real variable
 #
 # Usage:  ./check_debug_compare.sh
 # Needs check_shympi_debug and python3 on PATH (it checks the binary found
@@ -211,6 +215,32 @@ run maxd_inf     7 "maxdiff" -- -maxdiff Inf a.dbg nan_t2.dbg
 run maxd_nan     7 "maxdiff" -- -maxdiff NaN a.dbg t1.dbg
 run inf_both_d   0 "$all3" -- inf_t1.dbg inf_t1b.dbg
 run inf_both_r   0 "$all3" -- inf_z1.dbg inf_z1b.dbg
+
+# dump_row NAME VAR FILE NVAL [PATTERN]: check_shympi_debug -dump VAR FILE
+# exits 0 and writes dump.txt with the 3 time records of VAR, NVAL values
+# in all, and a line with PATTERN (if given)
+dump_row() {
+  local name="$1" var="$2" file="$3" nval="$4" pattern="$5" nb nv
+  rm -f "$WORK/dump.txt"
+  run "$name" 0 "dumping data record for $var to dump.txt" -- -dump "$var" "$file"
+  if [ ! -f "$WORK/dump.txt" ]; then
+    echo "  $name: no dump.txt"; fail=1; return
+  fi
+  nb=$(grep -c "var  = $var *\$" "$WORK/dump.txt")
+  nv=$(grep -cvE "time = |var  = " "$WORK/dump.txt")
+  if [ "$nb" != 3 ] || [ "$nv" != "$nval" ]; then
+    echo "  $name: dump.txt has $nb time records of $var and $nv values, 3 and $nval expected"; fail=1
+  elif [ -n "$pattern" ] && ! grep -Eq "$pattern" "$WORK/dump.txt"; then
+    echo "  $name: no line /$pattern/ in dump.txt"; fail=1
+  else
+    echo "  ok  $name: dump.txt"
+  fi
+}
+dump_row dump_d     tempv a.dbg       24 "^ +6 +13\.5000"   # time record 3
+dump_row dump_r     zenv  a.dbg       12
+dump_row dump_i     ipv   a.dbg       12 "^ +4 +14 *$"
+dump_row dump_snand tempv snan_t2.dbg 24 "^ +6 +NaN"
+dump_row dump_snanr zenv  snan_z2.dbg 12 "^ +3 +NaN"
 
 if [ "$fail" = 0 ]; then
   echo "DEBUG COMPARE CHECK: PASS"

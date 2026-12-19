@@ -219,13 +219,14 @@
 	integer nc
 	integer ntime,nrec
 	integer nh,nv,nt,ntot
-	integer ios,iu
+	integer ios
 	double precision dtime
 	character*60 name_one,text
 
 	call clo_get_file(1,name_one)
 
-	open(newunit=iu,file=name_one,status='old',form='unformatted' &
+	! on iu1: read_data_record1 (-dump) reads from it
+	open(newunit=iu1,file=name_one,status='old',form='unformatted' &
      &		,iostat=ios)
 
 	if( ios /= 0 ) then
@@ -239,7 +240,7 @@
 
 	do while(.true.)
 
-	  read(iu,end=9) dtime
+	  read(iu1,end=9) dtime
 	  call write_time_info(dtime)
 	  ntime = ntime + 1
 
@@ -250,15 +251,15 @@
 
 	  nrec = 0
 	  do while(.true.)
-	    read(iu,end=9) nh,nv,nt
+	    read(iu1,end=9) nh,nv,nt
 	    if( nt == 0 ) exit
 	    nrec = nrec + 1
 	    ntot = nh*nv
-	    read(iu,end=9) text
+	    read(iu1,end=9) text
 	    if( dump_var == text ) then
               call dump_data_record1(dtime,text,nt,ntot)
 	    else
-	      read(iu)
+	      read(iu1)
 	    end if
 	    if( bverbose ) write(6,*) nrec,nh,nv,nt,trim(text)
 	  end do
@@ -293,11 +294,12 @@
 
 	integer i,ios
 	integer, save :: ndim = 0
-	integer, save :: iu = 444
+	integer, save :: iu = 0		!unit of the dump file
 	character*40, save :: dump = 'dump.txt'
 
 	if( ndim == 0 ) then
-	  open(iu,file=dump,status='unknown',form='formatted',iostat=ios)
+	  open(newunit=iu,file=dump,status='unknown',form='formatted' &
+     &		,iostat=ios)
 	  if( ios /= 0 ) then
 	    write(6,*) 'error opening file: ',trim(dump)
 	    call shympi_abort_internal('error opening file')
