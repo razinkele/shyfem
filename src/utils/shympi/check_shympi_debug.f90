@@ -365,10 +365,11 @@
 	END INTERFACE
 
 	INTERFACE 
-	  subroutine read_header(iunit,nipv,nipev,ipv,ipev)
+	  subroutine read_header(iunit,nipv,nipev,ipv,ipev,bipv,bipev)
 	  integer iunit
 	  integer nipv,nipev
 	  integer, allocatable :: ipv(:),ipev(:)
+	  logical, intent(out) :: bipv,bipev
 	  END subroutine
 	END INTERFACE
 
@@ -415,6 +416,7 @@
 	character*60 name_one,name_two
 	character*256 text1,text2,text
 	logical bshowdiff,bheader,blcheck
+	logical bipv1,bipev1,bipv2,bipev2
 	integer nt1,nt2,nt
 	integer nh1,nh2,nh
 	integer nv1,nv2,nv
@@ -463,8 +465,14 @@
 	! the time records of one file to the first time of the other; the
 	! header is then time record 1, as without -balance
 	if( bbalance ) then
-	  call read_header(iu1,nipv,nipev,ipv,ipev)
-	  call read_header(iu2,nipv,nipev,ipv,ipev)
+	  call read_header(iu1,nipv,nipev,ipv,ipev,bipv1,bipev1)
+	  call read_header(iu2,nipv,nipev,ipv,ipev,bipv2,bipev2)
+	  if( (bipv1 .neqv. bipv2) .or. (bipev1 .neqv. bipev2) ) then
+	    write(6,*) 'ipv, ipev in the header of file 1: ',bipv1,bipev1
+	    write(6,*) 'ipv, ipev in the header of file 2: ',bipv2,bipev2
+	    call shympi_abort_internal('error stop read_header: ' &
+     &		// 'headers are different')
+	  end if
 	  call time_balance
 	  ntime = 1
 	end if
@@ -1261,13 +1269,18 @@
 
 !*******************************************************************
 
-	subroutine read_header(iunit,nipv,nipev,ipv,ipev)
+	subroutine read_header(iunit,nipv,nipev,ipv,ipev,bipv,bipev)
+
+! reads the header (time -1) of a file; ipv and ipev are kept from the
+! first header read and must be equal in a later one; bipv and bipev say
+! whether this header holds them
 
 	implicit none
 
 	integer iunit
 	integer nipv,nipev
 	integer, allocatable :: ipv(:),ipev(:)
+	logical, intent(out) :: bipv,bipev
 
 	integer nrec
 	integer nh,nv,nt
@@ -1285,6 +1298,8 @@
         END INTERFACE
 
 	nrec = 0
+	bipv = .false.
+	bipev = .false.
 	read(iunit,end=98) dtime
 	if( dtime /= -1. ) goto 97
 
@@ -1299,6 +1314,7 @@
 	    if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
 	    read(iunit) ival
 	    if( text == 'ipv' ) then
+	      bipv = .true.
 	      if( allocated(ipv) ) then
 		if( size(ival) /= size(ipv) ) goto 99
 		if( any(ival/=ipv) ) goto 99
@@ -1307,6 +1323,7 @@
 	      end if
 	    end if
 	    if( text == 'ipev' ) then
+	      bipev = .true.
 	      if( allocated(ipev) ) then
 		if( size(ival) /= size(ipev) ) goto 99
 		if( any(ival/=ipev) ) goto 99

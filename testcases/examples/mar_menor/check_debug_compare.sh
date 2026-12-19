@@ -84,9 +84,11 @@
 #     "ignoring zov in time record 2"; zov changed in time record 3: exit
 #     1; a restarted run whose first time is not in the other file: exit 7;
 #     another ipv in the header, one with 5 nodes, one with only the first
-#     3 (both orders; any() compared 3 values and found them equal), or
-#     another ipev: exit 7 ("headers are different"); a file without a
-#     header, either one: exit 7; no fort.* file in the work folder
+#     3 (both orders; any() compared 3 values and found them equal),
+#     another ipev, or a header without ipv or without ipev, both orders
+#     (it took them from the other header): exit 7 ("headers are
+#     different"); a file without a header, either one: exit 7; no fort.*
+#     file in the work folder
 #
 # Usage:  ./check_debug_compare.sh
 # Needs check_shympi_debug and python3 on PATH (it checks the binary found
@@ -190,14 +192,16 @@ for n in ("inf_z1.dbg", "inf_z1b.dbg"):
     write(n, setv=[(1, "zenv", 1, inf)])
 
 
-def write_h(name, first=1, ntime=3, change=(), time_moved_in=0, ipv=(11, 12, 13, 14), ipev=(21, 22, 23)):
+def write_h(name, first=1, ntime=3, change=(), time_moved_in=0, ipv=(11, 12, 13, 14), ipev=(21, 22, 23), drop=()):
     # as shyfem writes it: a header (time -1) with ipv, ipev and a real
     # variable, then time records first..ntime without ipv and ipev; a run
     # restarted at time record 2 writes the header and time records 2, 3
     with open(os.path.join(work, name), "wb") as f:
         rec(f, struct.pack("<d", -1.0))
-        var(f, "ipv", 1, len(ipv), 1, list(ipv))
-        var(f, "ipev", 1, len(ipev), 1, list(ipev))
+        if "ipv" not in drop:
+            var(f, "ipv", 1, len(ipv), 1, list(ipv))
+        if "ipev" not in drop:
+            var(f, "ipev", 1, len(ipev), 1, list(ipev))
         var(f, "xgv", 2, 4, 1, [100.0 * k for k in range(1, 5)])
         rec(f, struct.pack("<3i", 0, 0, 0))
         for it in range(first, ntime + 1):
@@ -226,6 +230,8 @@ write_h("hlate_ipv.dbg", first=2, ipv=(11, 12, 99, 14))
 write_h("hlate_ipv5.dbg", first=2, ipv=(11, 12, 13, 14, 15))
 write_h("hlate_ipv3.dbg", first=2, ipv=(11, 12, 13))  # the first 3 of ipv
 write_h("hlate_ipev.dbg", first=2, ipev=(21, 99, 23))
+write_h("hlate_noipv.dbg", first=2, drop=("ipv",))  # a header without ipv
+write_h("hlate_noipev.dbg", first=2, drop=("ipev",))
 PYEOF
 
 fail=0
@@ -370,6 +376,10 @@ run bal_ipv5    7 "headers are different" -- -balance h.dbg hlate_ipv5.dbg
 run bal_ipv3    7 "headers are different" -- -balance h.dbg hlate_ipv3.dbg
 run bal_ipv3_r  7 "headers are different" -- -balance hlate_ipv3.dbg h.dbg
 run bal_ipev    7 "headers are different" -- -balance h.dbg hlate_ipev.dbg
+run bal_noipv   7 "headers are different" -- -balance h.dbg hlate_noipv.dbg
+run bal_noipv_r 7 "headers are different" -- -balance hlate_noipv.dbg h.dbg
+run bal_noipev  7 "headers are different" -- -balance h.dbg hlate_noipev.dbg
+run bal_noipev_r 7 "headers are different" -- -balance hlate_noipev.dbg h.dbg
 run bal_nohdr2  7 "does not start with a header" -- -balance h.dbg a.dbg
 run bal_nohdr1  7 "does not start with a header" -- -balance a.dbg h.dbg
 # it read unit 1, for which gfortran opened an empty file fort.1
