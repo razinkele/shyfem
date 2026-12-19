@@ -450,12 +450,6 @@
 	  write(6,*) 'file 2: ',trim(name_two)
 	end if
 
-	if( bbalance ) then
-	  call read_header(1,nipv,nipev,ipv,ipev)
-	  call read_header(2,nipv,nipev,ipv,ipev)
-	  call time_balance
-	end if
-
 	idiff_tot = 0
 	idiff_rec = 0
 	rdiff_max = 0
@@ -463,6 +457,17 @@
 	ntime = 0
 	nipv = 0
 	nipev = 0
+
+	! -balance reads the headers (ipv and ipev, which number the nodes
+	! and elements in the lists of differences, must be equal) and skips
+	! the time records of one file to the first time of the other; the
+	! header is then time record 1, as without -balance
+	if( bbalance ) then
+	  call read_header(iu1,nipv,nipev,ipv,ipev)
+	  call read_header(iu2,nipv,nipev,ipv,ipev)
+	  call time_balance
+	  ntime = 1
+	end if
 
 	do while(.true.)
 
@@ -542,8 +547,8 @@
 	  if( bverbose ) write(6,*) 'nrecs checked: ',nrec
 	end do
 
-	close(1)
-	close(2)
+	close(iu1)
+	close(iu2)
 
 	if( .not. bsilent ) then
 	  write(6,*) 'time records read: ',ntime &
@@ -1156,24 +1161,28 @@
 
 ! finds first time record equal in both files
 
+	use mod_shympi_debug, only: iu1,iu2
+
 	implicit none
 
-	integer iu,nrec
+	integer iu,ifile,nrec
 	integer ierr,ierr1,ierr2
 	double precision dtime,dtime1,dtime2,dtime_high
 
-	call peek_time_record(1,dtime1,ierr1)
-	call peek_time_record(2,dtime2,ierr2)
+	call peek_time_record(iu1,dtime1,ierr1)
+	call peek_time_record(iu2,dtime2,ierr2)
 	if( ierr1 /= 0 .or. ierr2 /= 0 ) goto 99
 
 	if( dtime1 == dtime2 ) then	!same time in initial record
 	  write(6,*) 'time_balance: starting time found ',dtime1
 	  return
 	else if( dtime1 < dtime2 ) then
-	  iu = 1
+	  ifile = 1			!skip time records of file 1
+	  iu = iu1
 	  dtime_high = dtime2
 	else
-	  iu = 2
+	  ifile = 2
+	  iu = iu2
 	  dtime_high = dtime1
 	end if
 
@@ -1196,7 +1205,7 @@
 	call shympi_abort_internal('error stop time_balance: first record')
    98	continue
 	write(6,*) 'cannot find corresponding time records...'
-	write(6,*) iu,nrec
+	write(6,*) ifile,nrec
 	write(6,*) dtime1,dtime2
 	write(6,*) dtime,dtime_high
 	call shympi_abort_internal('error stop time_balance: no corresponding time record')
@@ -1277,7 +1286,7 @@
 
 	nrec = 0
 	read(iunit,end=98) dtime
-	if( dtime /= -1. ) goto 99
+	if( dtime /= -1. ) goto 97
 
 	do while(.true.)
 	  read(iunit) nh,nv,nt
@@ -1291,6 +1300,7 @@
 	    read(iunit) ival
 	    if( text == 'ipv' ) then
 	      if( allocated(ipv) ) then
+		if( size(ival) /= size(ipv) ) goto 99
 		if( any(ival/=ipv) ) goto 99
 	      else
 		call save_int(nh,ival,nipv,ipv)
@@ -1298,6 +1308,7 @@
 	    end if
 	    if( text == 'ipev' ) then
 	      if( allocated(ipev) ) then
+		if( size(ival) /= size(ipev) ) goto 99
 		if( any(ival/=ipev) ) goto 99
 	      else
 		call save_int(nh,ival,nipev,ipev)
@@ -1309,6 +1320,10 @@
 	end do
 
 	return
+   97	continue
+	write(6,*) 'time of the first time record: ',dtime
+	call shympi_abort_internal('error stop read_header: ' &
+     &		// 'a file does not start with a header (time -1)')
    98	continue
 	call shympi_abort_internal('error stop read_header: no header found')
 	return
