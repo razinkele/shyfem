@@ -120,18 +120,46 @@ def create_test_app(config=None):
         class_="sf-content",
     )
 
-    # Test-only debug hook: exposes window.__test_set_active_project so
-    # Playwright can drive `active_project` from the test side. Mirrored
-    # by a server-side @reactive.event listener on
-    # input._test_set_active_project (defined inside `server` below).
+    # Test-only debug hooks: window.__test_set_active_project lets
+    # Playwright drive `active_project` from the test side, and
+    # window.__test_sync waits for the server to catch up. Mirrored by
+    # server-side listeners on input._test_set_active_project and
+    # input._test_sync (defined inside `server` below). Each call sends a
+    # fresh sequence number and returns a Promise that resolves when the
+    # server acknowledges that number, which it does after sending the
+    # outputs the call redrew. The page handles messages in order, so by
+    # then it has drawn them. Use them through conftest's
+    # set_active_project() and show_page().
     # This is scoped to the test app -- it never ships in production.
     _test_active_project_script = ui.tags.script("""
+window.__test_seq = 0;
+window.__test_waiting = {};
+function __test_round_trip(name, project) {
+    if (!window.__test_ack_handler) {
+        window.__test_ack_handler = true;
+        Shiny.addCustomMessageHandler('_test_ack', function(msg) {
+            var resolve = window.__test_waiting[msg.seq];
+            delete window.__test_waiting[msg.seq];
+            if (resolve) resolve();
+        });
+    }
+    var seq = ++window.__test_seq;
+    var acked = new Promise(function(resolve) {
+        window.__test_waiting[seq] = resolve;
+    });
+    // Send from a timer, behind any already queued (shyfemNavTo tells the
+    // server which outputs a page switch showed from a setTimeout(0)): an
+    // event-priority send takes every pending input with it.
+    setTimeout(function() {
+        Shiny.setInputValue(name, {seq: seq, project: project}, {priority: 'event'});
+    }, 0);
+    return acked;
+}
 window.__test_set_active_project = function(projectDict) {
-    Shiny.setInputValue(
-        '_test_set_active_project',
-        projectDict,
-        {priority: 'event'}
-    );
+    return __test_round_trip('_test_set_active_project', projectDict);
+};
+window.__test_sync = function() {
+    return __test_round_trip('_test_sync', null);
 };
 """)
 
@@ -153,15 +181,31 @@ window.__test_set_active_project = function(projectDict) {
         active_project = reactive.value(None)
         tutorial_context = reactive.value(None)
 
-        # Test-only debug hook: lets Playwright tests inject an
-        # active_project value directly via Shiny.setInputValue.
-        # The corresponding JS-side helper is registered above in the
-        # head_content extras (window.__test_set_active_project).
+        # Test-only debug hooks: let Playwright tests inject an
+        # active_project value directly via Shiny.setInputValue, and wait
+        # until the page has drawn what that changed. The corresponding
+        # JS-side helpers are registered above in the head_content extras
+        # (window.__test_set_active_project, window.__test_sync).
+        def _ack_after_flush(seq):
+            # on_flushed runs after this cycle's outputs have been sent.
+            # Awaited: an un-awaited send_custom_message sends nothing.
+            async def _ack():
+                await session.send_custom_message("_test_ack", {"seq": seq})
+
+            session.on_flushed(_ack, once=True)
+
         @reactive.effect
         @reactive.event(input._test_set_active_project)
         def _test_active_project_hook():
-            value = input._test_set_active_project()
+            msg = input._test_set_active_project()
+            value = msg.get("project")
             active_project.set(value if value else None)
+            _ack_after_flush(msg.get("seq"))
+
+        @reactive.effect
+        @reactive.event(input._test_sync)
+        def _test_sync_hook():
+            _ack_after_flush(input._test_sync().get("seq"))
 
         home.home_server(
             "home", config, job_queue, active_project=active_project, nav_callback=None

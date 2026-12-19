@@ -418,10 +418,9 @@ def _reset_active_project_state(request):
         yield
         return
     page = request.getfixturevalue("pw_page")
-    # Reset active_project via the test hook. Use empty string (not
-    # null) — Shiny.setInputValue silently drops null, but coerces
-    # "" through the @reactive.event hook in _test_app.py whose
-    # `value if value else None` then sets active_project.set(None).
+    # Reset active_project via the test hook, and wait until the page
+    # has drawn what that changed on the page that is showing, so no
+    # redraw of the reset arrives during the test.
     #
     # We do NOT navigate to a specific tab here: cumulative test
     # classes (e.g. TestMeshCreationFlow) rely on the page state
@@ -429,12 +428,7 @@ def _reset_active_project_state(request):
     # depends on no-active-project navigates to its target tab
     # itself, which fires a fresh render against the now-None
     # active_project value.
-    page.evaluate("""
-        if (typeof window.__test_set_active_project === 'function') {
-            window.__test_set_active_project("");
-        }
-    """)
-    page.wait_for_timeout(300)
+    set_active_project(page, None)
     yield
 
 
@@ -482,6 +476,52 @@ def expect_option(select, text, timeout: int = 15000) -> None:
     from playwright.sync_api import expect
 
     expect(select.locator("option", has_text=text).first).to_be_attached(timeout=timeout)
+
+
+# Calls one of _test_app.py's round-trip hooks and waits for the server's
+# acknowledgement of that call (see the hooks' comment there).
+_ROUND_TRIP_JS = """async ([fn, project, ms]) => {
+    if (typeof window[fn] !== 'function') {
+        throw new Error(fn + ' is missing: tests/_test_app.py defines it');
+    }
+    let timer;
+    const late = new Promise((_, reject) => {
+        timer = setTimeout(
+            () => reject(new Error(fn + ': the server did not acknowledge it in ' + ms + ' ms')),
+            ms,
+        );
+    });
+    try {
+        await Promise.race([window[fn](project), late]);
+    } finally {
+        clearTimeout(timer);
+    }
+}"""
+
+
+def set_active_project(page, project: dict | None, timeout: int = 15000) -> None:
+    """Make ``project`` the test app's active project (``None``: no project).
+
+    Returns once the server has handled the change and the page has drawn
+    every output it redrew on the page that is showing. Outputs on a hidden
+    page are drawn when the page is shown: open it with :func:`show_page`.
+
+    Do not follow a set with a fixed wait and a check that an element is
+    "attached". The page is shared across tests, so the element drawn for
+    the previous project is attached too, and the redraw that arrives
+    after the check replaces it under the test (#389).
+    """
+    page.evaluate(_ROUND_TRIP_JS, ["__test_set_active_project", project or "", timeout])
+
+
+def show_page(page, name: str, timeout: int = 15000) -> None:
+    """Open the sidebar page ``name`` and wait until its outputs are drawn.
+
+    Outputs on a hidden page are not redrawn while it is hidden; it shows
+    what it last drew until the server has drawn it for the current state.
+    """
+    page.locator(f".sf-nav-item[data-nav='{name}']").click(force=True)
+    page.evaluate(_ROUND_TRIP_JS, ["__test_sync", None, timeout])
 
 
 def wait_modal_shown(page, timeout: int = 5000) -> None:
