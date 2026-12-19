@@ -53,6 +53,7 @@
 #     signalling NaN in both files, or against a quiet NaN: exit 0
 #   1.7e308 against -1.7e308 (the difference overflows): exit 1 and
 #     "maximum difference: Infinity"
+#   -maxdiff Inf or NaN (it hid a NaN, or every difference): exit 7
 #
 # Usage:  ./check_debug_compare.sh
 # Needs check_shympi_debug and python3 on PATH (it checks the binary found
@@ -205,6 +206,9 @@ run snan_both_d  0 "$all3" -- snan_t2.dbg snan_t2b.dbg
 run snan_both_r  0 "$all3" -- snan_z2.dbg snan_z2b.dbg
 run snan_qnan    0 "$all3" -- nan_t2.dbg snan_t2.dbg
 run big          1 "maximum difference: +Infinity" -- big_t1.dbg nbig_t1.dbg
+# a tolerance that is not a number would hide differences: an error
+run maxd_inf     7 "maxdiff" -- -maxdiff Inf a.dbg nan_t2.dbg
+run maxd_nan     7 "maxdiff" -- -maxdiff NaN a.dbg t1.dbg
 run inf_both_d   0 "$all3" -- inf_t1.dbg inf_t1b.dbg
 run inf_both_r   0 "$all3" -- inf_z1.dbg inf_z1b.dbg
 

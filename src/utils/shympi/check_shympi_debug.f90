@@ -1476,6 +1476,7 @@
 
         use clo
 	use mod_shympi_debug
+	use ieee_arithmetic, only: ieee_is_finite
 
         implicit none
 
@@ -1514,6 +1515,13 @@
         if( baux ) bstop = .false.
         if( bsilent ) bquiet = .true.
         if( bquiet ) bverbose = .false.
+
+	! d > maxdiff is false for any d if maxdiff is NaN, and for a NaN
+	! against a number (d = Infinity) if maxdiff is Infinity
+	if( .not. ieee_is_finite(maxdiff) ) then
+	  write(6,*) 'maxdiff = ',maxdiff
+	  call shympi_abort_internal('error stop: -maxdiff must be a number')
+	end if
 
         end
 
