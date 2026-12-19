@@ -15,6 +15,11 @@
 # error stops (another size, type or name of a variable, another time, a
 # time record that ends early in one file) ended with exit 0 too.
 #
+# A NaN against a number counted as equal in a build without floating
+# point traps (|a-b| > maxdiff is false for a NaN), and in the default
+# build, which traps invalid operations, the comparer died of SIGFPE
+# (exit 136); so did the same infinity in both files (Inf - Inf).
+#
 # The script writes small debug files with python3, in the layout of
 # mpi_debug.f90 (3 time records; variables ipv and ipev, which the
 # comparer needs to number nodes and elements, two reals, zenv and zov,
@@ -32,6 +37,16 @@
 #   time record 3 without its last variable, both orders: exit 7
 #   time record 2 at another time: exit 7
 #   one file alone (check_shympi_debug A): exit 0, "time records read: 3"
+#   a NaN against a number, in time record 2 of a double (tempv) or a real
+#     (zenv) variable, both orders: exit 1, the variable named and
+#     "maximum difference: Infinity"; also with -maxdiff 1000, with -nostop
+#     (1 difference) and with -summary -nostop ("nerr,maxerr: 1 Infinity")
+#   the same NaN in both files, double or real: exit 0, 0 differences, and
+#     for the double one the note "NaN in both files: tempv in time record
+#     2, values: 1"; with a number changed next to the NaN: exit 1 and
+#     "maximum difference: 0.25"
+#   +Infinity against a number, against -Infinity or against a NaN: exit
+#     1; the same infinity in both files, double or real: exit 0
 #
 # Usage:  ./check_debug_compare.sh
 # Needs check_shympi_debug and python3 on PATH (it checks the binary found
@@ -64,7 +79,8 @@ def var(f, name, vtype, nh, nv, values):
     rec(f, struct.pack("<%d%s" % (len(values), {1: "i", 2: "f", 3: "d"}[vtype]), *values))
 
 
-def write(name, ntime=3, change=(), drop_last_in=0, time_moved_in=0):
+def write(name, ntime=3, change=(), drop_last_in=0, time_moved_in=0, setv=()):
+    # setv: (time record, variable, index, value) put in that place
     with open(os.path.join(work, name), "wb") as f:
         for it in range(1, ntime + 1):
             dtime = 60.0 * it + (1.0 if it == time_moved_in else 0.0)
@@ -77,6 +93,9 @@ def write(name, ntime=3, change=(), drop_last_in=0, time_moved_in=0):
                 zov[0] += 1.0
             if (it, "tempv") in change:
                 tempv[5] += 0.25
+            for t, v, i, value in setv:
+                if t == it:
+                    {"zenv": zenv, "tempv": tempv}[v][i] = value
             rec(f, struct.pack("<d", dtime))
             var(f, "ipv", 1, 4, 1, [11, 12, 13, 14])
             var(f, "ipev", 1, 3, 1, [21, 22, 23])
@@ -98,6 +117,19 @@ write("z3.dbg", change=[(3, "zov")])
 write("short.dbg", ntime=2)
 write("cut.dbg", drop_last_in=3)
 write("moved.dbg", time_moved_in=2)
+nan = float("nan")
+inf = float("inf")
+for n in ("nan_t2.dbg", "nan_t2b.dbg"):
+    write(n, setv=[(2, "tempv", 5, nan)])
+write("nan_t2c.dbg", setv=[(2, "tempv", 5, nan), (2, "tempv", 3, 12.55)])  # 12.3 there
+for n in ("nan_z2.dbg", "nan_z2b.dbg"):
+    write(n, setv=[(2, "zenv", 2, nan)])
+for n in ("inf_t1.dbg", "inf_t1b.dbg"):
+    write(n, setv=[(1, "tempv", 5, inf)])
+write("ninf_t1.dbg", setv=[(1, "tempv", 5, -inf)])
+write("inf_t2.dbg", setv=[(2, "tempv", 5, inf)])  # where nan_t2 has its NaN
+for n in ("inf_z1.dbg", "inf_z1b.dbg"):
+    write(n, setv=[(1, "zenv", 1, inf)])
 PYEOF
 
 fail=0
@@ -133,6 +165,25 @@ run cut2      7 "error stop" -- a.dbg cut.dbg
 run cut1      7 "error stop" -- cut.dbg a.dbg
 run moved     7 "error stop" -- a.dbg moved.dbg
 run onefile   0 "time records read: +3" -- a.dbg
+# a NaN against a number differs whatever -maxdiff is; the same NaN or the
+# same infinity in both files does not
+run nan_d        1 "differences found reading tempv" -- a.dbg nan_t2.dbg
+run nan_d_rev    1 "differences found reading tempv" -- nan_t2.dbg a.dbg
+run nan_r        1 "differences found reading zenv" -- a.dbg nan_z2.dbg
+run nan_r_rev    1 "differences found reading zenv" -- nan_z2.dbg a.dbg
+run nan_maxd     1 "maximum difference: +Infinity" -- a.dbg nan_t2.dbg
+run nan_tol      1 "differences found reading tempv" -- -maxdiff 1000 a.dbg nan_t2.dbg
+run nan_nostop   1 "time records read: +3 +differences found: +1" -- -nostop a.dbg nan_t2.dbg
+run nan_summary  1 "nerr,maxerr: +1 +Infinity" -- -summary -nostop a.dbg nan_t2.dbg
+run nan_both_d   0 "$all3" -- nan_t2.dbg nan_t2b.dbg
+run nan_both_msg 0 "NaN in both files: tempv in time record 2, values: 1" -- nan_t2.dbg nan_t2b.dbg
+run nan_both_r   0 "$all3" -- nan_z2.dbg nan_z2b.dbg
+run nan_plus     1 "maximum difference: +0\.25" -- nan_t2.dbg nan_t2c.dbg
+run inf_d        1 "differences found reading tempv" -- a.dbg inf_t1.dbg
+run inf_sign     1 "differences found reading tempv" -- inf_t1.dbg ninf_t1.dbg
+run nan_inf      1 "differences found reading tempv" -- nan_t2.dbg inf_t2.dbg
+run inf_both_d   0 "$all3" -- inf_t1.dbg inf_t1b.dbg
+run inf_both_r   0 "$all3" -- inf_z1.dbg inf_z1b.dbg
 
 if [ "$fail" = 0 ]; then
   echo "DEBUG COMPARE CHECK: PASS"

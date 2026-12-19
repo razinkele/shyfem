@@ -120,8 +120,9 @@
 #      which compares two debug files of shyfem -debout, compares every
 #      time record and exits 0 (no difference), 1 (differences) or 7 (an
 #      error: a file with fewer time records, a time record that ends
-#      early, another time), on small debug files the script writes;
-#      PASS line "DEBUG COMPARE CHECK: PASS"
+#      early, another time), on small debug files the script writes; a
+#      NaN against a number differs, the same NaN or infinity in both
+#      files does not; PASS line "DEBUG COMPARE CHECK: PASS"
 #   Checks 6 to 18 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
@@ -344,7 +345,7 @@ sub_check_or_skip 16 nc_fill "NC FILL GATE: PASS" "NC FILL GATE: SKIP" check_nc_
 echo "=== 17. a restart without ice, sediment-transport or ecology state says so and goes on, serial and on $NP processes"
 sub_check 17 rst_cold_start_warn "COLD START WARNING CHECK: PASS" check_rst_cold_start_warn.sh "$NP"
 
-echo "=== 18. check_shympi_debug compares every time record of two debug files: exit 0, 1 (differences) or 7 (error)"
+echo "=== 18. check_shympi_debug compares every time record of two debug files (NaN included): exit 0, 1 (differences) or 7 (error)"
 sub_check 18 debug_compare "DEBUG COMPARE CHECK: PASS" check_debug_compare.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi

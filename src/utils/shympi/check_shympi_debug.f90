@@ -101,6 +101,50 @@
 	integer, save :: iu2 = -1	!file unit for file 2
 
 !==========================================================================
+	contains
+!==========================================================================
+
+	subroutine value_diffs(n,val1,val2,d,nnan)
+
+! d(i) is the difference of val1(i) and val2(i) for the comparison:
+! |val1(i)-val2(i)| for two numbers, 0 for two NaN or the same infinity,
+! +Infinity for any other pair with a NaN or an infinity, so a NaN
+! against a number differs whatever -maxdiff is.  Only ieee_is_finite,
+! ieee_is_nan and == see a NaN: they raise no invalid exception, which
+! the default build traps (SIGFPE).  One call for a whole variable,
+! because gfortran saves and restores the floating point state at each
+! call of a procedure that uses ieee_arithmetic.
+
+	use ieee_arithmetic, only: ieee_is_finite, ieee_is_nan &
+     &				,ieee_value, ieee_positive_inf
+
+	integer, intent(in) :: n
+	double precision, intent(in) :: val1(n),val2(n)
+	double precision, intent(out) :: d(n)
+	integer, intent(out) :: nnan	!pairs with a NaN in both files
+
+	integer i
+	double precision dinf
+
+	dinf = ieee_value(dinf,ieee_positive_inf)
+	nnan = 0
+
+	do i=1,n
+	  if( ieee_is_finite(val1(i)) .and. ieee_is_finite(val2(i)) ) then
+	    d(i) = abs(val1(i)-val2(i))
+	  else if( ieee_is_nan(val1(i)) .and. ieee_is_nan(val2(i)) ) then
+	    d(i) = 0.
+	    nnan = nnan + 1
+	  else if( val1(i) == val2(i) ) then	!the same infinity
+	    d(i) = 0.
+	  else
+	    d(i) = dinf
+	  end if
+	end do
+
+	end subroutine value_diffs
+
+!==========================================================================
 	end module mod_shympi_debug
 !==========================================================================
 
@@ -356,6 +400,7 @@
 	integer nv1,nv2,nv
 	integer nrec,ntot,ntime
 	integer i,idiff,idiff_tot,idiff_rec,ntrerr
+	integer nnan
 	integer nc
 	!integer nipv,nipev
 	integer ios,ierr
@@ -443,8 +488,12 @@
 	    call read_data_record2(nt,ntot)
 
 	    if( bcheck ) then
-	      call check_val(dtime,nrec,nt,nh,nv,idiff,diff)
+	      call check_val(dtime,nrec,nt,nh,nv,idiff,diff,nnan)
 	      bshowdiff = bshowdiff .and. idiff > 0
+	      if( nnan > 0 .and. .not. bsilent ) then	!equal, but say so
+	        write(6,'(a,a,a,i0,a,i0)') ' NaN in both files: ' &
+     &			,trim(text),' in time record ',ntime,', values: ',nnan
+	      end if
 	    end if
 
 	    if( text == 'ipv' ) call save_int(nh,ival1,nipv,ipv)
@@ -703,23 +752,27 @@
 
 !*******************************************************************
 
-	subroutine check_val(dtime,nrec,nt,nh,nv,idiff,diff)
+	subroutine check_val(dtime,nrec,nt,nh,nv,idiff,diff,nnan)
 
 	use mod_shympi_debug
 
 	implicit none
 
-	double precision dtime
-	integer nrec,nt
-	integer nh,nv,idiff
-	double precision diff
+	double precision, intent(in) :: dtime
+	integer, intent(in) :: nrec,nt
+	integer, intent(in) :: nh,nv
+	integer, intent(out) :: idiff		!values that differ
+	double precision, intent(out) :: diff	!largest difference
+	integer, intent(out) :: nnan		!values with a NaN in both files
+
+	nnan = 0
 
 	if( nt == 1 ) then			!integer
 	  call check_ival(dtime,nrec,nh,nv,ival1,ival2,idiff,diff)
 	else if( nt == 2 ) then			!real
-	  call check_rval(dtime,nrec,nh,nv,rval1,rval2,idiff,diff)
+	  call check_rval(dtime,nrec,nh,nv,rval1,rval2,idiff,diff,nnan)
 	else if( nt == 3 ) then			!double
-	  call check_dval(dtime,nrec,nh,nv,dval1,dval2,idiff,diff)
+	  call check_dval(dtime,nrec,nh,nv,dval1,dval2,idiff,diff,nnan)
 	else
 	  write(6,*) 'cannot handle nt = ',nt
 	  call shympi_abort_internal('error stop: nt')
@@ -757,75 +810,83 @@
 !*******************************************************************
 !*******************************************************************
 
-	subroutine check_dval(dtime,nrec,nh,nv,val1,val2,idiff,diff)
+	subroutine check_dval(dtime,nrec,nh,nv,val1,val2,idiff,diff,nnan)
 
 	use mod_shympi_debug
 
 	implicit none
 
-	double precision dtime
-	integer nrec
-	integer nh,nv,idiff
-	double precision val1(nh*nv)
-	double precision val2(nh*nv)
-	double precision diff
+	double precision, intent(in) :: dtime
+	integer, intent(in) :: nrec
+	integer, intent(in) :: nh,nv
+	double precision, intent(in) :: val1(nh*nv)
+	double precision, intent(in) :: val2(nh*nv)
+	integer, intent(out) :: idiff		!values that differ
+	double precision, intent(out) :: diff	!largest difference
+	integer, intent(out) :: nnan		!values with a NaN in both files
 
-	integer i,k,l,ntot
+	integer i,k,l,ntot,ierr
+	double precision, allocatable :: d(:)
 
 	idiff = 0
+	diff = 0.
 	ntot = nh*nv
 
+	allocate(d(ntot),stat=ierr)
+	if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
+	call value_diffs(ntot,val1,val2,d,nnan)
+
 	do i=1,ntot
-	  if( abs(val1(i)-val2(i)) > maxdiff ) then
+	  if( d(i) > maxdiff ) then
 	    k = 1 + (i-1)/nv
 	    l = 1 + mod(i-1,nv)
 	    !if( idiff == 0 ) write(77,*) 'check_dval...'
 	    !write(77,*) dtime,nrec,k,l,val1(i),val2(i)
 	    idiff = idiff + 1
+	    diff = max(diff,d(i))
 	  end if
 	end do
-
-	diff = 0.
-	if( idiff > 0 ) then
-	  diff = maxval(abs(val1-val2))
-	end if
 
 	end
 
 !*******************************************************************
 
-	subroutine check_rval(dtime,nrec,nh,nv,val1,val2,idiff,diff)
+	subroutine check_rval(dtime,nrec,nh,nv,val1,val2,idiff,diff,nnan)
 
 	use mod_shympi_debug
 
 	implicit none
 
-	double precision dtime
-	integer nrec
-	integer nh,nv,idiff
-	real val1(nh*nv)
-	real val2(nh*nv)
-	double precision diff
+	double precision, intent(in) :: dtime
+	integer, intent(in) :: nrec
+	integer, intent(in) :: nh,nv
+	real, intent(in) :: val1(nh*nv)
+	real, intent(in) :: val2(nh*nv)
+	integer, intent(out) :: idiff		!values that differ
+	double precision, intent(out) :: diff	!largest difference
+	integer, intent(out) :: nnan		!values with a NaN in both files
 
-	integer i,k,l,ntot
+	integer i,k,l,ntot,ierr
+	double precision, allocatable :: d(:)
 
 	idiff = 0
+	diff = 0.
 	ntot = nh*nv
 
+	allocate(d(ntot),stat=ierr)
+	if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
+	call value_diffs(ntot,dble(val1),dble(val2),d,nnan)	!no overflow
+
 	do i=1,ntot
-	  if( abs(val1(i)-val2(i)) > maxdiff ) then
+	  if( d(i) > maxdiff ) then
 	    k = 1 + (i-1)/nv
 	    l = 1 + mod(i-1,nv)
 	    !if( idiff == 0 ) write(77,*) 'check_rval...'
 	    !write(77,*) dtime,nrec,k,l,val1(i),val2(i)
 	    idiff = idiff + 1
+	    diff = max(diff,d(i))
 	  end if
 	end do
-
-	diff = 0.
-	if( idiff > 0 ) then
-	  diff = maxval(abs(val1-val2))
-	end if
 
 	end
 
@@ -882,9 +943,10 @@
 	character*(*) text
 
 	logical belem
-	integer i,ih,iv,ierr,j
+	integer i,ih,iv,ierr,j,nnan,istat
 	integer ipvv(nh)
-	double precision maxdif,diff
+	double precision maxdif
+	double precision, allocatable :: d(:)
 	character*256 textk,texte,text1,text2
 
 	if( nh == size(ipv) ) then
@@ -907,14 +969,17 @@
 	write(6,*) 'differences found reading ',trim(text)
 	write(6,*) trim(text1) // trim(text2)
 
+	allocate(d(nh*nv),stat=istat)
+	if( istat /= 0 ) call shympi_abort_internal('error stop: allocation failed')
+	call value_diffs(nh*nv,val1,val2,d,nnan)
+
 	ierr = 0
 	maxdif = 0.
 	ifill = 0
 	do i=1,nh*nv
-	  if( val1(i) /= val2(i) ) then
-	    diff = abs(val1(i)-val2(i))
-	    call insert_diffs(i,diff)
-	    maxdif = max(maxdif,diff)
+	  if( d(i) > 0. ) then
+	    call insert_diffs(i,d(i))
+	    maxdif = max(maxdif,d(i))
 	    ierr = ierr + 1
 	  end if
 	end do
@@ -946,9 +1011,10 @@
 	character*(*) text
 
 	logical belem
-	integer i,ih,iv,ierr,j
+	integer i,ih,iv,ierr,j,nnan,istat
 	integer ipvv(nh)
-	double precision maxdif,diff
+	double precision maxdif
+	double precision, allocatable :: d(:)
 	character*256 textk,texte,text1,text2
 
 	if( nh == size(ipv) ) then
@@ -971,14 +1037,17 @@
 	write(6,*) 'differences found reading ',trim(text)
 	write(6,*) trim(text1) // trim(text2)
 
+	allocate(d(nh*nv),stat=istat)
+	if( istat /= 0 ) call shympi_abort_internal('error stop: allocation failed')
+	call value_diffs(nh*nv,dble(val1),dble(val2),d,nnan)
+
 	ierr = 0
 	maxdif = 0.
 	ifill = 0
 	do i=1,nh*nv
-	  if( val1(i) /= val2(i) ) then
-	    diff = abs(val1(i)-val2(i))
-	    call insert_diffs(i,diff)
-	    maxdif = max(maxdif,diff)
+	  if( d(i) > 0. ) then
+	    call insert_diffs(i,d(i))
+	    maxdif = max(maxdif,d(i))
 	    ierr = ierr + 1
 	  end if
 	end do
