@@ -1,0 +1,2 @@
+ file does not exist: nosuch.shy
+ error stop shyelab: file does not exist

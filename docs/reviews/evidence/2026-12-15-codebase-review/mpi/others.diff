@@ -1,0 +1,420 @@
+diff --git a/src/utils/shympi/mpi_basin.f90 b/src/utils/shympi/mpi_basin.f90
+index d767093e..ac60a39a 100644
+--- a/src/utils/shympi/mpi_basin.f90
++++ b/src/utils/shympi/mpi_basin.f90
+@@ -41,6 +41,7 @@
+ ! 12.04.2023	ggu	protect from nkn == nel
+ ! 21.11.2024	ggu	new call to check_partition() and write_partition()
+ ! 23.11.2024	ggu	eliminate error stop in handle_partition()
++! 24.11.2026	arb	check the owner order the output gathers need (#268)
+ 
+ ! notes :
+ !
+@@ -240,6 +241,8 @@
+ 	  nel_cum_domains(i) = nel_cum_domains(i-1) + nel_domains(i)
+ 	end do
+ 
++	call shympi_check_owner_order	!what the output gathers need (#268)
++
+ !	-----------------------------------------------------
+ !	write to terminal and final check
+ !	-----------------------------------------------------
+@@ -1167,8 +1170,10 @@
+ 	integer nparts
+ 	integer nnp,nep
+ 	integer nmin,nmax
++	integer ia,nempty
+ 	integer ierr
+ 	integer, allocatable :: area_elem(:)	!N28: was automatic (nel)
++	integer, allocatable :: elem_part(:)	!element partition for the grd file
+ 	integer ierr1,ierr2
+ 
+ 	logical, save :: bwritegrd = .true.
+@@ -1199,9 +1204,30 @@
+ 	    write(6,*) 'we will do partitioning for domains: ',nparts
+ 	  end if
+ 	  call do_partition(nkn,nel,nen3v,nparts,area_node,area_elem)
++	  !the element partition of the file is the one from the partitioner
++	  !(elem_part, copied before check_partition), written by the master
++	  !alone: all processes writing the same file at once gave a different
++	  !file at every run (#279). check_partition left area_elem damaged on
++	  !the master until #290; it now gives the areas back unchanged (the
++	  !test hook below checks that). the file is for inspection only
++	  allocate(elem_part(nel),stat=ierr)
++	  if( ierr /= 0 ) then
++	    call shympi_abort_internal('error stop handle_partition: allocation failed')
++	  end if
++	  elem_part = area_elem
+ 	  call check_partition(area_node,area_elem,bdebug_grd,ierr1,ierr2)
+-	  call write_partition_to_grd(grdname,bdebug_grd &
+-     &				,nparts,area_node,area_elem)
++	  !test hook (#290): SHYFEM_PARTITION_CHECK set makes every process
++	  !report how many elements check_partition changed in area_elem
++	  !(none must be: it works on a copy of the areas and gives them back)
++	  if( shympi_env_is_set('SHYFEM_PARTITION_CHECK') ) then
++	    write(6,*) 'PARTITION CHECK: process ',my_id,' elements changed ' &
++     &			,count( area_elem /= elem_part ),' of ',nel
++	  end if
++	  if( shympi_is_master() ) then
++	    call write_partition_to_grd(grdname,bdebug_grd &
++     &				,nparts,area_node,elem_part)
++	  end if
++	  deallocate(elem_part)
+ 	  area_node = area_node - 1	!gives back 1-nparts
+ 	else if( nnp == nparts ) then
+ 	  if( shympi_is_master() ) then
+@@ -1216,6 +1242,29 @@
+ 	  end if
+ 	end if
+ 
++!	-----------------------------------------------------
++!	a domain without nodes cannot run: the mesh is too small for
++!	this many processes. every process holds the same partition,
++!	so all of them stop here, before the statistics are computed
++!	-----------------------------------------------------
++
++	nempty = 0
++	do ia=0,nparts-1
++	  if( count( area_node == ia ) == 0 ) nempty = nempty + 1
++	end do
++	if( nempty > 0 ) then
++	  if( shympi_is_master() ) then
++	    write(6,*) 'the mesh cannot be split into ',nparts,' domains:'
++	    write(6,*) nempty,' of them would have no nodes'
++	    write(6,*) 'the mesh has ',nkn,' nodes and ',nel,' elements'
++	    write(6,*) 'use fewer MPI processes'
++	    flush(6)
++	  end if
++	  call shympi_syncronize		!lets the master finish writing
++	  call shympi_abort_internal('error stop handle_partition: ' &
++     &			// 'too many MPI processes for this mesh')
++	end if
++
+ 	if( shympi_is_master() ) then
+ 	  nmin = minval(area_node)
+ 	  nmax = maxval(area_node)
+diff --git a/src/utils/shympi/mpi_debug.f90 b/src/utils/shympi/mpi_debug.f90
+index 12910f6b..ace32a94 100644
+--- a/src/utils/shympi/mpi_debug.f90
++++ b/src/utils/shympi/mpi_debug.f90
+@@ -35,6 +35,7 @@
+ ! 28.04.2023    ggu     update function calls for belem
+ ! 07.06.2023    ggu     make sure shympi_write_debug_init() is called
+ ! 05.04.2024    ggu     new routines shympi_print_elem_...()
++! 24.11.2026    arb     debug record gathers labelled for the ghost check (#268)
+ !
+ !******************************************************************
+ 
+@@ -233,9 +234,9 @@
+ 
+ 	use shympi
+ 
+-	character*(*) text
+-	logical belem
+-	integer array(:)
++	character*(*), intent(in) :: text
++	logical, intent(in) :: belem
++	integer, intent(in) :: array(:)
+ 
+ 	integer nn,nn_global,lmax
+ 	integer ierr
+@@ -256,7 +257,7 @@
+ 
+ 	allocate(garray(nn_global),stat=ierr)
+ 	if( ierr /= 0 ) stop 'error stop: allocation failed'
+-	call shympi_l2g_array(array,garray)
++	call shympi_l2g_array(array,garray,'debug record '//trim(text))
+ 
+ 	if( .not. shympi_is_master() ) return
+ 
+@@ -277,9 +278,9 @@
+ 
+ 	use shympi
+ 
+-	character*(*) text
+-	logical belem
+-	real array(:)
++	character*(*), intent(in) :: text
++	logical, intent(in) :: belem
++	real, intent(in) :: array(:)
+ 
+ 	integer nn,nn_global,lmax
+ 	integer ierr
+@@ -300,7 +301,7 @@
+ 
+ 	allocate(garray(nn_global),stat=ierr)
+ 	if( ierr /= 0 ) stop 'error stop: allocation failed'
+-	call shympi_l2g_array(array,garray)
++	call shympi_l2g_array(array,garray,'debug record '//trim(text))
+ 
+ 	if( .not. shympi_is_master() ) return
+ 
+@@ -321,9 +322,9 @@
+ 
+ 	use shympi
+ 
+-	character*(*) text
+-	logical belem
+-	integer array(:,:)
++	character*(*), intent(in) :: text
++	logical, intent(in) :: belem
++	integer, intent(in) :: array(:,:)
+ 
+ 	integer nv,nn,nn_global,lmax
+ 	integer ierr
+@@ -353,7 +354,7 @@
+ 
+ 	allocate(garray(lmax,nn_global),stat=ierr)
+ 	if( ierr /= 0 ) stop 'error stop: allocation failed'
+-	call shympi_l2g_array(array,garray)
++	call shympi_l2g_array(array,garray,'debug record '//trim(text))
+ 
+ 	if( .not. shympi_is_master() ) return
+ 
+@@ -374,9 +375,9 @@
+ 
+ 	use shympi
+ 
+-	character*(*) text
+-	logical belem
+-	real array(:,:)
++	character*(*), intent(in) :: text
++	logical, intent(in) :: belem
++	real, intent(in) :: array(:,:)
+ 
+ 	integer nv,nn,nn_global,lmax
+ 	integer ierr
+@@ -406,7 +407,7 @@
+ 
+ 	allocate(garray(lmax,nn_global),stat=ierr)
+ 	if( ierr /= 0 ) stop 'error stop: allocation failed'
+-	call shympi_l2g_array(array,garray)
++	call shympi_l2g_array(array,garray,'debug record '//trim(text))
+ 
+ 	if( .not. shympi_is_master() ) return
+ 
+@@ -427,9 +428,9 @@
+ 
+ 	use shympi
+ 
+-	character*(*) text
+-	logical belem
+-	double precision array(:,:)
++	character*(*), intent(in) :: text
++	logical, intent(in) :: belem
++	double precision, intent(in) :: array(:,:)
+ 
+ 	integer nv,nn,nn_global,lmax
+ 	integer ierr
+@@ -459,7 +460,7 @@
+ 
+ 	allocate(garray(lmax,nn_global),stat=ierr)
+ 	if( ierr /= 0 ) stop 'error stop: allocation failed'
+-	call shympi_l2g_array(array,garray)
++	call shympi_l2g_array(array,garray,'debug record '//trim(text))
+ 
+ 	if( .not. shympi_is_master() ) return
+ 
+@@ -480,10 +481,10 @@
+ 
+ 	use shympi
+ 
+-	integer nfix
+-	character*(*) text
+-	logical belem
+-	real array(:,:)
++	integer, intent(in) :: nfix
++	character*(*), intent(in) :: text
++	logical, intent(in) :: belem
++	real, intent(in) :: array(:,:)
+ 
+ 	integer nv,nn,nn_global,lmax
+ 	integer ierr
+@@ -509,7 +510,8 @@
+ 
+ 	allocate(garray(lmax,nn_global),stat=ierr)
+ 	if( ierr /= 0 ) stop 'error stop: allocation failed'
+-	call shympi_l2g_array(nfix,array,garray)
++	call shympi_l2g_array(nfix,array,garray &
++     &			,'debug record '//trim(text))
+ 
+ 	if( .not. shympi_is_master() ) return
+ 
+diff --git a/src/utils/shympi/mpi_node_internal.f90 b/src/utils/shympi/mpi_node_internal.f90
+index 4ec0c0de..d09d8e22 100644
+--- a/src/utils/shympi/mpi_node_internal.f90
++++ b/src/utils/shympi/mpi_node_internal.f90
+@@ -306,11 +306,17 @@
+ 
+         implicit none
+ 
+-        character*(*) message
++        character*(*), intent(in) :: message
+         integer ierr
++        logical binit,bfinal
+ 
+         write(6,*) trim(message)
+ 	flush(6)
++	!serial tools (rstinf, ...) can abort before MPI is initialized,
++	!and MPI_ABORT is not allowed outside MPI_Init..MPI_Finalize
++	call MPI_INITIALIZED(binit,ierr)
++	call MPI_FINALIZED(bfinal,ierr)
++	if( .not. binit .or. bfinal ) call exit(33)
+ 	!call MPI_BARRIER( MPI_COMM_WORLD, ierr)
+ 	!call MPI_FINALIZE(ierr_code)		!this will hang for ever
+ 	call MPI_ABORT(MPI_COMM_WORLD,33,ierr)
+diff --git a/src/utils/shympi/mpi_tripple.f90 b/src/utils/shympi/mpi_tripple.f90
+index c3a40ca0..a9bfa5bb 100644
+--- a/src/utils/shympi/mpi_tripple.f90
++++ b/src/utils/shympi/mpi_tripple.f90
+@@ -42,6 +42,7 @@
+ ! 23.10.2023    ggu     in exchange_areas() eliminated dependency from evgeom
+ ! 13.04.2024    ggu     introduced buffer_tripple_in, elim hydro dependency
+ ! 21.11.2024    ggu     test for external neigbor was wrong
++! 24.11.2026    arb     find_elem_id gathers only the main process (#268)
+ !
+ !******************************************************************
+ 
+@@ -555,24 +556,34 @@
+ 
+ 	implicit none
+ 
+-	integer nexch,itr
+-	integer iexch(nexch,itr)
++	integer, intent(in) :: nexch,itr
++	integer, intent(inout) :: iexch(nexch,itr)
+ 
+ 	integer i,iext,ide,ie,iee,iint,lmax
+ 	integer ii,ineib,iemax,ia
+ 	integer ierr
+-	integer, allocatable :: id_elem_g(:,:)
++	integer, allocatable :: id_main(:)	!main process of local elements
++	integer, allocatable :: id_main_g(:)	!main process of all elements
+ 	integer, allocatable :: ilhv_g(:)
+ 
+ !------------------------------------------------------------
+ ! allocate global arrays
+ !------------------------------------------------------------
+ 
+-	allocate(id_elem_g(0:3,nel_global),stat=ierr)
+-	if( ierr /= 0 ) stop 'error stop: allocation failed'
++	allocate(id_main(nel_local),id_main_g(nel_global),stat=ierr)
++	if( ierr /= 0 ) then
++	  call shympi_abort_internal('find_elem_id: allocation failed')
++	end if
+ 	allocate(ilhv_g(nel_global),stat=ierr)
+ 	if( ierr /= 0 ) stop 'error stop: allocation failed'
+-	call shympi_l2g_array(4,id_elem,id_elem_g)
++
++	! only the main process id_elem(1,ie) is needed: it is the same on
++	! every process that holds the element, whereas id_elem(2:3,ie) of a
++	! tripple-point element lists the other two processes in another
++	! order on each of them, which the ghost check of the gather would
++	! report (#268)
++	id_main(:) = id_elem(1,1:nel_local)
++	call shympi_l2g_array(id_main,id_main_g)
+ 	call shympi_l2g_array(ilhv,ilhv_g)
+ 
+ !------------------------------------------------------------
+@@ -587,7 +598,7 @@
+ 	  do ie=1,nel_global
+ 	    if( ip_ext_elem(ie) == iext ) then
+ 	      iee = ie		!global internal element number of neibor
+-	      ide = id_elem_g(1,iee)
++	      ide = id_main_g(iee)
+ 	      lmax = ilhv_g(iee)
+ 	    end if
+ 	  end do
+diff --git a/src/utils/shympi/mpi_tvd.f90 b/src/utils/shympi/mpi_tvd.f90
+index ab276ecd..ca5b4719 100644
+--- a/src/utils/shympi/mpi_tvd.f90
++++ b/src/utils/shympi/mpi_tvd.f90
+@@ -667,7 +667,12 @@
+ 	  yd = my_array_list(ind_y,na)
+ 	  ie = my_array_list(ind_ie_found,na)
+ 	  iee = my_array_list(ind_iee_found,na)
+-	  call xy2xi(ie,xd,yd,xi)
++	  call xy2xi_ierr(ie,xd,yd,xi,ierr)
++	  if( ierr /= 0 ) then		!a bare stop in xy2xi until #305
++	    call xy2xi_write_error(ie,xd,yd,ierr)
++	    call shympi_abort_internal('error stop tvd_mpi_init:'	&
++     &		//' error of xy2xi')
++	  end if
+ 	  my_xi_list(:,i) = xi(:)
+ 	  if( bdebug ) write(iudb,'(i6,2e14.6,3e14.6)') iee,xd,yd,xi
+ 	end do
+diff --git a/src/utils/shympi/shyparts_basutil.f90 b/src/utils/shympi/shyparts_basutil.f90
+index 8298b1fa..ec03a13c 100644
+--- a/src/utils/shympi/shyparts_basutil.f90
++++ b/src/utils/shympi/shyparts_basutil.f90
+@@ -171,6 +171,8 @@
+ 	save_nen3v = nen3v
+ 	save_xgv = xgv
+ 	save_ygv = ygv
++	save_iarv = iarv		!restored by restore_old_basin (#290)
++	save_iarnv = iarnv
+ 
+ 	nen3v(:,1:ne) = nenv(:,1:ne)
+ 
+@@ -279,6 +281,8 @@
+ 	ipev = save_ipev
+ 	xgv = save_xgv
+ 	ygv = save_ygv
++	iarv = save_iarv
++	iarnv = save_iarnv
+ 
+ 	end subroutine
+ 
+diff --git a/src/utils/shympi/shyparts_util.f90 b/src/utils/shympi/shyparts_util.f90
+index 85482539..417a76b2 100644
+--- a/src/utils/shympi/shyparts_util.f90
++++ b/src/utils/shympi/shyparts_util.f90
+@@ -57,6 +57,7 @@
+ 	integer netot,neint
+ 	integer iareas
+ 	integer min,max
++	real pghost
+ 	character*256 name
+ 
+ 	integer ierr,ios,iu
+@@ -119,9 +120,12 @@
+         do ic=min,max
+ 	  ia = ic
+ 	  if( min == 0 ) ia = ic + 1
++	  ! a domain can hold nodes but no element (tiny mesh)
++	  pghost = 0.
++	  if( ne(ic) > 0 ) pghost = (100.*(ne(ic)-ni(ic)))/ne(ic)
+           write(6,'(3i10,f10.2,2i10,f10.2,i8)')  &
+      &		 ia-1,ia,nc(ic),(100.*nc(ic))/nkn &
+-     &		,ne(ic),ne(ic)-ni(ic),(100.*(ne(ic)-ni(ic)))/ne(ic),na(ic)
++     &		,ne(ic),ne(ic)-ni(ic),pghost,na(ic)
+         end do
+         write(6,*) 
+ 
+@@ -139,9 +143,11 @@
+         do ic=min,max
+ 	  ia = ic
+ 	  if( min == 0 ) ia = ic + 1
++	  pghost = 0.
++	  if( ne(ic) > 0 ) pghost = (100.*(ne(ic)-ni(ic)))/ne(ic)
+           write(iu,'(3i10,f10.2,2i10,f10.2)')  &
+      &		 ia-1,ia,nc(ic),(100.*nc(ic))/nkn &
+-     &		,ne(ic),ne(ic)-ni(ic),(100.*(ne(ic)-ni(ic)))/ne(ic)
++     &		,ne(ic),ne(ic)-ni(ic),pghost
+         end do
+ 	close(iu)
+ 
+@@ -236,6 +242,13 @@
+ 	  gmax = max(gmax,g)
+ 	end do
+ 
++	! the quality measure needs at least one node and one element per
++	! domain (integer division) and more than one domain: otherwise
++	! gtheo is 0 or the division by nel/np traps. report 0 then.
++
++	pquality = 0.
++	if( np < 2 .or. nkn/np == 0 .or. nel/np == 0 ) return
++
+         base = 2
+         logfact = log(real(np))/log(real(base))
+         gtheo = logfact*sqrt(real(nkn/np))/real(nel/np)

@@ -1,0 +1,22 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Program received signal SIGINT, Interrupt.
+0x00007ffff771b971 in __GI___libc_read (fd=3, buf=0x5555556f0230, nbytes=131072) at ../sysdeps/unix/sysv/linux/read.c:26
+warning: 26	../sysdeps/unix/sysv/linux/read.c: No such file or directory
+#0  0x00007ffff771b971 in __GI___libc_read (fd=3, buf=0x5555556f0230, nbytes=131072) at ../sysdeps/unix/sysv/linux/read.c:26
+#1  0x00007ffff7cc19b0 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#2  0x00007ffff7cc20b7 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#3  0x00007ffff7cbc0da in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#4  0x00007ffff7cbc305 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#5  0x00007ffff7cbf643 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#6  0x00007ffff7cbf8f6 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#7  0x000055555564856b in fem_file_read_params (iformat=0, iunit=90, dtime=7.7486041854893479e-304, nvers=16843009, np=16843009, lmax=16843009, nvar=16843009, ntype=16843009, datetime=..., ierr=0) at femfile.f90:782
+#8  0x0000555555648df9 in fem_file_test_formatted (file=..., np=16843009, nvar=16843009, ntype=16843009, iformat=0, _file=_file@entry=256) at femfile.f90:648
+#9  0x0000555555648ef4 in fem_file_read_open (file=..., nexp=0, iformat=0, iunit=0, _file=_file@entry=256) at femfile.f90:494
+#10 0x000055555559250e in femelab () at femelab1.f90:200
+#11 0x000055555555790b in femelab_main () at femelab.f90:57
+#12 main (argc=argc@entry=2, argv=0x7fffffffdba1) at femelab.f90:59
+#13 0x00007ffff762a1ca in __libc_start_call_main (main=main@entry=0x5555555578e0 <main>, argc=argc@entry=2, argv=argv@entry=0x7fffffffd738) at ../sysdeps/nptl/libc_start_call_main.h:58
+Kill the program being debugged? (y or n) [answered Y; input not from terminal]
+[Inferior 1 (process 4178856) killed]

@@ -1,0 +1,56 @@
+
+#------------------------------------------------------------------------
+# Storm Surge Template
+# 2D barotropic with wetting/drying and meteorological forcing
+#------------------------------------------------------------------------
+
+$title
+        Storm Surge
+        simulation_name
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-03'
+        idt = '60s'
+        idtout = '30m'
+        idtext = '60s'
+
+        date = 20200101
+
+        ilin = 1
+
+        ! Wind drag (Wu 1982 - speed-dependent)
+        iwtype = 3
+        itdrag = 2
+        wsmax = 60
+
+        ! Bottom friction
+        ireib = 5      czdef = 2.5e-3
+
+        ! Coriolis
+        icor = 1
+        dlat = 45.0
+
+        ! Spherical coordinates (for real-world domains)
+        ! isphe = 1
+
+        ! Wetting and drying
+        hzoff = 0.05
+        hzon = 0.10
+        hzmin = 0.01
+
+        ! Horizontal diffusion
+        idhtyp = 2
+        ahpar = 1.0
+$end
+
+$extra
+        1     'tide gauge 1'
+        2     'tide gauge 2'
+$end
+
+$name
+        ! Wind file with optional atmospheric pressure (3rd column)
+        wind = 'INPUT/wind.txt'
+$end

@@ -1,0 +1,40 @@
+
+#------------------------------------------------------------------------
+# Wind-Driven Circulation Template
+# 2D barotropic flow with Coriolis and Smagorinsky diffusion
+#------------------------------------------------------------------------
+
+$title
+        Wind-Driven Circulation
+        simulation_name
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-02'
+        idt = '300s'
+        idtout = '1h'
+        idtext = '300s'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3     dragco = 2.5e-3
+        ireib = 5      czdef = 2.5e-3
+
+        ! Coriolis (beta-plane)
+        icor = 1
+        dlat = 45.0
+
+        ! Horizontal diffusion (Smagorinsky)
+        idhtyp = 2
+        ahpar = 1.0
+$end
+
+$extra
+        1     'center'
+$end
+
+$name
+        wind = 'INPUT/wind.txt'
+$end

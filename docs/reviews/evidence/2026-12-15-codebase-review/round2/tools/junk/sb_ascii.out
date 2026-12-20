@@ -1,0 +1,39 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shybas - elaborates GRD/BAS files
+
+ ----------------------------------------------
+
+ reading GRD file: ascii.grd
+ nhe,nhn:            4           0
+ grd file has been read:            5           4           4
+ Azuolas test grid
+  nkn =            5   nel =            4
+  mbw =            0   ngr =            4
+  dcor =    0.00000000       dirn =    0.00000000    
+  isphe =            0
+  xmin/max =    0.00000000       1000.00000    
+  ymin/max =    0.00000000       1000.00000    
+ Area code min/max:                 0           0
+ Node code min/max:                 0           0
+ Node number min/max:               1           5
+ Element number min/max:            1           4
+ Area min/max:              250000.000       250000.000    
+ Total area (all/h>0):      1000000.00       1000000.00    
+ Total volume (all/h>0):    5000000.00       5000000.00    
+ X-Coordinates min/max:     0.00000000       1000.00000    
+ Y-Coordinates min/max:     0.00000000       1000.00000    
+ Element dxmax/dymax:       1000.00000       1000.00000    
+ Depth min/max:             5.00000000       5.00000000    
+ Depth average (all/h>0):   5.00000000       5.00000000    
+ min node distance:         707.106812               2           5
+ explicit time-step                  time-step [s]   element (ext)
+ max explicit time-step (gravity):      100.963753               1
+ max explicit time-step (transport):    707.106812               1

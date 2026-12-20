@@ -1,0 +1,31 @@
+
+#------------------------------------------------------------------------
+# Offline Tracer Run Template
+#------------------------------------------------------------------------
+
+$title
+        Offline Tracer Run
+        offline_tracer_sim
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-02-01'
+        idt = '300s'
+        idtout = '1h'           idtext = '300s'
+
+        date = 20200101
+
+        ilin = 1
+
+        idtoff = -1
+        iconz = 1
+$end
+
+$levels
+        0.5 1 2 3 5 7 10 15 20
+$end
+
+$name
+        ! wind = 'INPUT/wind.txt'
+$end

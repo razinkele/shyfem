@@ -1,0 +1,41 @@
+
+#------------------------------------------------------------------------
+# Eulerian Tracer / Water Age Template
+#------------------------------------------------------------------------
+
+$title
+        Eulerian Tracer
+        simulation_name
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-05'
+        idt = '300s'
+        idtout = '1h'
+        idtext = '300s'
+        idtcon = '1h'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3     dragco = 2.5e-3
+        ireib = 5      czdef = 2.5e-3
+
+        ! Eulerian tracer (concentration)
+        iconz = 1
+        iage = 1       ! Water age tracer mode
+        conref = 0.0
+
+        ! Transport scheme
+        itvd = 1       ! TVD for horizontal advection
+        chpar = 1.0    ! Horizontal diffusion for tracers
+$end
+
+$extra
+        1     'release point'
+$end
+
+$name
+        wind = 'INPUT/wind.txt'
+$end

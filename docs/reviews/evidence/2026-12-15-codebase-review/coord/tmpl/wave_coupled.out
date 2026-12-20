@@ -1,0 +1,113 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyfem - 3D hydrodynamic SHYFEM routine
+
+ ----------------------------------------------
+
+ compiled with parallel support: MPI
+ matrix solver: sparsekit
+ compiler: gfortran (13.3.0)
+ compiler profile: normal
+ local commit: 2026-12-08
+
+ simulation start:   2026-12-15::00:58:10
+ iwave                                                                                                                                                                                                                                                                      1  names found in other section
+ parameter is in wrong section:
+ parameter type:             1
+ parameter name:    iwave
+ section: para
+ text:    
+ section for this name found: waves
+itanf    =    0.00000      itend    =    0.00000      idt      =    0.00000    
+idtout   =    0.00000      itmout   =   -1.00000      idtext   =    0.00000    
+itmext   =   -1.00000      idtrst   =    0.00000      itmrst   =   -1.00000    
+itrst    =    0.00000      ityrst   =    0.00000      flgrst   =   -1.00000    
+idtres   =    0.00000      itmres   =   -1.00000      idtrms   =    0.00000    
+itmrms   =   -1.00000      idtflx   =    0.00000      itmflx   =   -1.00000    
+idtstb   =    0.00000      itmstb   =   -1.00000      idtsti   =    0.00000    
+itmsti   =   -1.00000      idtdbg   =    0.00000      itmdbg   =   -1.00000    
+idtvol   =    0.00000      itmvol   =   -1.00000      netcdf   =    0.00000    
+idtoff   =    0.00000      itmoff   =   -1.00000      idtmet   =    0.00000    
+itmmet   =   -1.00000      imetout  =    0.00000      ibasin   =   -1.00000    
+pqual    =    2.50000      date     =   0.202001E+08  time     =    0.00000    
+tz       =    0.00000      ilin     =    1.00000      itlin    =    0.00000    
+iclin    =    0.00000      rlin     =    1.00000      itsplt   =    0.00000    
+coumax   =    1.00000      idtsyn   =    0.00000      idtmin   =    1.00000    
+tfact    =    0.00000      azpar    =   0.500000      ampar    =   0.500000    
+afpar    =   0.500000      avpar    =    0.00000      atpar    =    1.00000    
+adpar    =    1.00000      aapar    =    1.00000      icor     =    0.00000    
+dlat     =    100.000      isphe    =   -1.00000      href     =    0.00000    
+hzmin    =   0.100000E-01  hzoff    =   0.500000E-01  hzon     =   0.100000    
+hmin     =   -99999.0      hmax     =    99999.0      ireib    =    5.00000    
+czdef    =   0.250000E-02  iczv     =    1.00000      uvmin    =   0.200000    
+rowass   =    1025.00      roluft   =    1.22500      grav     =    9.81000    
+iwtype   =    3.00000      itdrag   =    0.00000      dragco   =   0.250000E-02
+wsmax    =    50.0000      wslim    =   -1.00000      rfact    =    1.00000    
+ibwind   =    0.00000      iheat    =    1.00000      ihtype   =    1.00000    
+isolp    =    0.00000      iwtyp    =    0.00000      hdecay   =    0.00000    
+botabs   =    0.00000      albedo   =   0.600000E-01  albed4   =   0.600000E-01
+ievap    =    0.00000      irain    =    1.00000      dzreg    =    0.00000    
+ilytyp   =    3.00000      hlvmin   =   0.250000      nzadapt  =    0.00000    
+nsigma   =    0.00000      hsigma   =    10000.0      difmol   =   0.100000E-05
+diftur   =    0.00000      vismol   =   0.100000E-05  vistur   =    0.00000    
+iturb    =    0.00000      idhtyp   =    0.00000      dhlen    =    1.00000    
+noslip   =    0.00000      idtype   =    2.00000      ahpar    =    0.00000    
+dhpar    =    0.00000      itvd     =    0.00000      itvdv    =    0.00000    
+rstol    =    1.00000      tauvel   =    0.00000      rtide    =    0.00000    
+ltidec   =    0.00000      ibstrs   =    0.00000      ibarcl   =    0.00000    
+itemp    =    1.00000      isalt    =    1.00000      temref   =    0.00000    
+salref   =    0.00000      sstrat   =    0.00000      tstrat   =    0.00000    
+thpar    =   -1.00000      shpar    =   -1.00000      temptaup =   -1.00000    
+salttaup =   -1.00000      iconz    =    0.00000      conref   =    0.00000    
+idecay   =    0.00000      iage     =    0.00000      ibeach   =    0.00000    
+chpar    =   -1.00000      tlimit0  =   -999.000      tlimit1  =   -999.000    
+slimit0  =   -999.000      slimit1  =   -999.000      climit0  =   -999.000    
+climit1  =   -999.000      idtcon   =    0.00000      itmcon   =   -1.00000    
+irho     =    0.00000      iskin    =    0.00000      ihydro   =    1.00000    
+ibio     =    0.00000      wsphyt   =    0.00000      iwcal    =    1.00000    
+imerc    =    0.00000      issedi   =    0.00000      itoxi    =    0.00000    
+imorph   =    0.00000      imorphd  =    0.00000      hminmor  =   0.500000E-01
+regflx   =    0.00000      icust    =    0.00000      tcust    =    0.00000    
+ishyff   =    1.00000      ipoiss   =    0.00000      zdist    =    0.00000    
+idtbox   =    0.00000      itmbox   =   -1.00000      ihwadv   =    0.00000    
+iaicef   =   -99.0000      icemod   =    0.00000      idtice   =    0.00000    
+icon_av  =    0.00000      iout_av  =    0.00000      ieco_av  =    0.00000    
+ilayers  =   -1.00000      ilagr    =    0.00000      nbdymax  =   -1.00000    
+nbdy     =    0.00000      rwhpar   =    0.00000      itlanf   =   -1.00000    
+itlend   =   -1.00000      itmlgr   =   -1.00000      idtlgr   =    0.00000    
+idtl     =    0.00000      itranf   =   -1.00000      itrend   =   -1.00000    
+ipvert   =    0.00000      linbot   =   -1.00000      lintop   =    1.00000    
+stkpar   =    0.00000      dripar   =    1.00000      lbeach   =    0.00000    
+lgrseed  =    1.00000      itlgin   =   -1.00000      artype   =   -1.00000    
+lcust    =    0.00000      ldecay   =    0.00000      ioil     =    0.00000    
+ilarv    =    0.00000      ised     =    0.00000      idtwrt   =   -1.00000    
+itmin    =   -1.00000      itmax    =   -1.00000      c0       =    1.00000    
+iaout    =   -1.00000      percmin  =    0.00000      iret     =    1.00000    
+istir    =    0.00000      iadj     =    1.00000      ilog     =    0.00000    
+ctop     =    0.00000      ccut     =    0.00000      ibfm     =    0.00000    
+ibtanf   =    0.00000      ibtend   =    0.00000      itmbfm   =   -1.00000    
+idtbfm   =    0.00000      bligth   =    1.00000      iproj    =    0.00000    
+c_fuse   =    0.00000      c_zone   =    0.00000      c_lamb   =    0.00000    
+c_x0     =    0.00000      c_y0     =    0.00000      c_skal   =   0.999600    
+c_phi    =    0.00000      c_lon0   =    0.00000      c_lat0   =    0.00000    
+iclose   =    0.00000      itsmed   =    0.00000      flag     =  -0.998876E+07
+zconst   =   -999.000      volmin   =    1.00000      vreps    =   0.500000E-03
+vrerr    =   0.100000      levdbg   =    0.00000      nadist   =    0.00000    
+itunit   =    1.00000      sedim    =    0.00000      nomp     =    0.00000    
+hlido    =    999.000      hmala    =    999.000      hchio    =    999.000    
+zrise    =    0.00000      zsalv    =    999.000      zfranc   =    0.00000    
+iprogr   =    0.00000      iwave    =    0.00000      dtwave   =    0.00000    
+idtwav   =    0.00000      itmwav   =   -1.00000      iatm     =    0.00000    
+idtatm   =   0.259200E+07  inohyd   =    0.00000      aqpar    =   0.500000    
+islope   =    0.00000      ivwadv   =    0.00000      inhflx   =    0.00000    
+inhadj   =    0.00000      inhwrt   =    0.00000      inhbnd   =    0.00000    
+iwvel    =    0.00000      iqpnv    =    0.00000      nqdist   =    0.00000    
+icnn     =    0.00000      radcnn   =    0.00000      ppscnn   =    0.00000    
+ error stop nls_insert_variable: wrong section

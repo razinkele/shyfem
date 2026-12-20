@@ -1,0 +1,29 @@
+
+#------------------------------------------------------------------------
+# Wave-Coupled Storm Surge Template
+#------------------------------------------------------------------------
+
+$title
+        Wave-Coupled Storm Surge
+        wave_coupled_sim
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-06'
+        idt = '60s'
+        idtout = '1h'           idtext = '300s'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3              dragco = 2.5e-3
+        ireib = 5               czdef = 2.5e-3
+
+        iwave = 2
+        dtwave = 300
+$end
+
+$name
+        wind = 'INPUT/wind.txt'
+$end

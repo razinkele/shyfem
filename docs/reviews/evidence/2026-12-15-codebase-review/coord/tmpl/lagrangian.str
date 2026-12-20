@@ -1,0 +1,39 @@
+
+#------------------------------------------------------------------------
+# Lagrangian Particle Tracking Template
+#------------------------------------------------------------------------
+
+$title
+        Lagrangian Particle Tracking
+        lagrangian_sim
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-06'
+        idt = '300s'
+        idtout = '1h'           idtext = '300s'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3              dragco = 2.5e-3
+        ireib = 5               czdef = 2.5e-3
+$end
+
+$lagrg
+        ilagr = 2
+        nbdy = 100
+        nbdymax = 10000
+        idtl = 3600
+        rwhpar = 1.0
+        idtlgr = 3600
+$end
+
+$extra
+        1       'release point'
+$end
+
+$name
+        ! wind = 'INPUT/wind.txt'
+$end

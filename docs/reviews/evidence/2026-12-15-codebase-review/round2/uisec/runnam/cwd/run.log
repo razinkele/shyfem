@@ -1,0 +1,345 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyfem - 3D hydrodynamic SHYFEM routine
+
+ ----------------------------------------------
+
+ compiled with parallel support: MPI
+ matrix solver: sparsekit
+ compiler: gfortran (13.3.0)
+ compiler profile: normal
+ local commit: 2026-12-08
+
+ simulation start:   2026-12-15::09:13:11
+ reading basin: ../b.bas
+ preparing to read bas file: ../b.bas
+ finished reading bas file: ../b.bas
+ start of setup of parallel OMP threads
+ the program can run in OMP parallel mode
+ maximum available OMP threads:           28
+ for simulation used OMP threads:            1
+ end of setup of parallel OMP threads
+ 2D arrays allocated:         1402        2545           9
+ mod_bound_geom_reinit:         1402           0          10
+ setting for coordinates: isphe =            0
+ using cartesian coordinates
+ start of handle_projection
+ bspheric,iproj:  F           0
+ coordinates are geographical
+ using projection =            0
+ start of proj_cart2geo
+ mode  =            1
+ iproj =            0
+ xgv:
+   688589.       691698.       696269.       698383.       698476.    
+  0.417661E+07  0.417195E+07  0.416893E+07  0.416831E+07  0.416769E+07
+ xgeov:
+   688589.       691698.       696269.       698383.       698476.    
+  0.417661E+07  0.417195E+07  0.416893E+07  0.416831E+07  0.416769E+07
+ xcartv:
+   688589.       691698.       696269.       698383.       698476.    
+  0.417661E+07  0.417195E+07  0.416893E+07  0.416831E+07  0.416769E+07
+ end of proj_cart2geo
+ end of handle_projection
+   ----------- STARTING DOMAIN CLUSTERING -----------
+ ncolor=          10  average=         255  nmax=         354
+   354   347   346   328   306   291   258   204    93    18
+   255   347   346   328   306   291   258   204    93   117
+   255   255   346   328   306   291   258   204   185   117
+   255   255   255   328   306   291   258   204   185   208
+   255   255   255   258   306   291   258   204   255   208
+   255   255   255   258   255   291   258   255   255   208
+   255   255   255   258   255   255   258   255   255   244
+   255   255   255   255   255   255   258   255   255   247
+   255   255   255   255   255   255   255   255   255   250
+   255   255   255   255   255   255   255   255   255   250
+ difference in filling:          250         255           5
+ check_color passed...
+   ---------- DOMAIN CLUSTERING INFORMATION ----------
+   NUM NODES =         1402  NUM ELEMENTS =         2545
+   NUMBER OF SUBSETS =           10
+   SUBSET =            1  LENGTH =          255
+   SUBSET =            2  LENGTH =          255
+   SUBSET =            3  LENGTH =          255
+   SUBSET =            4  LENGTH =          255
+   SUBSET =            5  LENGTH =          255
+   SUBSET =            6  LENGTH =          255
+   SUBSET =            7  LENGTH =          255
+   SUBSET =            8  LENGTH =          255
+   SUBSET =            9  LENGTH =          255
+   SUBSET =           10  LENGTH =          250
+   SUM SUBSET LENGTH =         2545
+ setting up vertical structure
+ hmax:            0   74.6232452       74.6232452    
+ maximum depth:    74.6232452    
+ nlv,nlv_est,nlvdi:            0           1           0
+ check_nlv :            0           0
+ adjust layer structure
+ nlv,nsigma,hsigma:            0           0   10000.0000    
+ adjust_levels: 
+ nlv,nsigma,hsigma:            1           0   10000.0000    
+        hlv:     10000.0    
+        hldv:    10000.0    
+ finished adjusting layer structure            1
+ finished setting ilhv and nlv
+ nsigma,hsigma:            0   10000.0000    
+ nlv,lmax,hmax:            1           1   74.6232452    
+   10000.0    
+ set_last_layer (nlv used) :            1
+ Total number of elements with adjusted depth:            0
+ Incomplete depth:             2545
+ Differing last layer:         2545
+ One layer elements:           2545
+ check_nlv :            1           1
+ check_hlv:            1           1
+   10000.0    
+ init_vertical: nlvdi =            1   nlv =            1
+ 3D arrays allocated:         1402        2545           9           1
+ Initializing z-layers parameters ...
+  nzadapt,rzmov:            0   0.00000000    
+  z-layers
+ initializing meteo
+ initialization of meteo forcing fem
+opening wind file...
+ pressure initialized:    1.00000000     
+ wind type:            0
+ no wind file opened
+opening ice file...
+ no ice file opened
+opening rain file...
+ no rain file opened
+opening heat flux file...
+ no heat file opened
+ zconst =    0.00000000      -9988765.00      -999.000000    
+ Water levels initialized with constant z =    0.00000000    
+ finished setting up bndo_init, nbndo =            0
+ pi, dlat     :    3.14159274       0.00000000    
+ icor, fcor   :            0   0.00000000    
+ f_0, beta    :    0.00000000       0.00000000    
+ yc,ymin,ymax :    4180141.00       4167284.75       4192997.25    
+ diffweight: computing weights
+ diffweight: total weights changed =            0
+ diffweight: type of hor diffus    =            2
+ diffweight: maximum error         =    1.6940658945086007E-021
+ horizontal diffusion (1):    0.00000000       1.00000000       1.00000000    
+ horizontal diffusion (2):            0          -1
+  dhpar,chpar,thpar,shpar,ahpar : 
+   0.00000000       0.00000000       0.00000000       0.00000000       0.00000000    
+ using nadist =  -2147483648
+ Making distance rdist
+ tvd type:            0
+ no horizontal TVD scheme used
+ Making distance qdist
+ Initialization of WRT routine renewal time
+ No renewal time computation
+ handle_gotm_init:  F
+ handle_gotm_init: GOTM arrays initialised (gotm_internal_init)
+ starting tripple_points_init:            0
+ summary for tripple points:
+                                        domain         itr      itrtot
+ total numbers of tripple points:            0           0           0
+ cstsetup: setting up modules
+ cstsetup: finished setting up modules
+ testing setup of ev...
+ test of ev passed...
+ check_nlv :            1           1
+ check_hlv:            1           1
+   10000.0    
+
+      Name of run :
+ ../elsewhere/escaped
+
+      Description of run :
+ runnam escape probe
+
+      start time = 2009-01-01::00:00:00
+      end time   = 2009-01-01::01:00:00
+      time step  =      300.000000    
+      Iterations to go :          12
+
+      Name of basin :
+ ../b.bas
+
+      Description of basin :
+  nkn =         1402   nel =         2545
+  mbw =         1372   ngr =            9
+  dcor =    0.00000000       dirn =    0.00000000    
+  isphe =            0
+  xmin/max =    688589.125       710073.125    
+  ymin/max =    4167284.75       4192997.25    
+      Description of boundary values :
+
+      nbc,nrb     :           0           0
+
+      Values from parameter file :
+
+itanf    =    0.00000      itend    =    3600.00      idt      =    300.000    
+idtout   =    0.00000      itmout   =   -1.00000      idtext   =    0.00000    
+itmext   =   -1.00000      idtrst   =    0.00000      itmrst   =   -1.00000    
+itrst    =    0.00000      ityrst   =    0.00000      flgrst   =   -1.00000    
+idtres   =    0.00000      itmres   =   -1.00000      idtrms   =    0.00000    
+itmrms   =   -1.00000      idtflx   =    0.00000      itmflx   =   -1.00000    
+idtstb   =    0.00000      itmstb   =   -1.00000      idtsti   =    0.00000    
+itmsti   =   -1.00000      idtdbg   =    0.00000      itmdbg   =   -1.00000    
+idtvol   =    0.00000      itmvol   =   -1.00000      netcdf   =    0.00000    
+idtoff   =    0.00000      itmoff   =   -1.00000      idtmet   =    0.00000    
+itmmet   =   -1.00000      imetout  =    0.00000      ibasin   =   -1.00000    
+pqual    =    2.50000      date     =   0.200901E+08  time     =    0.00000    
+tz       =    0.00000      ilin     =    1.00000      itlin    =    0.00000    
+iclin    =    0.00000      rlin     =    1.00000      itsplt   =    0.00000    
+coumax   =    1.00000      idtsyn   =    0.00000      idtmin   =    1.00000    
+tfact    =    0.00000      azpar    =   0.500000      ampar    =   0.500000    
+afpar    =   0.500000      avpar    =    0.00000      atpar    =    1.00000    
+adpar    =    1.00000      aapar    =    1.00000      icor     =    0.00000    
+dlat     =    0.00000      isphe    =    0.00000      href     =    0.00000    
+hzmin    =   0.100000E-01  hzoff    =   0.500000E-01  hzon     =   0.100000    
+hmin     =   -99999.0      hmax     =    99999.0      ireib    =    0.00000    
+czdef    =    0.00000      iczv     =    1.00000      uvmin    =   0.200000    
+rowass   =    1025.00      roluft   =    1.22500      grav     =    9.81000    
+iwtype   =    0.00000      itdrag   =    0.00000      dragco   =   0.250000E-02
+wsmax    =    50.0000      wslim    =   -1.00000      rfact    =    1.00000    
+ibwind   =    0.00000      iheat    =    1.00000      ihtype   =    1.00000    
+isolp    =    0.00000      iwtyp    =    0.00000      hdecay   =    0.00000    
+botabs   =    0.00000      albedo   =   0.600000E-01  albed4   =   0.600000E-01
+ievap    =    0.00000      irain    =    1.00000      dzreg    =    0.00000    
+ilytyp   =    3.00000      hlvmin   =   0.250000      nzadapt  =    0.00000    
+nsigma   =    0.00000      hsigma   =    10000.0      difmol   =   0.100000E-05
+diftur   =    0.00000      vismol   =   0.100000E-05  vistur   =    0.00000    
+iturb    =    0.00000      idhtyp   =    0.00000      dhlen    =    1.00000    
+noslip   =    0.00000      idtype   =    2.00000      ahpar    =    0.00000    
+dhpar    =    0.00000      itvd     =    0.00000      itvdv    =    0.00000    
+rstol    =    1.00000      tauvel   =    0.00000      rtide    =    0.00000    
+ltidec   =    0.00000      ibstrs   =    0.00000      ibarcl   =    0.00000    
+itemp    =    0.00000      isalt    =    0.00000      temref   =    0.00000    
+salref   =    0.00000      sstrat   =    0.00000      tstrat   =    0.00000    
+thpar    =    0.00000      shpar    =    0.00000      temptaup =   -1.00000    
+salttaup =   -1.00000      iconz    =    0.00000      conref   =    0.00000    
+idecay   =    0.00000      iage     =    0.00000      ibeach   =    0.00000    
+chpar    =    0.00000      tlimit0  =   -999.000      tlimit1  =   -999.000    
+slimit0  =   -999.000      slimit1  =   -999.000      climit0  =   -999.000    
+climit1  =   -999.000      idtcon   =    0.00000      itmcon   =   -1.00000    
+irho     =    0.00000      iskin    =    0.00000      ihydro   =    1.00000    
+ibio     =    0.00000      wsphyt   =    0.00000      iwcal    =    1.00000    
+imerc    =    0.00000      issedi   =    0.00000      itoxi    =    0.00000    
+imorph   =    0.00000      imorphd  =    0.00000      hminmor  =   0.500000E-01
+regflx   =    0.00000      icust    =    0.00000      tcust    =    0.00000    
+ishyff   =    1.00000      ipoiss   =    0.00000      zdist    =    0.00000    
+idtbox   =    0.00000      itmbox   =   -1.00000      ihwadv   =    0.00000    
+iaicef   =   -99.0000      icemod   =    0.00000      idtice   =    0.00000    
+icon_av  =    0.00000      iout_av  =    0.00000      ieco_av  =    0.00000    
+ilayers  =   -1.00000      ilagr    =    0.00000      nbdymax  =   -1.00000    
+nbdy     =    0.00000      rwhpar   =    0.00000      itlanf   =   -1.00000    
+itlend   =   -1.00000      itmlgr   =   -1.00000      idtlgr   =    0.00000    
+idtl     =    0.00000      itranf   =   -1.00000      itrend   =   -1.00000    
+ipvert   =    0.00000      linbot   =   -1.00000      lintop   =    1.00000    
+stkpar   =    0.00000      dripar   =    1.00000      lbeach   =    0.00000    
+lgrseed  =    1.00000      itlgin   =   -1.00000      artype   =   -1.00000    
+lcust    =    0.00000      ldecay   =    0.00000      ioil     =    0.00000    
+ilarv    =    0.00000      ised     =    0.00000      idtwrt   =   -1.00000    
+itmin    =   -1.00000      itmax    =   -1.00000      c0       =    1.00000    
+iaout    =   -1.00000      percmin  =    0.00000      iret     =    1.00000    
+istir    =    0.00000      iadj     =    1.00000      ilog     =    0.00000    
+ctop     =    0.00000      ccut     =    0.00000      ibfm     =    0.00000    
+ibtanf   =    0.00000      ibtend   =    0.00000      itmbfm   =   -1.00000    
+idtbfm   =    0.00000      bligth   =    1.00000      iproj    =    0.00000    
+c_fuse   =    0.00000      c_zone   =    0.00000      c_lamb   =    0.00000    
+c_x0     =    0.00000      c_y0     =    0.00000      c_skal   =   0.999600    
+c_phi    =    0.00000      c_lon0   =    0.00000      c_lat0   =    0.00000    
+iclose   =    0.00000      itsmed   =    0.00000      flag     =  -0.998876E+07
+zconst   =    0.00000      volmin   =    1.00000      vreps    =   0.500000E-03
+vrerr    =   0.100000      levdbg   =    0.00000      nadist   =    0.00000    
+itunit   =    1.00000      sedim    =    0.00000      nomp     =    1.00000    
+hlido    =    999.000      hmala    =    999.000      hchio    =    999.000    
+zrise    =    0.00000      zsalv    =    999.000      zfranc   =    0.00000    
+iprogr   =    0.00000      iwave    =    0.00000      dtwave   =    0.00000    
+idtwav   =    0.00000      itmwav   =   -1.00000      iatm     =    0.00000    
+idtatm   =   0.259200E+07  inohyd   =    0.00000      aqpar    =   0.500000    
+islope   =    0.00000      ivwadv   =    0.00000      inhflx   =    0.00000    
+inhadj   =    0.00000      inhwrt   =    0.00000      inhbnd   =    0.00000    
+iwvel    =    0.00000      iqpnv    =    0.00000      nqdist   =    0.00000    
+icnn     =    0.00000      radcnn   =    0.00000      ppscnn   =    0.00000    
+pldcnn   =    0.00000      idtcnn   =    0.00000      isedi    =    0.00000    
+idtsed   =    0.00000      itmsed   =   -1.00000      irocks   =   -1.00000    
+sedref   =    0.00000      sedhpar  =    0.00000      adjtime  =   -1.00000    
+
+ flux section :
+
+ nsect,kfluxm           -1           0
+
+
+ chezy table written by prarea:           1
+ area,cz,cz1,cz2,k1,k2,flag : 
+    1  0.0000E+00
+
+ flux section :
+
+ nsect,kfluxm           -1           0
+
+
+ ==============================================================================
+
+ ----------------------------------------
+ initializing matrix inversion routines
+ using Sparskit routines            0        1402
+ ----------------------------------------
+ checking node list...
+ SOLVER: Sparskit
+ coo-matrix initialisation...
+ Number of non-zeros 2d:         9298       11216
+ Number of non-zeros 3d:            0           1
+ offline init:           0           0           0           0
+ initialized shy file ../elsewhere/escaped.hydro.shy
+ 2009-01-01::00:00:00             0.00   300         0 /        12     0.000 %
+ --------------------------------
+ unit usage:
+    5  stdin                                                                 
+    6  stdout                                                                
+   20  ../elsewhere/escaped.inf                                              
+   21  ../elsewhere/escaped.hydro.shy                                        
+ --------------------------------
+ iff_print_info:
+   id  ibc unit nvar intp form descript   file
+    1    0   -1    3    0   -1 meteo wind                                      
+    2    0   -1    1    0   -1 meteo ice                                       
+    3    0   -1    1    0   -1 meteo rain                                      
+    4    0   -1    4    0   -1 meteo heat                                      
+ --------------------------------
+ 2009-01-01::00:05:00           300.00   300         1 /        12     8.333 %
+ 2009-01-01::00:10:00           600.00   300         2 /        12    16.667 %
+ 2009-01-01::00:15:00           900.00   300         3 /        12    25.000 %
+ 2009-01-01::00:20:00          1200.00   300         4 /        12    33.333 %
+ 2009-01-01::00:25:00          1500.00   300         5 /        12    41.667 %
+ 2009-01-01::00:30:00          1800.00   300         6 /        12    50.000 %
+ 2009-01-01::00:35:00          2100.00   300         7 /        12    58.333 %
+ 2009-01-01::00:40:00          2400.00   300         8 /        12    66.667 %
+ 2009-01-01::00:45:00          2700.00   300         9 /        12    75.000 %
+ 2009-01-01::00:50:00          3000.00   300        10 /        12    83.333 %
+ 2009-01-01::00:55:00          3300.00   300        11 /        12    91.667 %
+ 2009-01-01::01:00:00          3600.00   300        12 /        12   100.000 %
+ program stop at time = 2009-01-01::01:00:00
+ total iterations =           12
+ TYPE OF OMP CODE            = omp
+ NUMBER OF OMP THREADS USED  =            1
+ TIME TO SOLUTION (OMP)  =   0.36617163597838953     
+ TIME TO SOLUTION (WALL) =   0.36617436799999997                0
+ TIME TO SOLUTION (CPU)  =    9.33839977E-02           0
+ TIME TO SOLUTION PARALLEL REGION (CPU) =    3.71959992E-02           0
+cpu time (total):               0.093
+cpu time in time loop:          0.029
+cpu time solving matrix:        0.010
+cpu time no matrix:             0.019
+ TYPE OF MPI CODE            = node
+ NUMBER OF MPI THREADS USED  =            1
+ MPI_TIME =   4.1907024000000001E-002           0
+ Parallel_TIME =   4.1906212999999998E-002           0
+ MPI_SOLVE_TIME =   9.7357850000000020E-003           0
+ simulation start:   2026-12-15::09:13:11
+ simulation end:     2026-12-15::09:13:11
+ simulation runtime:    0.0000000000000000     

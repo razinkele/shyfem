@@ -1,0 +1,404 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyadj - regularize finite element grids
+
+ ----------------------------------------------
+
+ using smoothing parameters:           50   9.99999978E-03
+grid parameters:    1402   2545      0
+ nhe,nhn:         2545           0
+ copying element depth to nodes...
+ maximum grade:            9
+statistics on grades: first call
+       internal  boundary   islands    total grade
+           1402         0      -128           7635
+   grade       all  internal  boundary
+       0         0         0         0
+       1         4         4         0
+       2        46        46         0
+       3       181       181         0
+       4        45        45         0
+       5       303       303         0
+       6       506       506         0
+       7       272       272         0
+       8        44        44         0
+       9         1         1         0
+ grading nodes...
+ grading nodes done ... boundary nodes:          261
+statistics on grades: boundary nodes
+       internal  boundary   islands    total grade
+           1141       261         2           7896
+   grade       all  internal  boundary
+       0         0         0         0
+       1         0         0         0
+       2         4         0         4
+       3        46         0        46
+       4       201        20       181
+       5       323       298        25
+       6       511       506         5
+       7       272       272         0
+       8        44        44         0
+       9         1         1         0
+ =================================
+ first cycle...
+ =================================
+ start eliminating nodes ...
+ chkgrd: checking original grid
+ eliminating 3 grades...
+ chkgrd: checking after 3 grades
+ eliminating 4 grades...
+ Cannot eliminate node:          332
+ node:          332           4           0
+ node:          592           4           1
+ node:          658           4           1
+ Cannot eliminate node:          668
+ node:          668           4           0
+ node:          897           4           1
+ node:          921           4           2
+ node:         1056           4           1
+ node:         1071           4           2
+ node:         1097           4           1
+ node:         1111           4           2
+ Cannot eliminate node:         1113
+ node:         1113           4           0
+ node:         1153           4           2
+ node:         1209           4           1
+ node:         1282           4           2
+ node:         1284           4           2
+ node:         1286           4           2
+ node:         1305           4           1
+ node:         1320           4           1
+ node:         1368           4           2
+ node:         1383           4           2
+ chkgrd: checking after 4 grades
+statistics on grades: first cycle - 4- grades
+       internal  boundary   islands    total grade
+           1124       261         2           7794
+   grade       all  internal  boundary
+       0         0         0         0
+       1         0         0         0
+       2         4         0         4
+       3        46         0        46
+       4       184         3       181
+       5       327       302        25
+       6       527       522         5
+       7       261       261         0
+       8        36        36         0
+       9         0         0         0
+ chkgrd: checking before 8+
+ eliminating grades for grades higher ...            8
+         260           8           5           1           5
+         273           8           3           2           6
+         274           8           5           1           2
+         291           8           3           4           1
+         299           8           4           2           6
+         308           8           3           4           3
+         311           8           5           1           6
+         312           8           5           2           1
+         314           8           3           4           2
+         407           8           5           1           3
+         424           8           4           2           6
+         427           8           5           1           3
+         436           8           3           4           1
+         439           8           4           1           1
+         482           8           5           2           3
+         506           8           4           1           8
+         509           8           5           1           4
+         582           8           4           2           1
+         598           8           3           2           4
+         624           8           4           1           6
+         649           8           4           1           8
+         650           8           4           2           4
+         655           8           5           1           8
+         666           8           4           1           5
+         744           8           5           1           6
+         765           8           5           2           5
+         830           8           4           1           6
+         861           8           4           2           1
+         873           8           3           4           1
+         892           8           4           1           5
+         933           8           5           1           1
+        1132           8           3           4           1
+        1310           8           4           2           2
+        1350           8           4           2           6
+statistics on grades: first cycle - 8+ grades
+       internal  boundary   islands    total grade
+           1124       261         2           7794
+   grade       all  internal  boundary
+       0         0         0         0
+       1         0         0         0
+       2         4         0         4
+       3        47         0        47
+       4       179         1       178
+       5       297       270        27
+       6       562       557         5
+       7       296       296         0
+       8         0         0         0
+       9         0         0         0
+ chkgrd: checking after 8+
+ chkgrd: checking before 7+
+ eliminating grades for grades higher ...            7
+         258           7           4           1           5
+         260           7           3           1           5
+         265           7           3           1           3
+         266           7           3           1           3
+         274           7           3           1           2
+         290           7           3           1           5
+         292           7           4           2           1
+         300           7           3           1           6
+         309           7           4           1           4
+         311           7           3           1           6
+         312           7           3           1           6
+         313           7           3           1           3
+         320           7           4           1           4
+         326           7           4           1           5
+         336           7           4           2           1
+ ****** not convex          347         111   276.641541       180.000000    
+         348           7           3           1           7
+         356           7           3           3           1
+         364           7           4           1           2
+         368           7           3           1           4
+         374           7           3           2           1
+         387           7           3           1           3
+         396           7           3           1           7
+         399           7           3           1           4
+         402           7           4           1           6
+         406           7           4           2           3
+         411           7           3           1           4
+         414           7           3           1           6
+         418           7           3           1           4
+         430           7           3           1           5
+         448           7           3           2           2
+         450           7           4           1           5
+         452           7           3           1           3
+         461           7           3           2           2
+         469           7           3           2           5
+         470           7           3           1           4
+         472           7           3           2           2
+         479           7           3           3           3
+         482           7           3           1           6
+         485           7           3           1           1
+         487           7           3           1           5
+         496           7           4           1           5
+         498           7           4           1           6
+         499           7           3           1           4
+         506           7           3           1           1
+         508           7           3           2           1
+         511           7           3           1           2
+         513           7           4           1           7
+         515           7           3           1           5
+         517           7           3           1           5
+ ****** not convex          528         592   272.596588       179.998032    
+         534           7           3           3           1
+         539           7           4           1           4
+         549           7           4           1           6
+         553           7           3           2           1
+         559           7           3           1           5
+         572           7           3           1           1
+         580           7           3           1           5
+         582           7           3           1           5
+         599           7           3           1           1
+         600           7           3           1           7
+         602           7           3           1           7
+         615           7           3           1           1
+         616           7           3           1           6
+         619           7           3           1           1
+         620           7           3           2           1
+         624           7           3           1           6
+ ****** not convex          643         145   260.293243       179.990768    
+         660           7           3           1           1
+         670           7           4           1           7
+         678           7           3           1           6
+         690           7           3           2           3
+         703           7           3           1           5
+         739           7           3           1           3
+         750           7           3           1           4
+         753           7           3           2           1
+         757           7           3           2           5
+         760           7           3           1           7
+         763           7           3           1           7
+         768           7           3           2           4
+         771           7           3           1           1
+         783           7           3           1           4
+         820           7           3           2           3
+         830           7           3           1           5
+ ****** not convex          840         135   269.196167       180.000000    
+ ****** not convex          859         107   264.143860       180.000000    
+         861           7           3           1           3
+         873           7           4           1           4
+         901           7           3           1           5
+         902           7           3           1           5
+         970           7           3           1           7
+ ****** not convex          973         155   269.871765       180.000000    
+         978           7           3           1           7
+        1036           7           3           1           5
+        1058           7           3           3           1
+        1065           7           3           1           3
+        1077           7           3           2           3
+        1145           7           3           2           3
+        1146           7           3           2           2
+        1154           7           4           1           5
+        1173           7           3           1           6
+        1196           7           3           1           7
+        1204           7           3           1           5
+        1211           7           3           2           5
+        1239           7           3           1           5
+        1250           7           3           1           4
+        1254           7           3           1           3
+        1270           7           3           1           5
+        1303           7           3           1           7
+        1327           7           3           1           3
+        1333           7           3           1           3
+        1367           7           3           1           1
+statistics on grades: first cycle - 7+ grades
+       internal  boundary   islands    total grade
+           1124       261         2           7794
+   grade       all  internal  boundary
+       0         0         0         0
+       1         0         0         0
+       2         4         0         4
+       3        48         0        48
+       4       175         0       175
+       5       176       147        29
+       6       812       807         5
+       7       170       170         0
+       8         0         0         0
+       9         0         0         0
+ chkgrd: checking after 7+
+ smoothing grid 
+ smoothing... pass            1
+ smoothing... pass            2
+ smoothing... pass            3
+ smoothing... pass            4
+ smoothing... pass            5
+ smoothing... pass            6
+ smoothing... pass            7
+ smoothing... pass            8
+ smoothing... pass            9
+ smoothing... pass           10
+ smoothing... pass           11
+ smoothing... pass           12
+ smoothing... pass           13
+ smoothing... pass           14
+ smoothing... pass           15
+ smoothing... pass           16
+ smoothing... pass           17
+ smoothing... pass           18
+ smoothing... pass           19
+ smoothing... pass           20
+ smoothing... pass           21
+ smoothing... pass           22
+ smoothing... pass           23
+ smoothing... pass           24
+ smoothing... pass           25
+ smoothing... pass           26
+ smoothing... pass           27
+ smoothing... pass           28
+ smoothing... pass           29
+ smoothing... pass           30
+ smoothing... pass           31
+ smoothing... pass           32
+ smoothing... pass           33
+ smoothing... pass           34
+ smoothing... pass           35
+ smoothing... pass           36
+ smoothing... pass           37
+ smoothing... pass           38
+ smoothing... pass           39
+ smoothing... pass           40
+ smoothing... pass           41
+ smoothing... pass           42
+ smoothing... pass           43
+ smoothing... pass           44
+ smoothing... pass           45
+ smoothing... pass           46
+ smoothing... pass           47
+ smoothing... pass           48
+ smoothing... pass           49
+ smoothing... pass           50
+ smoothing finished - passes           50
+ =================================
+ second cycle...
+ =================================
+ chkgrd: start of second cycle
+ eliminating 3 grades...
+ chkgrd: checking after 3 grades
+ eliminating 4 grades...
+ chkgrd: checking after 4 grades
+ eliminating grades for grades higher ...            8
+ eliminating grades for grades higher ...            7
+         263           7           3           1           2
+         289           7           3           1           3
+         339           7           3           1           6
+ ****** not convex          347         111   276.800232       180.000000    
+         406           7           3           1           4
+         436           7           3           1           3
+ ****** not convex          528         592   272.596588       179.998032    
+ ****** not convex          643         145   267.140503       179.990768    
+         749           7           3           1           6
+ ****** not convex          840         135   270.043915       180.000000    
+ ****** not convex          859         107   264.143860       180.000000    
+ ****** not convex          973         155   272.816956       180.000000    
+statistics on grades: second cycle - after elimhigh
+       internal  boundary   islands    total grade
+           1124       261         2           7794
+   grade       all  internal  boundary
+       0         0         0         0
+       1         0         0         0
+       2         4         0         4
+       3        48         0        48
+       4       175         0       175
+       5       170       141        29
+       6       824       819         5
+       7       164       164         0
+       8         0         0         0
+       9         0         0         0
+ chkgrd: checking before 5
+ eliminating grades for grade 5... 
+         346           5           3           1           1
+         363           5           3           1           5
+         375           5           3           1           2
+         405           5           3           1           3
+         423           5           3           1           4
+         425           5           3           1           3
+         555           5           3           1           1
+         614           5           3           1           4
+         627           5           3           1           5
+         659           5           3           1           2
+         687           5           3           1           5
+         732           5           3           1           3
+         782           5           3           1           1
+         894           5           3           1           3
+         948           5           3           1           1
+        1051           5           3           1           1
+        1248           5           3           1           5
+        1261           5           3           1           5
+statistics on grades: second cycle - 5 grades
+       internal  boundary   islands    total grade
+           1106       261         2           7686
+   grade       all  internal  boundary
+       0         0         0         0
+       1         0         0         0
+       2         4         0         4
+       3        50         0        50
+       4       173         0       173
+       5       150       121        29
+       6       844       839         5
+       7       146       146         0
+       8         0         0         0
+       9         0         0         0
+ chkgrd: checking after 5
+ basin_to_grd:         1367        2475
+ error opening file : new_help1.grd
+ unit :            1   iostat :           13
+ error :           13
+ error opening output file
+ new_help1.grd
+ error stop grd_write_grid: cannot open file

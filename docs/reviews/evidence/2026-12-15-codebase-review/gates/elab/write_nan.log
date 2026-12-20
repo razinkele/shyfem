@@ -1,0 +1,169 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shyelab - elaborates SHY files
+
+ ----------------------------------------------
+
+ ================================
+ new file: nan_late.eutro.shy
+ ================================
+ information on shy file:
+ id:                  1
+ filename: nan_late.eutro.shy
+ iunit:              20
+ nvers:              15
+ ftype:               2
+ nkn:              1402
+ nel:              2545
+ npr:                 1
+ nlv:                 1
+ nvar:               11
+ nfix:                0
+ date:         20090101
+ time:                0
+ nsimpar:             4
+ hzmin/off:   9.99999978E-03   5.00000007E-02
+ nzadapt:             0
+ dtaver :     0.00000000    
+ title:    weutro 2D eco smoke test
+ femver:   8.4.1 - 2026-07-22
+ allocated: T
+ opened:    T
+  nkn =         1402   nel =         2545
+  mbw =            0   ngr =            9
+  dcor =    0.00000000       dirn =    0.00000000    
+  isphe =            0
+  xmin/max =    688589.125       710073.125    
+  ymin/max =    4167284.75       4192997.25    
+ statistics for layers:            1
+       layer       count accumulated
+           1        1402        1402
+ total number of available variables:           11
+    varnum     varid      varname
+         1       701      weutro (pelagic) 1
+         2       702      weutro (pelagic) 2
+         3       703      weutro (pelagic) 3
+         4       704      weutro (pelagic) 4
+         5       705      weutro (pelagic) 5
+         6       706      weutro (pelagic) 6
+         7       707      weutro (pelagic) 7
+         8       708      weutro (pelagic) 8
+         9       709      weutro (pelagic) 9
+        10       741      
+        11       742      
+ time :    10800.000000000000       2009-01-01::03:00:00  ivar :            0
+l,ivar,min,aver,max :     1  701    0.200298E-01    0.200298E-01    0.200299E-01
+l,ivar,min,aver,max :     1  702    0.499893E-01    0.499894E-01    0.499895E-01
+l,ivar,min,aver,max :     1  703    0.300801E-01    0.300801E-01    0.300801E-01
+l,ivar,min,aver,max :     1  704    0.587909E-01    0.587910E-01    0.587910E-01
+l,ivar,min,aver,max :     1  705    0.994694        0.994695        0.994695    
+l,ivar,min,aver,max :     1  706     7.77550         7.79053         7.79104    
+l,ivar,min,aver,max :     1  707    0.301276E-01    0.301276E-01    0.301277E-01
+l,ivar,min,aver,max :     1  708    0.495413E-02    0.495413E-02    0.495414E-02
+l,ivar,min,aver,max :     1  709    0.118398E-01    0.118398E-01    0.118398E-01
+l,ivar,min,aver,max :     1  741     0.00000        0.285307E-03    0.500000E-01
+l,ivar,min,aver,max :     1  742     0.00000        0.199715         35.0000    
+ time :    21600.000000000000       2009-01-01::06:00:00  ivar :            0
+l,ivar,min,aver,max :     1  701    0.200598E-01    0.200598E-01    0.200598E-01
+l,ivar,min,aver,max :     1  702    0.499786E-01    0.499788E-01    0.499790E-01
+l,ivar,min,aver,max :     1  703    0.301594E-01    0.301595E-01    0.301595E-01
+l,ivar,min,aver,max :     1  704    0.576076E-01    0.576077E-01    0.576078E-01
+l,ivar,min,aver,max :     1  705    0.989373        0.989373        0.989375    
+l,ivar,min,aver,max :     1  706     7.75106         7.78112         7.78213    
+l,ivar,min,aver,max :     1  707    0.302520E-01    0.302521E-01    0.302521E-01
+l,ivar,min,aver,max :     1  708    0.490833E-02    0.490834E-02    0.490834E-02
+l,ivar,min,aver,max :     1  709    0.116805E-01    0.116806E-01    0.116806E-01
+l,ivar,min,aver,max :     1  741     0.00000        0.285307E-03    0.500000E-01
+l,ivar,min,aver,max :     1  742     0.00000        0.199715         35.0000    
+ time :    32400.000000000000       2009-01-01::09:00:00  ivar :            0
+l,ivar,min,aver,max :     1  701    0.200898E-01    0.200899E-01    0.200899E-01
+l,ivar,min,aver,max :     1  702    0.499678E-01    0.499681E-01    0.499685E-01
+l,ivar,min,aver,max :     1  703    0.302381E-01    0.302381E-01    0.302381E-01
+l,ivar,min,aver,max :     1  704    0.564495E-01    0.564496E-01    0.564497E-01
+l,ivar,min,aver,max :     1  705    0.984038        0.984038        0.984042    
+l,ivar,min,aver,max :     1  706     7.72668         7.77176         7.77328    
+l,ivar,min,aver,max :     1  707    0.303733E-01    0.303734E-01    0.303734E-01
+l,ivar,min,aver,max :     1  708    0.486261E-02    0.486262E-02    0.486263E-02
+l,ivar,min,aver,max :     1  709    0.115224E-01    0.115224E-01    0.115224E-01
+l,ivar,min,aver,max :     1  741     0.00000        0.285307E-03    0.500000E-01
+l,ivar,min,aver,max :     1  742     0.00000        0.199715         35.0000    
+ time :    43200.000000000000       2009-01-01::12:00:00  ivar :            0
+l,ivar,min,aver,max :     1  701    0.201200E-01    0.201201E-01    0.201201E-01
+l,ivar,min,aver,max :     1  702    0.499571E-01    0.499575E-01    0.499578E-01
+l,ivar,min,aver,max :     1  703    0.303159E-01    0.303160E-01    0.303160E-01
+l,ivar,min,aver,max :     1  704    0.553160E-01    0.553161E-01    0.553162E-01
+l,ivar,min,aver,max :     1  705    0.978689        0.978689        0.978697    
+l,ivar,min,aver,max :     1  706     7.70235         7.76246         7.76448    
+l,ivar,min,aver,max :     1  707    0.304915E-01    0.304916E-01    0.304916E-01
+l,ivar,min,aver,max :     1  708    0.481699E-02    0.481700E-02    0.481700E-02
+l,ivar,min,aver,max :     1  709    0.113653E-01    0.113653E-01    0.113654E-01
+l,ivar,min,aver,max :     1  741     0.00000        0.285307E-03    0.500000E-01
+l,ivar,min,aver,max :     1  742     0.00000        0.199715         35.0000    
+ time :    54000.000000000000       2009-01-01::15:00:00  ivar :            0
+l,ivar,min,aver,max :     1  701    0.201503E-01    0.201504E-01    0.201504E-01
+l,ivar,min,aver,max :     1  702    0.499464E-01    0.499469E-01    0.499472E-01
+l,ivar,min,aver,max :     1  703    0.303931E-01    0.303931E-01    0.303932E-01
+l,ivar,min,aver,max :     1  704    0.542066E-01    0.542067E-01    0.542068E-01
+l,ivar,min,aver,max :     1  705    0.973328        0.973329        0.973340    
+l,ivar,min,aver,max :     1  706     7.67808         7.75321         7.75574    
+l,ivar,min,aver,max :     1  707    0.306067E-01    0.306068E-01    0.306068E-01
+l,ivar,min,aver,max :     1  708    0.477147E-02    0.477148E-02    0.477148E-02
+l,ivar,min,aver,max :     1  709    0.112094E-01    0.112094E-01    0.112094E-01
+l,ivar,min,aver,max :     1  741     0.00000        0.285307E-03    0.500000E-01
+l,ivar,min,aver,max :     1  742     0.00000        0.199715         35.0000    
+ time :    64800.000000000000       2009-01-01::18:00:00  ivar :            0
+l,ivar,min,aver,max :     1  701    0.201807E-01    0.201808E-01    0.201808E-01
+l,ivar,min,aver,max :     1  702    0.499357E-01    0.499362E-01    0.499366E-01
+l,ivar,min,aver,max :     1  703    0.304695E-01    0.304695E-01    0.304696E-01
+l,ivar,min,aver,max :     1  704    0.531207E-01    0.531208E-01    0.531209E-01
+l,ivar,min,aver,max :     1  705    0.967957        0.967958        0.967974    
+l,ivar,min,aver,max :     1  706     7.65386         7.74402         7.74706    
+l,ivar,min,aver,max :     1  707    0.307190E-01    0.307190E-01    0.307191E-01
+l,ivar,min,aver,max :     1  708    0.472606E-02    0.472607E-02    0.472608E-02
+l,ivar,min,aver,max :     1  709    0.110546E-01    0.110546E-01    0.110546E-01
+l,ivar,min,aver,max :     1  741     0.00000        0.285307E-03    0.500000E-01
+l,ivar,min,aver,max :     1  742     0.00000        0.199715         35.0000    
+ time :    75600.000000000000       2009-01-01::21:00:00  ivar :            0
+l,ivar,min,aver,max :     1  701    0.202113E-01    0.202113E-01    0.202114E-01
+l,ivar,min,aver,max :     1  702    0.499250E-01    0.499255E-01    0.499260E-01
+l,ivar,min,aver,max :     1  703    0.305452E-01    0.305452E-01    0.305453E-01
+l,ivar,min,aver,max :     1  704    0.520578E-01    0.520579E-01    0.520580E-01
+l,ivar,min,aver,max :     1  705    0.962577        0.962578        0.962600    
+l,ivar,min,aver,max :     1  706     7.62971         7.73488         7.73843    
+l,ivar,min,aver,max :     1  707    0.308284E-01    0.308284E-01    0.308285E-01
+l,ivar,min,aver,max :     1  708    0.468078E-02    0.468079E-02    0.468080E-02
+l,ivar,min,aver,max :     1  709    0.109010E-01    0.109010E-01    0.109010E-01
+l,ivar,min,aver,max :     1  741     0.00000        0.285307E-03    0.500000E-01
+l,ivar,min,aver,max :     1  742     0.00000        0.199715         35.0000    
+ time :    86400.000000000000       2009-01-02::00:00:00  ivar :            0
+l,ivar,min,aver,max :     1  701    0.202419E-01    0.202420E-01    0.202420E-01
+l,ivar,min,aver,max :     1  702    0.499142E-01    0.499148E-01    0.499154E-01
+l,ivar,min,aver,max :     1  703    0.306202E-01    0.306202E-01    0.306202E-01
+l,ivar,min,aver,max :     1  704    0.510174E-01    0.510175E-01    0.510176E-01
+l,ivar,min,aver,max :     1  705    0.957188        0.957189        0.957218    
+l,ivar,min,aver,max :     1  706     7.60561         7.72580         7.72985    
+
+Program received signal SIGFPE: Floating-point exception - erroneous arithmetic operation.
+
+Backtrace for this error:
+#0  0x7ff76f223e59 in ???
+#1  0x7ff76f222e75 in ???
+#2  0x7ff76ee4532f in ???
+	at ./signal/../sysdeps/unix/sysv/linux/x86_64/libc_sigaction.c:0
+#3  0x5ccde404943c in mimar_
+	at /home/razinka/shyfem/src/utils/generic/vec_util.f90:107
+#4  0x5ccde3f9f89c in shy_write_min_max_
+	at /home/razinka/shyfem/src/tools/shyelab/shy_util2.f:88
+#5  0x5ccde3f7f72f in shyelab1_
+	at /home/razinka/shyfem/src/tools/shyelab/shyelab1.f90:515
+#6  0x5ccde3fa0c66 in shyelab
+	at /home/razinka/shyfem/src/tools/shyelab/shyelab.f90:84
+#7  0x5ccde3f59908 in main
+	at /home/razinka/shyfem/src/tools/shyelab/shyelab.f90:59

@@ -1,0 +1,22 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Program received signal SIGINT, Interrupt.
+0x00007ffff771b971 in __GI___libc_read (fd=3, buf=0x5555556c8490, nbytes=131072) at ../sysdeps/unix/sysv/linux/read.c:26
+warning: 26	../sysdeps/unix/sysv/linux/read.c: No such file or directory
+#0  0x00007ffff771b971 in __GI___libc_read (fd=3, buf=0x5555556c8490, nbytes=131072) at ../sysdeps/unix/sysv/linux/read.c:26
+#1  0x00007ffff7cc19b0 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#2  0x00007ffff7cc20b7 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#3  0x00007ffff7cbc0da in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#4  0x00007ffff7cbc305 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#5  0x00007ffff7cbf643 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#6  0x00007ffff7cbf8f6 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#7  0x000055555560805c in shyfile::shy_is_shy_file_by_unit (iunit=20) at io_shy.f90:842
+#8  0x0000555555609fc8 in shyfile::shy_is_shy_file_by_name (file=..., _file=_file@entry=1024) at io_shy.f90:825
+#9  0x000055555559d210 in open_next_file_by_name (file=..., idold=0, id=0, _file=_file@entry=1024) at shy_util2.f:173
+#10 0x000055555559d5f4 in open_next_file (ifile=1, idold=0, id=0) at shy_util2.f:151
+#11 0x000055555559da2b in open_new_file (ifile=1, id=0, atstart=inf) at shy_util2.f:127
+#12 0x000055555559a384 in lgrelab () at lgrelab1.f90:177
+#13 0x000055555555790b in lgrelab_main () at lgrelab.f90:38
+Kill the program being debugged? (y or n) [answered Y; input not from terminal]
+[Inferior 1 (process 4181973) killed]

@@ -1,0 +1,38 @@
+
+#------------------------------------------------------------------------
+# Ice Model Simulation Template
+#------------------------------------------------------------------------
+
+$title
+        Ice Model Simulation
+        ice_sim
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-04-01'
+        idt = '300s'
+        idtout = '1h'           idtext = '300s'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3              dragco = 2.5e-3
+        ireib = 5               czdef = 2.5e-3
+
+        ibarcl = 1
+        itemp = 1
+        isalt = 1
+        iheat = 6
+        icemod = 1
+$end
+
+$levels
+        0.5 1 2 3 5 7 10 15 20
+$end
+
+$name
+        wind = 'INPUT/wind.txt'
+        tempn = 'INPUT/temp_init.txt'
+        saltn = 'INPUT/salt_init.txt'
+$end

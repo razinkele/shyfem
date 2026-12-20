@@ -1,0 +1,2 @@
+FAIL[2D]: negative var 704 layer 1 min=-5
+FAIL[2D]: negative var 706 layer 1 min=-5

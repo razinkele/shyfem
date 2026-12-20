@@ -1,0 +1,72 @@
+
+#------------------------------------------------------------------------
+# Sediment Transport Template
+# 3D with simple sedimentation module
+#------------------------------------------------------------------------
+
+$title
+        Sediment Transport
+        simulation_name
+        GRID/grid_name
+$end
+
+$para
+        itanf = '2020-01-01'    itend = '2020-01-05'
+        idt = '300s'
+        idtout = '1h'
+        idtext = '300s'
+        idtcon = '1h'
+
+        date = 20200101
+
+        ilin = 1
+        iwtype = 3     dragco = 2.5e-3
+        ireib = 5      czdef = 2.5e-3
+
+        ! 3D setup
+        nlv = 10
+        ibarcl = 1
+        itemp = 1
+        isalt = 1
+        temref = 15.0
+        salref = 35.0
+
+        ! Turbulence
+        iturb = 1
+        difmol = 1.0e-6
+
+        ! Simple sedimentation module
+        issedi = 1
+
+        ! Horizontal mixing
+        idhtyp = 2
+        ahpar = 1.0
+$end
+
+$levels
+        0.5
+        1.0
+        2.0
+        3.0
+        5.0
+        7.0
+        10.0
+        15.0
+        20.0
+        30.0
+$end
+
+$extra
+        1     'monitoring point'
+$end
+
+$name
+        wind = 'INPUT/wind.txt'
+$end
+
+! For full sediment transport, use the $sedtr section instead of issedi:
+! $sedtr
+!         isedi = 1
+!         sedgrs = 0.063 0.125 0.25 0.5
+!         percin = 0.25 0.25 0.25 0.25
+! $end

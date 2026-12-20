@@ -1,0 +1,19 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Program received signal SIGINT, Interrupt.
+0x00007ffff771b971 in __GI___libc_read (fd=3, buf=0x7ffff7f9c010, nbytes=131072) at ../sysdeps/unix/sysv/linux/read.c:26
+warning: 26	../sysdeps/unix/sysv/linux/read.c: No such file or directory
+#0  0x00007ffff771b971 in __GI___libc_read (fd=3, buf=0x7ffff7f9c010, nbytes=131072) at ../sysdeps/unix/sysv/linux/read.c:26
+#1  0x00007ffff7cc19b0 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#2  0x00007ffff7cc20b7 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#3  0x00007ffff7cbc0da in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#4  0x00007ffff7cbc305 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#5  0x00007ffff7cbf643 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#6  0x00007ffff7cbf8f6 in ?? () from /lib/x86_64-linux-gnu/libgfortran.so.5
+#7  0x00005555556088ec in shyfile::shy_is_shy_file_by_unit (iunit=20) at io_shy.f90:842
+#8  0x000055555560a858 in shyfile::shy_is_shy_file_by_name (file=..., _file=_file@entry=256) at io_shy.f90:825
+#9  0x000055555559e76b in check_file_type (file=..., type=..., _file=_file@entry=256, _type=_type@entry=256) at shyelab.f90:129
+#10 0x000055555559e991 in shyelab () at shyelab.f90:74
+Kill the program being debugged? (y or n) [answered Y; input not from terminal]
+[Inferior 1 (process 4176863) killed]

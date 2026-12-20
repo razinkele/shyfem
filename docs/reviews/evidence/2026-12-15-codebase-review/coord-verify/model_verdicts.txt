@@ -1,0 +1,24 @@
+# Re-check by the coordinator, 2026-12-15 09:03 EET, live /home/razinka/shyfem/bin/shyfem (main 3b98f241)
+# 'no bas or grd file' = the STR was read without error (the probe gives no mesh); anything else = refused while reading the STR
+# te_nonlv = tidal_estuary with the nlv line removed: its unnumbered $bound then stops it too
+baroclinic             no parameter with this name 
+basic_2d               no bas or grd file 
+basic_3d               no parameter with this name 
+data_assimilation      no bas or grd file 
+eulerian_tracer        no bas or grd file 
+ice_model              no parameter with this name 
+lagrangian             no bas or grd file 
+offline_tracer         no bas or grd file 
+oil_spill              no bas or grd file 
+sediment_transport     no parameter with this name 
+storm_surge            no bas or grd file 
+te_nonlv               ibc out of bounds 
+thermal                no parameter with this name 
+tidal_estuary          no parameter with this name 
+tidal                  ibc out of bounds 
+water_quality          no parameter with this name 
+wave_coupled           wrong section 
+wind_driven            no bas or grd file 
+a_para                 wrong section 
+b_waves                no bas or grd file 
+ui_saved               wrong section 

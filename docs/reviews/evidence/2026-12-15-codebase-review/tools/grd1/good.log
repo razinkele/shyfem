@@ -1,0 +1,42 @@
+
+ ----------------------------------------------
+
+ SHYFEM
+ System of HydrodYnamic Finite Element Modules     
+ Copyright (C) The Shyfem Team 1985-2026           
+
+ version: 8.7.0     
+ commit : 2026-12-08
+ routine: shypre - pre-processing of GRD grid
+
+ ----------------------------------------------
+
+ grdfile: good.grd
+ grid info:            5           4           0
+ nhe,nhn:            4           0
+ nkn,nel   :            5           4
+ nknh,nelh :            0           4
+  ...depths are processed elementwise
+  ...making external index
+  ...controlling uniqueness of node numbers
+  ...controlling uniqueness of element numbers
+  ...controlling uniqueness of elements
+ testing uniqueness of elements:            0
+  ...controlling node numbers
+  ...testing sense of nodes in index
+  ...testing area of elements
+  ...setting up side index
+ Maximum grade of nodes is            4
+ Bandwidth is            4
+ Bandwidth is not optimized
+  ...renumbering elements  F
+  ...handling depths
+  ...................elementwise
+ handle_partition:            5           4
+  ...writing file 
+  nkn =            5   nel =            4
+  mbw =            4   ngr =            4
+  dcor =    0.00000000       dirn =    0.00000000    
+  isphe =            0
+  xmin/max =    0.00000000       1000.00000    
+  ymin/max =    0.00000000       1000.00000    
