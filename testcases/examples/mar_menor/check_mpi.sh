@@ -123,15 +123,27 @@
 #      early, another time), on small debug files the script writes; a
 #      NaN against a number differs, the same NaN or infinity in both
 #      files does not; PASS line "DEBUG COMPARE CHECK: PASS"
-#   Checks 6 to 18 are separate scripts in this folder; each counts as
+#  19. check_ssedi_mpi.sh NP: the simple sediment model (issedi = 1) on NP
+#      processes against the serial run: the output files (hydro, conz,
+#      ssed, csed) and the restart file of a write run and of a run read
+#      from the serial restart file are the same bytes, the ghost check of
+#      the output gathers finds nothing, the sedimt: lines of the .inf
+#      file are the serial ones (#262, #264, #268, #220); PASS line "SSEDI
+#      MPI CHECK: PASS"
+#  20. check_ssedi_restart.sh 1 NP: a simple-sediment run read from a
+#      restart file goes on as the run that was not interrupted (bed mass
+#      and height rebuilt from the stored bed), 2D and 3D, serial and on
+#      NP processes; PASS line "SSEDI RESTART CHECK: PASS"
+#   Checks 6 to 20 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
-#   the UI runs too; check 18: check_shympi_debug), python3 (with netCDF4 only
+#   the UI runs too; check 18: check_shympi_debug), python3 (with numpy for
+#   checks 19 and 20, with netCDF4 only
 #   for the optional variable-by-variable report of check 6), git (check 7
 #   finds the d5 partitions through the checkout), ncdump (check 16, only
 #   with a NetCDF build); they work in scratch
@@ -142,8 +154,8 @@
 # without MPI, would run NP serial copies, which end and write the
 # serial results).
 #
-# Needs shyfem, shypre, shyelab, mpirun and python3 on PATH (an OpenMPI build of
-# shyfem), and `make init` done.
+# Needs shyfem, shypre, shyelab, mpirun and python3 (with numpy) on PATH (an
+# OpenMPI build of shyfem), and `make init` done.
 # Usage:  ./check_mpi.sh [NP]
 #------------------------------------------------------------------------
 set -u
@@ -298,7 +310,7 @@ sub_check_or_skip() {
     print_skips "$n" "$log"
     last=$(tail -n 1 "$log")
     case "$last" in
-      */mpi3d.*|*/setnod.*)   # the sub-script's own scratch folder, directly in TMPDIR
+      */mpi3d.*|*/setnod.*|*/ssedi.*)   # the sub-script's own scratch folder, directly in TMPDIR
         if [ "${last%/*}" = "${TMPDIR:-/tmp}" ] && [ -d "$last" ]; then rm -rf "$last"; fi ;;
     esac
   elif [ "$st" = 0 ] && [ -n "$skip" ] && grep -qxF "$skip" "$log"; then
@@ -347,6 +359,12 @@ sub_check 17 rst_cold_start_warn "COLD START WARNING CHECK: PASS" check_rst_cold
 
 echo "=== 18. check_shympi_debug compares every time record of two debug files (NaN included): exit 0, 1 (differences) or 7 (error)"
 sub_check 18 debug_compare "DEBUG COMPARE CHECK: PASS" check_debug_compare.sh
+
+echo "=== 19. simple sediment on $NP processes vs serial: output and restart files byte for byte"
+sub_check 19 ssedi_mpi "SSEDI MPI CHECK: PASS" check_ssedi_mpi.sh "$NP"
+
+echo "=== 20. simple sediment read from a restart file goes on as the continuous run, serial and on $NP processes"
+sub_check 20 ssedi_restart "SSEDI RESTART CHECK: PASS" check_ssedi_restart.sh 1 "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
