@@ -79,6 +79,7 @@
 	logical, save :: bsummary = .false.	!do only show summary
 	logical, save :: bverbose = .false.	!be verbose
 	logical, save :: bbalance = .false.	!balance time records
+	logical, save :: bskipped = .false.	!-balance skipped time records
 
 	double precision, save :: maxdiff = 0.	!maximum difference for error
 	character*256, save :: dump_var = ' '	!name of var to dump
@@ -1174,7 +1175,7 @@
 
 ! finds first time record equal in both files
 
-	use mod_shympi_debug, only: iu1,iu2
+	use mod_shympi_debug, only: iu1,iu2,bskipped
 
 	implicit none
 
@@ -1210,6 +1211,7 @@
 	  if( dtime == dtime_high ) exit
 	end do
 
+	bskipped = .true.
 	write(6,*) 'time_balance: starting time found ',nrec,dtime
 
 	return
@@ -1388,6 +1390,8 @@
 
 	subroutine handle_exception(text,ntime,blcheck)
 
+	use mod_shympi_debug, only: bskipped
+
 	implicit none
 
 	character*(*) text
@@ -1403,6 +1407,19 @@
 	if( trim(text) == 'zov' ) bignore = .true.
 	if( trim(text) == 'fxv' ) bignore = .true.
 	if( trim(text) == 'fyv' ) bignore = .true.
+
+	! -balance skipped the earlier time records of one file, so the other
+	! may be a run read from a restart file: its first time record is
+	! written before its first time step, with the old time level equal
+	! to the restored new one and the forcing arrays built from it, while
+	! the continuous run has there the old level of the step before
+	if( bskipped ) then
+	  select case( trim(text) )
+	  case( 'zeov','hdkov','hdeov','utlov','vtlov','uov','vov','wlov' &
+     &		,'rqdsv','rqv','mfluxv' )
+	    bignore = .true.
+	  end select
+	end if
 
 	if( bignore ) then
 	  blcheck = .false.
