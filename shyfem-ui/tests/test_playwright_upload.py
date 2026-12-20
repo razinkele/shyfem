@@ -5,6 +5,8 @@ Files page is written into the project and recorded, and a GRD uploaded on
 Grid Prep is parsed and reported.
 """
 
+import shutil
+import uuid
 from pathlib import Path
 
 import pytest
@@ -20,8 +22,12 @@ _GRD = Path(__file__).resolve().parents[2] / "testcases/examples/mar_menor/GRID/
 
 @pytest.fixture
 def upload_project(app_work_dir):
-    proj_dir = app_work_dir / "upload_project"
-    proj_dir.mkdir(exist_ok=True)
+    # A folder of its own for every test, removed afterwards: the tests
+    # shared one, so a later test found the files of an earlier one. It
+    # stays directly in app_work_dir: _upload_report finds the server log
+    # from it.
+    proj_dir = app_work_dir / f"upload_project_{uuid.uuid4().hex[:8]}"
+    proj_dir.mkdir()
     engine = create_engine(f"sqlite:///{app_work_dir.parent / 'test.db'}")
     with Session(engine) as db:
         proj = Project(name="upload_project", work_dir=str(proj_dir))
@@ -34,11 +40,20 @@ def upload_project(app_work_dir):
         db.query(Project).filter_by(id=pid).delete()
         db.commit()
     engine.dispose()
+    shutil.rmtree(proj_dir, ignore_errors=True)
+
+
+def _assert_empty(proj_dir):
+    """The project folder holds no file of an earlier test, so a file the
+    test finds there is one it uploaded."""
+    left = sorted(str(p.relative_to(proj_dir)) for p in proj_dir.rglob("*"))
+    assert not left, f"the project folder is not empty at the start: {left}"
 
 
 @pytest.mark.e2e
 def test_files_page_upload_is_saved(pw_page, live_server, upload_project, tmp_path):
     pid, proj_dir, engine = upload_project
+    _assert_empty(proj_dir)
     src = tmp_path / "forcing.dat"
     payload = b"0 1.5\n3600 1.7\n" * 20000
     src.write_bytes(payload)
@@ -111,6 +126,7 @@ def test_files_page_type_and_subdir_hold_across_uploads(
     re-renders, so after the first upload they reset and the next file went
     to the project root with an auto-detected type."""
     pid, proj_dir, engine = upload_project
+    _assert_empty(proj_dir)
     first, second = tmp_path / "wind_a.dat", tmp_path / "wind_b.dat"
     first.write_bytes(b"0 1.5\n")
     second.write_bytes(b"0 2.5\n")
@@ -193,6 +209,7 @@ def test_files_page_type_and_subdir_hold_across_uploads(
 def test_files_page_upload_failure_says_why(pw_page, live_server, upload_project, tmp_path):
     """F-09: a refused upload read only 'Failed to upload: x', whatever the reason."""
     pid, proj_dir, engine = upload_project
+    _assert_empty(proj_dir)
     reserved = tmp_path / "0f8fad5b-d9cb-469f-a165-70867728950e.stdout"
     reserved.write_bytes(b"not a job log\n")
     set_active_project(
