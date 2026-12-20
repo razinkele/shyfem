@@ -3,8 +3,10 @@
 import asyncio
 import json
 import logging
+import os
 import posixpath
 import shutil
+import stat
 import zipfile
 from datetime import UTC, datetime
 from io import BytesIO
@@ -303,40 +305,109 @@ def _sanitize_dirname(name: str) -> str:
     return safe.strip().replace(" ", "_") or "project"
 
 
+def _clone_ignore(directory, names) -> list[str]:
+    """The names a clone does not copy: job logs and bookkeeping files, and the
+    box-model cache (rebuilt on demand). The copy and its measurement
+    (``_clone_copy_bytes``) both use this one rule."""
+    return [n for n in names if Path(n).suffix in _EXCLUDE_EXTENSIONS or n in _EXCLUDE_DIRNAMES]
+
+
+def _clone_copy_bytes(work_dir: Path) -> int:
+    """The bytes a clone writes: every regular file the copy takes, walked as
+    ``copytree(..., ignore=_clone_ignore, symlinks=True)`` walks, so links are
+    neither followed nor counted. A directory that cannot be listed raises."""
+
+    def _raise(err: OSError):
+        raise err
+
+    total = 0
+    for dirpath, dirnames, filenames in os.walk(work_dir, onerror=_raise):
+        skipped = set(_clone_ignore(dirpath, dirnames + filenames))
+        dirnames[:] = [d for d in dirnames if d not in skipped]
+        for name in filenames:
+            if name in skipped:
+                continue
+            st = os.lstat(os.path.join(dirpath, name))
+            if stat.S_ISREG(st.st_mode):
+                total += st.st_size
+    return total
+
+
+def _clone_counted_bytes(work_dir: Path) -> int:
+    """The bytes of the clone that count against the project storage limit:
+    its project files, measured as ``create_project_records`` measures the
+    clone afterwards (the clone has no box-model cache)."""
+    from shyfem_ui.services.file_service import _project_files_on_disk
+
+    return sum(size for _rel, size in _project_files_on_disk(work_dir))
+
+
 def clone_project(
     work_dir: Path,
     project_meta: dict,
     base_dir: Path,
     new_name: str | None = None,
+    *,
+    max_bytes: int | None = None,
+    min_free_bytes: int = 0,
 ) -> dict:
     """Clone a project by copying its work directory.
+
+    The copy is measured first. A clone whose project files exceed
+    ``max_bytes`` (the project storage limit), or whose copy would leave less
+    than ``min_free_bytes`` free on the disk, is refused with ValueError before
+    anything is written. The box-model cache is not copied, links are copied
+    as links, and a copy that fails removes the folder it made (never a folder
+    that was there before).
 
     Args:
         work_dir: Source project's work directory.
         project_meta: Dict with keys: name, description, grids, simulations, files.
         base_dir: Base directory where the clone will be created.
         new_name: Optional name for the clone. Defaults to "Original (Copy)".
+        max_bytes: The project storage limit in bytes; None checks no limit.
+        min_free_bytes: The free disk space the copy must leave.
 
     Returns:
         Dict with keys: name, description, work_dir (Path), grids, simulations,
         files (each {rel_path, file_type}; feed it to create_project_records).
     """
-    import shutil
-
     work_dir = Path(work_dir)
     base_dir = Path(base_dir)
+    mb = 1024 * 1024
+
+    counted = _clone_counted_bytes(work_dir)
+    if max_bytes is not None and counted > max_bytes:
+        raise ValueError(
+            f"the project's files ({counted // mb} MB) exceed the project "
+            f"storage limit ({max_bytes // mb} MB)"
+        )
+    needed = _clone_copy_bytes(work_dir)
+    base_dir.mkdir(parents=True, exist_ok=True)
+    free = shutil.disk_usage(base_dir).free
+    if needed + min_free_bytes > free:
+        raise ValueError(
+            f"not enough free disk space: the copy needs {needed // mb} MB and "
+            f"{min_free_bytes // mb} MB must stay free, but {free // mb} MB are free"
+        )
+
     name = new_name or f"{project_meta['name']} (Copy)"
     clone_dir = base_dir / _sanitize_dirname(name)
-
     if clone_dir.exists():
         suffix = datetime.now().strftime("%Y%m%d_%H%M%S")
         name = f"{name}_{suffix}"
         clone_dir = base_dir / _sanitize_dirname(name)
 
-    def _ignore_logs(directory, files):
-        return [f for f in files if Path(f).suffix in _EXCLUDE_EXTENSIONS]
-
-    shutil.copytree(work_dir, clone_dir, ignore=_ignore_logs)
+    # Made here, so that a failed copy removes only a folder of its own: a
+    # name taken meanwhile raises FileExistsError before anything is copied.
+    clone_dir.mkdir()
+    try:
+        shutil.copytree(
+            work_dir, clone_dir, ignore=_clone_ignore, symlinks=True, dirs_exist_ok=True
+        )
+    except BaseException:
+        shutil.rmtree(clone_dir, ignore_errors=True)
+        raise
 
     return {
         "name": name,
@@ -464,5 +535,43 @@ async def import_and_register(zip_data: BytesIO, base_dir: Path, owner_id: int |
         if wd and Path(wd).exists():
             shutil.rmtree(wd, ignore_errors=True)
         logger.exception("Failed to save imported project to database")
+        raise
+    return result
+
+
+async def clone_and_register(
+    work_dir: Path,
+    project_meta: dict,
+    base_dir: Path,
+    owner_id: int | None,
+    new_name: str | None = None,
+) -> dict:
+    """Copy a project and write the clone's database records, as one unit.
+
+    As ``import_and_register``: a caller that may be cancelled while it waits
+    awaits this through ``asyncio.shield``, so the copy and the records land
+    together. The copy runs in a worker thread and is checked first against
+    the project storage limit and the free disk space the settings ask to
+    keep (``clone_project`` raises ValueError and writes nothing). When the
+    records fail, the folder is removed again and the error is raised.
+    """
+    config = get_config()
+    mb = 1024 * 1024
+    result = await asyncio.to_thread(
+        clone_project,
+        work_dir,
+        project_meta,
+        base_dir,
+        new_name,
+        max_bytes=config.max_project_storage_mb * mb,
+        min_free_bytes=config.min_free_disk_mb * mb,
+    )
+    try:
+        create_project_records(result, owner_id=owner_id)
+    except Exception:
+        wd = result.get("work_dir")
+        if wd and Path(wd).exists():
+            shutil.rmtree(wd, ignore_errors=True)
+        logger.exception("Failed to save cloned project to database")
         raise
     return result
