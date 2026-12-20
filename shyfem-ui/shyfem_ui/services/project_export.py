@@ -316,6 +316,10 @@ def _remove_tree(path: Path) -> None:
     """Remove a folder this process made, also when the copy gave a folder in
     it a read-only mode (copytree copies the modes). Links are not followed.
     What still cannot be removed is logged."""
+    if os.path.islink(path):
+        # Not the folder this process made: leave it, and its target, alone.
+        logger.warning("Not removing %s: it is a link, not the clone folder", path)
+        return
     shutil.rmtree(path, ignore_errors=True)
     if not os.path.lexists(path):
         return
@@ -340,7 +344,7 @@ def clone_failure_message(exc: BaseException) -> str:
     if isinstance(exc, ValueError):
         return str(exc)
     if isinstance(exc, FileExistsError):
-        return "a folder of the same name was made at the same moment; please try again"
+        return "a file or folder of the same name is in the way; please try again"
     return "the copy could not be made; the details are in the server log"
 
 
@@ -351,34 +355,37 @@ def _clone_ignore(directory, names) -> list[str]:
     return [n for n in names if Path(n).suffix in _EXCLUDE_EXTENSIONS or n in _EXCLUDE_DIRNAMES]
 
 
-def _clone_copy_bytes(work_dir: Path) -> int:
-    """The bytes a clone writes: every regular file the copy takes, walked as
-    ``copytree(..., ignore=_clone_ignore, symlinks=True)`` walks, so links are
-    neither followed nor counted. A directory that cannot be listed raises."""
+def _clone_files(work_dir: Path):
+    """Yield (rel_path, size) for every regular file the copy takes, walked as
+    ``copytree(..., ignore=_clone_ignore, symlinks=True)`` walks: skipped
+    names and folders are left out, links neither followed nor counted. A
+    directory that cannot be listed raises."""
 
     def _raise(err: OSError):
         raise err
 
-    total = 0
     for dirpath, dirnames, filenames in os.walk(work_dir, onerror=_raise):
         skipped = set(_clone_ignore(dirpath, dirnames + filenames))
         dirnames[:] = [d for d in dirnames if d not in skipped]
         for name in filenames:
             if name in skipped:
                 continue
-            st = os.lstat(os.path.join(dirpath, name))
+            path = os.path.join(dirpath, name)
+            st = os.lstat(path)
             if stat.S_ISREG(st.st_mode):
-                total += st.st_size
-    return total
+                yield PurePosixPath(Path(path).relative_to(work_dir).as_posix()), st.st_size
+
+
+def _clone_copy_bytes(work_dir: Path) -> int:
+    """The bytes a clone writes."""
+    return sum(size for _rel, size in _clone_files(work_dir))
 
 
 def _clone_counted_bytes(work_dir: Path) -> int:
     """The bytes of the clone that count against the project storage limit:
-    its project files, measured as ``create_project_records`` measures the
-    clone afterwards (the clone has no box-model cache)."""
-    from shyfem_ui.services.file_service import _project_files_on_disk
-
-    return sum(size for _rel, size in _project_files_on_disk(work_dir))
+    the project files among those the copy takes, as ``create_project_records``
+    counts the clone afterwards (``is_project_file``)."""
+    return sum(size for rel, size in _clone_files(work_dir) if is_project_file(rel))
 
 
 def clone_project(
@@ -422,12 +429,16 @@ def clone_project(
             f"storage limit ({max_bytes // mb} MB)"
         )
     needed = _clone_copy_bytes(work_dir)
-    base_dir.mkdir(parents=True, exist_ok=True)
+    # The disk is asked through the nearest folder that exists: a refusal
+    # must not leave a base folder it made.
+    on_disk = base_dir
+    while not on_disk.exists() and on_disk != on_disk.parent:
+        on_disk = on_disk.parent
     global _clone_in_flight
     with _clone_lock:
         # The clones still copying in this process have not used all their
         # bytes yet: count them, or two clones at once both pass.
-        free = shutil.disk_usage(base_dir).free
+        free = shutil.disk_usage(on_disk).free
         if needed + min_free_bytes + _clone_in_flight > free:
             logger.warning(
                 "Clone refused: needs %d B, reserve %d B, in flight %d B, free %d B",
@@ -442,6 +453,7 @@ def clone_project(
             )
         _clone_in_flight += needed
     try:
+        base_dir.mkdir(parents=True, exist_ok=True)
         name = new_name or f"{project_meta['name']} (Copy)"
         clone_dir = base_dir / _sanitize_dirname(name)
         if clone_dir.exists():
@@ -637,6 +649,11 @@ async def clone_and_register(
         )
     except ValueError as e:
         logger.warning("Clone of %s refused: %s", work_dir, e)
+        raise
+    except asyncio.CancelledError:
+        # E.g. the worker shutting down: the copy thread runs on, but no
+        # records follow, so its folder may stay without a project row.
+        logger.warning("Clone of %s cancelled while copying; no project records written", work_dir)
         raise
     except Exception:
         logger.exception("Copying %s for a clone failed", work_dir)

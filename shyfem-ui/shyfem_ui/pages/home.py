@@ -1489,7 +1489,13 @@ def home_server(
         except Exception as e:
             # The unit logs its own failures with their details; this names the
             # project, and the message for the user names no server folder.
-            logger.warning("Clone of project %s %r failed: %s", project_id, project_name, e)
+            logger.warning(
+                "Clone of project %s %r failed: %s",
+                project_id,
+                project_name,
+                e,
+                exc_info=not isinstance(e, ValueError),
+            )
             ui.notification_show(
                 f"Clone failed: {clone_failure_message(e)}", type="error", duration=6
             )

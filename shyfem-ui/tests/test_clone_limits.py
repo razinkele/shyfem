@@ -35,12 +35,15 @@ _Usage = namedtuple("_Usage", "total used free")
 
 
 def _source(tmp_path: Path) -> Path:
-    """A project with counted files, files the clone skips and two links."""
+    """A project with counted files, files and folders the clone skips and
+    two links."""
     src = tmp_path / "src"
     (src / "INPUT").mkdir(parents=True)
     (src / "a.str").write_bytes(b"s" * 100)
     (src / "INPUT" / "bc.dat").write_bytes(b"b" * 50)
     (src / "run.stdout").write_bytes(b"o" * 1000)  # excluded extension
+    (src / "results.job").mkdir()  # a folder the copy skips, by its suffix
+    (src / "results.job" / "large.dat").write_bytes(b"j" * 3000)
     (src / ".project_summary.json").write_bytes(b"{}")  # copied, not counted
     cache = src / ".boxmodel_cache" / "run1"
     cache.mkdir(parents=True)
@@ -115,7 +118,7 @@ def test_the_storage_limit_is_checked_before_the_copy(tmp_path, limit, refused):
     if refused:
         with pytest.raises(ValueError, match="storage limit"):
             clone_project(src, META, base, max_bytes=limit)
-        assert _entries(base) == []
+        assert not base.exists()  # a refusal writes nothing, not even the base
     else:
         result = clone_project(src, META, base, max_bytes=limit)
         assert Path(result["work_dir"]).is_dir()
@@ -133,7 +136,7 @@ def test_the_free_space_and_the_reserve_are_checked_before_the_copy(
     if refused:
         with pytest.raises(ValueError, match="free disk space"):
             clone_project(src, META, base, min_free_bytes=1000)
-        assert _entries(base) == []
+        assert not base.exists()  # a refusal writes nothing, not even the base
     else:
         result = clone_project(src, META, base, min_free_bytes=1000)
         assert Path(result["work_dir"]).is_dir()
@@ -208,9 +211,14 @@ def test_two_clones_at_once_cannot_both_use_the_reserve(tmp_path, monkeypatch):
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads a file of mode 000")
 def test_a_failed_copy_removes_read_only_folders_too(tmp_path):
     src = _source(tmp_path)
-    ro = src / "aaa_ro"  # copied first, with its mode
+    # copytree copies the rest after a file fails, modes included: the
+    # clone gets a read-only folder holding a link to a folder outside.
+    guarded = tmp_path / "guarded"
+    guarded.mkdir(mode=0o555)
+    ro = src / "aaa_ro"
     ro.mkdir()
     (ro / "f.dat").write_bytes(b"r")
+    os.symlink(guarded, ro / "link_out")
     ro.chmod(0o555)
     unreadable = src / "INPUT" / "bc.dat"
     unreadable.chmod(0)
@@ -218,20 +226,48 @@ def test_a_failed_copy_removes_read_only_folders_too(tmp_path):
     try:
         with pytest.raises(OSError):
             clone_project(src, META, base)
+        # The cleanup made the clone's folders writable, not the link's target.
+        assert stat.S_IMODE(guarded.stat().st_mode) == 0o555
     finally:
         unreadable.chmod(0o644)
         ro.chmod(0o755)
+        guarded.chmod(0o755)
     assert _entries(base) == []
+
+
+def test_the_cleanup_does_not_follow_a_link_in_place_of_the_folder(tmp_path):
+    target = tmp_path / "elsewhere"
+    (target / "sub").mkdir(parents=True)
+    (target / "sub" / "f.dat").write_bytes(b"k")
+    (target / "sub").chmod(0o555)
+    target.chmod(0o555)
+    link = tmp_path / "Src__Copy_"
+    os.symlink(target, link)
+    try:
+        project_export._remove_tree(link)
+        modes = [stat.S_IMODE(p.stat().st_mode) for p in (target, target / "sub")]
+    finally:
+        target.chmod(0o755)
+        (target / "sub").chmod(0o755)
+    assert modes == [0o555, 0o555]
+    assert (target / "sub" / "f.dat").read_bytes() == b"k"
 
 
 def test_a_clone_into_the_source_folder_does_not_copy_itself(tmp_path):
     src = _source(tmp_path)
+    # A deeper folder of the clone's name is the user's, and is copied.
+    deeper = src / "INPUT" / project_export._sanitize_dirname("Src (Copy)")
+    deeper.mkdir()
+    (deeper / "d.dat").write_bytes(b"d")
     result = clone_project(src, META, src)
     clone = Path(result["work_dir"])
     assert clone.parent == src
     assert not (clone / clone.name).exists()
+    assert (clone / "INPUT" / clone.name / "d.dat").read_bytes() == b"d"
     assert sorted(p.name for p in clone.iterdir()) == sorted(
-        p.name for p in src.iterdir() if p.name not in {clone.name, ".boxmodel_cache", "run.stdout"}
+        p.name
+        for p in src.iterdir()
+        if p.name not in {clone.name, ".boxmodel_cache", "run.stdout", "results.job"}
     )
 
 
@@ -281,15 +317,51 @@ def test_a_name_taken_by_another_folder_is_not_removed(tmp_path, monkeypatch):
 async def test_clone_and_register_removes_the_folder_when_the_records_fail(tmp_path, monkeypatch):
     _no_reserve(monkeypatch)
     src = _source(tmp_path)
+    ro = src / "ro"  # copied with its mode
+    ro.mkdir()
+    (ro / "f.dat").write_bytes(b"r")
+    ro.chmod(0o555)
     base = tmp_path / "projects"
 
     def failing_records(result, owner_id):
         raise ValueError("records failed")
 
     monkeypatch.setattr(project_export, "create_project_records", failing_records)
-    with pytest.raises(ValueError, match="records failed"):
-        await project_export.clone_and_register(src, META, base, owner_id=7)
+    try:
+        with pytest.raises(ValueError, match="records failed"):
+            await project_export.clone_and_register(src, META, base, owner_id=7)
+    finally:
+        ro.chmod(0o755)
     assert _entries(base) == []
+
+
+async def test_clone_and_register_logs_a_copy_cut_off_by_cancellation(
+    tmp_path, monkeypatch, caplog
+):
+    """At worker shutdown the shielded unit is cancelled too: the copy thread
+    finishes, the records are never written. That must be in the log."""
+    import threading
+
+    started, release = threading.Event(), threading.Event()
+
+    def held_clone(*args, **kwargs):
+        started.set()
+        assert release.wait(10)
+        return {"name": "x", "work_dir": tmp_path / "x"}
+
+    monkeypatch.setattr(project_export, "clone_project", held_clone)
+    task = asyncio.create_task(
+        project_export.clone_and_register(tmp_path, META, tmp_path / "p", owner_id=7)
+    )
+    try:
+        assert await asyncio.to_thread(started.wait, 10)
+        with caplog.at_level("WARNING", logger="shyfem_ui.services.project_export"):
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    finally:
+        release.set()
+    assert any("cancelled" in r.getMessage() for r in caplog.records)
 
 
 async def test_clone_and_register_writes_the_records_even_if_the_caller_is_cancelled(
@@ -395,3 +467,25 @@ def test_the_clone_belongs_to_the_user_who_made_it():
         if isinstance(a, ast.Assign) and [ast.unparse(t) for t in a.targets] == ["user"]
     ]
     assert assigned == ["_user()"]
+
+
+def test_the_page_logs_unexpected_errors_with_their_stack():
+    import ast
+    import inspect
+
+    from shyfem_ui.pages import home
+
+    tree = ast.parse(inspect.getsource(home))
+    fn = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "_do_clone"
+    )
+    logged = [
+        c
+        for c in ast.walk(fn)
+        if isinstance(c, ast.Call)
+        and ast.unparse(c.func) == "logger.warning"
+        and "failed" in ast.unparse(c.args[0])
+    ]
+    assert len(logged) == 1
+    exc_info = [ast.unparse(k.value) for k in logged[0].keywords if k.arg == "exc_info"]
+    assert exc_info == ["not isinstance(e, ValueError)"]
