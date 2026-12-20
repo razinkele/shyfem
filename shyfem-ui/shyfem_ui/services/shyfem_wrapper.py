@@ -855,7 +855,8 @@ class ShyfemWrapper:
                 try:
                     os.killpg(pgid, 0)
                 except (ProcessLookupError, PermissionError):
-                    return  # the whole group is gone
+                    # Gone, or only processes this server may not signal.
+                    return
                 await asyncio.sleep(0.05)
             logger.warning(
                 "Command %r: processes of its group outlived SIGTERM; sending SIGKILL",
@@ -864,7 +865,7 @@ class ShyfemWrapper:
 
         try:
             os.killpg(pgid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
 
         try:

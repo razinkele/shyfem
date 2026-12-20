@@ -132,7 +132,7 @@ All variables use the `SHYFEM_UI_` prefix and can also be set in a `.env` file.
 |----------|---------|-------------|
 | `SHYFEM_UI_USE_CELERY` | `false` | Use Celery/Redis for distributed job queue (server mode) |
 | `SHYFEM_UI_MAX_WORKERS` | `4` | Maximum concurrent jobs (local mode, ignored when Celery is enabled) |
-| `SHYFEM_UI_TOOL_TIMEOUT_SECONDS` | `14400` | Wall-clock limit in seconds for one run of a SHYFEM tool other than the model itself (`shybas`, `shyparts`, `shyelab`, `shyplot`, …): a tool still running after it is stopped and the run fails. The model (`shyfem`, `shyfem-petsc`) has no such limit. A blank value, `none` or `off` turns it off; `0` is refused |
+| `SHYFEM_UI_TOOL_TIMEOUT_SECONDS` | `14400` | Wall-clock limit in seconds for one run of a SHYFEM tool other than the model itself (`shybas`, `shyparts`, `shyelab`, `shyplot`, …): a tool still running after it is stopped and the run fails. The model (`shyfem`, `shyfem-petsc`) has no such limit. `none` or `off` turns it off; a blank value keeps the default; `0` is refused |
 | `SHYFEM_UI_COMMAND_TIMEOUT_SECONDS` | (unset) | Wall-clock limit in seconds for every SHYFEM run, the model included; where both limits apply, the smaller wins. It also caps a box-model cache build (else 30 minutes) |
 | `SHYFEM_UI_REDIS_URL` | `redis://localhost:6379/0` | Redis URL for Celery broker |
 

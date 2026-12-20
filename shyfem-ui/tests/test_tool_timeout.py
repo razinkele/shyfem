@@ -136,7 +136,7 @@ async def test_an_inline_model_run_is_not_stopped(tmp_path, monkeypatch, setting
     assert result.return_code == 0
 
 
-@pytest.mark.parametrize("value", ["", "none", "None", "off", " OFF "])
+@pytest.mark.parametrize("value", ["none", "None", "off", " OFF "])
 def test_off_can_be_written_in_the_environment(settings, value, monkeypatch):
     settings()
     monkeypatch.setenv("SHYFEM_UI_TOOL_TIMEOUT_SECONDS", value)
@@ -145,6 +145,17 @@ def test_off_can_be_written_in_the_environment(settings, value, monkeypatch):
     assert config.tool_timeout_seconds is None
     assert config.command_timeout_seconds is None
     assert shyfem_wrapper.run_timeout_seconds("shybas", config) is None
+
+
+@pytest.mark.parametrize("value", ["", "  "])
+def test_a_blank_value_keeps_the_default(monkeypatch, value):
+    """An empty line in a .env (or a template that renders empty) must not
+    remove the safety limit: only an explicit none/off does."""
+    monkeypatch.setenv("SHYFEM_UI_TOOL_TIMEOUT_SECONDS", value)
+    monkeypatch.setenv("SHYFEM_UI_COMMAND_TIMEOUT_SECONDS", value)
+    config = Config(_env_file=None)
+    assert config.tool_timeout_seconds == 4 * 3600
+    assert config.command_timeout_seconds is None
 
 
 @pytest.mark.parametrize("name", ["TOOL_TIMEOUT_SECONDS", "COMMAND_TIMEOUT_SECONDS"])
@@ -187,8 +198,11 @@ async def test_an_inline_timeout_also_stops_helpers_that_ignore_sigterm(
     helper = None
     try:
         result = await w.run_command("shybas", [], tmp_path / "work")
+        pid_file = tmp_path / "helper.pid"
+        if pid_file.exists():
+            helper = int(pid_file.read_text())
         assert "timed out" in result.stderr.lower()
-        helper = int((tmp_path / "helper.pid").read_text())
+        assert helper is not None, "the helper did not start within the limit"
         deadline = time.monotonic() + 5
         while _alive(helper) and time.monotonic() < deadline:
             time.sleep(0.05)

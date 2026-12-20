@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, PrivateAttr, field_validator, model_validator
+from pydantic_core import PydanticUseDefault
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -127,7 +128,7 @@ class Config(BaseSettings):
         gt=0,
         description=(
             "Wall-clock timeout (s) for every SHYFEM subprocess, the model run "
-            "included. None (or a blank, 'none', 'off') disables it (default — "
+            "included. None ('none' or 'off') disables it (default — "
             "preserves long-running simulations). Must be positive when set (0 "
             "is rejected, not silently disabled). Where tool_timeout_seconds "
             "also applies, the smaller limit wins. It also caps a box-model "
@@ -141,8 +142,8 @@ class Config(BaseSettings):
             "Wall-clock timeout (s) for one run of a SHYFEM tool other than the "
             "model itself (shyfem, shyfem-petsc): shybas, shyparts, shyelab, "
             "shyplot and the others. A tool that never ends is stopped after "
-            "this time. None (or a blank, 'none', 'off') disables it; 0 is "
-            "rejected."
+            "this time. None ('none' or 'off') disables it; a blank value keeps "
+            "the default; 0 is rejected."
         ),
     )
     redis_url: str = Field(
@@ -207,10 +208,15 @@ class Config(BaseSettings):
     @field_validator("command_timeout_seconds", "tool_timeout_seconds", mode="before")
     @classmethod
     def _timeout_off(cls, v):
-        """A blank value, ``none`` or ``off`` turns a time limit off; 0 is
-        still refused (it would read as "no time at all")."""
-        if isinstance(v, str) and v.strip().lower() in {"", "none", "off"}:
-            return None
+        """``none`` or ``off`` turns a time limit off. A blank value keeps the
+        default, so that an empty line in a .env cannot remove the limit
+        unnoticed. 0 is still refused (it would read as "no time at all")."""
+        if isinstance(v, str):
+            word = v.strip().lower()
+            if word == "":
+                raise PydanticUseDefault()
+            if word in {"none", "off"}:
+                return None
         return v
 
     @field_validator("log_level")
