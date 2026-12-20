@@ -43,11 +43,15 @@ from shyfem_ui.services.job_queue import JobInfo, JobQueue, JobQueueFactory, Job
 from shyfem_ui.services.parser_str import StrParser
 from shyfem_ui.services.report import generate_job_report
 from shyfem_ui.services.run_logic import (  # re-exported for backward compat (test_*.py)
+    MPI_PROCESSES,
+    WORKFLOW_PROCESSES,
     _estimate_eta,
     _get_job_metadata,  # noqa: F401  -- used by tests/test_job_ownership.py
     _stat_card,
     build_job_spec,
+    choice_problem,
     compute_restart_choices,
+    count_problem,
     detect_mesh_node_count,
     get_solver_recommendation,
     list_scoped_jobs,
@@ -226,8 +230,8 @@ def run_ui() -> ui.Tag:
                                         "wf_mpi_np",
                                         "MPI Processes",
                                         value=4,
-                                        min=1,
-                                        max=128,
+                                        min=WORKFLOW_PROCESSES[0],
+                                        max=WORKFLOW_PROCESSES[1],
                                     ),
                                     class_="col-6",
                                 ),
@@ -478,8 +482,8 @@ def run_server(
             "mpi_np",
             "Number of Processes",
             value=config.mpi_default_np,
-            min=2,
-            max=128,
+            min=MPI_PROCESSES[0],
+            max=MPI_PROCESSES[1],
         )
 
     @render.ui
@@ -837,8 +841,25 @@ def run_server(
             ui.notification_show(_denied, type="error", duration=6)
             return
 
-        name = input.job_name() or f"job_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        # The select and the number box limit what the browser offers, not
+        # what a client can send: check both before anything is read or
+        # written (SEC-4). The count box exists only while MPI is on.
         tool = input.tool_select()
+        problem = choice_problem(tool, RUN_TOOL_CHOICES)
+        if problem:
+            logger.warning("Run page: refused tool %.80r", tool)
+            ui.notification_show(problem, type="error", duration=6)
+            return
+        mpi_enabled = tool == "shyfem" and bool(input.mpi_enabled())
+        mpi_np = input.mpi_np() if mpi_enabled else 1
+        problem = (
+            count_problem(mpi_np, "Number of Processes", MPI_PROCESSES) if mpi_enabled else None
+        )
+        if problem:
+            ui.notification_show(problem, type="error", duration=6)
+            return
+
+        name = input.job_name() or f"job_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         input_file = input.input_file()
         working_dir = input.working_dir()
 
@@ -962,8 +983,8 @@ def run_server(
             tool_name=tool,
             validated_input=validated_input,
             validated_workdir=validated_workdir,
-            mpi_enabled=input.mpi_enabled() if tool == "shyfem" else False,
-            mpi_np=input.mpi_np() if (tool == "shyfem" and input.mpi_enabled()) else 1,
+            mpi_enabled=mpi_enabled,
+            mpi_np=mpi_np,
             solver=solver,
             session_id=_session_id,
             # Owner from the WS-validated identity (_usr = current_user(), bound
@@ -1596,10 +1617,22 @@ def run_server(
             return
 
         template_key = input.wf_template()
+        problem = choice_problem(template_key, WorkflowEngine.list_templates(), "workflow template")
+        if problem:
+            logger.warning("Run page: refused workflow template %.80r", template_key)
+            ui.notification_show(problem, type="error", duration=6)
+            return
         wf_name = input.wf_name() or None
         input_str = input.wf_input_str()
         working_dir = input.wf_working_dir()
         mpi_np = input.wf_mpi_np()
+        # An empty box keeps each step's own count; any other value must be
+        # one the box offers (SEC-4).
+        if mpi_np is not None:
+            problem = count_problem(mpi_np, "MPI Processes", WORKFLOW_PROCESSES)
+            if problem:
+                ui.notification_show(problem, type="error", duration=6)
+                return
 
         if not working_dir:
             ui.notification_show("Working directory is required", type="error", duration=6)
@@ -1648,7 +1681,7 @@ def run_server(
             except (ValueError, OSError) as e:
                 ui.notification_show(f"STR error: {e}", type="error", duration=10)
                 return
-        if mpi_np:
+        if mpi_np is not None:
             params["mpi_np"] = str(mpi_np)
 
         try:
