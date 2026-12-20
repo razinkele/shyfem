@@ -34,10 +34,19 @@ from shyfem_ui.config import Config
 from shyfem_ui.services.access_control import editor_denied_reason
 from shyfem_ui.services.job_queue import JobInfo, JobQueue, JobQueueFactory, JobSpec, JobStatus
 from shyfem_ui.services.parser_str import COMMON_PARAMS, StrFile, StrParser
+from shyfem_ui.services.run_logic import MPI_PROCESSES, count_problem, tool_choice_problem
 from shyfem_ui.services.str_paths import checked_str_for_run, core_title_line_indexes
 from shyfem_ui.services.str_validator import validate_str
 
 logger = logging.getLogger(__name__)
+
+# The tools the Ensemble page submits; the select offers these and the
+# submit handler refuses any other value (SEC-4).
+ENSEMBLE_TOOL_CHOICES = {
+    "shyfem": "shyfem (Simulation)",
+    "shypre": "shypre (Grid Prep)",
+    "shyelab": "shyelab (Post-process)",
+}
 
 
 @module.ui
@@ -62,11 +71,7 @@ def ensemble_ui() -> ui.Tag:
                 ui.input_select(
                     "tool_name",
                     "Tool",
-                    choices={
-                        "shyfem": "shyfem (Simulation)",
-                        "shypre": "shypre (Grid Prep)",
-                        "shyelab": "shyelab (Post-process)",
-                    },
+                    choices=ENSEMBLE_TOOL_CHOICES,
                 ),
                 ui.hr(),
                 # MPI options
@@ -203,7 +208,9 @@ def ensemble_server(
     def mpi_np_control():
         try:
             if input.mpi_enabled():
-                return ui.input_numeric("mpi_np", "Processes", value=4, min=2, max=128)
+                return ui.input_numeric(
+                    "mpi_np", "Processes", value=4, min=MPI_PROCESSES[0], max=MPI_PROCESSES[1]
+                )
         except Exception:
             logger.debug("MPI input not yet available", exc_info=True)
         return ui.span()
@@ -550,6 +557,21 @@ def ensemble_server(
             ui.notification_show(_denied, type="error", duration=6)
             return
 
+        # The select and the number box limit what the browser offers, not
+        # what a client can send: check both first (SEC-4).
+        tool = input.tool_name()
+        problem = tool_choice_problem(tool, ENSEMBLE_TOOL_CHOICES)
+        if problem:
+            logger.warning("Ensemble page: refused tool %.80r", tool)
+            ui.notification_show(problem, type="error", duration=6)
+            return
+        mpi_enabled = tool == "shyfem" and bool(input.mpi_enabled())
+        mpi_np = input.mpi_np() if mpi_enabled else 1
+        problem = count_problem(mpi_np, "Processes", MPI_PROCESSES) if mpi_enabled else None
+        if problem:
+            ui.notification_show(problem, type="error", duration=6)
+            return
+
         base_str_path = input.base_str_file()
         working_dir_path = input.working_dir()
         name = input.ensemble_name() or f"ensemble_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
@@ -620,10 +642,6 @@ def ensemble_server(
                 duration=8,
             )
             return
-
-        tool = input.tool_name()
-        mpi_enabled = input.mpi_enabled() if tool == "shyfem" else False
-        mpi_np = input.mpi_np() if (tool == "shyfem" and mpi_enabled) else 1
 
         ensemble_id = str(uuid.uuid4())[:8]
         job_ids = []

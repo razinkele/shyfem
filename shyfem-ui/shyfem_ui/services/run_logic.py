@@ -24,6 +24,38 @@ from shyfem_ui.services.str_paths import core_title_line_indexes, core_title_lin
 
 logger = logging.getLogger(__name__)
 
+#: The process counts a page offers, lowest and highest. The number box and
+#: the handler's check share them: a box limits what the browser offers, not
+#: what a client can send (SEC-4).
+MPI_PROCESSES = (2, 128)
+#: The workflow box also offers 1: one process runs the model serially.
+WORKFLOW_PROCESSES = (1, 128)
+
+
+def tool_choice_problem(tool: object, choices: dict[str, str]) -> str | None:
+    """Why ``tool`` cannot be submitted from a page offering ``choices``.
+
+    None when it is one of them. A client can send any JSON value as a
+    select's value, a list included, so the type is checked first (a list
+    in a dict lookup would raise and close the session).
+    """
+    if isinstance(tool, str) and tool in choices:
+        return None
+    return f"Choose a tool from the list: {', '.join(choices)}."
+
+
+def count_problem(value: object, label: str, bounds: tuple[int, int]) -> str | None:
+    """Why ``value`` is not a count the page's number box offers.
+
+    None for an int within ``bounds``. The browser sends a typed whole
+    number as an int, and an empty or unreadable box as None; a float, a
+    string or a bool comes only from a client that sets the value itself.
+    """
+    low, high = bounds
+    if isinstance(value, int) and not isinstance(value, bool) and low <= value <= high:
+        return None
+    return f"{label} must be a whole number from {low} to {high}."
+
 
 def _get_job_metadata(
     session_id: str, user_id: int | None = None, project_id: int | None = None

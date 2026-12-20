@@ -21,12 +21,14 @@ from shyfem_ui.config import Config
 from shyfem_ui.services.access_control import editor_denied_reason
 from shyfem_ui.services.parser_grd import GrdParser
 from shyfem_ui.services.partitioning_logic import (
+    PARTITIONS,
     analyze_partitions,
     collect_shyparts_outputs,
     compute_load_balance,
     stage_grid,
     validate_partition_files,
 )
+from shyfem_ui.services.run_logic import count_problem
 from shyfem_ui.services.shyfem_wrapper import ShyfemWrapper, failed_run_text
 
 logger = logging.getLogger(__name__)
@@ -55,8 +57,8 @@ def partitioning_ui() -> ui.Tag:
                     "num_partitions",
                     "Number of Partitions",
                     value=4,
-                    min=2,
-                    max=1024,
+                    min=PARTITIONS[0],
+                    max=PARTITIONS[1],
                     step=1,
                 ),
                 ui.div(
@@ -204,6 +206,14 @@ def partitioning_server(
             ui.notification_show(_denied, type="error", duration=6)
             return
 
+        # The number box limits what the browser offers, not what a client
+        # can send; the count also names an output file (SEC-4).
+        np_val = input.num_partitions()
+        problem = count_problem(np_val, "Number of Partitions", PARTITIONS)
+        if problem:
+            log_content.set(f"Error: {problem}")
+            return
+
         # shyparts partitions a grid: `shyparts -np N grd-file` (M-01).
         grd_path = input.grd_path()
         if not grd_path:
@@ -226,8 +236,6 @@ def partitioning_server(
             log_content.set(f"Error: {e}")
             return
         output_path.mkdir(parents=True, exist_ok=True)
-
-        np_val = input.num_partitions()
 
         log_content.set(f"Running shyparts with {np_val} partitions...\n")
         log_content.set(log_content.get() + f"Input: {grd_file}\n")

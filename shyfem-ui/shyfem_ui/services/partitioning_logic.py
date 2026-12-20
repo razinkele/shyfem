@@ -9,6 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+#: The partition counts the Partitioning page offers, lowest and highest; its
+#: number box and the handler's check share them (SEC-4).
+PARTITIONS = (2, 1024)
+
 
 def analyze_partitions(elem_grd: Path) -> tuple[dict, dict]:
     """Partition stats and the element-to-partition map from shyparts' output.
