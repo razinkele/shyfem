@@ -89,6 +89,9 @@
 #     (it took them from the other header): exit 7 ("headers are
 #     different"); a file without a header, either one: exit 7; no fort.*
 #     file in the work folder
+#   a variable of 5 values, neither the 4 nodes nor the 3 elements, that
+#     differs, double, real or integer: exit 7, and the error stop names
+#     the listing that stops (the double one, d_info, said r_info)
 #
 # Usage:  ./check_debug_compare.sh
 # Needs check_shympi_debug and python3 on PATH (it checks the binary found
@@ -232,6 +235,22 @@ write_h("hlate_ipv3.dbg", first=2, ipv=(11, 12, 13))  # the first 3 of ipv
 write_h("hlate_ipev.dbg", first=2, ipev=(21, 99, 23))
 write_h("hlate_noipv.dbg", first=2, drop=("ipv",))  # a header without ipv
 write_h("hlate_noipev.dbg", first=2, drop=("ipev",))
+
+
+def write_odd(name, vtype, last):
+    # one time record with ipv, ipev and a variable of 5 values, neither
+    # the 4 nodes nor the 3 elements, so its listing cannot number them
+    with open(os.path.join(work, name), "wb") as f:
+        rec(f, struct.pack("<d", 60.0))
+        var(f, "ipv", 1, 4, 1, [11, 12, 13, 14])
+        var(f, "ipev", 1, 3, 1, [21, 22, 23])
+        var(f, "odd", vtype, 5, 1, [1, 2, 3, 4, last])
+        rec(f, struct.pack("<3i", 0, 0, 0))
+
+
+for vtype, t in ((3, "d"), (2, "r"), (1, "i")):
+    write_odd("odd_" + t + ".dbg", vtype, 5)
+    write_odd("odd_" + t + "2.dbg", vtype, 6)
 PYEOF
 
 fail=0
@@ -340,6 +359,11 @@ run int_elem   1 "^diff: +1 +1 +1 +21 +21 +77 *$" -- a.dbg ipev2.dbg
 lines int_elem 1 "irec +ie +l +ieext"
 run int_many   1 "^diff: +20 +4 +2 +14 +119 +1019 *$" -- a.dbg iw1.dbg
 lines int_many 20 "^diff:"
+# a variable that differs and has neither the size of ipv nor that of
+# ipev: its listing stops, and the error stop names that listing
+run odd_d   7 "error stop d_info: unknown nh" -- odd_d.dbg odd_d2.dbg
+run odd_r   7 "error stop r_info: unknown nh" -- odd_r.dbg odd_r2.dbg
+run odd_i   7 "error stop i_info: unknown nh" -- odd_i.dbg odd_i2.dbg
 
 # -summary: a line "nerr,maxerr: N MAX" for each time record with
 # differences, also the one the comparer stops after
