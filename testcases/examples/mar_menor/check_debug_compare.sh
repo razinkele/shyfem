@@ -88,7 +88,16 @@
 #     another ipev, or a header without ipv or without ipev, both orders
 #     (it took them from the other header): exit 7 ("headers are
 #     different"); a file without a header, either one: exit 7; no fort.*
-#     file in the work folder
+#     file in the work folder; the rest of the header (it compared ipv
+#     and ipev only): another xgv, both orders: exit 1 and the line of
+#     node 12; a header without xgv, both orders: exit 7; a file that ends
+#     a time record early, both orders: exit 7 (-balance aligns the start
+#     only); a run read from a restart file, whose first time record holds
+#     other values of the old time level (utlov, uov), against the
+#     continuous run, both orders: exit 0, "ignoring utlov in time record
+#     2"; with tempv changed in that record: exit 1, tempv listed only;
+#     with utlov changed in the next one: exit 1 there; the same first
+#     record without skipped time records: exit 1
 #   a variable of 5 values, neither the 4 nodes nor the 3 elements, that
 #     differs, double, real or integer: exit 7, and the error stop names
 #     the listing that stops (the double one, d_info, said r_info)
@@ -202,17 +211,22 @@ for n in ("inf_z1.dbg", "inf_z1b.dbg"):
     write(n, setv=[(1, "zenv", 1, inf)])
 
 
-def write_h(name, first=1, ntime=3, change=(), time_moved_in=0, ipv=(11, 12, 13, 14), ipev=(21, 22, 23), drop=()):
+def write_h(name, first=1, ntime=3, change=(), time_moved_in=0, ipv=(11, 12, 13, 14), ipev=(21, 22, 23), drop=(), xgv=(100.0, 200.0, 300.0, 400.0), olds=False, init_off=0.0):
     # as shyfem writes it: a header (time -1) with ipv, ipev and a real
     # variable, then time records first..ntime without ipv and ipev; a run
-    # restarted at time record 2 writes the header and time records 2, 3
+    # restarted at time record 2 writes the header and time records 2, 3;
+    # olds: also two variables of the old time level on the 3 elements,
+    # utlov and uov, which init_off changes in time record first (a run
+    # read from a restart file writes its first record before its first
+    # time step, with the old time level equal to the restored new one)
     with open(os.path.join(work, name), "wb") as f:
         rec(f, struct.pack("<d", -1.0))
         if "ipv" not in drop:
             var(f, "ipv", 1, len(ipv), 1, list(ipv))
         if "ipev" not in drop:
             var(f, "ipev", 1, len(ipev), 1, list(ipev))
-        var(f, "xgv", 2, 4, 1, [100.0 * k for k in range(1, 5)])
+        if "xgv" not in drop:
+            var(f, "xgv", 2, 4, 1, list(xgv))
         rec(f, struct.pack("<3i", 0, 0, 0))
         for it in range(first, ntime + 1):
             dtime = 60.0 * it + (1.0 if it == time_moved_in else 0.0)
@@ -222,8 +236,18 @@ def write_h(name, first=1, ntime=3, change=(), time_moved_in=0, ipv=(11, 12, 13,
                 zov[0] += 1.0
             if (it, "tempv") in change:
                 tempv[5] += 0.25
+            utlov = [0.1 * it * k for k in range(1, 4)]
+            uov = [0.2 * it * k for k in range(1, 4)]
+            if it == first:
+                utlov[0] += init_off
+                uov[1] += init_off
+            if (it, "utlov") in change:
+                utlov[2] += 0.5
             rec(f, struct.pack("<d", dtime))
             var(f, "zov", 2, 4, 1, zov)
+            if olds:
+                var(f, "utlov", 2, 3, 1, utlov)
+                var(f, "uov", 2, 3, 1, uov)
             var(f, "tempv", 3, 4, 2, tempv)
             rec(f, struct.pack("<3i", 0, 0, 0))
 
@@ -242,6 +266,14 @@ write_h("hlate_ipv3.dbg", first=2, ipv=(11, 12, 13))  # the first 3 of ipv
 write_h("hlate_ipev.dbg", first=2, ipev=(21, 99, 23))
 write_h("hlate_noipv.dbg", first=2, drop=("ipv",))  # a header without ipv
 write_h("hlate_noipev.dbg", first=2, drop=("ipev",))
+write_h("hlate_xgv.dbg", first=2, xgv=(100.0, 250.0, 300.0, 400.0))  # node 12 moved
+write_h("hlate_noxgv.dbg", first=2, drop=("xgv",))  # a header without xgv
+write_h("hshort.dbg", ntime=2)  # ends a time record before h.dbg
+write_h("ho.dbg", olds=True)  # the continuous run
+write_h("hrst.dbg", olds=True, first=2, init_off=0.5)  # read from a restart file at 120 s
+write_h("hrst_t.dbg", olds=True, first=2, init_off=0.5, change=[(2, "tempv")])
+write_h("hrst_u3.dbg", olds=True, first=2, init_off=0.5, change=[(3, "utlov")])
+write_h("ho_off.dbg", olds=True, init_off=0.5)  # the same start, its first record differs
 
 
 def write_odd(name, vtype, last):
@@ -426,6 +458,27 @@ run bal_noipev  7 "headers are different" -- -balance h.dbg hlate_noipev.dbg
 run bal_noipev_r 7 "headers are different" -- -balance hlate_noipev.dbg h.dbg
 run bal_nohdr2  7 "does not start with a header" -- -balance h.dbg a.dbg
 run bal_nohdr1  7 "does not start with a header" -- -balance a.dbg h.dbg
+# the whole headers are compared, as without -balance: another value of
+# xgv is a difference (with its node number), a header without xgv an error
+run bal_xgv     1 "^diff: +2 +2 +1 +12 +200\.000000 +250\.000000" -- -balance h.dbg hlate_xgv.dbg
+run bal_xgv_r   1 "^diff: +2 +2 +1 +12 +250\.000000 +200\.000000" -- -balance hlate_xgv.dbg h.dbg
+run bal_noxgv   7 "error stop" -- -balance h.dbg hlate_noxgv.dbg
+run bal_noxgv_r 7 "error stop" -- -balance hlate_noxgv.dbg h.dbg
+# -balance aligns the start only: a file that ends early (as a run that
+# stopped does) is an error, both orders
+run bal_short   7 "file 2 has fewer time records" -- -balance h.dbg hshort.dbg
+run bal_short_r 7 "file 1 has fewer time records" -- -balance hshort.dbg h.dbg
+# when -balance skipped time records, the first time record compared is
+# the first of a run read from a restart file, written before its first
+# time step: its old time level (utlov, uov, ...) is not compared there,
+# the rest is, and from the next time record on everything is
+run bal_rst     0 "$h3" -- -balance ho.dbg hrst.dbg
+run bal_rstmsg  0 "ignoring utlov in time record +2" -- -balance ho.dbg hrst.dbg
+run bal_rst_r   0 "$h3" -- -balance hrst.dbg ho.dbg
+run bal_rst_t   1 "differences found reading tempv" -- -balance ho.dbg hrst_t.dbg
+lines bal_rst_t 1 "differences found reading"
+run bal_rst_u3  1 "time records read: +3 +differences found: +1" -- -balance ho.dbg hrst_u3.dbg
+run bal_rst_same 1 "differences found reading utlov" -- -balance ho.dbg ho_off.dbg
 # it read unit 1, for which gfortran opened an empty file fort.1
 nfort=$(find "$WORK" -maxdepth 1 -name 'fort.*' | wc -l)
 if [ "$nfort" != 0 ]; then
