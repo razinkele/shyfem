@@ -40,12 +40,9 @@ def settings(monkeypatch):
     """Set timeout settings through the environment, as on the server."""
 
     def _set(**values):
+        # Set every value, "none" for off, so that a .env cannot add a limit.
         for name, value in values.items():
-            env = f"SHYFEM_UI_{name.upper()}"
-            if value is None:
-                monkeypatch.delenv(env, raising=False)
-            else:
-                monkeypatch.setenv(env, str(value))
+            monkeypatch.setenv(f"SHYFEM_UI_{name.upper()}", "none" if value is None else str(value))
         monkeypatch.setattr(cfg_mod, "_config", None)
 
     yield _set
@@ -82,9 +79,10 @@ def test_the_limit_for_each_run(tool, command, tool_limit, expected):
     assert shyfem_wrapper.run_timeout_seconds(tool, config) == expected
 
 
-def test_the_default_bounds_tools_and_leaves_the_model_alone(settings):
-    settings(command_timeout_seconds=None, tool_timeout_seconds=None)
-    config = cfg_mod.get_config()
+def test_the_default_bounds_tools_and_leaves_the_model_alone(monkeypatch):
+    for name in ("COMMAND_TIMEOUT_SECONDS", "TOOL_TIMEOUT_SECONDS"):
+        monkeypatch.delenv(f"SHYFEM_UI_{name}", raising=False)
+    config = Config(_env_file=None)  # the defaults, whatever a .env says
     assert config.command_timeout_seconds is None
     assert config.tool_timeout_seconds == 4 * 3600
     assert shyfem_wrapper.run_timeout_seconds("shybas", config) == 4 * 3600
@@ -136,3 +134,75 @@ async def test_an_inline_model_run_is_not_stopped(tmp_path, monkeypatch, setting
     assert time.monotonic() - t0 >= 2
     assert "timed out" not in result.stderr.lower()
     assert result.return_code == 0
+
+
+@pytest.mark.parametrize("value", ["", "none", "None", "off", " OFF "])
+def test_off_can_be_written_in_the_environment(settings, value, monkeypatch):
+    settings()
+    monkeypatch.setenv("SHYFEM_UI_TOOL_TIMEOUT_SECONDS", value)
+    monkeypatch.setenv("SHYFEM_UI_COMMAND_TIMEOUT_SECONDS", value)
+    config = cfg_mod.get_config()
+    assert config.tool_timeout_seconds is None
+    assert config.command_timeout_seconds is None
+    assert shyfem_wrapper.run_timeout_seconds("shybas", config) is None
+
+
+@pytest.mark.parametrize("name", ["TOOL_TIMEOUT_SECONDS", "COMMAND_TIMEOUT_SECONDS"])
+def test_zero_in_the_environment_is_refused(settings, monkeypatch, name):
+    settings()
+    monkeypatch.setenv(f"SHYFEM_UI_{name}", "0")
+    with pytest.raises(ValueError):
+        cfg_mod.get_config()
+
+
+@pytest.mark.parametrize(
+    "limit, shown", [(3600, "after 3600s"), (None, None), ("7; x", None), (True, None)]
+)
+def test_the_timeout_message_names_the_limit_only_when_known(limit, shown):
+    from shyfem_ui.services.job_detached import timed_out_text
+
+    text = timed_out_text(limit)
+    assert text.startswith("Command timed out")
+    if shown:
+        assert shown in text
+    else:
+        assert "None" not in text and "x" not in text and "True" not in text
+
+
+@pytest.mark.asyncio
+async def test_an_inline_timeout_also_stops_helpers_that_ignore_sigterm(
+    tmp_path, monkeypatch, settings
+):
+    settings(command_timeout_seconds=None, tool_timeout_seconds=1)
+    w = ShyfemWrapper(shyfem_dir=tmp_path)
+    script = tmp_path / "fake_tool.sh"
+    script.write_text(
+        "#!/bin/sh\n"
+        f'sh -c \'trap "" TERM; echo $$ > "{tmp_path}/helper.pid"; '
+        "while :; do sleep 0.1; done' &\n"
+        "exec sleep 30\n"
+    )
+    script.chmod(0o755)
+    monkeypatch.setattr(w, "get_executable", lambda tool: script)
+    helper = None
+    try:
+        result = await w.run_command("shybas", [], tmp_path / "work")
+        assert "timed out" in result.stderr.lower()
+        helper = int((tmp_path / "helper.pid").read_text())
+        deadline = time.monotonic() + 5
+        while _alive(helper) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not _alive(helper)
+    finally:
+        if helper and _alive(helper):
+            os.kill(helper, 9)
+
+
+def test_every_shyfem_binary_counts_as_the_model():
+    """A new model binary must join SOLVER_EXECUTABLES, or it gets the tool
+    limit; the Run page's list of model binaries is the same set."""
+    from shyfem_ui.pages.run import STR_TOOLS
+
+    model = set(ShyfemWrapper.SOLVER_EXECUTABLES.values())
+    assert {t for t in ShyfemWrapper.ALLOWED_TOOLS if t.startswith("shyfem")} == model
+    assert set(STR_TOOLS) == model

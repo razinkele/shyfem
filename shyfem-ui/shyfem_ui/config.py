@@ -127,10 +127,11 @@ class Config(BaseSettings):
         gt=0,
         description=(
             "Wall-clock timeout (s) for every SHYFEM subprocess, the model run "
-            "included. None disables it (default — preserves long-running "
-            "simulations). Must be positive when set (0 is rejected, not "
-            "silently disabled). Where tool_timeout_seconds also applies, the "
-            "smaller limit wins."
+            "included. None (or a blank, 'none', 'off') disables it (default — "
+            "preserves long-running simulations). Must be positive when set (0 "
+            "is rejected, not silently disabled). Where tool_timeout_seconds "
+            "also applies, the smaller limit wins. It also caps a box-model "
+            "cache build (else 30 minutes)."
         ),
     )
     tool_timeout_seconds: int | None = Field(
@@ -140,7 +141,8 @@ class Config(BaseSettings):
             "Wall-clock timeout (s) for one run of a SHYFEM tool other than the "
             "model itself (shyfem, shyfem-petsc): shybas, shyparts, shyelab, "
             "shyplot and the others. A tool that never ends is stopped after "
-            "this time. None disables it; 0 is rejected."
+            "this time. None (or a blank, 'none', 'off') disables it; 0 is "
+            "rejected."
         ),
     )
     redis_url: str = Field(
@@ -201,6 +203,15 @@ class Config(BaseSettings):
     debug: bool = Field(
         default=False, description="Enable debug mode (verbose WebSocket logging, etc.)"
     )
+
+    @field_validator("command_timeout_seconds", "tool_timeout_seconds", mode="before")
+    @classmethod
+    def _timeout_off(cls, v):
+        """A blank value, ``none`` or ``off`` turns a time limit off; 0 is
+        still refused (it would read as "no time at all")."""
+        if isinstance(v, str) and v.strip().lower() in {"", "none", "off"}:
+            return None
+        return v
 
     @field_validator("log_level")
     @classmethod

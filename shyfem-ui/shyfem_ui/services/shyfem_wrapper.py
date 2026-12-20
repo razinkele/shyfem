@@ -493,6 +493,8 @@ class ShyfemWrapper:
                 return_code = proc.returncode
 
             except TimeoutError:
+                from shyfem_ui.services.job_detached import timed_out_text
+
                 # A hung tool would otherwise wedge the job (and queue) forever.
                 logger.warning("Command %r exceeded %ss timeout; terminating", cmd_str, timeout)
                 await self._terminate_process_group(proc, cmd_str)
@@ -500,7 +502,7 @@ class ShyfemWrapper:
                     success=False,
                     return_code=-1,
                     stdout="\n".join(stdout_lines),
-                    stderr=f"Command timed out after {timeout}s and was terminated",
+                    stderr=timed_out_text(timeout),
                     command=cmd_str,
                     working_dir=str(working_dir),
                 )
@@ -668,6 +670,7 @@ class ShyfemWrapper:
             read_json,
             read_tail,
             supervisor_alive,
+            timed_out_text,
         )
 
         files = JobFiles.for_stdout(stdout_file)
@@ -747,7 +750,7 @@ class ShyfemWrapper:
         failure = None
         reason = ""
         if timed_out:
-            stderr = f"Command timed out after {spec.get('timeout')}s and was terminated"
+            stderr = timed_out_text(spec.get("timeout"))
         else:
             stderr = read_tail(files.stderr, TAIL_CHARS)
             failure, reason = judge_run(
@@ -834,14 +837,29 @@ class ShyfemWrapper:
         except ProcessLookupError:
             return  # the whole group is gone
 
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.PROCESS_GROUP_KILL_GRACE_SECONDS
         try:
             await asyncio.wait_for(proc.wait(), timeout=self.PROCESS_GROUP_KILL_GRACE_SECONDS)
-            return
         except TimeoutError:
             logger.warning(
                 "Command %r did not exit %ss after SIGTERM; sending SIGKILL",
                 cmd_str,
                 self.PROCESS_GROUP_KILL_GRACE_SECONDS,
+            )
+        else:
+            # The leader is gone; a helper it started may ignore SIGTERM.
+            # Wait out the grace period for the rest of the group, then kill
+            # what is left.
+            while loop.time() < deadline:
+                try:
+                    os.killpg(pgid, 0)
+                except (ProcessLookupError, PermissionError):
+                    return  # the whole group is gone
+                await asyncio.sleep(0.05)
+            logger.warning(
+                "Command %r: processes of its group outlived SIGTERM; sending SIGKILL",
+                cmd_str,
             )
 
         try:

@@ -137,6 +137,15 @@ def supervisor_alive(pid: int | None, job_id: str) -> bool:
     ]
 
 
+def timed_out_text(timeout: Any) -> str:
+    """The message of a run stopped at its time limit. The limit is named only
+    when it is a known whole number: a worker that ends a job left by a dead
+    supervisor may not know it."""
+    if isinstance(timeout, int) and not isinstance(timeout, bool) and timeout > 0:
+        return f"Command timed out after {timeout}s and was terminated"
+    return "Command timed out at its time limit and was terminated"
+
+
 def tail_text(text: str, limit: int = 1000) -> str:
     """The last ``limit`` characters: a tool prints its fatal error last."""
     return text if len(text) <= limit else text[-limit:]
