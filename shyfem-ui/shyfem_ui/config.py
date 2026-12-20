@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, PrivateAttr, field_validator, model_validator
+from pydantic_core import PydanticUseDefault
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -126,10 +127,23 @@ class Config(BaseSettings):
         default=None,
         gt=0,
         description=(
-            "Wall-clock timeout (s) for a single SHYFEM tool subprocess. None "
-            "disables it (default — preserves long-running simulations). Must be "
-            "positive when set (0 is rejected, not silently disabled). Set it to "
-            "free the worker if a tool hangs; size it to your longest job."
+            "Wall-clock timeout (s) for every SHYFEM subprocess, the model run "
+            "included. None ('none' or 'off') disables it (default — "
+            "preserves long-running simulations). Must be positive when set (0 "
+            "is rejected, not silently disabled). Where tool_timeout_seconds "
+            "also applies, the smaller limit wins. It also caps a box-model "
+            "cache build (else 30 minutes)."
+        ),
+    )
+    tool_timeout_seconds: int | None = Field(
+        default=4 * 3600,
+        gt=0,
+        description=(
+            "Wall-clock timeout (s) for one run of a SHYFEM tool other than the "
+            "model itself (shyfem, shyfem-petsc): shybas, shyparts, shyelab, "
+            "shyplot and the others. A tool that never ends is stopped after "
+            "this time. None ('none' or 'off') disables it; a blank value keeps "
+            "the default; 0 is rejected."
         ),
     )
     redis_url: str = Field(
@@ -190,6 +204,20 @@ class Config(BaseSettings):
     debug: bool = Field(
         default=False, description="Enable debug mode (verbose WebSocket logging, etc.)"
     )
+
+    @field_validator("command_timeout_seconds", "tool_timeout_seconds", mode="before")
+    @classmethod
+    def _timeout_off(cls, v):
+        """``none`` or ``off`` turns a time limit off. A blank value keeps the
+        default, so that an empty line in a .env cannot remove the limit
+        unnoticed. 0 is still refused (it would read as "no time at all")."""
+        if isinstance(v, str):
+            word = v.strip().lower()
+            if word == "":
+                raise PydanticUseDefault()
+            if word in {"none", "off"}:
+                return None
+        return v
 
     @field_validator("log_level")
     @classmethod

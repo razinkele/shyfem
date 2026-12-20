@@ -275,6 +275,8 @@ class LocalJobQueue(JobQueue):
                     "tool_name": row.job_type,
                     "before_snapshot": spec.get("before_snapshot") or {},
                     "extra_dirs": spec.get("extra_dirs") or [],
+                    # Only named in the message, and only as a whole number.
+                    "timeout": spec.get("timeout"),
                 }
                 fields = result_fields(
                     trusted,

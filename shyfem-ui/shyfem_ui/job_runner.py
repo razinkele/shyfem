@@ -35,6 +35,7 @@ from shyfem_ui.services.job_detached import (
     JobFiles,
     finalize_job_row,
     read_tail,
+    timed_out_text,
     write_json_atomic,
 )
 from shyfem_ui.services.job_queue import JobStatus
@@ -157,7 +158,7 @@ def result_fields(spec: dict, files: JobFiles, return_code: int | None, timed_ou
         )
     if timed_out:
         status = JobStatus.FAILED
-        error = f"Command timed out after {spec.get('timeout')}s and was terminated"
+        error = timed_out_text(spec.get("timeout"))
     elif ran_ok and failure is None:
         status = JobStatus.COMPLETED
         error = None

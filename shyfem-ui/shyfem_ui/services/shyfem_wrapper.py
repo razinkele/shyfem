@@ -164,6 +164,25 @@ def judge_run(
     return None, failure_reason(stdout_tail, stderr_tail) or ""
 
 
+def run_timeout_seconds(tool_name: str, config=None) -> int | None:
+    """The wall-clock limit for one run of ``tool_name``, or None for none.
+
+    ``command_timeout_seconds`` bounds every run; ``tool_timeout_seconds``
+    bounds every tool except the model binaries (the values of
+    ``ShyfemWrapper.SOLVER_EXECUTABLES``, with or without an mpirun prefix),
+    whose runs can take days. When both apply, the smaller wins (TOOL-2).
+    """
+    if config is None:
+        from shyfem_ui.config import get_config
+
+        config = get_config()
+    limits = [config.command_timeout_seconds]
+    if tool_name not in ShyfemWrapper.SOLVER_EXECUTABLES.values():
+        limits.append(config.tool_timeout_seconds)
+    set_limits = [limit for limit in limits if limit is not None]
+    return min(set_limits) if set_limits else None
+
+
 def exit_ok(tool_name: str, return_code: int | None) -> bool:
     """Whether ``return_code`` means ``tool_name`` ran OK (#342).
 
@@ -392,10 +411,8 @@ class ShyfemWrapper:
         stdout_tail: collections.deque[str] = collections.deque(maxlen=200)
         stderr_lines = []
 
-        # Optional wall-clock timeout (None = disabled; preserves long sims).
-        from shyfem_ui.config import get_config
-
-        timeout = get_config().command_timeout_seconds
+        # Wall-clock limit: every tool has one by default, the model run none.
+        timeout = run_timeout_seconds(tool_name)
 
         try:
             # start_new_session=True makes the child the leader of its own
@@ -476,6 +493,8 @@ class ShyfemWrapper:
                 return_code = proc.returncode
 
             except TimeoutError:
+                from shyfem_ui.services.job_detached import timed_out_text
+
                 # A hung tool would otherwise wedge the job (and queue) forever.
                 logger.warning("Command %r exceeded %ss timeout; terminating", cmd_str, timeout)
                 await self._terminate_process_group(proc, cmd_str)
@@ -483,7 +502,7 @@ class ShyfemWrapper:
                     success=False,
                     return_code=-1,
                     stdout="\n".join(stdout_lines),
-                    stderr=f"Command timed out after {timeout}s and was terminated",
+                    stderr=timed_out_text(timeout),
                     command=cmd_str,
                     working_dir=str(working_dir),
                 )
@@ -570,7 +589,6 @@ class ShyfemWrapper:
         extra_dirs: list[Path] | None = None,
     ) -> CommandResult:
         """Start the supervisor for ``cmd`` and watch it until the tool ends."""
-        from shyfem_ui.config import get_config
         from shyfem_ui.services.job_detached import JobFiles, write_json_atomic
 
         files = JobFiles.for_stdout(detached.stdout_file)
@@ -585,7 +603,7 @@ class ShyfemWrapper:
             "stdout_file": str(files.stdout),
             "tool_name": tool_name,
             "shyfem_dir": str(self.shyfem_dir),
-            "timeout": get_config().command_timeout_seconds,
+            "timeout": run_timeout_seconds(tool_name),
             "before_snapshot": before_snapshot,
             "extra_dirs": [str(d) for d in extra_dirs or []],
         }
@@ -652,6 +670,7 @@ class ShyfemWrapper:
             read_json,
             read_tail,
             supervisor_alive,
+            timed_out_text,
         )
 
         files = JobFiles.for_stdout(stdout_file)
@@ -731,7 +750,7 @@ class ShyfemWrapper:
         failure = None
         reason = ""
         if timed_out:
-            stderr = f"Command timed out after {spec.get('timeout')}s and was terminated"
+            stderr = timed_out_text(spec.get("timeout"))
         else:
             stderr = read_tail(files.stderr, TAIL_CHARS)
             failure, reason = judge_run(
@@ -818,19 +837,35 @@ class ShyfemWrapper:
         except ProcessLookupError:
             return  # the whole group is gone
 
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.PROCESS_GROUP_KILL_GRACE_SECONDS
         try:
             await asyncio.wait_for(proc.wait(), timeout=self.PROCESS_GROUP_KILL_GRACE_SECONDS)
-            return
         except TimeoutError:
             logger.warning(
                 "Command %r did not exit %ss after SIGTERM; sending SIGKILL",
                 cmd_str,
                 self.PROCESS_GROUP_KILL_GRACE_SECONDS,
             )
+        else:
+            # The leader is gone; a helper it started may ignore SIGTERM.
+            # Wait out the grace period for the rest of the group, then kill
+            # what is left.
+            while loop.time() < deadline:
+                try:
+                    os.killpg(pgid, 0)
+                except (ProcessLookupError, PermissionError):
+                    # Gone, or only processes this server may not signal.
+                    return
+                await asyncio.sleep(0.05)
+            logger.warning(
+                "Command %r: processes of its group outlived SIGTERM; sending SIGKILL",
+                cmd_str,
+            )
 
         try:
             os.killpg(pgid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
 
         try:

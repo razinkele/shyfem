@@ -790,3 +790,109 @@ async def test_another_tool_exiting_9_still_fails(db, shyfem_dir, tmp_path):
     assert job.status == JobStatus.FAILED
     assert job.return_code == 9
     assert (await _ended_row(job_id))["status"] == JobStatus.FAILED
+
+
+# --- TOOL-2: the tool limit on the supervisor path -------------------------
+
+
+def _limit_tool_runs(monkeypatch, seconds):
+    import shyfem_ui.config as cfg
+
+    # Both set, "none" for off, so that a .env cannot change them; the
+    # supervisor inherits this environment.
+    monkeypatch.setenv("SHYFEM_UI_COMMAND_TIMEOUT_SECONDS", "none")
+    monkeypatch.setenv("SHYFEM_UI_TOOL_TIMEOUT_SECONDS", str(seconds))
+    monkeypatch.setattr(cfg, "_config", None)
+
+
+@pytest.mark.asyncio
+async def test_a_tool_job_is_stopped_at_the_tool_limit(
+    db, shyfem_dir, tmp_path, monkeypatch, groups
+):
+    _limit_tool_runs(monkeypatch, 1)
+    work = tmp_path / "work"
+    _tool(shyfem_dir, f'echo $$ > "{tmp_path}/tool.pid"\nexec sleep 30\n', name="shybas")
+    queue = _queue(shyfem_dir)
+    job_id = await queue.submit(_spec(work, "shybas"))
+    job = await _until(lambda: (j := queue._jobs[job_id]) and not j.is_active and j, timeout=15)
+
+    assert job.status == JobStatus.FAILED
+    assert "timed out" in (job.error_message or "").lower()
+    assert read_json(JobFiles.for_stdout(job.stdout_file).spec)["timeout"] == 1
+    pid = int((tmp_path / "tool.pid").read_text())
+    groups.append(pid)
+    assert not _alive(pid)
+    row = await _ended_row(job_id)
+    assert row["status"] == JobStatus.FAILED
+    assert "timed out after 1s" in row["error_message"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("solver, exe", [("sparskit", "shyfem"), ("petsc", "shyfem-petsc")])
+async def test_a_model_job_has_no_tool_limit(
+    db, shyfem_dir, tmp_path, monkeypatch, groups, solver, exe
+):
+    _limit_tool_runs(monkeypatch, 1)
+    _tool(shyfem_dir, "sleep 2\necho done\nexit 0\n", name=exe)
+    queue = _queue(shyfem_dir)
+    spec = JobSpec(
+        name="model",
+        tool_name="shyfem",
+        args=["run.str"],
+        working_dir=tmp_path / "work",
+        metadata={"solver": solver},
+    )
+    job_id = await queue.submit(spec)
+    job = await _until(lambda: (j := queue._jobs[job_id]) and not j.is_active and j, timeout=20)
+
+    assert read_json(JobFiles.for_stdout(job.stdout_file).spec)["timeout"] is None
+    assert "timed out" not in (job.error_message or "").lower()
+    assert job.return_code == 0
+    row = await _ended_row(job_id)
+    assert "timed out" not in (row["error_message"] or "").lower()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("limit, shown", [(3600, "timed out after 3600s"), (None, "timed out")])
+async def test_new_worker_reports_a_timeout_nobody_recorded(db, tmp_path, limit, shown):
+    """The supervisor stopped a tool at its limit, wrote its exit record and
+    died before ending the row: the new worker's message has no 'None'."""
+    from shyfem_ui.db.base import db_session
+    from shyfem_ui.models.project import Job
+
+    work = tmp_path / "work"
+    work.mkdir()
+    job_id = "11111111-2222-3333-4444-666666666666"
+    files = JobFiles.for_stdout(work / f"{job_id}.stdout")
+    files.stdout.write_text("")
+    spec = {
+        "job_id": job_id,
+        "cmd": ["shybas"],
+        "cwd": str(work),
+        "stdout_file": str(files.stdout),
+        "tool_name": "shybas",
+        "before_snapshot": {},
+    }
+    if limit is not None:
+        spec["timeout"] = limit
+    write_json_atomic(files.spec, spec)
+    write_json_atomic(files.pid, {"runner_pid": 999999999, "pgid": 999999999})
+    write_json_atomic(files.exit, {"return_code": -15, "timed_out": True})
+    with db_session() as s:
+        s.add(
+            Job(
+                job_uuid=job_id,
+                name="j",
+                job_type="shybas",
+                working_dir=str(work),
+                status=JobStatus.RUNNING,
+                stdout_file=str(files.stdout),
+            )
+        )
+
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2)
+    job = await queue.get_status(job_id)
+
+    assert job.status == JobStatus.FAILED
+    assert shown in job.error_message
+    assert "None" not in job.error_message
