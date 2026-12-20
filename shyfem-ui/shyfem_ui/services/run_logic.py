@@ -32,16 +32,17 @@ MPI_PROCESSES = (2, 128)
 WORKFLOW_PROCESSES = (1, 128)
 
 
-def tool_choice_problem(tool: object, choices: dict[str, str]) -> str | None:
-    """Why ``tool`` cannot be submitted from a page offering ``choices``.
+def choice_problem(value: object, choices: dict, what: str = "tool") -> str | None:
+    """Why ``value`` is not one of a select's ``choices`` (its keys).
 
     None when it is one of them. A client can send any JSON value as a
-    select's value, a list included, so the type is checked first (a list
-    in a dict lookup would raise and close the session).
+    select's value, an array or an object included, so the type is checked
+    first (a dict or a list in a dict lookup would raise and close the
+    session). ``what`` names the field in the message.
     """
-    if isinstance(tool, str) and tool in choices:
+    if isinstance(value, str) and value in choices:
         return None
-    return f"Choose a tool from the list: {', '.join(choices)}."
+    return f"Choose a {what} from the list: {', '.join(choices)}."
 
 
 def count_problem(value: object, label: str, bounds: tuple[int, int]) -> str | None:

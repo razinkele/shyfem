@@ -49,6 +49,7 @@ from shyfem_ui.services.run_logic import (  # re-exported for backward compat (t
     _get_job_metadata,  # noqa: F401  -- used by tests/test_job_ownership.py
     _stat_card,
     build_job_spec,
+    choice_problem,
     compute_restart_choices,
     count_problem,
     detect_mesh_node_count,
@@ -57,7 +58,6 @@ from shyfem_ui.services.run_logic import (  # re-exported for backward compat (t
     restart_info_text,
     restart_selection_denied_reason,
     stage_tool_input,
-    tool_choice_problem,
     write_restart_str,
 )
 from shyfem_ui.services.shyfem_wrapper import ShyfemWrapper
@@ -845,7 +845,7 @@ def run_server(
         # what a client can send: check both before anything is read or
         # written (SEC-4). The count box exists only while MPI is on.
         tool = input.tool_select()
-        problem = tool_choice_problem(tool, RUN_TOOL_CHOICES)
+        problem = choice_problem(tool, RUN_TOOL_CHOICES)
         if problem:
             logger.warning("Run page: refused tool %.80r", tool)
             ui.notification_show(problem, type="error", duration=6)
@@ -1617,6 +1617,11 @@ def run_server(
             return
 
         template_key = input.wf_template()
+        problem = choice_problem(template_key, WorkflowEngine.list_templates(), "workflow template")
+        if problem:
+            logger.warning("Run page: refused workflow template %.80r", template_key)
+            ui.notification_show(problem, type="error", duration=6)
+            return
         wf_name = input.wf_name() or None
         input_str = input.wf_input_str()
         working_dir = input.wf_working_dir()

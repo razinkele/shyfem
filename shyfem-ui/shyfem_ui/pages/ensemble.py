@@ -34,7 +34,7 @@ from shyfem_ui.config import Config
 from shyfem_ui.services.access_control import editor_denied_reason
 from shyfem_ui.services.job_queue import JobInfo, JobQueue, JobQueueFactory, JobSpec, JobStatus
 from shyfem_ui.services.parser_str import COMMON_PARAMS, StrFile, StrParser
-from shyfem_ui.services.run_logic import MPI_PROCESSES, count_problem, tool_choice_problem
+from shyfem_ui.services.run_logic import MPI_PROCESSES, choice_problem, count_problem
 from shyfem_ui.services.str_paths import checked_str_for_run, core_title_line_indexes
 from shyfem_ui.services.str_validator import validate_str
 
@@ -560,7 +560,7 @@ def ensemble_server(
         # The select and the number box limit what the browser offers, not
         # what a client can send: check both first (SEC-4).
         tool = input.tool_name()
-        problem = tool_choice_problem(tool, ENSEMBLE_TOOL_CHOICES)
+        problem = choice_problem(tool, ENSEMBLE_TOOL_CHOICES)
         if problem:
             logger.warning("Ensemble page: refused tool %.80r", tool)
             ui.notification_show(problem, type="error", duration=6)
