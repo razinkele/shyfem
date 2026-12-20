@@ -126,10 +126,21 @@ class Config(BaseSettings):
         default=None,
         gt=0,
         description=(
-            "Wall-clock timeout (s) for a single SHYFEM tool subprocess. None "
-            "disables it (default — preserves long-running simulations). Must be "
-            "positive when set (0 is rejected, not silently disabled). Set it to "
-            "free the worker if a tool hangs; size it to your longest job."
+            "Wall-clock timeout (s) for every SHYFEM subprocess, the model run "
+            "included. None disables it (default — preserves long-running "
+            "simulations). Must be positive when set (0 is rejected, not "
+            "silently disabled). Where tool_timeout_seconds also applies, the "
+            "smaller limit wins."
+        ),
+    )
+    tool_timeout_seconds: int | None = Field(
+        default=4 * 3600,
+        gt=0,
+        description=(
+            "Wall-clock timeout (s) for one run of a SHYFEM tool other than the "
+            "model itself (shyfem, shyfem-petsc): shybas, shyparts, shyelab, "
+            "shyplot and the others. A tool that never ends is stopped after "
+            "this time. None disables it; 0 is rejected."
         ),
     )
     redis_url: str = Field(

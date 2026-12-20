@@ -790,3 +790,51 @@ async def test_another_tool_exiting_9_still_fails(db, shyfem_dir, tmp_path):
     assert job.status == JobStatus.FAILED
     assert job.return_code == 9
     assert (await _ended_row(job_id))["status"] == JobStatus.FAILED
+
+
+# --- TOOL-2: the tool limit on the supervisor path -------------------------
+
+
+def _limit_tool_runs(monkeypatch, seconds):
+    import shyfem_ui.config as cfg
+
+    monkeypatch.delenv("SHYFEM_UI_COMMAND_TIMEOUT_SECONDS", raising=False)
+    monkeypatch.setenv("SHYFEM_UI_TOOL_TIMEOUT_SECONDS", str(seconds))
+    monkeypatch.setattr(cfg, "_config", None)
+
+
+@pytest.mark.asyncio
+async def test_a_tool_job_is_stopped_at_the_tool_limit(db, shyfem_dir, tmp_path, monkeypatch):
+    _limit_tool_runs(monkeypatch, 1)
+    work = tmp_path / "work"
+    _tool(shyfem_dir, f'echo $$ > "{tmp_path}/tool.pid"\nexec sleep 30\n', name="shybas")
+    queue = _queue(shyfem_dir)
+    job_id = await queue.submit(_spec(work, "shybas"))
+    job = await _until(lambda: (j := queue._jobs[job_id]) and not j.is_active and j, timeout=15)
+
+    assert job.status == JobStatus.FAILED
+    assert "timed out" in (job.error_message or "").lower()
+    assert read_json(JobFiles.for_stdout(job.stdout_file).spec)["timeout"] == 1
+    pid = int((tmp_path / "tool.pid").read_text())
+    assert not _alive(pid)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("solver, exe", [("sparskit", "shyfem"), ("petsc", "shyfem-petsc")])
+async def test_a_model_job_has_no_tool_limit(db, shyfem_dir, tmp_path, monkeypatch, solver, exe):
+    _limit_tool_runs(monkeypatch, 1)
+    _tool(shyfem_dir, "sleep 2\necho done\nexit 0\n", name=exe)
+    queue = _queue(shyfem_dir)
+    spec = JobSpec(
+        name="model",
+        tool_name="shyfem",
+        args=["run.str"],
+        working_dir=tmp_path / "work",
+        metadata={"solver": solver},
+    )
+    job_id = await queue.submit(spec)
+    job = await _until(lambda: (j := queue._jobs[job_id]) and not j.is_active and j, timeout=20)
+
+    assert read_json(JobFiles.for_stdout(job.stdout_file).spec)["timeout"] is None
+    assert "timed out" not in (job.error_message or "").lower()
+    assert job.return_code == 0

@@ -164,6 +164,25 @@ def judge_run(
     return None, failure_reason(stdout_tail, stderr_tail) or ""
 
 
+def run_timeout_seconds(tool_name: str, config=None) -> int | None:
+    """The wall-clock limit for one run of ``tool_name``, or None for none.
+
+    ``command_timeout_seconds`` bounds every run; ``tool_timeout_seconds``
+    bounds every tool except the model binaries (the values of
+    ``ShyfemWrapper.SOLVER_EXECUTABLES``, with or without an mpirun prefix),
+    whose runs can take days. When both apply, the smaller wins (TOOL-2).
+    """
+    if config is None:
+        from shyfem_ui.config import get_config
+
+        config = get_config()
+    limits = [config.command_timeout_seconds]
+    if tool_name not in ShyfemWrapper.SOLVER_EXECUTABLES.values():
+        limits.append(config.tool_timeout_seconds)
+    set_limits = [limit for limit in limits if limit is not None]
+    return min(set_limits) if set_limits else None
+
+
 def exit_ok(tool_name: str, return_code: int | None) -> bool:
     """Whether ``return_code`` means ``tool_name`` ran OK (#342).
 
@@ -392,10 +411,8 @@ class ShyfemWrapper:
         stdout_tail: collections.deque[str] = collections.deque(maxlen=200)
         stderr_lines = []
 
-        # Optional wall-clock timeout (None = disabled; preserves long sims).
-        from shyfem_ui.config import get_config
-
-        timeout = get_config().command_timeout_seconds
+        # Wall-clock limit: every tool has one by default, the model run none.
+        timeout = run_timeout_seconds(tool_name)
 
         try:
             # start_new_session=True makes the child the leader of its own
@@ -570,7 +587,6 @@ class ShyfemWrapper:
         extra_dirs: list[Path] | None = None,
     ) -> CommandResult:
         """Start the supervisor for ``cmd`` and watch it until the tool ends."""
-        from shyfem_ui.config import get_config
         from shyfem_ui.services.job_detached import JobFiles, write_json_atomic
 
         files = JobFiles.for_stdout(detached.stdout_file)
@@ -585,7 +601,7 @@ class ShyfemWrapper:
             "stdout_file": str(files.stdout),
             "tool_name": tool_name,
             "shyfem_dir": str(self.shyfem_dir),
-            "timeout": get_config().command_timeout_seconds,
+            "timeout": run_timeout_seconds(tool_name),
             "before_snapshot": before_snapshot,
             "extra_dirs": [str(d) for d in extra_dirs or []],
         }
