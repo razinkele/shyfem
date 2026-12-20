@@ -453,14 +453,18 @@ def clone_project(
         # name taken meanwhile raises FileExistsError before anything is copied.
         clone_dir.mkdir()
 
+        def _is_clone_dir(directory, name) -> bool:
+            if name != clone_dir.name:
+                return False
+            try:
+                return os.path.samefile(os.path.join(directory, name), clone_dir)
+            except OSError:  # e.g. a dangling link of that name: not the clone
+                return False
+
         def _ignore(directory, names):
             # A clone made inside the source folder (local mode: the source is
             # the work folder) is not copied into itself.
-            own = [
-                n
-                for n in names
-                if n == clone_dir.name and os.path.samefile(os.path.join(directory, n), clone_dir)
-            ]
+            own = [n for n in names if _is_clone_dir(directory, n)]
             return _clone_ignore(directory, names) + own
 
         try:

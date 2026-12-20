@@ -74,6 +74,15 @@ def _entries(base: Path) -> list[str]:
     return sorted(p.name for p in base.iterdir()) if base.exists() else []
 
 
+def _no_reserve(monkeypatch):
+    """clone_and_register reads the settings; with the 2048 MB default a test
+    would depend on the free space of the machine it runs on."""
+    import shyfem_ui.config as cfg_mod
+
+    monkeypatch.setenv("SHYFEM_UI_MIN_FREE_DISK_MB", "0")
+    monkeypatch.setattr(cfg_mod, "_config", None)
+
+
 def test_the_clone_skips_the_cache_and_copies_links_as_links(tmp_path):
     src = _source(tmp_path)
     result = clone_project(src, META, tmp_path / "projects")
@@ -270,6 +279,7 @@ def test_a_name_taken_by_another_folder_is_not_removed(tmp_path, monkeypatch):
 
 
 async def test_clone_and_register_removes_the_folder_when_the_records_fail(tmp_path, monkeypatch):
+    _no_reserve(monkeypatch)
     src = _source(tmp_path)
     base = tmp_path / "projects"
 
@@ -285,6 +295,7 @@ async def test_clone_and_register_removes_the_folder_when_the_records_fail(tmp_p
 async def test_clone_and_register_writes_the_records_even_if_the_caller_is_cancelled(
     tmp_path, monkeypatch
 ):
+    _no_reserve(monkeypatch)
     src = _source(tmp_path)
     release = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -357,3 +368,30 @@ def test_the_page_shows_only_the_message_for_the_user():
     ]
     failed = [s for s in shown if "Clone failed" in s]
     assert failed and all("clone_failure_message(e)" in s for s in failed), failed
+
+
+def test_the_clone_belongs_to_the_user_who_made_it():
+    import ast
+    import inspect
+
+    from shyfem_ui.pages import home
+
+    tree = ast.parse(inspect.getsource(home))
+    fn = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "_do_clone"
+    )
+    calls = [
+        c
+        for c in ast.walk(fn)
+        if isinstance(c, ast.Call) and ast.unparse(c.func) == "clone_and_register"
+    ]
+    assert len(calls) == 1
+    owner = [ast.unparse(k.value) for k in calls[0].keywords if k.arg == "owner_id"]
+    assert owner == ["user['id'] if user else None"]
+    # ... and user is the server-checked identity of this session.
+    assigned = [
+        ast.unparse(a.value)
+        for a in ast.walk(fn)
+        if isinstance(a, ast.Assign) and [ast.unparse(t) for t in a.targets] == ["user"]
+    ]
+    assert assigned == ["_user()"]
