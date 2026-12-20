@@ -180,7 +180,8 @@ All variables use the `SHYFEM_UI_` prefix and can also be set in a `.env` file.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SHYFEM_UI_MAX_UPLOAD_SIZE_MB` | `500` | Maximum single file upload size in MB |
-| `SHYFEM_UI_MAX_PROJECT_STORAGE_MB` | `5000` | Maximum total storage per project in MB |
+| `SHYFEM_UI_MAX_PROJECT_STORAGE_MB` | `5000` | Maximum total storage per project in MB (a clone over it is refused before it is copied) |
+| `SHYFEM_UI_MIN_FREE_DISK_MB` | `2048` | Free disk space in MB that a project clone must leave; a clone that would leave less is refused before it is copied |
 | `SHYFEM_UI_STATIC_CACHE_MAX_AGE` | `86400` | `Cache-Control max-age` for static assets in seconds (`0` disables caching) |
 | `SHYFEM_UI_RATE_LIMIT_RPM` | `120` | Max requests per minute per session (server mode) |
 

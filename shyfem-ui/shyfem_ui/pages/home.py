@@ -1437,8 +1437,8 @@ def home_server(
         """Clone a project."""
         from shyfem_ui.services.project_context import load_project_context
         from shyfem_ui.services.project_export import (
-            clone_project,
-            create_project_records,
+            clone_and_register,
+            clone_failure_message,
             export_meta,
         )
 
@@ -1471,31 +1471,40 @@ def home_server(
         meta = export_meta(ctx)
 
         try:
+            user = _user()
             # The owner's home in server mode, so they can write in the clone (F-02).
-            # Copies the whole project: in a thread, off the event loop.
-            result = await asyncio.to_thread(
-                clone_project, work_dir, meta, config.user_projects_root(_user())
+            # Shielded: Shiny 1.9 cancels this effect when the tab closes while
+            # it waits. The copy (checked first against the storage limit and
+            # the free disk space, run in a thread off the event loop) and the
+            # project records land together or not at all: the unit removes
+            # the folder itself when either fails.
+            result = await asyncio.shield(
+                clone_and_register(
+                    work_dir,
+                    meta,
+                    config.user_projects_root(user),
+                    owner_id=user["id"] if user else None,
+                )
             )
         except Exception as e:
-            logger.exception("Failed to clone project %s %r", project_id, project_name)
-            ui.notification_show(f"Clone failed: {e}", type="error", duration=6)
+            # The unit logs its own failures with their details; this names the
+            # project, and the message for the user names no server folder.
+            logger.warning(
+                "Clone of project %s %r failed: %s",
+                project_id,
+                project_name,
+                e,
+                exc_info=not isinstance(e, ValueError),
+            )
+            ui.notification_show(
+                f"Clone failed: {clone_failure_message(e)}", type="error", duration=6
+            )
             return
 
-        try:
-            user = _user()
-            create_project_records(result, owner_id=user["id"] if user else None)
-
-            ui.notification_show(
-                f"Cloned '{project_name}' as '{result['name']}'", type="message", duration=4
-            )
-            _refresh_projects()
-
-        except Exception as e:
-            wd = result.get("work_dir")
-            if wd and Path(wd).exists():
-                shutil.rmtree(wd, ignore_errors=True)
-            logger.exception("Failed to save cloned project %r to database", project_name)
-            ui.notification_show(f"Clone failed: {e}", type="error", duration=6)
+        ui.notification_show(
+            f"Cloned '{project_name}' as '{result['name']}'", type="message", duration=4
+        )
+        _refresh_projects()
 
     # Import project from ZIP
     @reactive.effect

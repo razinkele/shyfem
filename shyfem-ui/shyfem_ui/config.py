@@ -357,6 +357,11 @@ class Config(BaseSettings):
     max_project_storage_mb: int = Field(
         default=5000, description="Maximum total storage per project in MB"
     )
+    min_free_disk_mb: int = Field(
+        default=2048,
+        ge=0,
+        description="Free disk space in MB that a project clone must leave on the disk",
+    )
     max_export_bytes: int = Field(
         default=2 * 1024 * 1024 * 1024,
         description="Maximum total uncompressed project size (bytes) allowed for ZIP export",

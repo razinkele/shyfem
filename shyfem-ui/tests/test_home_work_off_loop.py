@@ -28,7 +28,8 @@ def _functions(path: str) -> dict[str, ast.AST]:
 @pytest.mark.parametrize(
     "path, handler, blocking",
     [
-        ("pages/home.py", "_do_clone", "clone_project"),
+        # _do_clone awaits this unit through asyncio.shield (test_effect_units_shielded).
+        ("services/project_export.py", "clone_and_register", "clone_project"),
         ("pages/home.py", "_activate_project", "load_summary"),
         ("pages/home.py", "_show_details", "load_summary"),
         ("pages/admin.py", "_send_test_email", "svc.notify_job_success"),

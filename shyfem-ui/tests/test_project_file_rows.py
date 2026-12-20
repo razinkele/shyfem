@@ -262,13 +262,13 @@ def test_handlers_use_the_shared_helpers():
 
     src = inspect.getsource(home)
     assert src.count("export_meta(ctx)") == 2
-    # clone calls create_project_records() itself; import goes through
-    # import_and_register(), which calls the same helper (one place).
-    assert src.count("create_project_records(") == 1
+    # Clone and import go through clone_and_register() and
+    # import_and_register(), which call the same helper (one place each).
+    assert src.count("create_project_records(") == 0
+    assert src.count("clone_and_register(") == 1
     assert src.count("import_and_register(") == 1
-    assert "create_project_records(result, owner_id=owner_id)" in inspect.getsource(
-        project_export.import_and_register
-    )
+    for unit in (project_export.clone_and_register, project_export.import_and_register):
+        assert "create_project_records(result, owner_id=owner_id)" in inspect.getsource(unit)
     # the tutorial project is created from a full copy of mar_menor
     assert src.count("register_existing_files(project.id, db=db)") == 1
 

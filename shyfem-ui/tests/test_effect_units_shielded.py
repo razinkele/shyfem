@@ -31,7 +31,7 @@ import pytest
 SHIELDED_EFFECTS = {
     "pages/postprocess.py": ["_batch_run", "_batch_convert", "_run_preset"],
     "pages/ensemble.py": ["_submit_ensemble"],
-    "pages/home.py": ["_do_import_project"],
+    "pages/home.py": ["_do_import_project", "_do_clone"],
 }
 
 
