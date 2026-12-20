@@ -53,7 +53,8 @@
 #      node 868 are those of row 2, byte for byte.
 #
 # Needs shyfem, shyelab and mpirun (an OpenMPI build) on PATH and
-# `make init` done (no python: the MPI job of the CI has no numpy).
+# `make init` done (no python: it was written when the MPI job of the CI
+# had no numpy).
 # Exit code 0 (STRESS WIND CHECK: PASS) or 1 (STRESS WIND CHECK: FAIL).
 #------------------------------------------------------------------------
 set -u

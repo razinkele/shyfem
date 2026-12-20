@@ -135,11 +135,13 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Install dependencies
+        # python3-numpy: checks 19 and 20 of check_mpi.sh (simple sediment)
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             gfortran openmpi-bin libopenmpi-dev libmetis-dev \
-            libnetcdf-dev libnetcdff-dev libx11-dev libxt-dev
+            libnetcdf-dev libnetcdff-dev libx11-dev libxt-dev \
+            python3-numpy
 
       - name: MPI build
         run: make clean && make fem OMP=false MPI=true PARTS=METIS METISDIR=/usr
