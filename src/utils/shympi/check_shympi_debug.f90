@@ -461,9 +461,10 @@
 	nipev = 0
 
 	! -balance reads the headers (ipv and ipev, which number the nodes
-	! and elements in the lists of differences, must be equal) and skips
-	! the time records of one file to the first time of the other; the
-	! header is then time record 1, as without -balance
+	! and elements in the lists of differences, must be equal), goes back
+	! to the start and compares the whole headers as time record 1, as
+	! without -balance; then it skips the time records of one file to the
+	! first time of the other (at the top of the loop below)
 	if( bbalance ) then
 	  call read_header(iu1,nipv,nipev,ipv,ipev,bipv1,bipev1)
 	  call read_header(iu2,nipv,nipev,ipv,ipev,bipv2,bipev2)
@@ -473,11 +474,13 @@
 	    call shympi_abort_internal('error stop read_header: ' &
      &		// 'headers are different')
 	  end if
-	  call time_balance
-	  ntime = 1
+	  rewind(iu1)
+	  rewind(iu2)
 	end if
 
 	do while(.true.)
+
+	  if( bbalance .and. ntime == 1 ) call time_balance	!after the headers
 
 	  call read_time_header(dtime,ntime,ierr)
 	  if( ierr == -1 ) exit		!both files end here
@@ -1534,7 +1537,9 @@
         call clo_add_option('verbose',.false.,'be verbose')
         call clo_add_option('nostop',.false.,'do not stop at error')
         call clo_add_option('summary',.false.,'do only summary')
-        call clo_add_option('balance',.false.,'balance time records')
+        call clo_add_option('balance',.false.,'start both files at the' &
+     &		// ' same time (skip the earlier records of one; the' &
+     &		// ' ends must match)')
         call clo_add_option('maxdiff',0.,'maximum tolerated difference')
         call clo_add_option('dump var',' ','dump var to file')
 
