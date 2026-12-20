@@ -7,6 +7,7 @@ import os
 import posixpath
 import shutil
 import stat
+import threading
 import zipfile
 from datetime import UTC, datetime
 from io import BytesIO
@@ -305,6 +306,44 @@ def _sanitize_dirname(name: str) -> str:
     return safe.strip().replace(" ", "_") or "project"
 
 
+# The bytes of the clone copies running in this process, held back from the
+# free disk space until each copy ends (``clone_project``).
+_clone_lock = threading.Lock()
+_clone_in_flight = 0
+
+
+def _remove_tree(path: Path) -> None:
+    """Remove a folder this process made, also when the copy gave a folder in
+    it a read-only mode (copytree copies the modes). Links are not followed.
+    What still cannot be removed is logged."""
+    shutil.rmtree(path, ignore_errors=True)
+    if not os.path.lexists(path):
+        return
+    try:
+        os.chmod(path, stat.S_IRWXU)
+        for dirpath, dirnames, _files in os.walk(path):
+            for d in dirnames:
+                p = os.path.join(dirpath, d)
+                if not os.path.islink(p):
+                    os.chmod(p, stat.S_IRWXU)
+    except OSError:
+        pass
+    shutil.rmtree(path, ignore_errors=True)
+    if os.path.lexists(path):
+        logger.warning("Could not remove the partial clone folder %s", path)
+
+
+def clone_failure_message(exc: BaseException) -> str:
+    """What the page tells the user about a failed clone. It names no server
+    folder: a refusal (ValueError) says why in its own words, anything else
+    points to the server log, where the details are."""
+    if isinstance(exc, ValueError):
+        return str(exc)
+    if isinstance(exc, FileExistsError):
+        return "a folder of the same name was made at the same moment; please try again"
+    return "the copy could not be made; the details are in the server log"
+
+
 def _clone_ignore(directory, names) -> list[str]:
     """The names a clone does not copy: job logs and bookkeeping files, and the
     box-model cache (rebuilt on demand). The copy and its measurement
@@ -384,30 +423,54 @@ def clone_project(
         )
     needed = _clone_copy_bytes(work_dir)
     base_dir.mkdir(parents=True, exist_ok=True)
-    free = shutil.disk_usage(base_dir).free
-    if needed + min_free_bytes > free:
-        raise ValueError(
-            f"not enough free disk space: the copy needs {needed // mb} MB and "
-            f"{min_free_bytes // mb} MB must stay free, but {free // mb} MB are free"
-        )
-
-    name = new_name or f"{project_meta['name']} (Copy)"
-    clone_dir = base_dir / _sanitize_dirname(name)
-    if clone_dir.exists():
-        suffix = datetime.now().strftime("%Y%m%d_%H%M%S")
-        name = f"{name}_{suffix}"
-        clone_dir = base_dir / _sanitize_dirname(name)
-
-    # Made here, so that a failed copy removes only a folder of its own: a
-    # name taken meanwhile raises FileExistsError before anything is copied.
-    clone_dir.mkdir()
+    global _clone_in_flight
+    with _clone_lock:
+        # The clones still copying in this process have not used all their
+        # bytes yet: count them, or two clones at once both pass.
+        free = shutil.disk_usage(base_dir).free
+        if needed + min_free_bytes + _clone_in_flight > free:
+            logger.warning(
+                "Clone refused: needs %d B, reserve %d B, in flight %d B, free %d B",
+                needed,
+                min_free_bytes,
+                _clone_in_flight,
+                free,
+            )
+            raise ValueError(
+                f"not enough free disk space for this copy: it needs {needed // mb} MB, "
+                f"and {min_free_bytes // mb} MB of the disk must stay free"
+            )
+        _clone_in_flight += needed
     try:
-        shutil.copytree(
-            work_dir, clone_dir, ignore=_clone_ignore, symlinks=True, dirs_exist_ok=True
-        )
-    except BaseException:
-        shutil.rmtree(clone_dir, ignore_errors=True)
-        raise
+        name = new_name or f"{project_meta['name']} (Copy)"
+        clone_dir = base_dir / _sanitize_dirname(name)
+        if clone_dir.exists():
+            suffix = datetime.now().strftime("%Y%m%d_%H%M%S")
+            name = f"{name}_{suffix}"
+            clone_dir = base_dir / _sanitize_dirname(name)
+
+        # Made here, so that a failed copy removes only a folder of its own: a
+        # name taken meanwhile raises FileExistsError before anything is copied.
+        clone_dir.mkdir()
+
+        def _ignore(directory, names):
+            # A clone made inside the source folder (local mode: the source is
+            # the work folder) is not copied into itself.
+            own = [
+                n
+                for n in names
+                if n == clone_dir.name and os.path.samefile(os.path.join(directory, n), clone_dir)
+            ]
+            return _clone_ignore(directory, names) + own
+
+        try:
+            shutil.copytree(work_dir, clone_dir, ignore=_ignore, symlinks=True, dirs_exist_ok=True)
+        except BaseException:
+            _remove_tree(clone_dir)
+            raise
+    finally:
+        with _clone_lock:
+            _clone_in_flight -= needed
 
     return {
         "name": name,
@@ -557,21 +620,29 @@ async def clone_and_register(
     """
     config = get_config()
     mb = 1024 * 1024
-    result = await asyncio.to_thread(
-        clone_project,
-        work_dir,
-        project_meta,
-        base_dir,
-        new_name,
-        max_bytes=config.max_project_storage_mb * mb,
-        min_free_bytes=config.min_free_disk_mb * mb,
-    )
+    # Logged here: when the caller's tab is gone, no page is left to log it.
+    try:
+        result = await asyncio.to_thread(
+            clone_project,
+            work_dir,
+            project_meta,
+            base_dir,
+            new_name,
+            max_bytes=config.max_project_storage_mb * mb,
+            min_free_bytes=config.min_free_disk_mb * mb,
+        )
+    except ValueError as e:
+        logger.warning("Clone of %s refused: %s", work_dir, e)
+        raise
+    except Exception:
+        logger.exception("Copying %s for a clone failed", work_dir)
+        raise
     try:
         create_project_records(result, owner_id=owner_id)
     except Exception:
         wd = result.get("work_dir")
         if wd and Path(wd).exists():
-            shutil.rmtree(wd, ignore_errors=True)
+            _remove_tree(Path(wd))
         logger.exception("Failed to save cloned project to database")
         raise
     return result

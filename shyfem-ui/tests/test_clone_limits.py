@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import stat
 from collections import namedtuple
 from pathlib import Path
@@ -145,6 +146,115 @@ def test_a_copy_that_fails_half_way_leaves_no_folder(tmp_path):
     assert _entries(base) == ["Other"]
 
 
+@pytest.mark.parametrize("kind", ["limit", "free space"])
+def test_a_refused_clone_never_starts_the_copy(tmp_path, monkeypatch, kind):
+    src = _source(tmp_path)
+
+    def no_copy(*args, **kwargs):
+        raise AssertionError("the copy started before the check")
+
+    monkeypatch.setattr(project_export.shutil, "copytree", no_copy)
+    kwargs = {"max_bytes": 1} if kind == "limit" else {"min_free_bytes": 10**18}
+    with pytest.raises(ValueError):
+        clone_project(src, META, tmp_path / "projects", **kwargs)
+
+
+def test_two_clones_at_once_cannot_both_use_the_reserve(tmp_path, monkeypatch):
+    """The second clone counts the bytes the first is still copying."""
+    import threading
+
+    src = _source(tmp_path)
+    base = tmp_path / "projects"
+    needed = project_export._clone_copy_bytes(src)  # 152
+    free = 2 * needed + 1000 - 1  # room for one copy and the reserve, not two
+    monkeypatch.setattr(
+        project_export.shutil, "disk_usage", lambda path: _Usage(10**9, 10**9 - free, free)
+    )
+    real_copytree = shutil.copytree
+    in_copy, release = threading.Event(), threading.Event()
+
+    def held_copytree(*args, **kwargs):
+        in_copy.set()
+        assert release.wait(10)
+        return real_copytree(*args, **kwargs)
+
+    monkeypatch.setattr(project_export.shutil, "copytree", held_copytree)
+    first: list = []
+    t = threading.Thread(
+        target=lambda: first.append(clone_project(src, META, base, min_free_bytes=1000))
+    )
+    t.start()
+    try:
+        assert in_copy.wait(10)  # the first clone is copying
+        with pytest.raises(ValueError, match="free disk space"):
+            clone_project(src, META, base, new_name="Second", min_free_bytes=1000)
+    finally:
+        release.set()
+        t.join(10)
+    assert len(first) == 1 and Path(first[0]["work_dir"]).is_dir()
+    # Once the first copy is done, its bytes are no longer held back.
+    assert project_export._clone_in_flight == 0
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a file of mode 000")
+def test_a_failed_copy_removes_read_only_folders_too(tmp_path):
+    src = _source(tmp_path)
+    ro = src / "aaa_ro"  # copied first, with its mode
+    ro.mkdir()
+    (ro / "f.dat").write_bytes(b"r")
+    ro.chmod(0o555)
+    unreadable = src / "INPUT" / "bc.dat"
+    unreadable.chmod(0)
+    base = tmp_path / "projects"
+    try:
+        with pytest.raises(OSError):
+            clone_project(src, META, base)
+    finally:
+        unreadable.chmod(0o644)
+        ro.chmod(0o755)
+    assert _entries(base) == []
+
+
+def test_a_clone_into_the_source_folder_does_not_copy_itself(tmp_path):
+    src = _source(tmp_path)
+    result = clone_project(src, META, src)
+    clone = Path(result["work_dir"])
+    assert clone.parent == src
+    assert not (clone / clone.name).exists()
+    assert sorted(p.name for p in clone.iterdir()) == sorted(
+        p.name for p in src.iterdir() if p.name not in {clone.name, ".boxmodel_cache", "run.stdout"}
+    )
+
+
+@pytest.mark.parametrize(
+    "exc, shown",
+    [
+        (ValueError("the project's files (9 MB) exceed the project storage limit (5 MB)"), "9 MB"),
+        (FileExistsError(17, "File exists", "/srv/data/alice/projects/Src__Copy_"), "same name"),
+        (PermissionError(13, "Permission denied", "/home/bob/projects/src/INPUT"), "server log"),
+        (OSError(28, "No space left on device", "/home/bob/x"), "server log"),
+    ],
+)
+def test_the_message_for_the_user_names_no_server_folder(exc, shown):
+    msg = project_export.clone_failure_message(exc)
+    assert shown in msg
+    assert "/" not in msg
+
+
+async def test_clone_and_register_logs_a_failed_copy_itself(tmp_path, monkeypatch, caplog):
+    """A copy that fails after the tab closed has no page left to log it."""
+    src = _source(tmp_path)
+
+    def broken(*args, **kwargs):
+        raise OSError(5, "Input/output error")
+
+    monkeypatch.setattr(project_export, "clone_project", broken)
+    with caplog.at_level("WARNING", logger="shyfem_ui.services.project_export"):
+        with pytest.raises(OSError):
+            await project_export.clone_and_register(src, META, tmp_path / "p", owner_id=7)
+    assert any("Input/output error" in r.getMessage() or r.exc_info for r in caplog.records)
+
+
 def test_a_name_taken_by_another_folder_is_not_removed(tmp_path, monkeypatch):
     src = _source(tmp_path)
     base = tmp_path / "projects"
@@ -228,3 +338,22 @@ async def test_clone_and_register_takes_the_limits_from_the_settings(tmp_path, m
     with pytest.raises(ValueError, match="stop here"):
         await project_export.clone_and_register(src, META, tmp_path / "projects", owner_id=7)
     assert seen == {"max_bytes": 3 * 1024 * 1024, "min_free_bytes": 7 * 1024 * 1024}
+
+
+def test_the_page_shows_only_the_message_for_the_user():
+    import ast
+    import inspect
+
+    from shyfem_ui.pages import home
+
+    tree = ast.parse(inspect.getsource(home))
+    fn = next(
+        n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "_do_clone"
+    )
+    shown = [
+        ast.unparse(c)
+        for c in ast.walk(fn)
+        if isinstance(c, ast.Call) and ast.unparse(c.func).endswith("notification_show")
+    ]
+    failed = [s for s in shown if "Clone failed" in s]
+    assert failed and all("clone_failure_message(e)" in s for s in failed), failed

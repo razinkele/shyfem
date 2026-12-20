@@ -1436,7 +1436,11 @@ def home_server(
     async def _do_clone(project_id: int, project_name: str):
         """Clone a project."""
         from shyfem_ui.services.project_context import load_project_context
-        from shyfem_ui.services.project_export import clone_and_register, export_meta
+        from shyfem_ui.services.project_export import (
+            clone_and_register,
+            clone_failure_message,
+            export_meta,
+        )
 
         logger.info("User cloning project %s %r", project_id, project_name)
 
@@ -1482,13 +1486,13 @@ def home_server(
                     owner_id=user["id"] if user else None,
                 )
             )
-        except ValueError as e:
-            logger.warning("Clone of project %s %r refused: %s", project_id, project_name, e)
-            ui.notification_show(f"Clone failed: {e}", type="error", duration=6)
-            return
         except Exception as e:
-            logger.exception("Failed to clone project %s %r", project_id, project_name)
-            ui.notification_show(f"Clone failed: {e}", type="error", duration=6)
+            # The unit logs its own failures with their details; this names the
+            # project, and the message for the user names no server folder.
+            logger.info("Clone of project %s %r failed: %s", project_id, project_name, e)
+            ui.notification_show(
+                f"Clone failed: {clone_failure_message(e)}", type="error", duration=6
+            )
             return
 
         ui.notification_show(
