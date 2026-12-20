@@ -528,7 +528,9 @@
 	    if( text == 'ipv' ) call save_int(nh,ival1,nipv,ipv)
 	    if( text == 'ipev' ) call save_int(nh,ival1,nipev,ipev)
 
-	    if( bshowdiff .or. bverbose ) then
+	    ! the listing only of a variable that differs: -verbose writes the
+	    ! line of every variable below, and lists also with -nodiff
+	    if( bshowdiff .or. (bverbose .and. idiff > 0) ) then
 	      call info(nt,nh,nv,ipv,ipev,text)
 	    end if
 
