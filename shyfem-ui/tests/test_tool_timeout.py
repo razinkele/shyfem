@@ -27,11 +27,13 @@ def _alive(pid: int) -> bool:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    # A zombie no longer runs.
+    # A zombie no longer runs. It can also be reaped between the kill(0)
+    # above and this read: the file is then gone (FileNotFoundError), or the
+    # read of a file already open fails with ESRCH (ProcessLookupError).
     try:
         with open(f"/proc/{pid}/stat") as f:
             return f.read().split(")")[-1].split()[0] != "Z"
-    except FileNotFoundError:
+    except OSError:
         return False
 
 
