@@ -92,6 +92,13 @@
 #   a variable of 5 values, neither the 4 nodes nor the 3 elements, that
 #     differs, double, real or integer: exit 7, and the error stop names
 #     the listing that stops (the double one, d_info, said r_info)
+#   -verbose (it put every variable under "differences found reading", with
+#     an empty listing when the variable did not differ, and so stopped
+#     with exit 7 on identical files at a variable of 5 values): the file
+#     and a copy: exit 0, no such line, and the line of ipv in each of the
+#     3 time records; a change in time record 1: exit 1 and such a line
+#     for tempv only, also with -nodiff; identical files with a variable
+#     of 5 values: exit 0
 #
 # Usage:  ./check_debug_compare.sh
 # Needs check_shympi_debug and python3 on PATH (it checks the binary found
@@ -251,6 +258,7 @@ def write_odd(name, vtype, last):
 for vtype, t in ((3, "d"), (2, "r"), (1, "i")):
     write_odd("odd_" + t + ".dbg", vtype, 5)
     write_odd("odd_" + t + "2.dbg", vtype, 6)
+write_odd("odd_dc.dbg", 3, 5)  # a copy of odd_d.dbg
 PYEOF
 
 fail=0
@@ -364,6 +372,18 @@ lines int_many 20 "^diff:"
 run odd_d   7 "error stop d_info: unknown nh" -- odd_d.dbg odd_d2.dbg
 run odd_r   7 "error stop r_info: unknown nh" -- odd_r.dbg odd_r2.dbg
 run odd_i   7 "error stop i_info: unknown nh" -- odd_i.dbg odd_i2.dbg
+
+# -verbose: a line for each variable, and the listing ("differences found
+# reading" and the values) only for a variable that differs
+run verb_same   0 "$all3" -- -verbose a.dbg copy.dbg
+lines verb_same 0 "differences found reading"
+lines verb_same 3 " 0\.000000 ipv$"
+run verb_diff   1 "differences found reading tempv" -- -verbose a.dbg t1.dbg
+lines verb_diff 1 "differences found reading"
+run verb_odd    0 "time records read: +1 +differences found: +0" -- -verbose odd_d.dbg odd_dc.dbg
+# -verbose lists a variable that differs also with -nodiff
+run verb_nodiff   1 "differences found reading tempv" -- -verbose -nodiff a.dbg t1.dbg
+lines verb_nodiff 1 "differences found reading"
 
 # -summary: a line "nerr,maxerr: N MAX" for each time record with
 # differences, also the one the comparer stops after
