@@ -26,9 +26,21 @@ detached-job work since the 2026-10-20 baseline (J-01/J-08: SVC-1, 2, 3, 4,
 three high findings and almost all core and tool findings are in older code;
 the core changes since July held up wherever the reviewers probed them.
 
-**This branch is not pushed.** The GitHub repository is public, and SEC-6,
-SEC-2 and SEC-1 are not fixed on the live server; the report and its
-evidence describe how to use them.
+**Status when this report was published (2026-12-20).** The report was
+held back until the three high findings were fixed on the live server; the
+text below is as written on 2026-12-15.
+
+- SEC-6: fixed by #442, SEC-1 by #443, SEC-2 by #444 (merged and deployed
+  2026-12-15).
+- The UI's `.env` is no longer world-readable (`-rw-r-----`, group `shiny`,
+  2026-12-20), and the bootstrap admin password was changed on 2026-12-20.
+- Act first, item 3: 165 GB free on 2026-12-20.
+- Act first, item 4: TOOL-5 and TOOL-6 by #446; TOOL-4, TOOL-1 and the
+  tools' endless file-type probes of TOOL-2 by #447; RST-1, RST-2 and
+  PHYS-2 by #448 (merged and deployed 2026-12-18). The UI still sets no
+  timeout on tool runs (the rest of TOOL-2).
+- The other findings are as they were on 2026-12-15 unless a later pull
+  request says otherwise.
 
 ## Act first
 
