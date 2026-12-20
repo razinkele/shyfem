@@ -991,7 +991,7 @@
 	  ipvv = ipev
 	else
 	  write(6,*) nh,size(ipv),size(ipev)
-	  call shympi_abort_internal('error stop r_info: unknown nh')
+	  call shympi_abort_internal('error stop d_info: unknown nh')
 	end if
 
 	textk = '         irec       k       l    kext'
