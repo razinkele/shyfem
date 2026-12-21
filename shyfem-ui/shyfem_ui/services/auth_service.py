@@ -426,6 +426,14 @@ class AuthService:
                 f"A job or workflow is still active in the home of {user.username!r}. "
                 "Cancel it or wait until it has ended, then delete the user."
             )
+        # A link here would take the home out of the users root, to a place
+        # the rewritten paths do not name.
+        aside = target.parent
+        if aside.is_symlink() or (aside.exists() and not aside.is_dir()):
+            raise ValueError(
+                f"Cannot move the home of {user.username!r} aside: {aside} is not a plain "
+                "folder; the account was not deleted."
+            )
         if target.exists() or target.is_symlink():
             raise ValueError(
                 f"Cannot move the home of {user.username!r} aside: {target} already exists. "

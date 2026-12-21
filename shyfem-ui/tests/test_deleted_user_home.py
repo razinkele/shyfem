@@ -31,7 +31,7 @@ from shyfem_ui.models import project as _p  # noqa: F401 -- register models
 from shyfem_ui.models import user as _u  # noqa: F401 -- register models
 from shyfem_ui.models import workflow as _w  # noqa: F401 -- register models
 from shyfem_ui.models.project import Job, Project
-from shyfem_ui.models.user import User
+from shyfem_ui.models.user import ProjectPermission, User, validate_username
 from shyfem_ui.models.workflow import Workflow, WorkflowStatus
 from shyfem_ui.services import auth_service as auth_module
 from shyfem_ui.services.auth_service import AuthService
@@ -497,6 +497,33 @@ def test_a_taken_destination_refuses_the_delete(svc, root):
     assert _names(svc) == ["alice", "bob"]
 
 
+@pytest.mark.parametrize("what", ["a file", "a link to a folder", "a dangling link"])
+def test_the_folder_of_moved_homes_must_be_a_plain_folder(svc, root, tmp_path, what):
+    # A link there would take the home out of the users root, to a place the
+    # stored paths do not name. Nothing moves and the account stays.
+    v, _other, _ids = _seed(svc, root)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    if what == "a file":
+        (root / ".deleted").write_text("x")
+    elif what == "a link to a folder":
+        (root / ".deleted").symlink_to(elsewhere)
+    else:
+        (root / ".deleted").symlink_to(tmp_path / "nowhere")
+    before = _tree(root), _rows(svc)
+    with pytest.raises(ValueError, match="is not a plain folder.*was not deleted"):
+        svc.delete_user(v["id"], root)
+    assert (_tree(root), _rows(svc)) == before
+    assert _names(svc) == ["alice", "bob"]
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_no_username_names_the_folder_of_moved_homes():
+    # <root>/<username> is that user's home: the folder must be no username.
+    with pytest.raises(ValueError):
+        validate_username(auth_module.DELETED_HOMES_DIR)
+
+
 def test_a_failed_commit_puts_the_home_back(svc, root):
     v, _other, _ids = _seed(svc, root)
     before = _tree(root), _rows(svc)
@@ -530,6 +557,101 @@ def test_the_last_admin_keeps_the_account_and_the_home(svc, root):
         svc.delete_user(admin["id"], root)
     assert _tree(root) == before
     assert _names(svc) == ["boss"]
+
+
+# --- the gate itself --------------------------------------------------------------------
+# SEC-7 is about ``confine_path``. These ask it, in server mode, after a
+# delete and a new account of the same name.
+
+
+@pytest.fixture()
+def gate(root, tmp_path):
+    from shyfem_ui.config import Config
+
+    for name in ("work", "shyfem"):
+        (tmp_path / name).mkdir()
+    return Config(
+        _env_file=None,
+        deployment_mode="server",
+        user_data_root=root,
+        work_dir=tmp_path / "work",
+        shyfem_dir=tmp_path / "shyfem",
+        default_admin_password="strongpass123",
+    )
+
+
+def _reborn(svc, root, role="user"):
+    """Bob, with a project of his own and a grant on alice's, is deleted; a new bob is made."""
+    boss = _add(svc, root, "boss", "admin")
+    alice = _add(svc, root, "alice")
+    _fill(root / "alice")
+    old = _add(svc, root)
+    _fill(root / "bob")
+    db = svc._session_factory()
+    theirs = Project(name="alice's", work_dir=str(root / "alice" / "proj"), owner_id=alice["id"])
+    own = Project(name="bob's", work_dir=str(root / "bob" / "proj"), owner_id=old["id"])
+    db.add_all([theirs, own])
+    db.flush()
+    db.add_all(
+        [
+            ProjectPermission(project_id=theirs.id, user_id=old["id"], role="viewer"),
+            ProjectPermission(project_id=own.id, user_id=alice["id"], role="viewer"),
+        ]
+    )
+    db.commit()
+    db.close()
+    moved = svc.delete_user(old["id"], root).home_moved_to
+    new = _add(svc, root, "bob", role)
+    # The hard case: SQLite gives the deleted last id to the next account.
+    assert new["id"] == old["id"]
+    return boss, alice, new, moved
+
+
+def _refused(gate, svc, path, user, **kwargs) -> bool:
+    try:
+        gate.confine_path(path, user, session_factory=svc._session_factory, **kwargs)
+    except ValueError:
+        return True
+    return False
+
+
+@pytest.mark.parametrize("role", ["user", "tutorial"])
+def test_the_gate_shuts_a_new_account_out_of_the_moved_home(svc, root, gate, role):
+    _boss, _alice, new, moved = _reborn(svc, root, role)
+    assert (moved / "proj" / "case.str").read_text() == "old data"
+    for path in (moved / "proj" / "case.str", moved / "proj", moved, root / ".deleted"):
+        assert _refused(gate, svc, path, new), path
+        assert _refused(gate, svc, path, new, for_write=True), path
+    # The same call says yes where it should: the name's own, new home.
+    own = root / "bob" / "new.str"
+    assert gate.confine_path(own, new, for_write=True, session_factory=svc._session_factory) == own
+
+
+def test_a_reused_id_inherits_no_grant(svc, root, gate):
+    # The old bob could read alice's shared project; the new bob has his id.
+    _boss, _alice, new, _moved = _reborn(svc, root)
+    assert _refused(gate, svc, root / "alice" / "proj" / "case.str", new)
+
+
+def test_an_admin_still_reaches_the_moved_project(svc, root, gate):
+    boss, _alice, _new, moved = _reborn(svc, root)
+    projects, _jobs = _rows(svc)
+    stored = Path(projects["bob's"][0])
+    assert stored == moved / "proj" and projects["bob's"][1] is None
+    case = stored / "case.str"
+    kwargs = {"session_factory": svc._session_factory}
+    assert gate.confine_path(case, boss, must_exist=True, **kwargs) == case
+    assert gate.confine_path(case, boss, for_write=True, **kwargs) == case
+
+
+def test_a_user_the_project_was_shared_with_reads_it_at_its_new_place(svc, root, gate):
+    _boss, alice, _new, moved = _reborn(svc, root)
+    case = moved / "proj" / "case.str"
+    kwargs = {"session_factory": svc._session_factory}
+    assert gate.confine_path(case, alice, must_exist=True, **kwargs) == case
+    assert _refused(gate, svc, case, alice, for_write=True)  # a grant is for reading
+    assert _refused(gate, svc, moved / "other.txt", alice)  # the project, not the home
+    assert _refused(gate, svc, root / "bob" / "new.str", alice)  # not the new bob's home
 
 
 # --- the Admin page ---------------------------------------------------------------------
