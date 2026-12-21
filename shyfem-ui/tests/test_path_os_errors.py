@@ -92,10 +92,60 @@ def test_an_os_error_refuses_the_path(cfg, tmp_path, unlock, check, problem, mus
     assert str(tmp_path) not in str(info.value)
 
 
-def test_another_users_folder_is_refused_too(cfg, tmp_path):
+def _db():
+    """An empty database, for the shared-project grant query of a path outside the home."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    import shyfem_ui.models  # noqa: F401  (registers every table)
+    from shyfem_ui.db.base import Base
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(bind=engine)
+    return sessionmaker(bind=engine)
+
+
+def _refusal(cfg, path) -> str:
+    with pytest.raises(ValueError) as info:
+        cfg.confine_path(path, USER, session_factory=_db())
+    return str(info.value)
+
+
+def test_another_users_folder_gets_one_answer_whether_it_exists_or_not(cfg, tmp_path):
+    # "File name too long" only comes when the folder above the name exists:
+    # outside the home it would tell a user which other users exist.
     (tmp_path / "users/bob").mkdir()
-    with pytest.raises(ValueError):
-        cfg.confine_path(_long_name(tmp_path / "users/bob"), USER)
+    there = _refusal(cfg, _long_name(tmp_path / "users/bob"))
+    absent = _refusal(cfg, _long_name(tmp_path / "users/carol"))
+    assert there == absent
+    assert "outside your home directory" in there
+
+
+def test_an_outside_folder_it_cannot_search_gets_the_same_answer(cfg, tmp_path, unlock):
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    assert _refusal(cfg, _no_search(outside)) == _refusal(cfg, outside / "absent" / "x")
+
+
+def test_an_error_without_a_reason_shows_no_path(cfg, tmp_path, monkeypatch):
+    target = tmp_path / "users/alice/mesh.grd"
+    real_exists = Path.exists
+
+    def failing(self, *a, **k):
+        if self == target:
+            raise OSError(f"cannot stat {target}")
+        return real_exists(self, *a, **k)
+
+    monkeypatch.setattr(Path, "exists", failing)
+    message = _refusal(cfg, target)
+    assert message.startswith("This path cannot be used")
+    assert str(tmp_path) not in message
+
+
+def test_the_server_log_keeps_the_error(cfg, tmp_path, caplog):
+    with caplog.at_level("WARNING", logger="shyfem_ui.config"):
+        _refusal(cfg, _long_name(tmp_path / "users/alice"))
+    assert any("File name too long" in r.getMessage() for r in caplog.records)
 
 
 def test_local_mode_refuses_it_too(tmp_path):

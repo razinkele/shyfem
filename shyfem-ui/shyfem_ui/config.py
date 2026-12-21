@@ -32,6 +32,11 @@ def _os_error_refuses_the_path(check):
         except FileNotFoundError:
             raise
         except OSError as e:
+            logger.warning(
+                "Refused a path the server cannot resolve (%s): %.200r",
+                e.strerror or type(e).__name__,
+                e.filename,
+            )
             raise ValueError(f"This path cannot be used: {e.strerror or type(e).__name__}") from e
 
     return checked
@@ -715,8 +720,16 @@ class Config(BaseSettings):
             allowed_roots += [self.user_data_root.resolve(), self.work_dir.resolve()]
 
         resolved = self._expand_user_path(path).resolve()
-        if resolved.exists():
-            resolved = resolved.resolve(strict=True)
+        # An OSError here (a name over 255 bytes, a folder it cannot search) is
+        # raised only after the containment check: outside the allowed roots
+        # the path gets the same refusal as any other, since the reason would
+        # tell what exists there (another user's folder, SEC-3 review).
+        unresolved = None
+        try:
+            if resolved.exists():
+                resolved = resolved.resolve(strict=True)
+        except OSError as e:
+            unresolved = e
 
         def _within(roots) -> bool:
             return any(
@@ -768,6 +781,9 @@ class Config(BaseSettings):
                 raise ValueError(
                     f"Path '{self.display_path(resolved, user)}' is outside your home directory"
                 )
+
+        if unresolved is not None:
+            raise unresolved  # never a path that could not be resolved
 
         if must_exist and not resolved.exists():
             raise FileNotFoundError(f"Path not found: {self.display_path(resolved, user)}")
