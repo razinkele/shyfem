@@ -232,6 +232,66 @@ def test_a_failed_copy_names_the_grid_not_the_temporary_file(dirs):
     assert ".part" not in str(info.value)
 
 
+def _missing(src):
+    (src / NAME).unlink()
+
+
+def _a_folder(src):
+    (src / NAME).unlink()
+    (src / NAME).mkdir()
+
+
+def _unreadable(src):
+    if _ROOT:
+        pytest.skip("root reads an unreadable file")
+    (src / NAME).chmod(0)
+
+
+@pytest.mark.parametrize(
+    "spoil, error",
+    [
+        (_missing, FileNotFoundError),
+        (_a_folder, IsADirectoryError),
+        (_unreadable, PermissionError),
+    ],
+)
+def test_a_problem_with_the_source_names_the_source(dirs, spoil, error):
+    # The source is the user's pick: an error about it must not blame the
+    # output folder, as the rewording for the temporary file once did.
+    src, out = dirs
+    spoil(src)
+    with pytest.raises(error) as info:
+        stage_grid(src / NAME, out)
+    assert info.value.filename == str(src / NAME)
+    assert str(out) not in str(info.value)
+    assert _left(out) == []
+
+
+def test_a_source_named_like_a_temporary_file_keeps_its_name(dirs):
+    # Only a temporary file in the output folder is renamed in the error.
+    src, out = dirs
+    with pytest.raises(FileNotFoundError) as info:
+        stage_grid(src / ".stage.abc.part", out)
+    assert info.value.filename == str(src / ".stage.abc.part")
+
+
+def test_a_full_disk_names_the_source_and_the_grid(dirs, monkeypatch):
+    # shutil reports a failed write with both files (source -> destination);
+    # the destination there is the temporary file.
+    src, out = dirs
+
+    def full(s, d, **kw):
+        raise OSError(errno.ENOSPC, "No space left on device", str(s), None, str(d))
+
+    monkeypatch.setattr(partitioning_logic.shutil, "copy2", full)
+    with pytest.raises(OSError) as info:
+        stage_grid(src / NAME, out)
+    assert info.value.errno == errno.ENOSPC
+    assert (info.value.filename, info.value.filename2) == (str(src / NAME), str(out / NAME))
+    assert ".part" not in str(info.value)
+    assert _left(out) == []
+
+
 def test_a_failed_removal_of_the_temporary_file_does_not_undo_the_copy(dirs, monkeypatch):
     src, out = dirs
     real_unlink = partitioning_logic.Path.unlink

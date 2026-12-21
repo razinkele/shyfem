@@ -75,8 +75,9 @@ def stage_grid(
 
     Raises:
         ValueError: ``output_dir`` already holds a different file of that name.
-        OSError: the copy failed; nothing is left under the name. The error
-            names ``output_dir/<name>``.
+        OSError: the copy failed; nothing is left under the name. An error
+            about the copy names ``output_dir/<name>``, one about the source
+            names the source.
     """
     import filecmp
 
@@ -91,10 +92,12 @@ def stage_grid(
         except FileExistsError:
             pass  # it appeared meanwhile: judged below like one that was there
         except OSError as e:
-            if e.errno is None:
+            # An error about the temporary copy names the grid instead; one
+            # about the source (missing, unreadable, a folder) is left as it is.
+            names = [_instead_of_temporary(n, staged) for n in (e.filename, e.filename2)]
+            if e.errno is None or names == [e.filename, e.filename2]:
                 raise
-            # Name the grid, not the temporary file the error is about.
-            raise OSError(e.errno, e.strerror, str(staged)) from e
+            raise OSError(e.errno, e.strerror, names[0], None, names[1]) from e
     # filecmp caches by (type, size, mtime): a source edited with the same size and
     # mtime (cp -p, archive extraction) would get a stale "identical" answer.
     filecmp.clear_cache()
@@ -103,6 +106,23 @@ def stage_grid(
     raise ValueError(
         f"The {folder} already has a different {grd_file.name}; choose another {folder}"
     )
+
+
+_TMP_PREFIX, _TMP_SUFFIX = ".stage.", ".part"
+
+
+def _instead_of_temporary(name, staged: Path):
+    """``str(staged)`` if ``name`` is a temporary file of :func:`_copy_to_new_name`."""
+    if not isinstance(name, (str, bytes)):
+        return name
+    p = Path(os.path.abspath(os.fsdecode(name)))
+    if (
+        p.parent == Path(os.path.abspath(staged.parent))
+        and p.name.startswith(_TMP_PREFIX)
+        and p.name.endswith(_TMP_SUFFIX)
+    ):
+        return str(staged)
+    return name
 
 
 def _copy_to_new_name(src: Path, dest: Path) -> None:
@@ -121,7 +141,7 @@ def _copy_to_new_name(src: Path, dest: Path) -> None:
     """
     # A short fixed name (hidden, not .grd, so no picker lists it): one built
     # from dest.name would pass the 255-byte limit for a name near it.
-    fd, tmp_name = tempfile.mkstemp(prefix=".stage.", suffix=".part", dir=dest.parent)
+    fd, tmp_name = tempfile.mkstemp(prefix=_TMP_PREFIX, suffix=_TMP_SUFFIX, dir=dest.parent)
     os.close(fd)
     tmp = Path(tmp_name)
     try:
