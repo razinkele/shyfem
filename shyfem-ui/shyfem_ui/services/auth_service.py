@@ -490,9 +490,15 @@ class AuthService:
                     moved_to.parent.mkdir(exist_ok=True)
                     home.rename(moved_to)
                 except OSError as e:
+                    reason = e.strerror or type(e).__name__
+                    logger.warning(
+                        "delete_user: nothing was moved (%s); the account of %r stays",
+                        reason,
+                        username,
+                    )
                     raise ValueError(
                         f"Could not move the home folder of {username!r} aside "
-                        f"({e.strerror or type(e).__name__}); the account was not deleted."
+                        f"({reason}); the account was not deleted."
                     ) from e
             try:
                 session.commit()
@@ -500,6 +506,11 @@ class AuthService:
                 if moved_to is not None:
                     try:
                         moved_to.rename(home)
+                        logger.warning(
+                            "delete_user: the commit failed; %s was moved back to %s",
+                            moved_to,
+                            home,
+                        )
                     except OSError:
                         logger.exception(
                             "delete_user: the commit failed and %s could not be moved back to %s",
@@ -625,14 +636,16 @@ class AuthService:
                     "folder; the account was not deleted."
                 )
             # The gate lets the users a project is shared with read its
-            # folder, if it lies below the users root. A record whose folder
-            # holds the place aside would open the moved home to them.
+            # folder, if it lies below the users root, or below work_dir: a
+            # record at the users root itself counts when the users root
+            # lies inside work_dir. A record whose folder holds the place
+            # aside would open the moved home to them.
             real_root = home.parent.resolve()
             covering = sorted(
                 p.name
                 for p in every_project
                 if (real := resolved(p.work_dir)) is not None
-                and real_root in real.parents
+                and (real == real_root or real_root in real.parents)
                 and (real == target or real in target.parents)
             )
             if covering:
@@ -672,6 +685,18 @@ class AuthService:
                     entry = {**entry, "__meta__": {**packed, "working_dir": moved}}
                 steps.append(entry)
             workflow.steps = steps  # a new list, so that the JSON column is written
+        if not moving:
+            # Nothing on disk changes: this line is the only record of it.
+            logger.info(
+                "delete_user: %d project, %d job and %d workflow records of %r pointed "
+                "from %s to %s (no folder to move)",
+                len(projects),
+                len(jobs),
+                len(workflows),
+                user.username,
+                home,
+                target,
+            )
         return target if moving else None
 
     def reset_password(self, user_id: int, new_password: str) -> bool:

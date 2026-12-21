@@ -803,7 +803,7 @@ def test_the_folder_a_workflow_reads_back_is_the_last_packed_one(svc, root):
     assert flows["W8"] == _steps(inside) + _steps(beside)[1:]  # its folder is beside: left
 
 
-def test_a_move_that_fails_deletes_nothing(svc, root, monkeypatch):
+def test_a_move_that_fails_deletes_nothing(svc, root, monkeypatch, caplog):
     v, _other, _ids = _seed(svc, root)
     before = _tree(root), _rows(svc)
 
@@ -811,10 +811,18 @@ def test_a_move_that_fails_deletes_nothing(svc, root, monkeypatch):
         raise PermissionError(13, "Permission denied", str(self))
 
     monkeypatch.setattr(Path, "rename", refuse)
-    with pytest.raises(ValueError, match="Permission denied") as info:
+    with (
+        caplog.at_level(logging.INFO),
+        pytest.raises(ValueError, match="Permission denied") as info,
+    ):
         svc.delete_user(v["id"], root)
     assert "was not deleted" in str(info.value)
     monkeypatch.undo()
+    # The intended move is logged before the rename is tried, and the log
+    # then says that it did not happen.
+    lines = [r.getMessage() for r in caplog.records]
+    assert [n for n, line in enumerate(lines) if "moving the home of 'bob'" in line] == [0]
+    assert "nothing was moved" in lines[1] and "Permission denied" in lines[1]
     # The folder for moved homes may have been made; nothing is in it.
     tree = _tree(root)
     assert tree.pop(".deleted", "dir") == "dir"
@@ -1049,15 +1057,104 @@ def test_a_home_is_not_moved_under_a_project_record_that_covers_the_place(
     assert _names(svc) == ["alice", "bob"]
 
 
-def test_a_project_record_at_the_users_root_does_not_block(svc, root, gate):
-    # The gate never honours a record at a trusted root itself: it would open
-    # every home. Such a record covers nothing.
-    alice = _add(svc, root, "alice")
+def test_a_project_record_at_the_users_root_refuses_the_move_too(svc, root):
+    # The gate drops a record at the users root when that root is a trusted
+    # base of its own, but honours it when the users root lies inside
+    # work_dir (as in the E2E apps). The delete does not know which.
+    _add(svc, root, "alice")
     bob = _add(svc, root)
     _fill(root / "bob")
-    _record(svc, "The whole root", root, shared_with=alice["id"])
-    moved = svc.delete_user(bob["id"], root).home_moved_to
-    assert _refused(gate, svc, moved / "proj" / "case.str", alice)
+    _record(svc, "The whole root", root)
+    before = _tree(root), _rows(svc)
+    with pytest.raises(ValueError, match="'The whole root'.*was not deleted"):
+        svc.delete_user(bob["id"], root)
+    assert (_tree(root), _rows(svc)) == before
+
+
+def test_a_project_record_above_the_users_root_does_not_block(svc, root, tmp_path):
+    # The gate honours no record at or above a trusted base (work_dir, the
+    # users root): a legacy record at work_dir must not stop every delete.
+    bob = _add(svc, root)
+    _fill(root / "bob")
+    _record(svc, "Above", tmp_path)
+    assert svc.delete_user(bob["id"], root).home_moved_to is not None
+
+
+def test_an_active_row_in_a_home_with_nothing_to_move_refuses_the_delete(svc, root):
+    # Nothing moves, but the row would be pointed elsewhere under the tool.
+    bob = _add(svc, root)
+    db = svc._session_factory()
+    _a_running_job_in_the_home(db, root, {})
+    db.commit()
+    db.close()
+    before = _tree(root), _rows(svc)
+    with pytest.raises(ValueError, match="still active in the home"):
+        svc.delete_user(bob["id"], root)
+    assert (_tree(root), _rows(svc)) == before and _names(svc) == ["bob"]
+
+
+def test_job_and_workflow_rows_follow_when_nothing_moves(svc, root, caplog):
+    bob = _add(svc, root)
+    run = root / "bob" / "proj" / "run"
+    db = svc._session_factory()
+    db.add_all(
+        [
+            Job(
+                job_uuid="u-1",
+                name="J1",
+                job_type="shyfem",
+                working_dir=str(run),
+                status=JobStatus.COMPLETED,
+                stdout_file=str(run / "out.log"),
+                stderr_file=str(run / "err.log"),
+                output_files=[str(run / "a.shy"), "/somewhere/else/b.shy"],
+            ),
+            Workflow(name="W1", template="t", status=WorkflowStatus.FAILED, steps=_steps(str(run))),
+        ]
+    )
+    db.commit()
+    db.close()
+    with caplog.at_level(logging.INFO):
+        gone = svc.delete_user(bob["id"], root)
+    assert gone.home_moved_to is None
+    aside = root / ".deleted" / f"bob-{bob['id']}-{STAMP}" / "proj" / "run"
+    _projects, jobs = _rows(svc)
+    assert jobs["J1"] == (
+        str(aside),
+        str(aside / "out.log"),
+        str(aside / "err.log"),
+        [str(aside / "a.shy"), "/somewhere/else/b.shy"],
+    )
+    assert _flows(svc)["W1"] == _steps(str(aside))
+    # Nothing on disk says so: the log does.
+    assert "1 job and 1 workflow" in caplog.text and "no folder to move" in caplog.text
+
+
+@pytest.mark.parametrize("kind", ["a job's folder", "a job's log", "a job's output", "a workflow"])
+def test_a_place_aside_that_any_stored_path_names_is_not_used(svc, root, kind):
+    bob = _add(svc, root)
+    _fill(root / "bob")
+    place = root / ".deleted" / f"bob-{bob['id']}-{STAMP}"
+    job = {"working_dir": "/elsewhere", "stdout_file": None, "output_files": []}
+    if kind == "a job's folder":
+        job["working_dir"] = str(place / "run")
+    elif kind == "a job's log":
+        job["stdout_file"] = str(place / "run" / "out.log")
+    elif kind == "a job's output":
+        job["output_files"] = [str(place / "a.shy")]
+    db = svc._session_factory()
+    if kind == "a workflow":
+        db.add(
+            Workflow(name="W", template="t", status=WorkflowStatus.FAILED, steps=_steps(str(place)))
+        )
+    else:
+        db.add(Job(job_uuid="u-5", name="J5", job_type="shyfem", status=JobStatus.FAILED, **job))
+    db.commit()
+    db.close()
+    before = _tree(root), _rows(svc), _flows(svc)
+    with pytest.raises(ValueError, match="a stored record names it"):
+        svc.delete_user(bob["id"], root)
+    assert (_tree(root), _rows(svc), _flows(svc)) == before
 
 
 def test_a_place_aside_that_records_point_into_is_not_used_again(svc, root, gate, monkeypatch):
@@ -1354,3 +1451,65 @@ async def test_a_confirm_without_its_dialog_is_refused(svc, root, tmp_path, monk
     del page.notes[:]
     await page.click(f"confirm_delete_{uid}")
     assert page.notes == ["Choose Delete in the user's row first"]
+
+
+@pytest.mark.asyncio
+async def test_a_database_error_in_the_dialog_is_shown_not_fatal(svc, root, tmp_path, monkeypatch):
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
+
+    def locked(user_id):
+        raise RuntimeError("database is locked")
+
+    with monkeypatch.context() as patch:  # undo() would also undo the page's own patches
+        patch.setattr(svc, "account_of", locked)
+        await page.click(f"delete_user_{uid}")
+    assert page.unhandled == []
+    assert len(page.notes) == 1 and "database is locked" in page.notes[0]
+    await page.click(f"confirm_delete_{uid}")  # no dialog was shown
+    assert page.notes[-1] == "Choose Delete in the user's row first"
+    assert _names(svc) == ["bob", "boss"]
+
+
+@pytest.mark.asyncio
+async def test_the_dialog_is_for_administrators_only(svc, root, tmp_path, monkeypatch):
+    from shyfem_ui.pages import admin
+
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
+    await page.click(f"delete_user_{uid}")  # as an administrator: the row's handlers exist
+    assert page.notes == []
+    monkeypatch.setattr(admin, "_admin_decision", lambda *a, **k: False)  # demoted meanwhile
+    seen = len(page.sent)
+    await page.click(f"delete_user_{uid}")
+    assert page.notes == ["Administrator access required."]
+    assert "modal" not in json.dumps(page.sent[seen:])  # no dialog
+    await page.click(f"confirm_delete_{uid}")
+    assert page.notes[-1] == "Administrator access required."
+    assert page.unhandled == [] and _names(svc) == ["bob", "boss"]
+
+
+@pytest.mark.asyncio
+async def test_a_refused_delete_can_be_confirmed_again_once_resolved(
+    svc, root, tmp_path, monkeypatch
+):
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    _fill(root / "bob")
+    db = svc._session_factory()
+    _a_running_job_in_the_home(db, root, {})
+    db.commit()
+    db.close()
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
+    await _ask_and_confirm(page, uid)
+    assert "still active" in page.notes[-1] and _names(svc) == ["bob", "boss"]
+    db = svc._session_factory()
+    db.query(Job).filter_by(job_uuid="u-9").update({"status": JobStatus.COMPLETED})
+    db.commit()
+    db.close()
+    await page.click(f"confirm_delete_{uid}")  # the same dialog
+    assert page.unhandled == []
+    assert page.notes[-1].startswith("User 'bob' deleted. Home moved to")
+    assert _names(svc) == ["boss"]

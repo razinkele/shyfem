@@ -545,10 +545,15 @@ def admin_server(
             if not _is_admin():
                 ui.notification_show("Administrator access required.", type="error", duration=6)
                 return
-            account = auth_service.account_of(user_id)
-            if account is None:
-                ui.notification_show("This user no longer exists", type="warning", duration=6)
-                _refresh()
+            try:
+                account = auth_service.account_of(user_id)
+                if account is None:
+                    ui.notification_show("This user no longer exists", type="warning", duration=6)
+                    _refresh()
+                    return
+            except Exception as e:
+                logger.exception("Failed to read user %d", user_id)
+                ui.notification_show(f"Error: {e}", type="error", duration=6)
                 return
             asked["account"] = account
             name = account[0]
