@@ -7,6 +7,7 @@ The real ``home_server`` runs on a mock Shiny session (the page harness of
 mode are pinned.
 """
 
+import os
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,11 @@ from tests.test_page_choice_checks import _Page
 
 _OLD = "old mesh: the project's own GRID/mesh.grd\n"
 _NEW = "new mesh: INPUT/mesh.grd\n"
-_REFUSED = "The project's GRID folder already has a different mesh.grd"
+_REFUSED = (
+    "The project's GRID folder already has a different mesh.grd; it was kept. "
+    "To replace it, upload your grid into GRID on the Files page of that project. "
+    "To keep both, rename your file before uploading it."
+)
 
 
 @pytest.fixture(autouse=True)
@@ -101,7 +106,7 @@ async def test_a_different_grid_of_that_name_is_kept(tmp_path, monkeypatch, proj
     page, removed = await _import(tmp_path, monkeypatch, pid, work / "INPUT" / "mesh.grd")
     assert (work / "GRID" / "mesh.grd").read_text() == _OLD
     assert _grid_rows(pid) == []
-    assert any(n.startswith(_REFUSED) for n in page.notes), page.notes
+    assert _REFUSED in page.notes, page.notes
     assert removed == []  # the modal stays open: the user can pick another file
 
 
@@ -132,6 +137,8 @@ async def test_an_identical_copy_is_registered_without_copying(tmp_path, monkeyp
     pid, work = proj
     (work / "GRID").mkdir()
     (work / "GRID" / "mesh.grd").write_text(_NEW)
+    # copy2 copies the source's mtime: a recopy would show as this old time.
+    os.utime(work / "INPUT" / "mesh.grd", (1_000_000_000, 1_000_000_000))
     before = (work / "GRID" / "mesh.grd").stat().st_mtime_ns
     page, removed = await _import(tmp_path, monkeypatch, pid, work / "INPUT" / "mesh.grd")
     assert (work / "GRID" / "mesh.grd").stat().st_mtime_ns == before

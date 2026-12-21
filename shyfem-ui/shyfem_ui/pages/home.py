@@ -1343,9 +1343,10 @@ def home_server(
             stage_grid(src_path, grid_dir, folder="GRID folder")
         except ValueError:
             ui.notification_show(
-                f"The project's GRID folder already has a different {src_path.name}. "
-                "Import the grid under another file name, or upload it into GRID "
-                "on the Files page to replace the old one.",
+                f"The project's GRID folder already has a different {src_path.name}; "
+                "it was kept. To replace it, upload your grid into GRID on the Files "
+                "page of that project. To keep both, rename your file before "
+                "uploading it.",
                 type="error",
                 duration=10,
             )

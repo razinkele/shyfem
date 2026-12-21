@@ -7,6 +7,9 @@ these helpers into Shiny reactive state; testing happens here.
 
 from __future__ import annotations
 
+import os
+import shutil
+import tempfile
 from pathlib import Path
 
 #: The partition counts the Partitioning page offers, lowest and highest; its
@@ -65,27 +68,70 @@ def stage_grid(
 
     ``folder`` names ``output_dir`` in the error text for the caller's page.
 
+    Nothing already at ``output_dir/<name>`` is written over: not a file that
+    appears while the copy is made, not the target of a dangling symlink (see
+    :func:`_copy_to_new_name`).
+
     Raises:
         ValueError: ``output_dir`` already holds a different file of that name.
+        OSError: the copy failed; nothing is left under the name.
     """
     import filecmp
-    import shutil
 
     grd_file, output_dir = Path(grd_file), Path(output_dir)
     if grd_file.parent.resolve() == output_dir.resolve():
         return grd_file, False
     staged = output_dir / grd_file.name
-    if staged.exists():
-        # filecmp caches by (type, size, mtime): a source edited with the same size and
-        # mtime (cp -p, archive extraction) would get a stale "identical" answer.
-        filecmp.clear_cache()
-        if staged.is_file() and filecmp.cmp(staged, grd_file, shallow=False):
-            return staged, False
-        raise ValueError(
-            f"The {folder} already has a different {grd_file.name}; choose another {folder}"
-        )
-    shutil.copy2(grd_file, staged)
-    return staged, True
+    if not os.path.lexists(staged):
+        try:
+            _copy_to_new_name(grd_file, staged)
+            return staged, True
+        except FileExistsError:
+            pass  # it appeared meanwhile: judged below like one that was there
+    # filecmp caches by (type, size, mtime): a source edited with the same size and
+    # mtime (cp -p, archive extraction) would get a stale "identical" answer.
+    filecmp.clear_cache()
+    if staged.is_file() and filecmp.cmp(staged, grd_file, shallow=False):
+        return staged, False
+    raise ValueError(
+        f"The {folder} already has a different {grd_file.name}; choose another {folder}"
+    )
+
+
+def _copy_to_new_name(src: Path, dest: Path) -> None:
+    """Copy ``src`` to ``dest``, a name that must not exist yet.
+
+    The copy is written under a temporary name in ``dest``'s folder and
+    hard-linked to ``dest``, which fails if ``dest`` exists by then (also as a
+    dangling symlink): ``dest`` appears complete or not at all, and a failed
+    copy leaves nothing under it. On a file system without hard links ``dest``
+    is created with ``O_EXCL`` instead (removed again if the copy fails).
+
+    Raises:
+        FileExistsError: ``dest`` exists.
+        OSError: the copy failed.
+    """
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".part", dir=dest.parent)
+    os.close(fd)
+    tmp = Path(tmp_name)
+    try:
+        shutil.copy2(src, tmp)
+        try:
+            os.link(tmp, dest)
+        except FileExistsError:
+            raise
+        except OSError:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            out = os.open(dest, flags, 0o666)
+            try:
+                with os.fdopen(out, "wb") as f, open(tmp, "rb") as g:
+                    shutil.copyfileobj(g, f)
+                shutil.copystat(tmp, dest)
+            except BaseException:
+                dest.unlink(missing_ok=True)
+                raise
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def collect_shyparts_outputs(grd_file: Path, output_dir: Path, np_val: int) -> list[str]:
