@@ -62,14 +62,30 @@ def text_problem(value: object, label: str) -> str | None:
 def names_problem(value: object, label: str) -> str | None:
     """Why ``value`` is not what a multiple select or a checkbox group sends.
 
-    None for a list of strings (Shiny hands a JSON array over as a tuple)
-    and for None. A string is refused too: iterating it gives characters.
+    None for a list of strings (Shiny hands a JSON array over as a tuple),
+    for None, and for ``""``: a picker with nothing to offer is a single
+    select whose only option has the value ``""``
+    (``project_select._placeholder_select``). Any other string is refused:
+    iterating it gives characters.
     """
-    if value is None or (
-        isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value)
-    ):
+    if value is None or value == "":
+        return None
+    if isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value):
         return None
     return f"{label} must be a list of names."
+
+
+def row_id(value: object) -> int | None:
+    """The database row id a select sends as its option's value, or None.
+
+    The value is text of ASCII digits. A client can send any JSON value:
+    ``int()`` read ``true`` as 1 and ``2.5`` as 2, and raised OverflowError
+    for ``1e999``; an id of more than 18 digits raised it in SQLite. Both
+    were outside the handler's error handling and closed the session (SEC-3).
+    """
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) <= 18:
+        return int(value)
+    return None
 
 
 def count_problem(value: object, label: str, bounds: tuple[int, int]) -> str | None:

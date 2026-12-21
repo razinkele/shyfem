@@ -12,17 +12,19 @@ made, and that the session's unhandled-error hook is never reached.
 
 from __future__ import annotations
 
+import inspect
 from pathlib import Path
 
 import pytest
 
-from shyfem_ui.services.run_logic import names_problem, text_problem
+from shyfem_ui.services.run_logic import names_problem, row_id, text_problem
 from tests.test_page_choice_checks import _config, _Page, _Queue, _tree
 
 # What a client can send instead of a string (Shiny hands a JSON array over
-# as a tuple).
-NOT_TEXT = [7, 2.5, True, ("x",), {"a": 1}]
-NOT_NAMES = [7, True, {"a": 1}, (7,), ({"a": 1},), ("ok", 3)]
+# as a tuple). The falsy ones (0, an empty list or object) show that a check
+# comes before the handler's ``or`` default and its "is required" test.
+NOT_TEXT = [7, 2.5, True, 0, ("x",), (), {"a": 1}]
+NOT_NAMES = [7, True, 0, {"a": 1}, {}, (7,), ({"a": 1},), ("ok", 3)]
 
 
 def _watch(page, monkeypatch):
@@ -58,19 +60,35 @@ def test_text_and_an_unset_field_pass(value):
     assert text_problem(value, "Start Time") is None
 
 
-@pytest.mark.parametrize("value", NOT_TEXT + [0, (), b"x"])
+@pytest.mark.parametrize("value", NOT_TEXT + [b"x"])
 def test_anything_else_is_not_text(value):
     assert text_problem(value, "Start Time") == "Start Time must be text."
 
 
-@pytest.mark.parametrize("value", [(), ("a",), ["a", "b"], None])
+# "" is what a picker with nothing to offer sends: its placeholder is a single
+# select whose only option has that value (project_select._placeholder_select).
+@pytest.mark.parametrize("value", [(), ("a",), ["a", "b"], None, ""])
 def test_a_list_of_text_passes(value):
     assert names_problem(value, "Files to process") is None
 
 
-@pytest.mark.parametrize("value", NOT_NAMES + ["a", 0])
+@pytest.mark.parametrize("value", NOT_NAMES + ["a"])
 def test_anything_else_is_not_a_list_of_names(value):
     assert names_problem(value, "Files to process") == "Files to process must be a list of names."
+
+
+@pytest.mark.parametrize("value, expected", [("1", 1), ("42", 42), ("9" * 18, int("9" * 18))])
+def test_a_row_id_is_text_of_ascii_digits(value, expected):
+    assert row_id(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [None, "", " 1", "1 ", "-1", "+1", "1.0", "1e3", "\u0661", "9" * 19, 1, True, 2.5]
+    + [float("inf"), ("1",), {"a": 1}],
+)
+def test_anything_else_is_not_a_row_id(value):
+    assert row_id(value) is None
 
 
 # --- Post-process ----------------------------------------------------------------------
@@ -100,7 +118,9 @@ def _pp(home, monkeypatch, **inputs):
 
     async def _run_and_name(wrapper, path, output_path, options, operation):
         page.runs.append((Path(path).name, Path(output_path).name, list(options)))
-        page.on_run(len(page.runs))
+        hook = page.on_run(len(page.runs))
+        if inspect.isawaitable(hook):
+            await hook
         return CommandResult(True, 0, "", "", "shyelab", str(output_path))
 
     async def _command(*a, **k):
@@ -249,11 +269,79 @@ async def test_an_empty_output_directory_is_still_the_input_files_folder(
     assert page.runs and {r[1] for r in page.runs} == {"work"}
 
 
-# The two tests below pin the code, not a fault a client can reach: the value a
-# handler checks is the value it uses for every file and step. ``page.set``
-# changes the input while the handler waits, which no client can do: Shiny
-# (>= 1.9, the version pyproject.toml requires) holds a client's change until
-# the running effect has ended.
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "button, field, note",
+    [
+        ("batch_run_btn", "batch_paths", "No batch files specified"),
+        ("batch_convert_btn", "batch_convert_files", "No files selected for conversion"),
+    ],
+)
+async def test_an_empty_pickers_value_is_no_files(home, monkeypatch, button, field, note):
+    # A project with no result file: the picker is its placeholder, value "".
+    page = _pp(home, monkeypatch, **{field: ""})
+    errors = _watch(page, monkeypatch)
+    await page.click(button)
+    assert errors == []
+    assert page.notes == [note]
+    assert page.runs == []
+
+
+def _expected_options(operation):
+    from shyfem_ui.pages.postprocess import SHYELAB_OPERATIONS
+    from shyfem_ui.services.postprocess_logic import build_shyelab_options
+
+    options = build_shyelab_options(
+        operation=operation,
+        op_flags=SHYELAB_OPERATIONS[operation]["flags"],
+        tmin="10",
+        tmax="20",
+        nodes="5,7",
+    )
+    # Each value has its place in the options (Nodes only in Extract Time Series).
+    assert {"10", "20"} <= set(options)
+    assert ("5,7" in options) == (operation == "extract_ts")
+    return options
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("button", ["run_btn", "batch_run_btn"])
+async def test_the_times_and_nodes_reach_shyelab(home, monkeypatch, button):
+    page = _pp(home, monkeypatch, operation="extract_ts", tmin="10", tmax="20", ts_nodes="5,7")
+    await page.click(button)
+    assert [r[2] for r in page.runs] == [_expected_options("extract_ts")]
+
+
+@pytest.mark.asyncio
+async def test_the_times_and_nodes_reach_every_step_of_a_preset(home, monkeypatch):
+    from shyfem_ui.pages.postprocess import PRESETS
+
+    page = _pp(home, monkeypatch, tmin="10", tmax="20", ts_nodes="5,7")
+    await page.click("preset_quick_extract")
+    steps = PRESETS["quick_extract"]["operations"]
+    assert "extract_ts" in steps
+    assert [r[2] for r in page.runs] == [_expected_options(op) for op in steps]
+
+
+# A browser cannot change a field while a handler runs: Shiny holds its
+# ``update`` message until the running effect has ended. A client that sends
+# Shiny's upload messages itself can: ``uploadEnd`` sets any input at once
+# (shiny/session/_session.py: "even while this session's effects are still
+# running"), to the list of uploaded files, which is empty with no upload. So
+# a field read again after a run's await is a value that was never checked.
+
+
+async def _replace_by_upload(page, field):
+    """Send the two frames, as Shiny's receive loop dispatches them."""
+    from shiny import reactive
+
+    await page.session._dispatch({"method": "uploadInit", "args": [()], "tag": 1})
+    job = [m for m in page.sent if "response" in m][-1]["response"]["value"]["jobId"]
+    await page.session._dispatch(
+        {"method": "uploadEnd", "args": [job, f"{page.ns}-{field}"], "tag": 2}
+    )
+    with reactive.isolate():
+        assert page.scope.input[field]() == []  # the field is replaced while the handler waits
 
 
 @pytest.mark.asyncio
@@ -262,6 +350,8 @@ async def test_an_empty_output_directory_is_still_the_input_files_folder(
     [("batch_run_btn", "batch_paths"), ("batch_convert_btn", "batch_convert_files")],
 )
 async def test_a_batch_uses_the_output_folder_it_checked(home, monkeypatch, button, files):
+    # Read again for the second file, the replaced field meant "the input
+    # file's folder": that file was written there, not into the chosen folder.
     work = home / "work"
     page = _pp(
         home,
@@ -269,18 +359,38 @@ async def test_a_batch_uses_the_output_folder_it_checked(home, monkeypatch, butt
         **{files: (str(work / "res0.shy"), str(work / "res1.shy"))},
         output_dir=str(work / "out"),
     )
-    page.on_run = lambda n: page.set("output_dir", str(work / "other")) if n == 1 else None
+    errors = _watch(page, monkeypatch)
+    replaced = []
+
+    async def replace(n):
+        if n == 1:
+            await _replace_by_upload(page, "output_dir")
+            replaced.append(n)
+
+    page.on_run = replace
     await page.click(button)
+    assert errors == []
+    assert replaced == [1]
     assert [r[1] for r in page.runs] == ["out", "out"]
 
 
 @pytest.mark.asyncio
 async def test_a_preset_uses_the_times_it_checked(home, monkeypatch):
     page = _pp(home, monkeypatch, tmin="10")
-    page.on_run = lambda n: page.set("tmin", "99") if n == 1 else None
+    errors = _watch(page, monkeypatch)
+    replaced = []
+
+    async def replace(n):
+        if n == 1:
+            await _replace_by_upload(page, "tmin")
+            replaced.append(n)
+
+    page.on_run = replace
     await page.click("preset_full_analysis")
+    assert errors == []
+    assert replaced == [1]
     assert len(page.runs) > 1
-    assert all("99" not in r[2] for r in page.runs), page.runs
+    assert all(r[2][-2:] == ["-tmin", "10"] for r in page.runs), page.runs
 
 
 # --- Run page ---------------------------------------------------------------------------
@@ -434,6 +544,27 @@ async def test_import_grid_refuses_a_grid_name_that_is_not_text(
         import_grid_name=value,
     )
     assert page.notes == ["Grid Name must be text."]
+    assert _grid_rows(pid) == 0
+
+
+# The project select sends its option's value: a row id as text.
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "value",
+    [float("inf"), "9" * 23, True, 2.5, 7, " 1", "1.0", "-1", "\u0661", ("1",), {"a": 1}],
+)
+async def test_import_grid_refuses_a_project_id_that_is_not_a_row_id(
+    tmp_path, monkeypatch, grid_db, value
+):
+    pid, work = grid_db
+    page = await _import(
+        tmp_path,
+        monkeypatch,
+        pid,
+        import_grd_path=str(work / "INPUT" / "mesh.grd"),
+        import_project_id=value,
+    )
+    assert page.notes == ["Select a target project"]
     assert _grid_rows(pid) == 0
 
 

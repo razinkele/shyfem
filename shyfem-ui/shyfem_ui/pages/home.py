@@ -22,7 +22,7 @@ from shyfem_ui.models.user import ROLE_ADMIN, ProjectPermission
 from shyfem_ui.services.downloads import SessionDownloads
 from shyfem_ui.services.file_utils import make_folder
 from shyfem_ui.services.job_queue import JobQueue, JobStatus
-from shyfem_ui.services.run_logic import list_scoped_jobs, text_problem
+from shyfem_ui.services.run_logic import list_scoped_jobs, row_id, text_problem
 from shyfem_ui.services.ws_identity import IDENTITY_POLL_SECONDS
 from shyfem_ui.tutorial_content import TUTORIAL_CONTENT
 
@@ -1292,7 +1292,7 @@ def home_server(
             return
         grid_name = (grid_name or "").strip()
 
-        logger.info("User importing grid %r into project %s", grd_path_str, project_id_str)
+        logger.info("User importing grid %.200r into project %.40r", grd_path_str, project_id_str)
 
         if not grd_path_str:
             ui.notification_show("Grid file path is required", type="error", duration=6)
@@ -1309,9 +1309,8 @@ def home_server(
             ui.notification_show(str(e), type="error", duration=6)
             return
 
-        try:
-            project_id = int(project_id_str)
-        except (TypeError, ValueError):
+        project_id = row_id(project_id_str)
+        if project_id is None:
             ui.notification_show("Select a target project", type="error", duration=6)
             return
 
