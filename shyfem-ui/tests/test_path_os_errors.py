@@ -143,9 +143,14 @@ def test_an_error_without_a_reason_shows_no_path(cfg, tmp_path, monkeypatch):
 
 
 def test_the_server_log_keeps_the_error(cfg, tmp_path, caplog):
+    # The path is the user's text: one escaped line of bounded length.
     with caplog.at_level("WARNING", logger="shyfem_ui.config"):
-        _refusal(cfg, _long_name(tmp_path / "users/alice"))
-    assert any("File name too long" in r.getMessage() for r in caplog.records)
+        _refusal(cfg, tmp_path / "users/alice" / ("x\nFAKE " + "e" * 300))
+    (line,) = [r.getMessage() for r in caplog.records if "cannot resolve" in r.getMessage()]
+    assert "File name too long" in line
+    assert "users/alice/x\\nFAKE" in line
+    assert "\n" not in line
+    assert len(line) < 300
 
 
 def test_local_mode_refuses_it_too(tmp_path):
