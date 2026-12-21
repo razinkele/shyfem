@@ -111,7 +111,9 @@ def _copy_to_new_name(src: Path, dest: Path) -> None:
         FileExistsError: ``dest`` exists.
         OSError: the copy failed.
     """
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".part", dir=dest.parent)
+    # A short fixed name (hidden, not .grd, so no picker lists it): one built
+    # from dest.name would pass the 255-byte limit for a name near it.
+    fd, tmp_name = tempfile.mkstemp(prefix=".stage.", suffix=".part", dir=dest.parent)
     os.close(fd)
     tmp = Path(tmp_name)
     try:

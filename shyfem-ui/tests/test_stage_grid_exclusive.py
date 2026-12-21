@@ -99,6 +99,16 @@ def test_the_copy_keeps_the_source_mode_and_mtime(dirs):
     assert _left(out) == [NAME]
 
 
+def test_a_name_near_the_length_limit_is_copied(dirs):
+    # The temporary name must not be longer than the grid's own: a 250-byte
+    # name copied before the temporary name existed.
+    src, out = dirs
+    long_name = "g" * 246 + ".grd"
+    (src / long_name).write_bytes(b"new grid\n")
+    assert stage_grid(src / long_name, out) == (out / long_name, True)
+    assert _left(out) == [long_name]
+
+
 class TestWithoutHardLinks:
     """A file system without hard links: the name is created exclusively."""
 
