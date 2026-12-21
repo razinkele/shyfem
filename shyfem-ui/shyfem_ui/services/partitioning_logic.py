@@ -159,13 +159,16 @@ def _copy_to_new_name(src: Path, dest: Path) -> None:
                 with os.fdopen(out, "wb") as f, open(tmp, "rb") as g:
                     shutil.copyfileobj(g, f)
                 shutil.copystat(tmp, dest)
-            except BaseException:
+            except BaseException as e:
                 # Remove only the file this copy created: an upload may have
                 # replaced the name meanwhile (Files uploads use os.replace).
                 with contextlib.suppress(OSError):
                     now = os.lstat(dest)
                     if mine and (now.st_dev, now.st_ino) == (mine.st_dev, mine.st_ino):
                         dest.unlink()
+                if isinstance(e, OSError) and e.errno is not None and e.filename is None:
+                    # copyfileobj's errors name no file: name them as copy2 does.
+                    raise OSError(e.errno, e.strerror, str(src), None, str(dest)) from e
                 raise
     finally:
         # A temporary file that cannot be removed must not turn a made copy

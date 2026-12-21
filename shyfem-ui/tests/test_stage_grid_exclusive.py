@@ -167,6 +167,51 @@ class TestWithoutHardLinks:
         assert (out / NAME).read_bytes() == b"uploaded\n"
         assert _left(out) == [NAME]
 
+    def test_a_failed_write_names_the_source_and_the_grid(self, dirs, monkeypatch):
+        # copyfileobj's errors carry no file name; shutil.copy2 (and main) name
+        # the source and the destination.
+        src, out = dirs
+
+        def too_large(*a, **k):
+            raise OSError(errno.EFBIG, "File too large")
+
+        monkeypatch.setattr(shutil, "copyfileobj", too_large)
+        with pytest.raises(OSError) as info:
+            stage_grid(src / NAME, out)
+        assert info.value.errno == errno.EFBIG
+        assert (info.value.filename, info.value.filename2) == (str(src / NAME), str(out / NAME))
+        assert _left(out) == []
+
+    def test_an_error_that_names_a_file_keeps_it(self, dirs, monkeypatch):
+        src, out = dirs
+        real_copystat = shutil.copystat
+
+        def refused(a, b, **k):
+            if os.path.basename(b) != NAME:  # copy2's own call, on the temporary file
+                return real_copystat(a, b, **k)
+            raise PermissionError(errno.EPERM, "Operation not permitted", str(b))
+
+        monkeypatch.setattr(shutil, "copystat", refused)
+        with pytest.raises(PermissionError) as info:
+            stage_grid(src / NAME, out)
+        assert (info.value.filename, info.value.filename2) == (str(out / NAME), None)
+        assert _left(out) == []
+
+    def test_a_failed_copy_whose_name_was_removed_reports_its_own_error(self, dirs, monkeypatch):
+        # The name is removed by someone else during the copy, then the copy
+        # fails: the cleanup finds nothing, and the copy's error is the one raised.
+        src, out = dirs
+
+        def removed_then_full(*a, **k):
+            (out / NAME).unlink()
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        monkeypatch.setattr(shutil, "copyfileobj", removed_then_full)
+        with pytest.raises(OSError) as info:
+            stage_grid(src / NAME, out)
+        assert info.value.errno == errno.ENOSPC
+        assert _left(out) == []
+
 
 def test_the_mode_and_mtime_are_kept_without_hard_links(dirs, monkeypatch):
     src, out = dirs
