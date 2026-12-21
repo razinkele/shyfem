@@ -471,14 +471,53 @@ async def test_run_refuses_a_field_that_is_not_text(home, monkeypatch, field, la
 
 @pytest.mark.asyncio
 async def test_run_checks_the_job_before_it_reads_the_date_next_to_it(home, monkeypatch):
-    # "Continue until" exists only next to the job select. Read first, an
-    # unsent one stopped the handler silently, before the job was refused.
+    # "Continue until" exists only next to the job select. Read before the
+    # job's check, an unsent one stopped the handler silently.
     page, queue = _run(home, monkeypatch, restart_from=7, restart_until=_ABSENT)
     errors = _watch(page, monkeypatch)
     await page.click("submit_btn")
     assert errors == []
     assert page.notes == ["Continue from job must be text."]
     assert queue.specs == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("date", ["", _ABSENT], ids=["date sent", "date not sent"])
+async def test_run_refuses_a_job_outside_its_list_before_it_reads_the_date(home, monkeypatch, date):
+    # The date is read where it is used, after the job list check: a job
+    # that is text but not of the user's list gets that check's message
+    # whether the date was sent or not.
+    job = str(home / "work" / "a.rst")
+    page, queue = _run(home, monkeypatch, restart_from=job, restart_until=date)
+    errors = _watch(page, monkeypatch)
+    before = _tree(home)
+    await page.click("submit_btn")
+    assert errors == []
+    assert len(page.notes) == 1, page.notes
+    assert page.notes[0].startswith("Restart file is not a valid selection")
+    assert queue.specs == []
+    assert _tree(home) == before
+
+
+@pytest.mark.asyncio
+async def test_run_reads_the_date_only_for_an_str_input(home, monkeypatch):
+    # The date goes into the restart STR; a run of another input has none,
+    # and its date is not read (an unsent one would stop the handler).
+    from shyfem_ui.pages import run
+
+    monkeypatch.setattr(run, "restart_selection_denied_reason", lambda *a, **k: None)
+    work = home / "work"
+    page, queue = _run(
+        home,
+        monkeypatch,
+        input_file=str(work / "afile"),
+        restart_from=str(work / "a.rst"),
+        restart_until=_ABSENT,
+    )
+    errors = _watch(page, monkeypatch)
+    await page.click("submit_btn")
+    assert errors == []
+    assert len(queue.specs) == 1, page.notes
 
 
 # --- Import Grid ------------------------------------------------------------------------

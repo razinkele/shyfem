@@ -927,15 +927,7 @@ def run_server(
         except Exception:
             logger.warning("Could not set restart_from file", exc_info=True)
             restart_from = None
-        # The date is read with its job, once: the restart STR below uses this
-        # value. The job is checked first: the date box exists only next to
-        # the job select, and reading an input the browser has not sent stops
-        # the handler without a message.
-        restart_until = ""
         problem = text_problem(restart_from, "Continue from job")
-        if not problem and restart_from:
-            restart_until = input.restart_until()
-            problem = text_problem(restart_until, "Continue until")
         if problem:
             logger.warning("Run page: refused a value: %s", problem)
             ui.notification_show(problem, type="error", duration=6)
@@ -970,6 +962,16 @@ def run_server(
         # validated_workdir), so the derived STR is only written once every
         # access/sandbox guard has already cleared.
         if restart_from and validated_input.suffix == ".str":
+            # The date is read here, once, where it is used: after the job's
+            # checks above (the date box exists only next to the job select,
+            # and reading an input the browser has not sent stops the handler
+            # without a message), and only for a run that has a restart STR.
+            restart_until = input.restart_until()
+            problem = text_problem(restart_until, "Continue until")
+            if problem:
+                logger.warning("Run page: refused a value: %s", problem)
+                ui.notification_show(problem, type="error", duration=6)
+                return
             try:
                 validated_input = write_restart_str(
                     validated_input, restart_from, validated_workdir, restart_until or ""
