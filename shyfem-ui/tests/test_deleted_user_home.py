@@ -971,6 +971,31 @@ def test_an_old_grant_does_not_reach_a_new_account_whose_home_was_empty(svc, roo
     _alice_is_shut_out_of_the_new_bob(svc, root, gate, alice)
 
 
+def test_a_place_aside_that_records_point_into_is_not_used_again(svc, root, gate, monkeypatch):
+    # Nothing moved for the first bob, so no folder holds his place aside:
+    # only his record names it. A second bob with his id, deleted within the
+    # same second, would be moved to exactly that place, under the record
+    # that alice's old grant reads.
+    alice, bob = _bob_shares_a_project_with_alice(svc, root, fill=False)
+    assert svc.delete_user(bob["id"], root).home_moved_to is None
+    aside = root / ".deleted" / f"bob-{bob['id']}-{STAMP}"
+    assert not aside.exists()
+    second = _add(svc, root)
+    assert second["id"] == bob["id"]
+    _fill(root / "bob")
+    before = _tree(root), _rows(svc)
+    with pytest.raises(ValueError, match="already"):
+        svc.delete_user(second["id"], root)
+    assert (_tree(root), _rows(svc)) == before
+    assert _names(svc) == ["alice", "bob"]
+    # A second later the place is another one, and the old record leads nowhere.
+    monkeypatch.setattr(auth_module, "_deleted_stamp", lambda: "20261221T200001Z")
+    moved = svc.delete_user(second["id"], root).home_moved_to
+    assert moved == root / ".deleted" / f"bob-{bob['id']}-20261221T200001Z"
+    assert (moved / "proj" / "case.str").read_text() == "old data"
+    assert _refused(gate, svc, moved / "proj" / "case.str", alice)
+
+
 def test_an_old_grant_blocks_the_name_after_a_delete_that_moved_nothing(svc, root, gate):
     # A deletion from before this rule (or one made without a root), and
     # then the folder removed by hand, as the create refusal advises.

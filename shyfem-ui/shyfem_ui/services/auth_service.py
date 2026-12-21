@@ -519,8 +519,9 @@ class AuthService:
         Raises:
             ValueError: if a job or workflow is still active in the home
                 (moving the folder would pull it out from under the running
-                tool), if the place aside exists, or, when moving, if the
-                home is a relative link or ``.deleted`` is not a plain folder.
+                tool), if the place aside exists or a stored path names it,
+                or, when moving, if the home is a relative link or
+                ``.deleted`` is not a plain folder.
         """
         from shyfem_ui.models.project import Job, Project
         from shyfem_ui.models.workflow import Workflow, WorkflowStatus
@@ -533,10 +534,22 @@ class AuthService:
         def inside(value: object) -> str | None:
             return _moved_path(value, old_homes, target)
 
-        projects = [p for p in session.query(Project).all() if inside(p.work_dir)]
+        def job_values(job) -> tuple:
+            files = job.output_files if isinstance(job.output_files, list) else []
+            return (job.working_dir, job.stdout_file, job.stderr_file, *files)
+
+        every_project = session.query(Project).all()
+        projects = [p for p in every_project if inside(p.work_dir)]
         project_ids = {p.id for p in projects}
         jobs = session.query(Job).all()
         workflows = session.query(Workflow).all()
+        # Whether a stored path already names the place aside. Nothing is on
+        # disk there when an earlier delete had no folder to move, so the
+        # folder alone does not say that the place is taken.
+        stored = [p.work_dir for p in every_project]
+        stored += [v for j in jobs for v in job_values(j)]
+        stored += [_workflow_dir(w.steps) for w in workflows]
+        named = any(_moved_path(v, (target,), target) for v in stored)
 
         busy = any(
             j.status in ACTIVE_STATUSES and (j.project_id in project_ids or inside(j.working_dir))
@@ -569,19 +582,14 @@ class AuthService:
                     "folder; the account was not deleted."
                 )
 
-        def job_paths(job) -> bool:
-            files = job.output_files if isinstance(job.output_files, list) else []
-            columns = (job.working_dir, job.stdout_file, job.stderr_file)
-            return any(inside(v) for v in (*columns, *files))
-
-        jobs = [j for j in jobs if job_paths(j)]
+        jobs = [j for j in jobs if any(inside(v) for v in job_values(j))]
         workflows = [w for w in workflows if inside(_workflow_dir(w.steps))]
         if not (moving or projects or jobs or workflows):
             return None
-        if target.exists() or target.is_symlink():
+        if named or target.exists() or target.is_symlink():
             raise ValueError(
-                f"Cannot move the home of {user.username!r} aside: {target} already exists. "
-                "Try again in a moment."
+                f"Cannot move the home of {user.username!r} aside: {target} already exists, "
+                "or a stored record names it. Try again in a moment."
             )
 
         for project in projects:
