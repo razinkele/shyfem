@@ -234,6 +234,21 @@ async def test_a_batch_whose_output_folder_cannot_be_made_runs_nothing(home, mon
     assert any("0/1 succeeded" in n for n in page.notes), page.notes
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("unset", ["", None])
+@pytest.mark.parametrize(
+    "button", ["run_btn", "batch_run_btn", "batch_convert_btn", "preset_quick_extract"]
+)
+async def test_an_empty_output_directory_is_still_the_input_files_folder(
+    home, monkeypatch, button, unset
+):
+    page = _pp(home, monkeypatch, output_dir=unset)
+    errors = _watch(page, monkeypatch)
+    await page.click(button)
+    assert errors == []
+    assert page.runs and {r[1] for r in page.runs} == {"work"}
+
+
 # The two tests below pin the code, not a fault a client can reach: the value a
 # handler checks is the value it uses for every file and step. ``page.set``
 # changes the input while the handler waits, which no client can do: Shiny
