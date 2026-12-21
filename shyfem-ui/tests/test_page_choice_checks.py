@@ -740,8 +740,10 @@ async def test_postprocess_refuses_an_operation_not_on_its_list(home, monkeypatc
 
 @pytest.mark.asyncio
 async def test_a_batch_names_every_file_after_the_checked_operation(home, monkeypatch):
-    # A client that changes the select while the batch runs: every file is
-    # run and named with the operation that was checked.
+    # Every file is run and named with the operation that was checked. This
+    # pins the code, not a fault a client can reach: the select is changed
+    # here while the batch waits, and Shiny (>= 1.9) holds a client's change
+    # until the running effect has ended.
     page, runs = _postprocess_page(home, monkeypatch, "spatial_avg", batch_files=2)
     page.on_run = lambda n: page.set("operation", "temporal_avg") if n == 1 else None
     await page.click("batch_run_btn")

@@ -234,24 +234,33 @@ async def test_a_batch_whose_output_folder_cannot_be_made_runs_nothing(home, mon
     assert any("0/1 succeeded" in n for n in page.notes), page.notes
 
 
+# The two tests below pin the code, not a fault a client can reach: the value a
+# handler checks is the value it uses for every file and step. ``page.set``
+# changes the input while the handler waits, which no client can do: Shiny
+# (>= 1.9, the version pyproject.toml requires) holds a client's change until
+# the running effect has ended.
+
+
 @pytest.mark.asyncio
-async def test_a_batch_keeps_the_output_folder_it_started_with(home, monkeypatch):
-    # The folder was read again for each file, after the run's await.
+@pytest.mark.parametrize(
+    "button, files",
+    [("batch_run_btn", "batch_paths"), ("batch_convert_btn", "batch_convert_files")],
+)
+async def test_a_batch_uses_the_output_folder_it_checked(home, monkeypatch, button, files):
     work = home / "work"
     page = _pp(
         home,
         monkeypatch,
-        batch_paths=(str(work / "res0.shy"), str(work / "res1.shy")),
+        **{files: (str(work / "res0.shy"), str(work / "res1.shy"))},
         output_dir=str(work / "out"),
     )
     page.on_run = lambda n: page.set("output_dir", str(work / "other")) if n == 1 else None
-    await page.click("batch_run_btn")
+    await page.click(button)
     assert [r[1] for r in page.runs] == ["out", "out"]
 
 
 @pytest.mark.asyncio
-async def test_a_preset_keeps_the_times_it_started_with(home, monkeypatch):
-    # The times were read again for each step, after the step's await.
+async def test_a_preset_uses_the_times_it_checked(home, monkeypatch):
     page = _pp(home, monkeypatch, tmin="10")
     page.on_run = lambda n: page.set("tmin", "99") if n == 1 else None
     await page.click("preset_full_analysis")
