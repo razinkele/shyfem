@@ -100,6 +100,23 @@ def _rows(svc):
         db.close()
 
 
+def _steps(folder, **meta) -> list:
+    """A workflow row's ``steps``: its step dicts, then the entry that packs its folder."""
+    packed = {"working_dir": folder, "current_step_index": 1, "step_results": {"0": "ok"}, **meta}
+    return [
+        {"name": "run", "tool_name": "shyfem", "args_template": ["{input_str}"]},
+        {"__meta__": packed},
+    ]
+
+
+def _flows(svc) -> dict:
+    db = svc._session_factory()
+    try:
+        return {w.name: w.steps for w in db.query(Workflow).all()}
+    finally:
+        db.close()
+
+
 # --- creating an account ----------------------------------------------------------------
 
 
@@ -236,6 +253,21 @@ def test_a_linked_home_moves_the_link_and_not_the_data(svc, root, tmp_path):
     assert not (root / "bob").exists() and not (root / "bob").is_symlink()
 
 
+def test_a_home_that_is_a_relative_link_is_not_moved(svc, root, tmp_path):
+    # Moved into .deleted, "../bigdisk/bob" would name another place: the
+    # moved link and every rewritten path would lead nowhere.
+    user = _add(svc, root)
+    (root / "bob").rmdir()
+    _fill(tmp_path / "bigdisk" / "bob")
+    (root / "bob").symlink_to(Path("..") / "bigdisk" / "bob")
+    assert (root / "bob" / "proj" / "case.str").read_text() == "old data"
+    before = _tree(tmp_path)
+    with pytest.raises(ValueError, match="relative link.*was not deleted"):
+        svc.delete_user(user["id"], root)
+    assert _tree(tmp_path) == before
+    assert _names(svc) == ["bob"]
+
+
 @pytest.mark.parametrize("name", [".", "..", "a/b", ".hidden", "-x", ""])
 def test_delete_moves_nothing_for_a_name_that_is_no_folder_of_the_root(svc, root, tmp_path, name):
     # A row from before the username rule. "." is the users root itself and
@@ -295,6 +327,7 @@ def _seed(svc, root, victim="bob", near="bobby"):
     db.add_all([p1, p2, p3, p4])
     db.flush()
     run = home / "proj" / "run"
+    done = WorkflowStatus.COMPLETED
     db.add_all(
         [
             Job(
@@ -321,6 +354,22 @@ def _seed(svc, root, victim="bob", near="bobby"):
                 user_id=v["id"],
                 project_id=p3.id,
             ),
+            # Workflows that have ended: one with its folder in the home, one
+            # beside it, one with no packed entry, one with no folder.
+            Workflow(
+                name="W1", template="t", status=done, project_id=p1.id, steps=_steps(str(run))
+            ),
+            Workflow(
+                name="W2",
+                template="t",
+                status=done,
+                project_id=p3.id,
+                steps=_steps(str(root / near / "p3")),
+            ),
+            Workflow(
+                name="W3", template="t", status=WorkflowStatus.FAILED, steps=[{"name": "run"}]
+            ),
+            Workflow(name="W4", template="t", status=done, steps=_steps("")),
         ]
     )
     db.commit()
@@ -354,6 +403,13 @@ def test_delete_rewrites_the_stored_paths_inside_the_home(svc, root, victim, nea
             [str(run / "a.shy"), "/somewhere/else/b.shy"],
         ),
         "J2": (str(root / near / "p3"), None, None, []),
+    }
+    # A workflow row packs its folder into ``steps``; the rest of the row stays.
+    assert _flows(svc) == {
+        "W1": _steps(str(run)),
+        "W2": _steps(str(root / near / "p3")),
+        "W3": [{"name": "run"}],
+        "W4": _steps(""),
     }
     # Each rewritten project folder is where the row says.
     assert Path(projects["P1"][0]).is_dir() and Path(projects["P2"][0]).is_dir()
@@ -415,10 +471,34 @@ def _a_pending_workflow_of_a_project_in_the_home(db, root, ids):
     db.add(Workflow(name="w", template="t", status=WorkflowStatus.PENDING, project_id=ids["p1"]))
 
 
+def _a_running_workflow_with_its_folder_in_the_home(db, root, ids):
+    # Its project is elsewhere: an administrator may start a workflow in any
+    # folder below the users root, whatever project is selected.
+    db.add(
+        Workflow(
+            name="w",
+            template="t",
+            status=WorkflowStatus.RUNNING,
+            project_id=ids["p3"],
+            steps=_steps(str(root / "bob" / "wf")),
+        )
+    )
+
+
+def _a_pending_workflow_without_a_project_in_the_home(db, root, ids):
+    db.add(
+        Workflow(
+            name="w", template="t", status=WorkflowStatus.PENDING, steps=_steps(str(root / "bob"))
+        )
+    )
+
+
 IN_USE = [
     _a_running_job_in_the_home,
     _a_queued_job_of_a_project_in_the_home,
     _a_pending_workflow_of_a_project_in_the_home,
+    _a_running_workflow_with_its_folder_in_the_home,
+    _a_pending_workflow_without_a_project_in_the_home,
 ]
 
 
@@ -430,10 +510,10 @@ def test_delete_is_refused_while_the_home_is_in_use(svc, root, use):
     use(db, root, ids)
     db.commit()
     db.close()
-    before = _tree(root), _rows(svc)
+    before = _tree(root), _rows(svc), _flows(svc)
     with pytest.raises(ValueError, match="still active in the home"):
         svc.delete_user(v["id"], root)
-    assert (_tree(root), _rows(svc)) == before
+    assert (_tree(root), _rows(svc), _flows(svc)) == before
     assert _names(svc) == ["alice", "bob"]
 
 
@@ -458,12 +538,72 @@ def test_work_that_has_ended_or_is_elsewhere_does_not_block(svc, root):
                 project_id=ids["p3"],
             ),
             Workflow(name="w", template="t", status=WorkflowStatus.COMPLETED, project_id=ids["p1"]),
+            # Running, with its folder beside the home (the seed has ended
+            # ones inside it).
+            Workflow(
+                name="w2",
+                template="t",
+                status=WorkflowStatus.RUNNING,
+                steps=_steps(str(root / "bobby" / "p3")),
+            ),
         ]
     )
     db.commit()
     db.close()
     assert svc.delete_user(v["id"], root).home_moved_to is not None
     assert _names(svc) == ["alice"]
+
+
+def test_a_stored_value_that_is_no_text_is_left_as_it_is(svc, root):
+    # A list or a packed entry of another shape (an old or a hand-edited
+    # row) must not stop the delete.
+    v, _other, _ids = _seed(svc, root)
+    odd = [{"__meta__": {"working_dir": 7}}, "text", {"__meta__": "x"}, None]
+    db = svc._session_factory()
+    db.add_all(
+        [
+            Job(
+                job_uuid="u-7",
+                name="J7",
+                job_type="shyfem",
+                working_dir="",
+                status=JobStatus.COMPLETED,
+                output_files=[5, None, {"a": 1}, str(root / "bob" / "x.shy")],
+            ),
+            Workflow(name="W9", template="t", status=WorkflowStatus.RUNNING, steps=odd),
+        ]
+    )
+    db.commit()
+    db.close()
+    new = svc.delete_user(v["id"], root).home_moved_to
+    _projects, jobs = _rows(svc)
+    assert jobs["J7"] == ("", None, None, [5, None, {"a": 1}, str(new / "x.shy")])
+    assert _flows(svc)["W9"] == odd
+
+
+def test_the_folder_a_workflow_reads_back_is_the_last_packed_one(svc, root):
+    # ``_row_to_instance`` keeps the last packed entry: that one decides.
+    v, _other, _ids = _seed(svc, root)
+    inside, beside = str(root / "bob" / "wf"), str(root / "bobby" / "p3")
+    two = _steps(beside) + _steps(inside)[1:]
+    db = svc._session_factory()
+    db.add_all(
+        [
+            Workflow(name="W7", template="t", status=WorkflowStatus.COMPLETED, steps=two),
+            Workflow(
+                name="W8",
+                template="t",
+                status=WorkflowStatus.RUNNING,
+                steps=_steps(inside) + _steps(beside)[1:],
+            ),
+        ]
+    )
+    db.commit()
+    db.close()
+    new = svc.delete_user(v["id"], root).home_moved_to  # W8 runs beside the home
+    flows = _flows(svc)
+    assert flows["W7"] == _steps(beside) + _steps(str(new / "wf"))[1:]
+    assert flows["W8"] == _steps(inside) + _steps(beside)[1:]  # its folder is beside: left
 
 
 def test_a_move_that_fails_deletes_nothing(svc, root, monkeypatch):

@@ -84,18 +84,42 @@ def _own_home(username: str, user_data_root: Path) -> Path | None:
     return home
 
 
-def _moved_path(value: str | None, old_homes: tuple[Path, ...], new_home: Path) -> str | None:
+def _moved_path(value: object, old_homes: tuple[Path, ...], new_home: Path) -> str | None:
     """``value`` with its leading old home replaced, or None if it is not inside.
 
     Compared as paths, part by part: ``bob`` is not the home of ``bobby``.
+    None also for a value that is no text (an entry of a stored JSON list).
     """
-    if not value:
+    if not isinstance(value, str) or not value:
         return None
     path = Path(value)
     for old in old_homes:
         if path == old or old in path.parents:
             return str(new_home / path.relative_to(old))
     return None
+
+
+def _packed_entry(entry: object) -> dict | None:
+    """The ``{"__meta__": {...}}`` entry of a workflow row's ``steps``, or None."""
+    if isinstance(entry, dict) and isinstance(entry.get("__meta__"), dict):
+        return entry["__meta__"]
+    return None
+
+
+def _workflow_dir(steps: object) -> object:
+    """The working folder a workflow row packs into ``steps``.
+
+    The column holds the step dicts and one entry that carries the folder
+    (``services.workflow._pack_steps``); there is no column of its own. If
+    a row has several such entries the last is the one that is read back
+    (``_row_to_instance``).
+    """
+    folder = None
+    for entry in steps if isinstance(steps, list) else ():
+        packed = _packed_entry(entry)
+        if packed is not None:
+            folder = packed.get("working_dir")
+    return folder
 
 
 def _hash_token(raw: str) -> str:
@@ -391,10 +415,16 @@ class AuthService:
         user's project can live in this home. The session is only flushed
         by the caller, so a refusal here leaves every row as it was.
 
+        Active work is read from the job and workflow rows, as
+        ``project_relocation.busy_project_ids`` reads it: a job by its
+        project or its working folder, a workflow by its project or the
+        folder it packs into ``steps``.
+
         Raises:
             ValueError: if a job or workflow is still active in the home
                 (moving the folder would pull it out from under the running
-                tool), or if the destination exists.
+                tool), if the home is a relative link, or if the destination
+                exists or ``.deleted`` is not a plain folder.
         """
         from shyfem_ui.models.project import Job, Project
         from shyfem_ui.models.workflow import Workflow, WorkflowStatus
@@ -413,18 +443,29 @@ class AuthService:
             j.project_id in project_ids or _moved_path(j.working_dir, old_homes, target)
             for j in active_jobs
         )
-        if not busy and project_ids:
-            busy = (
-                session.query(Workflow.id)
+        if not busy:
+            active_workflows = (
+                session.query(Workflow)
                 .filter(Workflow.status.in_((WorkflowStatus.PENDING, WorkflowStatus.RUNNING)))
-                .filter(Workflow.project_id.in_(project_ids))
-                .first()
-                is not None
+                .all()
+            )
+            busy = any(
+                w.project_id in project_ids
+                or _moved_path(_workflow_dir(w.steps), old_homes, target)
+                for w in active_workflows
             )
         if busy:
             raise ValueError(
                 f"A job or workflow is still active in the home of {user.username!r}. "
                 "Cancel it or wait until it has ended, then delete the user."
+            )
+        # A relative link names another place once it is inside .deleted:
+        # the moved link and every rewritten path would lead nowhere.
+        if home.is_symlink() and not os.path.isabs(os.readlink(home)):
+            raise ValueError(
+                f"The home of {user.username!r} is a relative link ({home} -> "
+                f"{os.readlink(home)}), which cannot be moved aside. Remove the link on the "
+                "server, or make it absolute; the account was not deleted."
             )
         # A link here would take the home out of the users root, to a place
         # the rewritten paths do not name.
@@ -447,9 +488,20 @@ class AuthService:
                 moved = _moved_path(getattr(job, column), old_homes, target)
                 if moved is not None:
                     setattr(job, column, moved)
-            files = job.output_files or []
+            files = job.output_files if isinstance(job.output_files, list) else []
             if any(_moved_path(f, old_homes, target) for f in files):
                 job.output_files = [_moved_path(f, old_homes, target) or f for f in files]
+        for workflow in session.query(Workflow).all():
+            if _moved_path(_workflow_dir(workflow.steps), old_homes, target) is None:
+                continue
+            steps = []
+            for entry in workflow.steps:
+                packed = _packed_entry(entry)
+                moved = packed and _moved_path(packed.get("working_dir"), old_homes, target)
+                if moved:
+                    entry = {**entry, "__meta__": {**packed, "working_dir": moved}}
+                steps.append(entry)
+            workflow.steps = steps  # a new list, so that the JSON column is written
         return target
 
     def reset_password(self, user_id: int, new_password: str) -> bool:
