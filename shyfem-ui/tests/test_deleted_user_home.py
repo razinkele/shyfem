@@ -236,12 +236,15 @@ def test_a_linked_home_moves_the_link_and_not_the_data(svc, root, tmp_path):
     assert not (root / "bob").exists() and not (root / "bob").is_symlink()
 
 
-@pytest.mark.parametrize("name", [".", "..", "a/b", ".deleted", ""])
+@pytest.mark.parametrize("name", [".", "..", "a/b", ".hidden", "-x", ""])
 def test_delete_moves_nothing_for_a_name_that_is_no_folder_of_the_root(svc, root, tmp_path, name):
     # A row from before the username rule. "." is the users root itself and
-    # ".." the folder above it: neither may ever be renamed.
+    # ".." the folder above it: neither may ever be renamed. ".hidden" and
+    # "-x" are plain folder names the rule refuses; they have content here.
     _fill(root / "alice")
     (tmp_path / "users-sibling").mkdir()
+    if name in (".hidden", "-x"):
+        _fill(root / name)
     db = svc._session_factory()
     row = User(username=name, password_hash="x", role="user")
     db.add(row)
@@ -252,6 +255,28 @@ def test_delete_moves_nothing_for_a_name_that_is_no_folder_of_the_root(svc, root
     assert svc.delete_user(user_id, root) == (name, None)
     assert _tree(tmp_path) == before
     assert _names(svc) == []
+
+
+@pytest.mark.parametrize(
+    "name, folder",
+    [
+        ("bob", "bob"),
+        ("bob/", "bob"),  # the same one step below the root
+        (".", None),
+        ("..", None),
+        ("a/b", None),
+        ("a/../..", None),
+        ("../users", None),
+        ("bob/..", None),
+        ("", None),
+    ],
+)
+def test_the_path_is_judged_without_the_username_rule_too(root, monkeypatch, name, folder):
+    # The folder a delete renames must not rest on one rule: with the rule
+    # switched off, only a plain name directly below the root is a home.
+    monkeypatch.setattr(auth_module, "validate_username", lambda username: None)
+    expected = None if folder is None else root.resolve() / folder
+    assert auth_module._own_home(name, root) == expected
 
 
 def _seed(svc, root, victim="bob", near="bobby"):

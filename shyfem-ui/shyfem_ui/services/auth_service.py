@@ -68,7 +68,10 @@ def _own_home(username: str, user_data_root: Path) -> Path | None:
     """``<root>/<username>`` if that names a folder directly below the root.
 
     None for a name the username rule refuses: a row from before the rule
-    can hold ``.`` (the root itself) or ``..`` (the folder above it).
+    can hold ``.`` (the root itself) or ``..`` (the folder above it). The
+    path is judged a second time on its own, so that the folder a delete
+    renames does not rest on the rule alone: it must be one plain step
+    below the root (``root/..`` has the root as its parent, too).
     """
     try:
         validate_username(username)
@@ -76,7 +79,9 @@ def _own_home(username: str, user_data_root: Path) -> Path | None:
         return None
     root = Path(user_data_root).resolve()
     home = root / username
-    return home if home.parent == root else None
+    if home.parent != root or os.path.normpath(home) != str(home):
+        return None
+    return home
 
 
 def _moved_path(value: str | None, old_homes: tuple[Path, ...], new_home: Path) -> str | None:
