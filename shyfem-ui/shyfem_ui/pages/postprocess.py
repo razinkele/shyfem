@@ -32,6 +32,7 @@ from shyfem_ui.services.postprocess_logic import (
     run_shyelab_and_name,
     scan_command,
 )
+from shyfem_ui.services.run_logic import choice_problem
 from shyfem_ui.services.shyfem_wrapper import ShyfemWrapper
 from shyfem_ui.services.timeseries_loader import load_timeseries
 
@@ -464,9 +465,21 @@ def postprocess_server(
 
     # --- Run shyelab ---
 
-    def _build_options() -> list[str]:
-        """Build shyelab CLI options from current UI state."""
+    def _chosen_operation() -> str | None:
+        """The operation select's value, or None (with a message) when it is
+        not a key of SHYELAB_OPERATIONS: the select limits what the browser
+        offers, not what a client can send (SEC-4). Read it once per run and
+        use that value for the options and the output names."""
         op = input.operation()
+        problem = choice_problem(op, SHYELAB_OPERATIONS, "shyelab operation")
+        if problem:
+            logger.warning("Post-process: refused operation %.80r", op)
+            ui.notification_show(problem, type="error", duration=6)
+            return None
+        return op
+
+    def _build_options(op: str) -> list[str]:
+        """Build shyelab CLI options for the checked operation ``op``."""
         return _options_for(op, input.custom_options() if op == "custom" else ())
 
     def _options_for(op: str, custom=()) -> list[str]:
@@ -491,6 +504,9 @@ def postprocess_server(
         if _denied:
             ui.notification_show(_denied, type="error", duration=6)
             return
+        op = _chosen_operation()
+        if op is None:
+            return
 
         shy_path = input.shy_path()
         if not shy_path:
@@ -512,7 +528,7 @@ def postprocess_server(
         output_path.mkdir(parents=True, exist_ok=True)
 
         try:
-            options = _build_options()
+            options = _build_options(op)
         except ValueError as e:
             ui.notification_show(str(e), type="error", duration=6)
             return
@@ -524,7 +540,7 @@ def postprocess_server(
             # waits, and the wrapper's cancel path kills shyelab half-way; the run
             # and the renaming of its outputs finish as one unit regardless.
             result = await asyncio.shield(
-                run_shyelab_and_name(wrapper, path, output_path, options, input.operation())
+                run_shyelab_and_name(wrapper, path, output_path, options, op)
             )
 
             stdout_section = f"=== STDOUT ===\n{result.stdout}" if result.stdout else ""
@@ -601,6 +617,9 @@ def postprocess_server(
         if _denied:
             ui.notification_show(_denied, type="error", duration=6)
             return
+        op = _chosen_operation()
+        if op is None:
+            return
 
         paths = list(input.batch_paths() or ())
         if not paths:
@@ -608,7 +627,7 @@ def postprocess_server(
             return
 
         try:
-            options = _build_options()
+            options = _build_options(op)
         except ValueError as e:
             ui.notification_show(str(e), type="error", duration=6)
             return
@@ -651,7 +670,7 @@ def postprocess_server(
                 # Shielded (see _run_shyelab): a closed tab finishes this file's
                 # run and renaming, then the loop stops between files.
                 result = await asyncio.shield(
-                    run_shyelab_and_name(wrapper, path, output_path, options, input.operation())
+                    run_shyelab_and_name(wrapper, path, output_path, options, op)
                 )
 
                 results.append(

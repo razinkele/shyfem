@@ -659,3 +659,124 @@ def test_partitioning_box_has_the_checked_bounds():
     tag = html[html.rindex("<input", 0, start) : html.index(">", start)]
     low, high = PARTITIONS
     assert f'min="{low}"' in tag and f'max="{high}"' in tag
+
+
+# --- Post-process page: the operation select ------------------------------------
+
+
+def _postprocess_page(home, monkeypatch, operation, batch_files=1, **inputs):
+    from shiny import reactive
+
+    from shyfem_ui.pages import postprocess
+    from shyfem_ui.services.shyfem_wrapper import CommandResult
+
+    monkeypatch.setattr(postprocess, "editor_denied_reason", lambda *a, **k: None)
+    work = home / "work"
+    shys = []
+    for i in range(batch_files):
+        f = work / f"res{i}.shy"
+        f.write_bytes(b"\0" * 8)
+        shys.append(str(f))
+    runs = []
+    page = _Page("pp", monkeypatch)
+
+    async def _run_and_name(wrapper, path, output_path, options, operation):
+        runs.append((Path(path).name, list(options), operation))
+        page.on_run(len(runs))
+        return CommandResult(True, 0, "", "", "shyelab", str(output_path))
+
+    monkeypatch.setattr(postprocess, "run_shyelab_and_name", _run_and_name)
+    page.on_run = lambda n: None
+    page.start(
+        postprocess.postprocess_server,
+        ["run_btn", "batch_run_btn"],
+        {
+            "operation": operation,
+            "shy_path": shys[0],
+            "batch_paths": tuple(shys),
+            "output_dir": str(work / "out"),
+            "custom_options": (),
+            "tmin": "",
+            "tmax": "",
+            "ts_nodes": "",
+            **inputs,
+        },
+        _config(home),
+        active_project=reactive.value({"id": 1, "name": "p", "work_dir": str(work)}),
+        current_user=lambda: {"id": 1, "username": "u", "role": "user"},
+    )
+    return page, runs
+
+
+_PP_REFUSED = "Choose a shyelab operation from the list: info, extract_ts, extract_nc,"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "button, op, flags",
+    [
+        ("run_btn", "temporal_avg", ["-aver", "-out"]),
+        ("run_btn", "extract_nc", ["-outformat", "nc"]),
+        ("batch_run_btn", "spatial_avg", ["-averbas"]),
+    ],
+)
+async def test_postprocess_runs_an_operation_of_its_list(home, monkeypatch, button, op, flags):
+    page, runs = _postprocess_page(home, monkeypatch, op)
+    await page.click(button)
+    assert runs == [("res0.shy", flags, op)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("button", ["run_btn", "batch_run_btn"])
+@pytest.mark.parametrize("op", ["bogus", "", None, ("info",), {"a": 1}, "info/../x"])
+async def test_postprocess_refuses_an_operation_not_on_its_list(home, monkeypatch, button, op):
+    page, runs = _postprocess_page(home, monkeypatch, op)
+    before = _tree(home)
+    await page.click(button)
+    assert runs == []
+    assert any(n.startswith(_PP_REFUSED) for n in page.notes), page.notes
+    assert _tree(home) == before  # the output folder is not made either
+
+
+@pytest.mark.asyncio
+async def test_a_batch_names_every_file_after_the_checked_operation(home, monkeypatch):
+    # A client that changes the select while the batch runs: every file is
+    # run and named with the operation that was checked.
+    page, runs = _postprocess_page(home, monkeypatch, "spatial_avg", batch_files=2)
+    page.on_run = lambda n: page.set("operation", "temporal_avg") if n == 1 else None
+    await page.click("batch_run_btn")
+    assert runs == [
+        ("res0.shy", ["-averbas"], "spatial_avg"),
+        ("res1.shy", ["-averbas"], "spatial_avg"),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("button", ["run_btn", "batch_run_btn"])
+async def test_postprocess_runs_the_chosen_custom_options(home, monkeypatch, button):
+    # "custom" takes its options from a second field: the checked operation
+    # must still bring them along.
+    page, runs = _postprocess_page(home, monkeypatch, "custom", custom_options=("write", "verbose"))
+    await page.click(button)
+    assert runs == [("res0.shy", ["-write", "-verbose"], "custom")]
+
+
+@pytest.mark.asyncio
+async def test_postprocess_checks_the_operation_before_the_input_file(home, monkeypatch):
+    # The input file does not exist: only the operation is refused, so the
+    # check came before the path was looked at.
+    page, runs = _postprocess_page(
+        home, monkeypatch, "bogus", shy_path=str(home / "work" / "missing.shy")
+    )
+    await page.click("run_btn")
+    assert runs == []
+    assert len(page.notes) == 1 and page.notes[0].startswith(_PP_REFUSED), page.notes
+
+
+@pytest.mark.asyncio
+async def test_postprocess_logs_a_refused_operation_shortened(home, monkeypatch, caplog):
+    page, runs = _postprocess_page(home, monkeypatch, "x" * 500)
+    with caplog.at_level("WARNING", logger="shyfem_ui.pages.postprocess"):
+        await page.click("run_btn")
+    logged = [r.getMessage() for r in caplog.records if "refused operation" in r.getMessage()]
+    assert logged == ["Post-process: refused operation " + repr("x" * 500)[:80]]
