@@ -18,7 +18,10 @@ users root, and a developer's ``.env`` can point the configured root at real
 homes. The ``root`` fixture is the only root these tests pass on.
 """
 
+import json
+import logging
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -164,12 +167,106 @@ def test_create_takes_a_free_name_and_an_empty_folder(svc, root, role, there):
     assert (root / "bob").is_dir() == (role != "tutorial" or there == "an empty folder")
 
 
+def _record(svc, name, folder, owner=None, shared_with=None):
+    """A project row at ``folder``, optionally shared (a viewer grant)."""
+    db = svc._session_factory()
+    project = Project(name=name, work_dir=str(folder), owner_id=owner)
+    db.add(project)
+    db.flush()
+    if shared_with is not None:
+        db.add(ProjectPermission(project_id=project.id, user_id=shared_with, role="viewer"))
+    db.commit()
+    db.close()
+
+
+@pytest.mark.parametrize("role", ROLES)
+@pytest.mark.parametrize(
+    "spelling",
+    ["plain", "the home itself", "with dots", "through a link", "cannot be resolved"],
+)
+def test_create_is_refused_while_a_project_record_is_inside_the_home(
+    svc, root, tmp_path, monkeypatch, role, spelling
+):
+    # A user the record was shared with reads its folder (N44), so a record
+    # left pointing into <root>/bob would open the new bob's files to them.
+    # There is no folder: only the record is in the way.
+    if spelling == "plain":
+        folder = root / "bob" / "proj"
+    elif spelling == "the home itself":
+        folder = root / "bob"
+    elif spelling == "with dots":
+        folder = root / "alice" / ".." / "bob" / "proj"
+    elif spelling == "through a link":
+        (tmp_path / "links").mkdir()
+        (tmp_path / "links" / "p").symlink_to(root / "bob" / "proj")
+        folder = tmp_path / "links" / "p"
+    else:
+        # Judged by its spelling then: the safe direction.
+        folder = root / "x" / ".." / "bob" / "no-answer"
+        real = Path.resolve
+
+        def resolve(self, *args, **kwargs):
+            if self.name == "no-answer":
+                raise OSError(36, "File name too long")
+            return real(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "resolve", resolve)
+    _record(svc, "Left over", folder)
+    _record(svc, "Beside", root / "bobby" / "proj")
+    before = _tree(tmp_path)
+    with pytest.raises(ValueError, match="project record.*'Left over'") as refusal:
+        _add(svc, root, "bob", role)
+    assert "Beside" not in str(refusal.value)
+    assert _names(svc) == []
+    assert _tree(tmp_path) == before
+    # Each name is judged by its own records; a name with none is free.
+    with pytest.raises(ValueError, match="project record.*'Beside'"):
+        _add(svc, root, "bobby", role)
+    assert _add(svc, root, "carol", role)["username"] == "carol"
+
+
+def test_create_names_the_folder_and_the_records_in_one_refusal(svc, root):
+    _fill(root / "bob")
+    _record(svc, "P1", root / "bob" / "proj")
+    _record(svc, "P2", root / "bob" / "other")
+    with pytest.raises(ValueError) as refusal:
+        _add(svc, root)
+    text = str(refusal.value)
+    assert "left from an earlier account" in text and str(root / "bob") in text
+    assert "2 project records" in text and "'P1'" in text and "'P2'" in text
+    assert _names(svc) == []
+
+
 def test_a_name_in_use_is_still_the_first_answer(svc, root):
     # Every existing user has a home with content: the duplicate comes first.
     _add(svc, root, "bob")
     _fill(root / "bob")
     with pytest.raises(ValueError, match="Username already exists"):
         svc.create_user("bob", "pw-12345678", email="b2@example.com", user_data_root=root)
+
+
+def test_a_users_root_that_cannot_be_searched_stops_create_and_delete(svc, root, monkeypatch):
+    # Python 3.13: is_symlink raises there. The error is passed on with its
+    # real cause ("left from an earlier account" would mislead), and nothing
+    # is created, deleted or moved. tests/test_auth_service.py has the create
+    # case on a real folder of mode 0444.
+    bob = _add(svc, root)
+    _fill(root / "bob")
+    before = _tree(root), _rows(svc)
+
+    def refuse(self):
+        raise PermissionError(13, "Permission denied")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "is_symlink", refuse)
+        with pytest.raises(PermissionError):
+            auth_module.home_in_use(root / "carol")
+        with pytest.raises(PermissionError):
+            _add(svc, root, "carol")
+        with pytest.raises(PermissionError):
+            svc.delete_user(bob["id"], root)
+    assert (_tree(root), _rows(svc)) == before
+    assert _names(svc) == ["bob"]
 
 
 def test_create_without_a_root_looks_at_no_folder(svc, root):
@@ -309,6 +406,27 @@ def test_the_path_is_judged_without_the_username_rule_too(root, monkeypatch, nam
     monkeypatch.setattr(auth_module, "validate_username", lambda username: None)
     expected = None if folder is None else root.resolve() / folder
     assert auth_module._own_home(name, root) == expected
+
+
+@pytest.mark.parametrize(
+    "stored, moved",
+    [
+        ("/r/users/bob", "/n"),
+        ("/r/users/bob/proj/run", "/n/proj/run"),
+        ("/r/users/bob/", "/n"),
+        ("/r/users/x/../bob/proj", "/n/proj"),  # inside, spelled with dots
+        ("/r/users/bob/../alice/mine", None),  # alice's folder, spelled through bob's
+        ("/r/users/bobby/p", None),
+        ("/r/users", None),
+        ("users/bob/proj", None),  # relative: a grid's or a simulation's file
+        ("", None),
+        (None, None),
+        (5, None),
+        (["/r/users/bob"], None),
+    ],
+)
+def test_a_stored_path_is_judged_by_where_it_leads(stored, moved):
+    assert auth_module._moved_path(stored, (Path("/r/users/bob"),), Path("/n")) == moved
 
 
 def _seed(svc, root, victim="bob", near="bobby"):
@@ -515,6 +633,30 @@ def test_delete_is_refused_while_the_home_is_in_use(svc, root, use):
         svc.delete_user(v["id"], root)
     assert (_tree(root), _rows(svc), _flows(svc)) == before
     assert _names(svc) == ["alice", "bob"]
+
+
+def test_a_refusal_is_not_logged_as_a_database_error(svc, root, caplog):
+    v, _other, ids = _seed(svc, root)
+    db = svc._session_factory()
+    _a_running_job_in_the_home(db, root, ids)
+    db.commit()
+    db.close()
+    with caplog.at_level(logging.DEBUG), pytest.raises(ValueError, match="still active"):
+        svc.delete_user(v["id"], root)
+    assert "Database error" not in caplog.text and "Traceback" not in caplog.text
+
+
+def test_delete_is_refused_when_the_id_now_names_another_user(svc, root):
+    # SQLite gives a deleted last id to the next account: the caller says
+    # which user it means, and a row that has changed hands is left alone.
+    v, _other, _ids = _seed(svc, root)
+    before = _tree(root), _rows(svc), _flows(svc)
+    with pytest.raises(ValueError, match="is now 'bob', not 'carol'"):
+        svc.delete_user(v["id"], root, expected_username="carol")
+    assert (_tree(root), _rows(svc), _flows(svc)) == before
+    assert _names(svc) == ["alice", "bob"]
+    assert svc.delete_user(v["id"], root, expected_username="bob").username == "bob"
+    assert svc.delete_user(12345, root, expected_username="bob") is None
 
 
 def test_work_that_has_ended_or_is_elsewhere_does_not_block(svc, root):
@@ -794,6 +936,82 @@ def test_a_user_the_project_was_shared_with_reads_it_at_its_new_place(svc, root,
     assert _refused(gate, svc, root / "bob" / "new.str", alice)  # not the new bob's home
 
 
+# An old grant must not reach a new account's folder. Three ways a project
+# record could be left pointing into <root>/bob after bob is gone.
+
+
+def _bob_shares_a_project_with_alice(svc, root, fill=True):
+    alice = _add(svc, root, "alice")
+    bob = _add(svc, root)
+    if fill:
+        _fill(root / "bob")
+    _record(svc, "Shared", root / "bob" / "proj", owner=bob["id"], shared_with=alice["id"])
+    return alice, bob
+
+
+def _alice_is_shut_out_of_the_new_bob(svc, root, gate, alice):
+    new = _add(svc, root)
+    secret = root / "bob" / "proj" / "secret.txt"
+    secret.parent.mkdir(parents=True, exist_ok=True)
+    secret.write_text("the new bob's")
+    kwargs = {"session_factory": svc._session_factory}
+    assert gate.confine_path(secret, new, must_exist=True, **kwargs) == secret
+    assert _refused(gate, svc, secret, alice)
+    assert _refused(gate, svc, root / "bob" / "proj", alice)
+
+
+def test_an_old_grant_does_not_reach_a_new_account_whose_home_was_empty(svc, root, gate):
+    # Nothing to move, but the record must not stay in the name.
+    alice, bob = _bob_shares_a_project_with_alice(svc, root, fill=False)
+    gone = svc.delete_user(bob["id"], root)
+    assert gone.home_moved_to is None and (root / "bob").is_dir()
+    projects, _jobs = _rows(svc)
+    aside = root / ".deleted" / f"bob-{bob['id']}-{STAMP}"
+    assert projects["Shared"] == (str(aside / "proj"), None)
+    _alice_is_shut_out_of_the_new_bob(svc, root, gate, alice)
+
+
+def test_an_old_grant_blocks_the_name_after_a_delete_that_moved_nothing(svc, root, gate):
+    # A deletion from before this rule (or one made without a root), and
+    # then the folder removed by hand, as the create refusal advises.
+    _alice, bob = _bob_shares_a_project_with_alice(svc, root)
+    svc.delete_user(bob["id"])
+    with pytest.raises(ValueError, match="left from an earlier account"):
+        _add(svc, root)
+    shutil.rmtree(root / "bob")
+    with pytest.raises(ValueError, match="project record.*'Shared'"):
+        _add(svc, root)
+    assert _names(svc) == ["alice"] and not (root / "bob").exists()
+
+
+def test_an_old_grant_does_not_survive_an_interrupted_delete(svc, root, gate, monkeypatch, caplog):
+    # The process is stopped between the rename and the commit: the account
+    # and its records are back, the home is aside. The log says where.
+    alice, bob = _bob_shares_a_project_with_alice(svc, root)
+    make = svc._session_factory
+
+    def stopped_at_commit():
+        session = make()
+        session.commit = lambda: (_ for _ in ()).throw(KeyboardInterrupt())
+        return session
+
+    monkeypatch.setattr(svc, "_session_factory", stopped_at_commit)
+    with caplog.at_level(logging.WARNING), pytest.raises(KeyboardInterrupt):
+        svc.delete_user(bob["id"], root)
+    monkeypatch.setattr(svc, "_session_factory", make)
+    aside = root / ".deleted" / f"bob-{bob['id']}-{STAMP}"
+    assert _names(svc) == ["alice", "bob"] and aside.is_dir() and not (root / "bob").exists()
+    assert str(aside) in caplog.text and str(root / "bob") in caplog.text
+    # The retry: nothing is at the home now, but the record still points there.
+    monkeypatch.setattr(auth_module, "_deleted_stamp", lambda: "20261221T200500Z")
+    assert svc.delete_user(bob["id"], root).home_moved_to is None
+    projects, _jobs = _rows(svc)
+    assert projects["Shared"][0] == str(
+        root / ".deleted" / f"bob-{bob['id']}-20261221T200500Z/proj"
+    )
+    _alice_is_shut_out_of_the_new_bob(svc, root, gate, alice)
+
+
 # --- the Admin page ---------------------------------------------------------------------
 # The rules are the service's; these run the real page handlers, because the
 # move needs the users root and only the page has it.
@@ -838,13 +1056,23 @@ def _admin_page(svc, root, tmp_path, monkeypatch, buttons, **inputs):
     return page
 
 
+def _delete_buttons(uid) -> list[str]:
+    return [f"delete_user_{uid}", f"confirm_delete_{uid}"]
+
+
+async def _ask_and_confirm(page, uid):
+    """Delete in the user's row (the dialog), then its Delete button."""
+    await page.click(f"delete_user_{uid}")
+    await page.click(f"confirm_delete_{uid}")
+
+
 @pytest.mark.asyncio
 async def test_the_admin_page_moves_the_home_and_says_where(svc, root, tmp_path, monkeypatch):
     _add(svc, root, "boss", "admin")
     bob = _add(svc, root)
     _fill(root / "bob")
-    page = _admin_page(svc, root, tmp_path, monkeypatch, [f"confirm_delete_{bob['id']}"])
-    await page.click(f"confirm_delete_{bob['id']}")
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(bob["id"]))
+    await _ask_and_confirm(page, bob["id"])
     target = root / ".deleted" / f"bob-{bob['id']}-{STAMP}"
     assert page.unhandled == []
     assert page.notes == [f"User 'bob' deleted. Home moved to {target}"]
@@ -858,8 +1086,8 @@ async def test_the_admin_page_moves_the_home_and_says_where(svc, root, tmp_path,
 async def test_the_admin_page_names_no_folder_when_none_moved(svc, root, tmp_path, monkeypatch):
     _add(svc, root, "boss", "admin")
     bob = _add(svc, root)
-    page = _admin_page(svc, root, tmp_path, monkeypatch, [f"confirm_delete_{bob['id']}"])
-    await page.click(f"confirm_delete_{bob['id']}")
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(bob["id"]))
+    await _ask_and_confirm(page, bob["id"])
     assert page.unhandled == []
     assert page.notes == ["User 'bob' deleted"]
     assert _audit_lines(page) == [("boss", "delete_user", "target=bob")]
@@ -876,8 +1104,8 @@ async def test_the_admin_page_shows_why_a_delete_is_refused(svc, root, tmp_path,
     db.commit()
     db.close()
     before = _tree(root)
-    page = _admin_page(svc, root, tmp_path, monkeypatch, [f"confirm_delete_{bob['id']}"])
-    await page.click(f"confirm_delete_{bob['id']}")
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(bob["id"]))
+    await _ask_and_confirm(page, bob["id"])
     assert page.unhandled == []
     assert len(page.notes) == 1 and "still active in the home of 'bob'" in page.notes[0]
     assert _audit_lines(page) == []
@@ -912,3 +1140,82 @@ async def test_the_admin_page_refuses_a_name_whose_home_has_content(
     assert _audit_lines(page) == []
     assert _names(svc) == ["boss"]
     assert _tree(root) == before
+
+
+# SQLite gives a deleted last id to the next account, and the page registers a
+# row's handlers once per id. The dialog and the delete go by the user the id
+# has when the dialog opens, and the delete is refused if that has changed.
+
+
+@pytest.mark.asyncio
+async def test_the_dialog_and_the_delete_go_by_who_has_the_id_now(svc, root, tmp_path, monkeypatch):
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
+    await _ask_and_confirm(page, uid)  # bob goes, in this session
+    assert _add(svc, root, "carol")["id"] == uid
+    _fill(root / "carol")
+    del page.notes[:]
+    seen = len(page.sent)
+    await page.click(f"delete_user_{uid}")
+    dialog = json.dumps(page.sent[seen:])
+    assert "carol" in dialog and "bob" not in dialog
+    await page.click(f"confirm_delete_{uid}")
+    target = root / ".deleted" / f"carol-{uid}-{STAMP}"
+    assert page.unhandled == []
+    assert page.notes == [f"User 'carol' deleted. Home moved to {target}"]
+    assert _audit_lines(page)[0] == ("boss", "delete_user", f"target=carol, home moved to {target}")
+    assert _names(svc) == ["boss"]
+
+
+@pytest.mark.asyncio
+async def test_a_confirm_is_refused_when_the_id_changed_hands(svc, root, tmp_path, monkeypatch):
+    # The dialog was open (it named bob) while another session deleted bob
+    # and made carol, who got his id.
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
+    await page.click(f"delete_user_{uid}")
+    svc.delete_user(uid, root)
+    assert _add(svc, root, "carol")["id"] == uid
+    _fill(root / "carol")
+    before = _tree(root)
+    await page.click(f"confirm_delete_{uid}")
+    assert page.unhandled == []
+    assert len(page.notes) == 1 and "is now 'carol', not 'bob'" in page.notes[0]
+    assert _audit_lines(page) == []
+    assert _names(svc) == ["boss", "carol"]
+    assert _tree(root) == before
+
+
+@pytest.mark.asyncio
+async def test_a_confirm_for_a_user_who_is_gone_records_nothing(svc, root, tmp_path, monkeypatch):
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
+    await page.click(f"delete_user_{uid}")
+    svc.delete_user(uid, root)
+    await page.click(f"confirm_delete_{uid}")
+    assert page.unhandled == []
+    assert page.notes == ["User 'bob' no longer exists"]
+    assert _audit_lines(page) == []
+
+
+@pytest.mark.asyncio
+async def test_a_confirm_without_its_dialog_is_refused(svc, root, tmp_path, monkeypatch):
+    # No dialog told this session whom the id names; also a second click on
+    # a Delete button that has already been used.
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    _fill(root / "bob")
+    before = _tree(root)
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
+    await page.click(f"confirm_delete_{uid}")
+    assert page.unhandled == []
+    assert page.notes == ["Choose Delete in the user's row first"]
+    assert _audit_lines(page) == [] and _names(svc) == ["bob", "boss"] and _tree(root) == before
+    await _ask_and_confirm(page, uid)
+    assert _names(svc) == ["boss"]
+    del page.notes[:]
+    await page.click(f"confirm_delete_{uid}")
+    assert page.notes == ["Choose Delete in the user's row first"]

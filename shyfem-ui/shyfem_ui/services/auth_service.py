@@ -52,6 +52,12 @@ def home_in_use(home: Path) -> bool:
 
     A link counts whatever it points at, and so does a folder that cannot be
     listed: the answer decides whether a new account may take the name.
+
+    Raises:
+        PermissionError: if the users root itself cannot be searched. Both
+            callers stop there with nothing changed, and the error names the
+            real cause (``create_user`` documents it for a folder it cannot
+            make).
     """
     if home.is_symlink():
         return True
@@ -87,16 +93,44 @@ def _own_home(username: str, user_data_root: Path) -> Path | None:
 def _moved_path(value: object, old_homes: tuple[Path, ...], new_home: Path) -> str | None:
     """``value`` with its leading old home replaced, or None if it is not inside.
 
-    Compared as paths, part by part: ``bob`` is not the home of ``bobby``.
-    None also for a value that is no text (an entry of a stored JSON list).
+    Compared as paths, part by part: ``bob`` is not the home of ``bobby``;
+    and without its ``..`` steps: ``bob/../alice`` is alice's folder. None
+    also for a value that is no text (an entry of a stored JSON list).
     """
     if not isinstance(value, str) or not value:
         return None
-    path = Path(value)
+    path = Path(os.path.normpath(value))
     for old in old_homes:
         if path == old or old in path.parents:
             return str(new_home / path.relative_to(old))
     return None
+
+
+def _projects_inside(session, home: Path) -> list[str]:
+    """Names of the project records whose folder is ``home`` or inside it.
+
+    ``confine_path`` lets a user a project was shared with read its
+    folder, so such a record opens that part of the home to them. A folder
+    is judged as the gate judges it, resolved; one that cannot be resolved
+    is judged by its spelling.
+    """
+    from shyfem_ui.models.project import Project
+
+    def where(path: Path) -> Path:
+        try:
+            return path.resolve()
+        except (OSError, RuntimeError, ValueError):
+            return Path(os.path.normpath(path))
+
+    home = where(home)
+    names = []
+    for name, work_dir in session.query(Project.name, Project.work_dir).order_by(Project.name):
+        if not isinstance(work_dir, str) or not work_dir:
+            continue
+        folder = where(Path(work_dir))
+        if folder == home or home in folder.parents:
+            names.append(name)
+    return names
 
 
 def _packed_entry(entry: object) -> dict | None:
@@ -227,14 +261,31 @@ class AuthService:
             # the name, whatever the role, so a name whose folder still has
             # content is not free. After the duplicate checks: every existing
             # user has such a folder.
+            # The same holds for a project record left pointing into it: a
+            # user that project was shared with reads its folder.
             if user_data_root:
                 taken = Path(user_data_root).resolve() / username
+                in_the_way = []
                 if home_in_use(taken):
-                    raise ValueError(
+                    in_the_way.append(
                         f"A home folder named {username!r} is left from an earlier account "
-                        f"and is not empty. Move or remove {taken} on the server, "
-                        "or choose another username."
+                        f"and is not empty: move or remove {taken} on the server."
                     )
+                records = _projects_inside(session, taken)
+                if records:
+                    listed = ", ".join(repr(n) for n in records[:5])
+                    if len(records) > 5:
+                        listed += f" and {len(records) - 5} more"
+                    one = len(records) == 1
+                    in_the_way.append(
+                        f"{len(records)} project record{'' if one else 's'} left from an earlier "
+                        f"account still {'has its' if one else 'have their'} folder inside "
+                        f"{taken} ({listed}), and a user such a project was shared with could "
+                        "read the new account's files there: the records must be removed from "
+                        "the database, or pointed elsewhere, first (no page does that yet)."
+                    )
+                if in_the_way:
+                    raise ValueError(" ".join(in_the_way) + " Or choose another username.")
 
             user = User(
                 username=username,
@@ -316,28 +367,47 @@ class AuthService:
         finally:
             session.close()
 
-    def delete_user(self, user_id: int, user_data_root: Path | None = None) -> DeletedUser | None:
+    def delete_user(
+        self,
+        user_id: int,
+        user_data_root: Path | None = None,
+        *,
+        expected_username: str | None = None,
+    ) -> DeletedUser | None:
         """Delete a user account and all related records.
 
         Removes the user, their sessions (via cascade), and any project
-        permissions. The files are kept. With ``user_data_root``, a home that
-        has content is moved aside to
-        ``<root>/.deleted/<username>-<id>-<UTC stamp>`` and the stored paths
-        that pointed into it follow (SEC-7): the name is then free, and a new
-        account of that name starts with an empty home. An empty home stays.
-        Without a root nothing on disk is touched, and ``create_user``
-        refuses the name while the home has content.
+        permissions. The files are kept. With ``user_data_root`` (SEC-7):
 
-        All or nothing: if the home cannot be moved, or the commit fails,
-        the account, its rows and its home are as they were.
+        - a home that has content is moved aside to
+          ``<root>/.deleted/<username>-<id>-<UTC stamp>``; an empty home stays;
+        - the stored paths that pointed into the home are rewritten to that
+          place, whether or not there was a folder to move.
+
+        The name is then free: a new account of that name starts with an
+        empty home that no record points into. Without a root nothing on
+        disk and no stored path is touched; ``create_user``, when it is
+        given a root, then refuses the name while the home has content or a
+        project record points into it.
+
+        If the home cannot be moved, or the commit fails, the account, its
+        rows and its home are as they were. A process stopped between the
+        rename and the commit leaves the home aside and the account in
+        place; a warning logged before the rename says where it went.
+
+        Args:
+            expected_username: the name the caller believes the id has. An
+                id can change hands (SQLite gives a deleted last id to the
+                next account), so a caller that showed a name passes it.
 
         Returns:
             What was removed, or None if no user has that id.
 
         Raises:
-            ValueError: If attempting to delete the last admin user, if a job
-                or workflow is still active in the home, or if the home
-                cannot be moved aside.
+            ValueError: If the id now names another user than expected, if
+                attempting to delete the last admin user, if a job or
+                workflow is still active in the home, or if the home cannot
+                be moved aside.
         """
         from shyfem_ui.models.user import ProjectPermission
 
@@ -346,6 +416,11 @@ class AuthService:
             user = session.query(User).filter_by(id=user_id).first()
             if user is None:
                 return None
+            if expected_username is not None and user.username != expected_username:
+                raise ValueError(
+                    f"User id {user_id} is now {user.username!r}, not {expected_username!r}: "
+                    "the list of users has changed. Reload the page and try again."
+                )
             # Prevent deleting the last active admin (an inactive one cannot
             # sign in, so it does not count).
             if user.role == ROLE_ADMIN and user.is_active:
@@ -358,8 +433,10 @@ class AuthService:
             home = moved_to = None
             if user_data_root is not None:
                 home = _own_home(username, Path(user_data_root))
-            if home is not None and home_in_use(home):
-                moved_to = self._plan_home_move(session, user, home, Path(user_data_root))
+            if home is not None:
+                moved_to = self._detach_home(
+                    session, user, home, Path(user_data_root), moving=home_in_use(home)
+                )
 
             # No DB-level FK cascade, so clean up everything referencing this
             # user. Permissions + WS tokens are deleted; nullable ownership FKs
@@ -376,6 +453,15 @@ class AuthService:
             # The folder moves between the flush and the commit: a move that
             # fails rolls the rows back, and a commit that fails moves it back.
             if moved_to is not None:
+                # Logged first: if the process stops between the rename and
+                # the commit, this line is the only record of where it went.
+                logger.warning(
+                    "delete_user: moving the home of %r (id %s) from %s to %s",
+                    username,
+                    user_id,
+                    home,
+                    moved_to,
+                )
                 try:
                     moved_to.parent.mkdir(exist_ok=True)
                     home.rename(moved_to)
@@ -400,6 +486,9 @@ class AuthService:
             if moved_to is not None:
                 logger.info("delete_user: home of %r moved to %s", username, moved_to)
             return DeletedUser(username, moved_to)
+        except ValueError:
+            session.rollback()  # a refusal, shown to the administrator; not a fault
+            raise
         except Exception:
             session.rollback()
             logger.exception("Database error in delete_user")
@@ -408,12 +497,19 @@ class AuthService:
             session.close()
 
     @staticmethod
-    def _plan_home_move(session, user: User, home: Path, user_data_root: Path) -> Path:
-        """Where ``home`` goes, with the stored paths inside it rewritten.
+    def _detach_home(
+        session, user: User, home: Path, user_data_root: Path, *, moving: bool
+    ) -> Path | None:
+        """Rewrite the stored paths inside ``home`` to its place aside.
+
+        Returns that place if the folder is to go there (``moving``: the
+        home has content), else None. The paths are rewritten either way: a
+        project record left pointing into the name would open a later
+        account's folder to the users the project was shared with.
 
         Rows are found by where their folder is, not by owner: another
-        user's project can live in this home. The session is only flushed
-        by the caller, so a refusal here leaves every row as it was.
+        user's project can live in this home. Every row is read, and every
+        refusal raised, before the first one is changed.
 
         Active work is read from the job and workflow rows, as
         ``project_relocation.busy_project_ids`` reads it: a job by its
@@ -423,8 +519,8 @@ class AuthService:
         Raises:
             ValueError: if a job or workflow is still active in the home
                 (moving the folder would pull it out from under the running
-                tool), if the home is a relative link, or if the destination
-                exists or ``.deleted`` is not a plain folder.
+                tool), if the place aside exists, or, when moving, if the
+                home is a relative link or ``.deleted`` is not a plain folder.
         """
         from shyfem_ui.models.project import Job, Project
         from shyfem_ui.models.workflow import Workflow, WorkflowStatus
@@ -434,47 +530,54 @@ class AuthService:
         old_homes = tuple(dict.fromkeys((home, Path(user_data_root) / user.username)))
         target = home.parent / DELETED_HOMES_DIR / f"{user.username}-{user.id}-{_deleted_stamp()}"
 
-        projects = [
-            p for p in session.query(Project).all() if _moved_path(p.work_dir, old_homes, target)
-        ]
+        def inside(value: object) -> str | None:
+            return _moved_path(value, old_homes, target)
+
+        projects = [p for p in session.query(Project).all() if inside(p.work_dir)]
         project_ids = {p.id for p in projects}
-        active_jobs = session.query(Job).filter(Job.status.in_(ACTIVE_STATUSES)).all()
+        jobs = session.query(Job).all()
+        workflows = session.query(Workflow).all()
+
         busy = any(
-            j.project_id in project_ids or _moved_path(j.working_dir, old_homes, target)
-            for j in active_jobs
+            j.status in ACTIVE_STATUSES and (j.project_id in project_ids or inside(j.working_dir))
+            for j in jobs
+        ) or any(
+            w.status in (WorkflowStatus.PENDING, WorkflowStatus.RUNNING)
+            and (w.project_id in project_ids or inside(_workflow_dir(w.steps)))
+            for w in workflows
         )
-        if not busy:
-            active_workflows = (
-                session.query(Workflow)
-                .filter(Workflow.status.in_((WorkflowStatus.PENDING, WorkflowStatus.RUNNING)))
-                .all()
-            )
-            busy = any(
-                w.project_id in project_ids
-                or _moved_path(_workflow_dir(w.steps), old_homes, target)
-                for w in active_workflows
-            )
         if busy:
             raise ValueError(
                 f"A job or workflow is still active in the home of {user.username!r}. "
                 "Cancel it or wait until it has ended, then delete the user."
             )
-        # A relative link names another place once it is inside .deleted:
-        # the moved link and every rewritten path would lead nowhere.
-        if home.is_symlink() and not os.path.isabs(os.readlink(home)):
-            raise ValueError(
-                f"The home of {user.username!r} is a relative link ({home} -> "
-                f"{os.readlink(home)}), which cannot be moved aside. Remove the link on the "
-                "server, or make it absolute; the account was not deleted."
-            )
-        # A link here would take the home out of the users root, to a place
-        # the rewritten paths do not name.
-        aside = target.parent
-        if aside.is_symlink() or (aside.exists() and not aside.is_dir()):
-            raise ValueError(
-                f"Cannot move the home of {user.username!r} aside: {aside} is not a plain "
-                "folder; the account was not deleted."
-            )
+        if moving:
+            # A relative link names another place once it is inside .deleted:
+            # the moved link and every rewritten path would lead nowhere.
+            if home.is_symlink() and not os.path.isabs(os.readlink(home)):
+                raise ValueError(
+                    f"The home of {user.username!r} is a relative link ({home} -> "
+                    f"{os.readlink(home)}), which cannot be moved aside. Remove the link on "
+                    "the server, or make it absolute; the account was not deleted."
+                )
+            # A link here would take the home out of the users root, to a
+            # place the rewritten paths do not name.
+            aside = target.parent
+            if aside.is_symlink() or (aside.exists() and not aside.is_dir()):
+                raise ValueError(
+                    f"Cannot move the home of {user.username!r} aside: {aside} is not a plain "
+                    "folder; the account was not deleted."
+                )
+
+        def job_paths(job) -> bool:
+            files = job.output_files if isinstance(job.output_files, list) else []
+            columns = (job.working_dir, job.stdout_file, job.stderr_file)
+            return any(inside(v) for v in (*columns, *files))
+
+        jobs = [j for j in jobs if job_paths(j)]
+        workflows = [w for w in workflows if inside(_workflow_dir(w.steps))]
+        if not (moving or projects or jobs or workflows):
+            return None
         if target.exists() or target.is_symlink():
             raise ValueError(
                 f"Cannot move the home of {user.username!r} aside: {target} already exists. "
@@ -482,27 +585,25 @@ class AuthService:
             )
 
         for project in projects:
-            project.work_dir = _moved_path(project.work_dir, old_homes, target)
-        for job in session.query(Job).all():
+            project.work_dir = inside(project.work_dir)
+        for job in jobs:
             for column in ("working_dir", "stdout_file", "stderr_file"):
-                moved = _moved_path(getattr(job, column), old_homes, target)
+                moved = inside(getattr(job, column))
                 if moved is not None:
                     setattr(job, column, moved)
             files = job.output_files if isinstance(job.output_files, list) else []
-            if any(_moved_path(f, old_homes, target) for f in files):
-                job.output_files = [_moved_path(f, old_homes, target) or f for f in files]
-        for workflow in session.query(Workflow).all():
-            if _moved_path(_workflow_dir(workflow.steps), old_homes, target) is None:
-                continue
+            if any(inside(f) for f in files):
+                job.output_files = [inside(f) or f for f in files]
+        for workflow in workflows:
             steps = []
             for entry in workflow.steps:
                 packed = _packed_entry(entry)
-                moved = packed and _moved_path(packed.get("working_dir"), old_homes, target)
+                moved = packed and inside(packed.get("working_dir"))
                 if moved:
                     entry = {**entry, "__meta__": {**packed, "working_dir": moved}}
                 steps.append(entry)
             workflow.steps = steps  # a new list, so that the JSON column is written
-        return target
+        return target if moving else None
 
     def reset_password(self, user_id: int, new_password: str) -> bool:
         """Reset a user's password and sign out every session they have.
