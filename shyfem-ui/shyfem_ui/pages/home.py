@@ -1331,12 +1331,25 @@ def home_server(
         if not grid_name:
             grid_name = src_path.stem
 
+        from shyfem_ui.services.partitioning_logic import stage_grid
+
         try:
             # The dropdown lists .grd files already under the project, so the
-            # pick may be GRID/<name> itself: just register it, don't copy a
-            # file onto itself (shutil raises SameFileError).
-            if not (dest_path.exists() and dest_path.samefile(src_path)):
-                shutil.copy2(src_path, dest_path)
+            # pick may be GRID/<name> itself (registered in place) or a copy
+            # with the same content (not copied again). A DIFFERENT file of
+            # that name in GRID/ is kept, as Grid Prep and Partitioning keep
+            # it (#350): its .bas and the Grid rows that name it belong to it,
+            # and in a shared project it may be the owner's (SEC-8).
+            stage_grid(src_path, grid_dir, folder="GRID folder")
+        except ValueError:
+            ui.notification_show(
+                f"The project's GRID folder already has a different {src_path.name}. "
+                "Import the grid under another file name, or upload it into GRID "
+                "on the Files page to replace the old one.",
+                type="error",
+                duration=10,
+            )
+            return
         except Exception as e:
             logger.exception("Failed to copy grid file %s to %s", src_path, dest_path)
             ui.notification_show(f"Failed to copy grid file: {e}", type="error", duration=6)

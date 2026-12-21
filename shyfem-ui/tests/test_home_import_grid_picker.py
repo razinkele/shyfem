@@ -94,5 +94,7 @@ class TestModuleWiring:
         # The import handler still reads and confines the selected value.
         assert "grd_path_str = input.import_grd_path()" in src
         assert "config.confine_path(grd_path_str, _usr, must_exist=True)" in src
-        # A pick that already sits in GRID/ is registered, not copied onto itself.
-        assert "dest_path.samefile(src_path)" in src
+        # The copy goes through stage_grid: a pick that already sits in GRID/ is
+        # registered in place and a different same-named GRID/ file is kept
+        # (behaviour: tests/test_import_grid_overwrite.py).
+        assert 'stage_grid(src_path, grid_dir, folder="GRID folder")' in src
