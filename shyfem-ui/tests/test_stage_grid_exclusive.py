@@ -149,3 +149,81 @@ class TestWithoutHardLinks:
         with pytest.raises(OSError):
             stage_grid(src / NAME, out)
         assert _left(out) == []
+
+
+def test_the_mode_and_mtime_are_kept_without_hard_links(dirs, monkeypatch):
+    src, out = dirs
+
+    def no_link(*a, **k):
+        raise PermissionError(errno.EPERM, "Operation not permitted")
+
+    monkeypatch.setattr(partitioning_logic.os, "link", no_link)
+    os.chmod(src / NAME, 0o640)
+    os.utime(src / NAME, (1_000_000_000, 1_000_000_000))
+    staged, created = stage_grid(src / NAME, out)
+    assert created
+    assert (staged.stat().st_mode & 0o777, staged.stat().st_mtime) == (0o640, 1_000_000_000)
+
+
+@pytest.mark.parametrize("no_link", [False, True])
+def test_an_interrupted_copy_leaves_nothing(dirs, monkeypatch, no_link):
+    # Not only an Exception: an interrupt during the copy cleans up too.
+    src, out = dirs
+    if no_link:
+
+        def refuse(*a, **k):
+            raise PermissionError(errno.EPERM, "Operation not permitted")
+
+        monkeypatch.setattr(partitioning_logic.os, "link", refuse)
+        target = "copyfileobj"
+    else:
+        target = "copy2"
+
+    def interrupted(*a, **k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(shutil, target, interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        stage_grid(src / NAME, out)
+    assert _left(out) == []
+
+
+_ROOT = os.geteuid() == 0
+
+
+@pytest.mark.skipif(_ROOT, reason="root writes into a read-only folder")
+def test_an_identical_grid_in_a_read_only_folder_is_reused(dirs):
+    src, out = dirs
+    (out / NAME).write_bytes(b"new grid\n")
+    out.chmod(0o555)
+    try:
+        assert stage_grid(src / NAME, out) == (out / NAME, False)
+    finally:
+        out.chmod(0o755)
+
+
+@pytest.mark.skipif(_ROOT, reason="root writes into a read-only folder")
+def test_a_failed_copy_names_the_grid_not_the_temporary_file(dirs):
+    src, out = dirs
+    out.chmod(0o555)
+    try:
+        with pytest.raises(PermissionError) as info:
+            stage_grid(src / NAME, out)
+    finally:
+        out.chmod(0o755)
+    assert info.value.filename == str(out / NAME)
+    assert ".part" not in str(info.value)
+
+
+def test_a_failed_removal_of_the_temporary_file_does_not_undo_the_copy(dirs, monkeypatch):
+    src, out = dirs
+    real_unlink = partitioning_logic.Path.unlink
+
+    def stuck(self, *a, **k):
+        if self.name.endswith(".part"):
+            raise PermissionError(errno.EPERM, "Operation not permitted")
+        return real_unlink(self, *a, **k)
+
+    monkeypatch.setattr(partitioning_logic.Path, "unlink", stuck)
+    assert stage_grid(src / NAME, out) == (out / NAME, True)
+    assert (out / NAME).read_bytes() == b"new grid\n"

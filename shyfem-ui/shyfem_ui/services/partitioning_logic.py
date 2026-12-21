@@ -7,6 +7,7 @@ these helpers into Shiny reactive state; testing happens here.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import tempfile
@@ -74,7 +75,8 @@ def stage_grid(
 
     Raises:
         ValueError: ``output_dir`` already holds a different file of that name.
-        OSError: the copy failed; nothing is left under the name.
+        OSError: the copy failed; nothing is left under the name. The error
+            names ``output_dir/<name>``.
     """
     import filecmp
 
@@ -88,6 +90,11 @@ def stage_grid(
             return staged, True
         except FileExistsError:
             pass  # it appeared meanwhile: judged below like one that was there
+        except OSError as e:
+            if e.errno is None:
+                raise
+            # Name the grid, not the temporary file the error is about.
+            raise OSError(e.errno, e.strerror, str(staged)) from e
     # filecmp caches by (type, size, mtime): a source edited with the same size and
     # mtime (cp -p, archive extraction) would get a stale "identical" answer.
     filecmp.clear_cache()
@@ -133,7 +140,10 @@ def _copy_to_new_name(src: Path, dest: Path) -> None:
                 dest.unlink(missing_ok=True)
                 raise
     finally:
-        tmp.unlink(missing_ok=True)
+        # A temporary file that cannot be removed must not turn a made copy
+        # into a failure (a retry would then find it and call it not ours).
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
 
 
 def collect_shyparts_outputs(grd_file: Path, output_dir: Path, np_val: int) -> list[str]:
