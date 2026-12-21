@@ -1,5 +1,6 @@
 """Configuration management using Pydantic settings."""
 
+import functools
 import logging
 import os
 from pathlib import Path
@@ -10,6 +11,35 @@ from pydantic_core import PydanticUseDefault
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
+
+
+def _os_error_refuses_the_path(check):
+    """An OS error while resolving a user's path refuses the path (SEC-3).
+
+    ``Path.resolve``/``exists`` raise ``OSError`` for a name over 255 bytes, a
+    path over 4096 bytes or a folder the service cannot search. The callers
+    catch what the checks document: ``ValueError`` for a refused path and
+    ``FileNotFoundError`` for a missing one under ``must_exist``. Any other
+    ``OSError`` escaped them and Shiny closed the user's session. It is now a
+    refused path; ``FileNotFoundError`` is left as it is. The message gives
+    the reason only: the error itself carries the server path.
+    """
+
+    @functools.wraps(check)
+    def checked(*args, **kwargs):
+        try:
+            return check(*args, **kwargs)
+        except FileNotFoundError:
+            raise
+        except OSError as e:
+            logger.warning(
+                "Refused a path the server cannot resolve (%s): %.200r",
+                e.strerror or type(e).__name__,
+                e.filename,
+            )
+            raise ValueError(f"This path cannot be used: {e.strerror or type(e).__name__}") from e
+
+    return checked
 
 
 class Config(BaseSettings):
@@ -458,6 +488,7 @@ class Config(BaseSettings):
         "or dead mail relay so it cannot hang the job-completion path.",
     )
 
+    @_os_error_refuses_the_path
     def validate_path(self, path: Path | str, must_exist: bool = False) -> Path:
         """Validate that a user-supplied path is within allowed directories.
 
@@ -473,7 +504,8 @@ class Config(BaseSettings):
 
         Raises:
             ValueError: If the path is outside allowed directories or contains
-                        null bytes / suspicious components.
+                        null bytes / suspicious components, or cannot be
+                        resolved (too long, a folder that cannot be searched).
             FileNotFoundError: If must_exist is True and the path does not exist.
         """
         path_str = str(path)
@@ -534,6 +566,7 @@ class Config(BaseSettings):
                 pass
         raise ValueError(f"Path '{path_str}' is not allowed: '~' home shortcuts are not supported")
 
+    @_os_error_refuses_the_path
     def validate_save_path(self, path: Path | str) -> Path:
         """Validate that a save path is within the work directory.
 
@@ -546,7 +579,8 @@ class Config(BaseSettings):
             Resolved Path object.
 
         Raises:
-            ValueError: If the path is outside work_dir or contains null bytes.
+            ValueError: If the path is outside work_dir, contains null bytes,
+                or cannot be resolved (too long, a folder that cannot be searched).
         """
         path_str = str(path)
         if "\x00" in path_str:
@@ -592,6 +626,7 @@ class Config(BaseSettings):
         # No identity, or path outside the user's home: show only the basename.
         return resolved.name
 
+    @_os_error_refuses_the_path
     def confine_path(
         self,
         path: Path | str,
@@ -622,7 +657,8 @@ class Config(BaseSettings):
 
         Raises:
             ValueError: If the path escapes the user's home directory (or, in
-                server mode, if the identity is unresolved / contains null bytes).
+                server mode, if the identity is unresolved / contains null bytes),
+                or cannot be resolved (too long, a folder that cannot be searched).
             FileNotFoundError: If ``must_exist`` and the path does not exist.
         """
         if "\x00" in str(path):
@@ -684,8 +720,16 @@ class Config(BaseSettings):
             allowed_roots += [self.user_data_root.resolve(), self.work_dir.resolve()]
 
         resolved = self._expand_user_path(path).resolve()
-        if resolved.exists():
-            resolved = resolved.resolve(strict=True)
+        # An OSError here (a name over 255 bytes, a folder it cannot search) is
+        # raised only after the containment check: outside the allowed roots
+        # the path gets the same refusal as any other, since the reason would
+        # tell what exists there (another user's folder, SEC-3 review).
+        unresolved = None
+        try:
+            if resolved.exists():
+                resolved = resolved.resolve(strict=True)
+        except OSError as e:
+            unresolved = e
 
         def _within(roots) -> bool:
             return any(
@@ -737,6 +781,9 @@ class Config(BaseSettings):
                 raise ValueError(
                     f"Path '{self.display_path(resolved, user)}' is outside your home directory"
                 )
+
+        if unresolved is not None:
+            raise unresolved  # never a path that could not be resolved
 
         if must_exist and not resolved.exists():
             raise FileNotFoundError(f"Path not found: {self.display_path(resolved, user)}")

@@ -535,6 +535,30 @@ async def test_ensemble_refuses_a_count_off_its_box(home, monkeypatch, n):
 
 
 @pytest.mark.asyncio
+async def test_ensemble_refuses_a_working_folder_name_over_255_bytes(home, monkeypatch):
+    # SEC-3: the name's OSError escaped the handler's `except ValueError`, and
+    # Shiny closed the user's session.
+    page, queue = _ensemble_page(
+        home,
+        monkeypatch,
+        base_str_file=str(home / "work" / "case.str"),
+        working_dir=str(home / "work" / ("e" * 300)),
+    )
+    unhandled = []
+    real = page.session._unhandled_error
+
+    async def record(e):
+        unhandled.append(e)
+        await real(e)
+
+    monkeypatch.setattr(page.session, "_unhandled_error", record)
+    await page.click("submit_btn")
+    assert unhandled == []
+    assert page.notes == ["This path cannot be used: File name too long"]
+    assert queue.specs == []
+
+
+@pytest.mark.asyncio
 async def test_ensemble_ignores_a_stale_mpi_box_of_another_tool(home, monkeypatch):
     page, _ = _ensemble_page(home, monkeypatch, tool_name="shypre", mpi_enabled=True, mpi_np=None)
     await page.click("submit_btn")
