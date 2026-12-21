@@ -764,8 +764,11 @@ async def test_postprocess_refuses_an_operation_not_on_its_list(home, monkeypatc
 
 @pytest.mark.asyncio
 async def test_a_batch_names_every_file_after_the_checked_operation(home, monkeypatch):
-    # A client that changes the select while the batch runs: every file is
-    # run and named with the operation that was checked.
+    # Every file is run and named with the operation that was checked. A
+    # browser cannot change the select while the batch waits (Shiny holds
+    # its update until the running effect has ended); a client that sends
+    # Shiny's upload messages itself can replace it at once, by a list
+    # (tests/test_forged_inputs.py does that to the output folder).
     page, runs = _postprocess_page(home, monkeypatch, "spatial_avg", batch_files=2)
     page.on_run = lambda n: page.set("operation", "temporal_avg") if n == 1 else None
     await page.click("batch_run_btn")

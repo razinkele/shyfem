@@ -40,7 +40,8 @@ class TestModuleWiring:
         # The output directory keeps the handlers' "same dir as input" fallback.
         assert 'default_label="— same directory as the input file —"' in src
         # The batch handler consumes the multi-select tuple, not newline text.
-        assert "paths = list(input.batch_paths() or ())" in src
+        assert "paths = input.batch_paths()" in src
+        assert "paths = list(paths or ())" in src
         assert "splitlines(" not in src
         # ... and the old hand-rolled / free-text wiring is gone.
         assert "list_project_files(" not in src
@@ -56,4 +57,7 @@ class TestModuleWiring:
         src = get_server_source(page_mod, "postprocess_server")
         # All handlers still fall back to the input file's directory when the
         # dropdown's empty "same directory" option is selected.
-        assert src.count("input.output_dir() or str(path.parent)") == 3
+        # (Run, Batch Run and Batch Convert; the value is read and checked
+        # first, so the spelling is "<the checked value> or str(path.parent)".
+        # tests/test_forged_inputs.py runs the fallback on all four handlers.)
+        assert src.count(" or str(path.parent)") == 3

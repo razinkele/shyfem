@@ -1,4 +1,4 @@
-"""File utility functions for log streaming."""
+"""File utility functions: log streaming, and making a folder a run writes into."""
 
 import logging
 from pathlib import Path
@@ -53,3 +53,19 @@ def tail_file(path: Path | str, tail: int = 100) -> str:
     except Exception:
         logger.debug("Failed to tail file %s", path, exc_info=True)
         return ""
+
+
+def make_folder(path: Path, what: str = "output folder") -> str | None:
+    """Make ``path`` and its parents; the reason it cannot be made, or None.
+
+    A name that is a file, a path through a file, or a folder the server may
+    not write raised in ``mkdir`` outside the handler's error handling and
+    closed the session (SEC-3). The reason is the OS's own (``strerror``),
+    not the exception's text, which names the server path.
+    """
+    try:
+        Path(path).mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        logger.warning("Could not create %s %.200r: %s", what, str(path), e.strerror)
+        return f"Could not create the {what}: {e.strerror or type(e).__name__}"
+    return None

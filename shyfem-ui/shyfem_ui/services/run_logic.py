@@ -45,6 +45,51 @@ def choice_problem(value: object, choices: dict, what: str = "tool") -> str | No
     return f"Choose a {what} from the list: {', '.join(choices)}."
 
 
+def text_problem(value: object, label: str) -> str | None:
+    """Why ``value`` is not what a text box or a file picker sends.
+
+    None for a string, and for None (a field the browser has not sent, read
+    as empty). A number, a bool, a list or an object comes only from a
+    client that sets the value itself; it raised in ``.strip()``, ``Path()``
+    or ``len()`` outside the handler's error handling, which closes the
+    session (SEC-3). ``label`` names the field in the message.
+    """
+    if value is None or isinstance(value, str):
+        return None
+    return f"{label} must be text."
+
+
+def names_problem(value: object, label: str) -> str | None:
+    """Why ``value`` is not what a multiple select or a checkbox group sends.
+
+    None for a list of strings (Shiny hands a JSON array over as a tuple),
+    for None, and for ``""``: a picker with nothing to offer is a single
+    select whose only option has the value ``""``
+    (``project_select._placeholder_select``). Any other string is refused:
+    iterating it gives characters.
+    """
+    if value is None or value == "":
+        return None
+    if isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value):
+        return None
+    return f"{label} must be a list of names."
+
+
+def row_id(value: object) -> int | None:
+    """The database row id a select sends as its option's value, or None.
+
+    The value is text of ASCII digits. A client can send any JSON value:
+    ``int()`` read ``true`` as 1 and ``2.5`` as 2, and raised OverflowError
+    for ``1e999``; an id above 2**63 - 1, which SQLite's integer cannot hold,
+    raised it in the query. Both were outside the handler's error handling
+    and closed the session (SEC-3). Every number of 18 digits is below that
+    limit, so the length cap keeps an accepted id inside it.
+    """
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) <= 18:
+        return int(value)
+    return None
+
+
 def count_problem(value: object, label: str, bounds: tuple[int, int]) -> str | None:
     """Why ``value`` is not a count the page's number box offers.
 
