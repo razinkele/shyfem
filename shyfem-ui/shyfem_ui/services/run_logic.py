@@ -80,8 +80,10 @@ def row_id(value: object) -> int | None:
 
     The value is text of ASCII digits. A client can send any JSON value:
     ``int()`` read ``true`` as 1 and ``2.5`` as 2, and raised OverflowError
-    for ``1e999``; an id of more than 18 digits raised it in SQLite. Both
-    were outside the handler's error handling and closed the session (SEC-3).
+    for ``1e999``; an id above 2**63 - 1, which SQLite's integer cannot hold,
+    raised it in the query. Both were outside the handler's error handling
+    and closed the session (SEC-3). Every number of 18 digits is below that
+    limit, so the length cap keeps an accepted id inside it.
     """
     if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) <= 18:
         return int(value)

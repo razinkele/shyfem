@@ -77,7 +77,12 @@ def test_anything_else_is_not_a_list_of_names(value):
     assert names_problem(value, "Files to process") == "Files to process must be a list of names."
 
 
-@pytest.mark.parametrize("value, expected", [("1", 1), ("42", 42), ("9" * 18, int("9" * 18))])
+# The id's meaning is the lookup's business: "0" and a zero-padded 1 are row
+# ids here, of no project and of project 1.
+@pytest.mark.parametrize(
+    "value, expected",
+    [("1", 1), ("42", 42), ("9" * 18, int("9" * 18)), ("0", 0), ("0" * 17 + "1", 1)],
+)
 def test_a_row_id_is_text_of_ascii_digits(value, expected):
     assert row_id(value) == expected
 
