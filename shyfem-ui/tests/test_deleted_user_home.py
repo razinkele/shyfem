@@ -232,7 +232,9 @@ def test_create_names_the_folder_and_the_records_in_one_refusal(svc, root):
     with pytest.raises(ValueError) as refusal:
         _add(svc, root)
     text = str(refusal.value)
-    assert "left from an earlier account" in text and str(root / "bob") in text
+    # Both sentences: the records' one alone also names the folder.
+    assert "A home folder named 'bob' is left from an earlier account" in text
+    assert f"move or remove {root.resolve() / 'bob'} on the server" in text
     assert "2 project records" in text and "'P1'" in text and "'P2'" in text
     assert _names(svc) == []
 
