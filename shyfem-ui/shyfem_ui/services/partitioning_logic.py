@@ -112,7 +112,8 @@ def _copy_to_new_name(src: Path, dest: Path) -> None:
     hard-linked to ``dest``, which fails if ``dest`` exists by then (also as a
     dangling symlink): ``dest`` appears complete or not at all, and a failed
     copy leaves nothing under it. On a file system without hard links ``dest``
-    is created with ``O_EXCL`` instead (removed again if the copy fails).
+    is created with ``O_EXCL`` instead (removed again if the copy fails, unless
+    another writer has replaced it by then).
 
     Raises:
         FileExistsError: ``dest`` exists.
@@ -131,13 +132,20 @@ def _copy_to_new_name(src: Path, dest: Path) -> None:
             raise
         except OSError:
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+            mine = None
             out = os.open(dest, flags, 0o666)
             try:
+                mine = os.fstat(out)
                 with os.fdopen(out, "wb") as f, open(tmp, "rb") as g:
                     shutil.copyfileobj(g, f)
                 shutil.copystat(tmp, dest)
             except BaseException:
-                dest.unlink(missing_ok=True)
+                # Remove only the file this copy created: an upload may have
+                # replaced the name meanwhile (Files uploads use os.replace).
+                with contextlib.suppress(OSError):
+                    now = os.lstat(dest)
+                    if mine and (now.st_dev, now.st_ino) == (mine.st_dev, mine.st_ino):
+                        dest.unlink()
                 raise
     finally:
         # A temporary file that cannot be removed must not turn a made copy

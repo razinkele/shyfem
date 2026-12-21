@@ -150,6 +150,23 @@ class TestWithoutHardLinks:
             stage_grid(src / NAME, out)
         assert _left(out) == []
 
+    def test_a_failed_copy_keeps_a_file_that_replaced_it(self, dirs, monkeypatch):
+        # A Files upload replaces the name (os.replace) while this copy is being
+        # written, then the copy fails: the cleanup must not delete the upload.
+        src, out = dirs
+
+        def upload_then_fail(*a, **k):
+            upload = out / ".upload.tmp"
+            upload.write_bytes(b"uploaded\n")
+            os.replace(upload, out / NAME)
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        monkeypatch.setattr(shutil, "copyfileobj", upload_then_fail)
+        with pytest.raises(OSError):
+            stage_grid(src / NAME, out)
+        assert (out / NAME).read_bytes() == b"uploaded\n"
+        assert _left(out) == [NAME]
+
 
 def test_the_mode_and_mtime_are_kept_without_hard_links(dirs, monkeypatch):
     src, out = dirs
