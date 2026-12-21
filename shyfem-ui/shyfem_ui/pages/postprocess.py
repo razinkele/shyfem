@@ -22,6 +22,7 @@ from shyfem_ui.components.sample_data import sample_data_card_ui
 from shyfem_ui.components.timeseries import timeseries_server, timeseries_ui
 from shyfem_ui.config import Config
 from shyfem_ui.services.access_control import editor_denied_reason
+from shyfem_ui.services.file_utils import make_folder
 from shyfem_ui.services.postprocess_logic import (
     CUSTOM_OPTION_CHOICES,
     build_shyelab_options,
@@ -32,7 +33,7 @@ from shyfem_ui.services.postprocess_logic import (
     run_shyelab_and_name,
     scan_command,
 )
-from shyfem_ui.services.run_logic import choice_problem
+from shyfem_ui.services.run_logic import choice_problem, names_problem, text_problem
 from shyfem_ui.services.shyfem_wrapper import ShyfemWrapper
 from shyfem_ui.services.timeseries_loader import load_timeseries
 
@@ -219,6 +220,46 @@ def postprocess_ui() -> ui.Tag:
             ),
         ),
     )
+
+
+def _refused(problem: str | None) -> bool:
+    """Show ``problem`` and return True; False when there is none.
+
+    The fields' checks (SEC-3): a box, a picker or a list sends text or a
+    list of text; anything else comes from a client that sets the value
+    itself, and is refused before anything is run or made.
+    """
+    if not problem:
+        return False
+    logger.warning("Post-process: refused a value: %s", problem)
+    ui.notification_show(problem, type="error", duration=6)
+    return True
+
+
+def _filters(input) -> dict[str, str] | None:
+    """The Start Time, End Time and Nodes boxes, read once and checked.
+
+    None (with a message) when one is not text. A batch or a preset uses
+    these values for every file and step, not the boxes as they are after
+    a run's await.
+    """
+    values = {"tmin": input.tmin(), "tmax": input.tmax(), "nodes": input.ts_nodes()}
+    if _refused(
+        text_problem(values["tmin"], "Start Time")
+        or text_problem(values["tmax"], "End Time")
+        or text_problem(values["nodes"], "Nodes")
+    ):
+        return None
+    return {key: value or "" for key, value in values.items()}
+
+
+def _made(path: Path) -> bool:
+    """Make the output folder ``path``; False (with a message) when it cannot be."""
+    problem = make_folder(path)
+    if problem:
+        ui.notification_show(problem, type="error", duration=6)
+        return False
+    return True
 
 
 @module.server
@@ -416,6 +457,8 @@ def postprocess_server(
     async def _scan_file():
         _usr = current_user() if current_user is not None else None
         shy_path = input.shy_path()
+        if _refused(text_problem(shy_path, "Output File")):
+            return
         if not shy_path:
             ui.notification_show("No file specified", type="warning")
             return
@@ -478,20 +521,25 @@ def postprocess_server(
             return None
         return op
 
-    def _build_options(op: str) -> list[str]:
-        """Build shyelab CLI options for the checked operation ``op``."""
-        return _options_for(op, input.custom_options() if op == "custom" else ())
+    def _build_options(op: str, filters: dict[str, str]) -> list[str] | None:
+        """shyelab options for the checked operation ``op`` and ``filters``.
 
-    def _options_for(op: str, custom=()) -> list[str]:
-        """shyelab options for operation ``op`` (ValueError: missing nodes)."""
-        return build_shyelab_options(
-            operation=op,
-            op_flags=SHYELAB_OPERATIONS.get(op, {}).get("flags", []),
-            custom_options=custom,
-            tmin=input.tmin(),
-            tmax=input.tmax(),
-            nodes=input.ts_nodes(),
-        )
+        None (with a message) when the Options list is not a list of names,
+        or the operation needs a value that is missing (Nodes).
+        """
+        custom = input.custom_options() if op == "custom" else ()
+        if _refused(names_problem(custom, "Options")):
+            return None
+        try:
+            return build_shyelab_options(
+                operation=op,
+                op_flags=SHYELAB_OPERATIONS.get(op, {}).get("flags", []),
+                custom_options=custom or (),
+                **filters,
+            )
+        except ValueError as e:
+            ui.notification_show(str(e), type="error", duration=6)
+            return None
 
     @reactive.effect
     @reactive.event(input.run_btn)
@@ -509,6 +557,8 @@ def postprocess_server(
             return
 
         shy_path = input.shy_path()
+        if _refused(text_problem(shy_path, "Output File")):
+            return
         if not shy_path:
             ui.notification_show("No file specified", type="warning")
             return
@@ -519,18 +569,21 @@ def postprocess_server(
             ui.notification_show(str(e), type="error", duration=6)
             return
 
-        output_dir = input.output_dir() or str(path.parent)
+        output_dir = input.output_dir()
+        if _refused(text_problem(output_dir, "Output Directory")):
+            return
         try:
-            output_path = config.confine_path(output_dir, _usr, for_write=True)
+            output_path = config.confine_path(output_dir or str(path.parent), _usr, for_write=True)
         except ValueError as e:
             ui.notification_show(str(e), type="error", duration=6)
             return
-        output_path.mkdir(parents=True, exist_ok=True)
 
-        try:
-            options = _build_options(op)
-        except ValueError as e:
-            ui.notification_show(str(e), type="error", duration=6)
+        # Every value is checked before the folder is made.
+        filters = _filters(input)
+        if filters is None:
+            return
+        options = _build_options(op, filters)
+        if options is None or not _made(output_path):
             return
 
         log_content.set(f"Running shyelab on {path.name}...\n" f"Options: {' '.join(options)}\n\n")
@@ -621,15 +674,24 @@ def postprocess_server(
         if op is None:
             return
 
-        paths = list(input.batch_paths() or ())
+        paths = input.batch_paths()
+        if _refused(names_problem(paths, "Files to process")):
+            return
+        paths = list(paths or ())
         if not paths:
             ui.notification_show("No batch files specified", type="warning")
             return
 
-        try:
-            options = _build_options(op)
-        except ValueError as e:
-            ui.notification_show(str(e), type="error", duration=6)
+        # Read once: every file uses these values, not the boxes as they are
+        # after a file's run.
+        chosen_dir = input.output_dir()
+        if _refused(text_problem(chosen_dir, "Output Directory")):
+            return
+        filters = _filters(input)
+        if filters is None:
+            return
+        options = _build_options(op, filters)
+        if options is None:
             return
         results = []
 
@@ -649,7 +711,7 @@ def postprocess_server(
                 )
                 continue
 
-            output_dir = input.output_dir() or str(path.parent)
+            output_dir = chosen_dir or str(path.parent)
             try:
                 output_path = config.confine_path(output_dir, _usr, for_write=True)
             except ValueError as e:
@@ -663,7 +725,12 @@ def postprocess_server(
                 )
                 continue
 
-            output_path.mkdir(parents=True, exist_ok=True)
+            problem = make_folder(output_path)
+            if problem:
+                results.append(
+                    {"file": path.name, "status": "error", "message": problem, "files": []}
+                )
+                continue
 
             try:
                 # Several inputs into one folder: each out.* gets its input's name.
@@ -794,8 +861,13 @@ def postprocess_server(
         except Exception:
             logger.debug("batch_convert_files input unavailable")
             selected = None
+        if _refused(names_problem(selected, "Files to convert")):
+            return
         if not selected:
             ui.notification_show("No files selected for conversion", type="warning")
+            return
+        chosen_dir = input.output_dir()  # read once, as in Batch Run
+        if _refused(text_problem(chosen_dir, "Output Directory")):
             return
 
         results = []
@@ -815,7 +887,7 @@ def postprocess_server(
                 )
                 continue
 
-            output_dir = input.output_dir() or str(path.parent)
+            output_dir = chosen_dir or str(path.parent)
             try:
                 output_path = config.confine_path(output_dir, _usr, for_write=True)
             except ValueError as e:
@@ -829,7 +901,12 @@ def postprocess_server(
                 )
                 continue
 
-            output_path.mkdir(parents=True, exist_ok=True)
+            problem = make_folder(output_path)
+            if problem:
+                results.append(
+                    {"file": path.name, "status": "error", "message": problem, "files": []}
+                )
+                continue
 
             try:
                 # Shielded (see _run_shyelab).
@@ -1121,6 +1198,8 @@ def _register_preset(
             return
 
         shy_path = input.shy_path()
+        if _refused(text_problem(shy_path, "Output File")):
+            return
         if not shy_path:
             ui.notification_show("Specify an input file first", type="warning")
             return
@@ -1131,13 +1210,19 @@ def _register_preset(
             ui.notification_show(str(e), type="error", duration=6)
             return
 
-        output_dir = input.output_dir() or str(path.parent)
+        output_dir = input.output_dir()
+        if _refused(text_problem(output_dir, "Output Directory")):
+            return
         try:
-            output_path = config.confine_path(output_dir, _usr, for_write=True)
+            output_path = config.confine_path(output_dir or str(path.parent), _usr, for_write=True)
         except ValueError as e:
             ui.notification_show(str(e), type="error", duration=6)
             return
-        output_path.mkdir(parents=True, exist_ok=True)
+        # Read once: every step uses these values, not the boxes as they are
+        # after a step's run.
+        filters = _filters(input)
+        if filters is None or not _made(output_path):
+            return
 
         ops = preset_info["operations"]
         log_content.set(
@@ -1153,11 +1238,7 @@ def _register_preset(
 
             try:
                 flags = build_shyelab_options(
-                    operation=op_key,
-                    op_flags=op.get("flags", []),
-                    tmin=input.tmin(),
-                    tmax=input.tmax(),
-                    nodes=input.ts_nodes(),
+                    operation=op_key, op_flags=op.get("flags", []), **filters
                 )
             except ValueError as e:
                 log_content.set(log_content.get() + f"  Skipped: {e}\n")

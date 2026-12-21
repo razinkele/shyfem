@@ -45,6 +45,33 @@ def choice_problem(value: object, choices: dict, what: str = "tool") -> str | No
     return f"Choose a {what} from the list: {', '.join(choices)}."
 
 
+def text_problem(value: object, label: str) -> str | None:
+    """Why ``value`` is not what a text box or a file picker sends.
+
+    None for a string, and for None (a field the browser has not sent, read
+    as empty). A number, a bool, a list or an object comes only from a
+    client that sets the value itself; it raised in ``.strip()``, ``Path()``
+    or ``len()`` outside the handler's error handling, which closes the
+    session (SEC-3). ``label`` names the field in the message.
+    """
+    if value is None or isinstance(value, str):
+        return None
+    return f"{label} must be text."
+
+
+def names_problem(value: object, label: str) -> str | None:
+    """Why ``value`` is not what a multiple select or a checkbox group sends.
+
+    None for a list of strings (Shiny hands a JSON array over as a tuple)
+    and for None. A string is refused too: iterating it gives characters.
+    """
+    if value is None or (
+        isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value)
+    ):
+        return None
+    return f"{label} must be a list of names."
+
+
 def count_problem(value: object, label: str, bounds: tuple[int, int]) -> str | None:
     """Why ``value`` is not a count the page's number box offers.
 

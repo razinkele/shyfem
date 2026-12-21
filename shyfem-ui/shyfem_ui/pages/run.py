@@ -58,6 +58,7 @@ from shyfem_ui.services.run_logic import (  # re-exported for backward compat (t
     restart_info_text,
     restart_selection_denied_reason,
     stage_tool_input,
+    text_problem,
     write_restart_str,
 )
 from shyfem_ui.services.shyfem_wrapper import ShyfemWrapper
@@ -859,9 +860,21 @@ def run_server(
             ui.notification_show(problem, type="error", duration=6)
             return
 
-        name = input.job_name() or f"job_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        job_name = input.job_name()
         input_file = input.input_file()
         working_dir = input.working_dir()
+        # A text box or a file picker sends text; anything else comes from a
+        # client that sets the value itself and raised in Path() (SEC-3).
+        problem = (
+            text_problem(job_name, "Job Name")
+            or text_problem(input_file, "Input STR File")
+            or text_problem(working_dir, "Working Directory")
+        )
+        if problem:
+            logger.warning("Run page: refused a value: %s", problem)
+            ui.notification_show(problem, type="error", duration=6)
+            return
+        name = job_name or f"job_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
 
         if not input_file:
             ui.notification_show("Input file is required", type="error", duration=6)
@@ -914,6 +927,15 @@ def run_server(
         except Exception:
             logger.warning("Could not set restart_from file", exc_info=True)
             restart_from = None
+        # Read with its job, once: the restart STR below uses this value.
+        restart_until = input.restart_until() if restart_from else ""
+        problem = text_problem(restart_from, "Continue from job") or text_problem(
+            restart_until, "Continue until"
+        )
+        if problem:
+            logger.warning("Run page: refused a value: %s", problem)
+            ui.notification_show(problem, type="error", duration=6)
+            return
         solver = input.solver_select() if tool == "shyfem" else "sparskit"
 
         # N42 IDOR follow-up: restart_from is a client-controlled input
@@ -946,7 +968,7 @@ def run_server(
         if restart_from and validated_input.suffix == ".str":
             try:
                 validated_input = write_restart_str(
-                    validated_input, restart_from, validated_workdir, input.restart_until()
+                    validated_input, restart_from, validated_workdir, restart_until or ""
                 )
             except (FileNotFoundError, OSError, ValueError) as e:
                 ui.notification_show(
