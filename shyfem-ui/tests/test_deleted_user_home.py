@@ -1,0 +1,627 @@
+"""A deleted user's home is not inherited by a new account of that name (SEC-7).
+
+Confinement is by username: ``confine_path`` grants ``<root>/<username>`` to
+whoever holds that name, whatever their role. ``delete_user`` used to keep the
+home, and ``create_user`` took a folder that was already there, so a new
+account with a deleted user's name got read and write access to every file the
+old one had left.
+
+Two rules close it. Deleting an account moves a home that has content aside,
+to ``<root>/.deleted/<name>-<id>-<UTC stamp>`` (no username starts with a
+dot), and rewrites the stored paths that pointed into it. Creating an account
+is refused while anything but an empty folder is at ``<root>/<username>``,
+which also covers a home left by a deletion made before this rule, or made
+without a root.
+
+Every test here works under ``tmp_path``: a delete renames a folder below the
+users root, and a developer's ``.env`` can point the configured root at real
+homes. The ``root`` fixture is the only root these tests pass on.
+"""
+
+import os
+from pathlib import Path
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from shyfem_ui.db.base import Base
+from shyfem_ui.models import audit_log as _a  # noqa: F401 -- register models
+from shyfem_ui.models import project as _p  # noqa: F401 -- register models
+from shyfem_ui.models import user as _u  # noqa: F401 -- register models
+from shyfem_ui.models import workflow as _w  # noqa: F401 -- register models
+from shyfem_ui.models.project import Job, Project
+from shyfem_ui.models.user import User
+from shyfem_ui.models.workflow import Workflow, WorkflowStatus
+from shyfem_ui.services import auth_service as auth_module
+from shyfem_ui.services.auth_service import AuthService
+from shyfem_ui.services.job_queue import JobStatus
+
+STAMP = "20261221T200000Z"
+ROLES = ["user", "admin", "tutorial"]
+
+
+@pytest.fixture()
+def svc(monkeypatch):
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(bind=engine)
+    monkeypatch.setattr(auth_module, "_deleted_stamp", lambda: STAMP)
+    return AuthService(session_factory=sessionmaker(bind=engine))
+
+
+@pytest.fixture()
+def root(tmp_path):
+    users = tmp_path / "users"
+    users.mkdir()
+    assert tmp_path in users.resolve().parents  # never a configured root
+    return users
+
+
+def _tree(base: Path) -> dict:
+    """Every entry below ``base``: a link's target, a file's text, or 'dir'."""
+    out = {}
+    for path in sorted(base.rglob("*")):
+        key = str(path.relative_to(base))
+        if path.is_symlink():
+            out[key] = "-> " + os.readlink(path)
+        elif path.is_dir():
+            out[key] = "dir"
+        else:
+            out[key] = path.read_text()
+    return out
+
+
+def _add(svc, root, name="bob", role="user"):
+    email = None if role == "tutorial" else f"{name}@example.com"
+    return svc.create_user(name, "pw-12345678", role=role, email=email, user_data_root=root)
+
+
+def _fill(home: Path) -> Path:
+    (home / "proj").mkdir(parents=True)
+    (home / "proj" / "case.str").write_text("old data")
+    return home
+
+
+def _names(svc) -> list[str]:
+    return sorted(u["username"] for u in svc.list_users())
+
+
+def _rows(svc):
+    """The stored paths and owners, to compare before and after."""
+    db = svc._session_factory()
+    try:
+        projects = {p.name: (p.work_dir, p.owner_id) for p in db.query(Project).all()}
+        jobs = {
+            j.name: (j.working_dir, j.stdout_file, j.stderr_file, list(j.output_files or []))
+            for j in db.query(Job).all()
+        }
+        return projects, jobs
+    finally:
+        db.close()
+
+
+# --- creating an account ----------------------------------------------------------------
+
+
+def _a_folder_with_a_file(home: Path, tmp_path: Path) -> None:
+    _fill(home)
+
+
+def _a_file(home: Path, tmp_path: Path) -> None:
+    home.write_text("not a folder")
+
+
+def _a_link_to_a_folder(home: Path, tmp_path: Path) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    home.symlink_to(tmp_path / "elsewhere")
+
+
+def _a_dangling_link(home: Path, tmp_path: Path) -> None:
+    home.symlink_to(tmp_path / "nothing-here")
+
+
+IN_THE_WAY = [_a_folder_with_a_file, _a_file, _a_link_to_a_folder, _a_dangling_link]
+
+
+@pytest.mark.parametrize("role", ROLES)
+@pytest.mark.parametrize("make", IN_THE_WAY, ids=lambda f: f.__name__.strip("_"))
+def test_create_is_refused_while_something_is_at_the_home(svc, root, tmp_path, make, role):
+    # Every role: confine_path grants <root>/<username> without a role test,
+    # so a tutorial account of that name would reach the old files too.
+    make(root / "bob", tmp_path)
+    before = _tree(tmp_path)
+    with pytest.raises(ValueError, match="left from an earlier account"):
+        _add(svc, root, "bob", role)
+    assert _names(svc) == []
+    assert _tree(tmp_path) == before
+
+
+@pytest.mark.parametrize("role", ROLES)
+@pytest.mark.parametrize("there", ["nothing", "an empty folder"])
+def test_create_takes_a_free_name_and_an_empty_folder(svc, root, role, there):
+    if there == "an empty folder":
+        (root / "bob").mkdir()
+    _add(svc, root, "bob", role)
+    assert _names(svc) == ["bob"]
+    # A tutorial account gets no home of its own; an empty one stays empty.
+    assert (root / "bob").is_dir() == (role != "tutorial" or there == "an empty folder")
+
+
+def test_a_name_in_use_is_still_the_first_answer(svc, root):
+    # Every existing user has a home with content: the duplicate comes first.
+    _add(svc, root, "bob")
+    _fill(root / "bob")
+    with pytest.raises(ValueError, match="Username already exists"):
+        svc.create_user("bob", "pw-12345678", email="b2@example.com", user_data_root=root)
+
+
+def test_create_without_a_root_looks_at_no_folder(svc, root):
+    # The two start-up accounts (ensure_default_user, the first admin) are
+    # made this way: no home is made for them and none is looked at.
+    _fill(root / "bob")
+    before = _tree(root)
+    svc.create_user("bob", "pw-12345678", email="bob@example.com")
+    assert _names(svc) == ["bob"]
+    assert _tree(root) == before
+
+
+# --- deleting an account ----------------------------------------------------------------
+
+
+def test_delete_moves_a_home_with_content_aside(svc, root):
+    user = _add(svc, root)
+    _fill(root / "bob")
+    gone = svc.delete_user(user["id"], root)
+    target = root / ".deleted" / f"bob-{user['id']}-{STAMP}"
+    assert gone == ("bob", target)
+    assert gone.username == "bob" and gone.home_moved_to == target
+    assert _names(svc) == []
+    assert _tree(root) == {
+        ".deleted": "dir",
+        f".deleted/bob-{user['id']}-{STAMP}": "dir",
+        f".deleted/bob-{user['id']}-{STAMP}/proj": "dir",
+        f".deleted/bob-{user['id']}-{STAMP}/proj/case.str": "old data",
+    }
+
+
+def test_a_new_account_of_that_name_gets_none_of_the_old_files(svc, root):
+    old = _add(svc, root)
+    _fill(root / "bob")
+    svc.delete_user(old["id"], root)
+    _add(svc, root)
+    assert _names(svc) == ["bob"]
+    assert (root / "bob").is_dir()
+    assert list((root / "bob").iterdir()) == []
+
+
+def test_delete_leaves_an_empty_home_where_it_is(svc, root):
+    user = _add(svc, root)
+    gone = svc.delete_user(user["id"], root)
+    assert gone == ("bob", None)
+    assert _names(svc) == []
+    assert _tree(root) == {"bob": "dir"}
+
+
+def test_delete_of_an_account_without_a_home(svc, root):
+    user = _add(svc, root, "guest", "tutorial")
+    assert svc.delete_user(user["id"], root) == ("guest", None)
+    assert _names(svc) == []
+    assert _tree(root) == {}
+
+
+def test_delete_of_an_unknown_id_is_none(svc, root):
+    assert svc.delete_user(12345, root) is None
+
+
+def test_delete_without_a_root_keeps_the_home_and_the_name_stays_taken(svc, root):
+    user = _add(svc, root)
+    _fill(root / "bob")
+    before = _tree(root)
+    assert svc.delete_user(user["id"]) == ("bob", None)
+    assert _tree(root) == before
+    with pytest.raises(ValueError, match="left from an earlier account"):
+        _add(svc, root)
+
+
+def test_a_linked_home_moves_the_link_and_not_the_data(svc, root, tmp_path):
+    user = _add(svc, root)
+    (root / "bob").rmdir()
+    data = _fill(tmp_path / "bigdisk" / "bob")
+    (root / "bob").symlink_to(data)
+    gone = svc.delete_user(user["id"], root)
+    assert gone.home_moved_to == root / ".deleted" / f"bob-{user['id']}-{STAMP}"
+    assert gone.home_moved_to.is_symlink()
+    assert os.readlink(gone.home_moved_to) == str(data)
+    assert (data / "proj" / "case.str").read_text() == "old data"
+    assert not (root / "bob").exists() and not (root / "bob").is_symlink()
+
+
+@pytest.mark.parametrize("name", [".", "..", "a/b", ".deleted", ""])
+def test_delete_moves_nothing_for_a_name_that_is_no_folder_of_the_root(svc, root, tmp_path, name):
+    # A row from before the username rule. "." is the users root itself and
+    # ".." the folder above it: neither may ever be renamed.
+    _fill(root / "alice")
+    (tmp_path / "users-sibling").mkdir()
+    db = svc._session_factory()
+    row = User(username=name, password_hash="x", role="user")
+    db.add(row)
+    db.commit()
+    user_id = row.id
+    db.close()
+    before = _tree(tmp_path)
+    assert svc.delete_user(user_id, root) == (name, None)
+    assert _tree(tmp_path) == before
+    assert _names(svc) == []
+
+
+def _seed(svc, root, victim="bob", near="bobby"):
+    """Projects and jobs inside the victim's home, beside it and elsewhere."""
+    v = _add(svc, root, victim)
+    other = _add(svc, root, "alice")
+    home = root / victim
+    _fill(home)
+    (home / "shared").mkdir()
+    (root / near / "p3").mkdir(parents=True)
+    db = svc._session_factory()
+    p1 = Project(name="P1", work_dir=str(home / "proj"), owner_id=v["id"])
+    p2 = Project(name="P2", work_dir=str(home / "shared"), owner_id=other["id"])
+    p3 = Project(name="P3", work_dir=str(root / near / "p3"), owner_id=v["id"])
+    p4 = Project(name="P4", work_dir="/somewhere/else", owner_id=v["id"])
+    db.add_all([p1, p2, p3, p4])
+    db.flush()
+    run = home / "proj" / "run"
+    db.add_all(
+        [
+            Job(
+                job_uuid="u-1",
+                name="J1",
+                job_type="shyfem",
+                working_dir=str(run),
+                status=JobStatus.COMPLETED,
+                stdout_file=str(run / "out.log"),
+                stderr_file=str(run / "err.log"),
+                output_files=[str(run / "a.shy"), "/somewhere/else/b.shy"],
+                user_id=v["id"],
+                project_id=p1.id,
+            ),
+            Job(
+                job_uuid="u-2",
+                name="J2",
+                job_type="shyfem",
+                working_dir=str(root / near / "p3"),
+                status=JobStatus.COMPLETED,
+                stdout_file=None,
+                stderr_file=None,
+                output_files=[],
+                user_id=v["id"],
+                project_id=p3.id,
+            ),
+        ]
+    )
+    db.commit()
+    ids = {"p1": p1.id, "p2": p2.id, "p3": p3.id}
+    db.close()
+    return v, other, ids
+
+
+# "a_c"/"abc": in a LIKE pattern the underscore is a wildcard; "bob"/"bobby":
+# one name is the start of the other. Paths are compared as paths.
+@pytest.mark.parametrize("victim, near", [("bob", "bobby"), ("a_c", "abc")])
+def test_delete_rewrites_the_stored_paths_inside_the_home(svc, root, victim, near):
+    v, other, _ids = _seed(svc, root, victim, near)
+    gone = svc.delete_user(v["id"], root)
+    new = gone.home_moved_to
+    assert new == root / ".deleted" / f"{victim}-{v['id']}-{STAMP}"
+    projects, jobs = _rows(svc)
+    assert projects == {
+        "P1": (str(new / "proj"), None),
+        # Another user's project in this home: found by where it is.
+        "P2": (str(new / "shared"), other["id"]),
+        "P3": (str(root / near / "p3"), None),
+        "P4": ("/somewhere/else", None),
+    }
+    run = new / "proj" / "run"
+    assert jobs == {
+        "J1": (
+            str(run),
+            str(run / "out.log"),
+            str(run / "err.log"),
+            [str(run / "a.shy"), "/somewhere/else/b.shy"],
+        ),
+        "J2": (str(root / near / "p3"), None, None, []),
+    }
+    # Each rewritten project folder is where the row says.
+    assert Path(projects["P1"][0]).is_dir() and Path(projects["P2"][0]).is_dir()
+
+
+def test_paths_stored_through_a_linked_root_are_rewritten_too(svc, root, tmp_path):
+    # The configured root can be a link (a bigger disk). The page code stores
+    # resolved paths; a row written with the path as configured is matched too.
+    link = tmp_path / "configured-root"
+    link.symlink_to(root)
+    user = _add(svc, link)
+    _fill(root / "bob")
+    (root / "bob" / "shared").mkdir()
+    db = svc._session_factory()
+    db.add_all(
+        [
+            Project(name="resolved", work_dir=str(root / "bob" / "proj")),
+            Project(name="as configured", work_dir=str(link / "bob" / "shared")),
+        ]
+    )
+    db.commit()
+    db.close()
+    gone = svc.delete_user(user["id"], link)
+    new = root / ".deleted" / f"bob-{user['id']}-{STAMP}"
+    assert gone.home_moved_to == new
+    projects, _jobs = _rows(svc)
+    assert projects == {
+        "resolved": (str(new / "proj"), None),
+        "as configured": (str(new / "shared"), None),
+    }
+
+
+def _a_running_job_in_the_home(db, root, ids):
+    db.add(
+        Job(
+            job_uuid="u-9",
+            name="J9",
+            job_type="shyfem",
+            working_dir=str(root / "bob" / "scratch"),
+            status=JobStatus.RUNNING,
+        )
+    )
+
+
+def _a_queued_job_of_a_project_in_the_home(db, root, ids):
+    db.add(
+        Job(
+            job_uuid="u-9",
+            name="J9",
+            job_type="shyfem",
+            working_dir="/somewhere/else",
+            status=JobStatus.QUEUED,
+            project_id=ids["p2"],
+        )
+    )
+
+
+def _a_pending_workflow_of_a_project_in_the_home(db, root, ids):
+    db.add(Workflow(name="w", template="t", status=WorkflowStatus.PENDING, project_id=ids["p1"]))
+
+
+IN_USE = [
+    _a_running_job_in_the_home,
+    _a_queued_job_of_a_project_in_the_home,
+    _a_pending_workflow_of_a_project_in_the_home,
+]
+
+
+@pytest.mark.parametrize("use", IN_USE, ids=lambda f: f.__name__.strip("_"))
+def test_delete_is_refused_while_the_home_is_in_use(svc, root, use):
+    # Moving the folder would pull it out from under the running tool.
+    v, _other, ids = _seed(svc, root)
+    db = svc._session_factory()
+    use(db, root, ids)
+    db.commit()
+    db.close()
+    before = _tree(root), _rows(svc)
+    with pytest.raises(ValueError, match="still active in the home"):
+        svc.delete_user(v["id"], root)
+    assert (_tree(root), _rows(svc)) == before
+    assert _names(svc) == ["alice", "bob"]
+
+
+def test_work_that_has_ended_or_is_elsewhere_does_not_block(svc, root):
+    v, _other, ids = _seed(svc, root)
+    db = svc._session_factory()
+    db.add_all(
+        [
+            Job(
+                job_uuid="u-8",
+                name="J8",
+                job_type="shyfem",
+                working_dir=str(root / "bob" / "proj"),
+                status=JobStatus.FAILED,
+            ),
+            Job(
+                job_uuid="u-9",
+                name="J9",
+                job_type="shyfem",
+                working_dir=str(root / "bobby" / "p3"),
+                status=JobStatus.RUNNING,
+                project_id=ids["p3"],
+            ),
+            Workflow(name="w", template="t", status=WorkflowStatus.COMPLETED, project_id=ids["p1"]),
+        ]
+    )
+    db.commit()
+    db.close()
+    assert svc.delete_user(v["id"], root).home_moved_to is not None
+    assert _names(svc) == ["alice"]
+
+
+def test_a_move_that_fails_deletes_nothing(svc, root, monkeypatch):
+    v, _other, _ids = _seed(svc, root)
+    before = _tree(root), _rows(svc)
+
+    def refuse(self, target):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(Path, "rename", refuse)
+    with pytest.raises(ValueError, match="Permission denied") as info:
+        svc.delete_user(v["id"], root)
+    assert "was not deleted" in str(info.value)
+    monkeypatch.undo()
+    # The folder for moved homes may have been made; nothing is in it.
+    tree = _tree(root)
+    assert tree.pop(".deleted", "dir") == "dir"
+    assert (tree, _rows(svc)) == before
+    assert _names(svc) == ["alice", "bob"]
+
+
+def test_a_taken_destination_refuses_the_delete(svc, root):
+    # SQLite gives a deleted last id to the next account, so name and id
+    # can repeat; the stamp is to the second.
+    v, _other, _ids = _seed(svc, root)
+    (root / ".deleted" / f"bob-{v['id']}-{STAMP}").mkdir(parents=True)
+    before = _tree(root), _rows(svc)
+    with pytest.raises(ValueError, match="already exists"):
+        svc.delete_user(v["id"], root)
+    assert (_tree(root), _rows(svc)) == before
+    assert _names(svc) == ["alice", "bob"]
+
+
+def test_a_failed_commit_puts_the_home_back(svc, root):
+    v, _other, _ids = _seed(svc, root)
+    before = _tree(root), _rows(svc)
+    make = svc._session_factory
+
+    def failing():
+        session = make()
+
+        def commit():
+            session.commit = real
+            raise RuntimeError("disk full")
+
+        real, session.commit = session.commit, commit
+        return session
+
+    svc._session_factory = failing
+    with pytest.raises(RuntimeError, match="disk full"):
+        svc.delete_user(v["id"], root)
+    svc._session_factory = make
+    tree = _tree(root)
+    assert tree.pop(".deleted") == "dir"
+    assert (tree, _rows(svc)) == before
+    assert _names(svc) == ["alice", "bob"]
+
+
+def test_the_last_admin_keeps_the_account_and_the_home(svc, root):
+    admin = _add(svc, root, "boss", "admin")
+    _fill(root / "boss")
+    before = _tree(root)
+    with pytest.raises(ValueError, match="last admin"):
+        svc.delete_user(admin["id"], root)
+    assert _tree(root) == before
+    assert _names(svc) == ["boss"]
+
+
+# --- the Admin page ---------------------------------------------------------------------
+# The rules are the service's; these run the real page handlers, because the
+# move needs the users root and only the page has it.
+
+
+def _audit_lines(page) -> list[tuple]:
+    return [(e["username"], e["action"], e["detail"]) for e in page.audit.query()]
+
+
+def _admin_page(svc, root, tmp_path, monkeypatch, buttons, **inputs):
+    from shyfem_ui.config import Config
+    from shyfem_ui.pages import admin
+    from shyfem_ui.services.audit_service import AuditService
+    from tests.test_page_choice_checks import _Page
+
+    config = Config(
+        _env_file=None,
+        work_dir=str(tmp_path / "work"),
+        user_data_root=str(root),
+        deployment_mode="local",
+    )
+    assert tmp_path in config.user_data_root.resolve().parents  # never a configured root
+    page = _Page("a", monkeypatch)
+    page.audit = AuditService(session_factory=svc._session_factory)  # the real one, same DB
+    page.unhandled = []
+    real = page.session._unhandled_error
+
+    async def record(e):
+        page.unhandled.append(e)
+        await real(e)
+
+    monkeypatch.setattr(page.session, "_unhandled_error", record)
+    page.start(
+        admin.admin_server,
+        buttons,
+        inputs,
+        config,
+        svc,
+        audit_service=page.audit,
+        current_user=lambda: {"id": 1, "username": "boss", "role": "admin"},
+    )
+    return page
+
+
+@pytest.mark.asyncio
+async def test_the_admin_page_moves_the_home_and_says_where(svc, root, tmp_path, monkeypatch):
+    _add(svc, root, "boss", "admin")
+    bob = _add(svc, root)
+    _fill(root / "bob")
+    page = _admin_page(svc, root, tmp_path, monkeypatch, [f"confirm_delete_{bob['id']}"])
+    await page.click(f"confirm_delete_{bob['id']}")
+    target = root / ".deleted" / f"bob-{bob['id']}-{STAMP}"
+    assert page.unhandled == []
+    assert page.notes == [f"User 'bob' deleted. Home moved to {target}"]
+    assert _audit_lines(page) == [("boss", "delete_user", f"target=bob, home moved to {target}")]
+    assert _names(svc) == ["boss"]
+    assert (target / "proj" / "case.str").read_text() == "old data"
+    assert not (root / "bob").exists()
+
+
+@pytest.mark.asyncio
+async def test_the_admin_page_names_no_folder_when_none_moved(svc, root, tmp_path, monkeypatch):
+    _add(svc, root, "boss", "admin")
+    bob = _add(svc, root)
+    page = _admin_page(svc, root, tmp_path, monkeypatch, [f"confirm_delete_{bob['id']}"])
+    await page.click(f"confirm_delete_{bob['id']}")
+    assert page.unhandled == []
+    assert page.notes == ["User 'bob' deleted"]
+    assert _audit_lines(page) == [("boss", "delete_user", "target=bob")]
+    assert _names(svc) == ["boss"]
+
+
+@pytest.mark.asyncio
+async def test_the_admin_page_shows_why_a_delete_is_refused(svc, root, tmp_path, monkeypatch):
+    _add(svc, root, "boss", "admin")
+    bob = _add(svc, root)
+    _fill(root / "bob")
+    db = svc._session_factory()
+    _a_running_job_in_the_home(db, root, {})
+    db.commit()
+    db.close()
+    before = _tree(root)
+    page = _admin_page(svc, root, tmp_path, monkeypatch, [f"confirm_delete_{bob['id']}"])
+    await page.click(f"confirm_delete_{bob['id']}")
+    assert page.unhandled == []
+    assert len(page.notes) == 1 and "still active in the home of 'bob'" in page.notes[0]
+    assert _audit_lines(page) == []
+    assert _names(svc) == ["bob", "boss"]
+    assert _tree(root) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role", ROLES)
+async def test_the_admin_page_refuses_a_name_whose_home_has_content(
+    svc, root, tmp_path, monkeypatch, role
+):
+    _add(svc, root, "boss", "admin")
+    _fill(root / "bob")
+    before = _tree(root)
+    page = _admin_page(
+        svc,
+        root,
+        tmp_path,
+        monkeypatch,
+        ["confirm_create_user"],
+        new_username="bob",
+        new_password="Str0ng-pass-word!",
+        new_role=role,
+        new_display_name="",
+        new_email="bob@example.com",
+    )
+    await page.click("confirm_create_user")
+    assert page.unhandled == []
+    assert len(page.notes) == 1, page.notes
+    assert "left from an earlier account" in page.notes[0]
+    assert _audit_lines(page) == []
+    assert _names(svc) == ["boss"]
+    assert _tree(root) == before

@@ -12,7 +12,7 @@ from shiny import module, reactive, render, ui
 
 from shyfem_ui.config import Config
 from shyfem_ui.models.user import ROLE_ADMIN, ROLE_TUTORIAL, ROLE_USER
-from shyfem_ui.services.auth_service import AuthService
+from shyfem_ui.services.auth_service import DELETED_HOMES_DIR, AuthService
 
 logger = logging.getLogger(__name__)
 
@@ -540,6 +540,12 @@ def admin_server(
                     ui.tags.strong(username),
                     "? This cannot be undone.",
                 ),
+                ui.p(
+                    "The files are kept: a home folder that has content is moved aside, into ",
+                    ui.tags.code(str(config.user_data_root / DELETED_HOMES_DIR)),
+                    ".",
+                    class_="text-muted small",
+                ),
                 title=f"Delete User '{username}'",
                 easy_close=True,
                 footer=ui.div(
@@ -560,10 +566,22 @@ def admin_server(
                 ui.notification_show("Administrator access required.", type="error", duration=6)
                 return
             try:
-                auth_service.delete_user(user_id)
-                _audit("delete_user", f"target={username}")
+                # With the users root: a home that has content is moved
+                # aside, so a new account of this name cannot inherit it.
+                gone = auth_service.delete_user(user_id, config.user_data_root)
+                # The name the row had: this handler's is from when it was
+                # registered, and SQLite gives a deleted last id to the next
+                # account.
+                name = gone.username if gone else username
+                moved_to = gone.home_moved_to if gone else None
+                if moved_to is None:
+                    _audit("delete_user", f"target={name}")
+                    note, seconds = f"User '{name}' deleted", 4
+                else:
+                    _audit("delete_user", f"target={name}, home moved to {moved_to}")
+                    note, seconds = f"User '{name}' deleted. Home moved to {moved_to}", 10
                 ui.modal_remove()
-                ui.notification_show(f"User '{username}' deleted", type="message", duration=4)
+                ui.notification_show(note, type="message", duration=seconds)
                 _refresh()
             except ValueError as exc:
                 ui.notification_show(str(exc), type="error", duration=6)

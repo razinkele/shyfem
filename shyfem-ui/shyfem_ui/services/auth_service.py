@@ -2,9 +2,11 @@
 
 import hashlib
 import logging
+import os
 import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 from argon2 import PasswordHasher
 from argon2.exceptions import HashingError, VerificationError, VerifyMismatchError
@@ -24,6 +26,71 @@ _ph = PasswordHasher()
 # this, those branches return early and response timing leaks which
 # usernames exist / are active to an unauthenticated attacker.
 _DUMMY_HASH = _ph.hash("x")
+
+
+# Where delete_user moves a home that has content, below the users root. No
+# username starts with a dot (validate_username), so no account's home is
+# this folder or one inside it.
+DELETED_HOMES_DIR = ".deleted"
+
+
+class DeletedUser(NamedTuple):
+    """What ``delete_user`` removed."""
+
+    username: str
+    # Where the home went; None if it was left (empty, absent, or no root given).
+    home_moved_to: Path | None
+
+
+def _deleted_stamp() -> str:
+    """The UTC time, to the second, that names a moved home."""
+    return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+
+
+def home_in_use(home: Path) -> bool:
+    """Whether anything but an empty folder is at ``home``.
+
+    A link counts whatever it points at, and so does a folder that cannot be
+    listed: the answer decides whether a new account may take the name.
+    """
+    if home.is_symlink():
+        return True
+    try:
+        with os.scandir(home) as entries:
+            return next(entries, None) is not None
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
+def _own_home(username: str, user_data_root: Path) -> Path | None:
+    """``<root>/<username>`` if that names a folder directly below the root.
+
+    None for a name the username rule refuses: a row from before the rule
+    can hold ``.`` (the root itself) or ``..`` (the folder above it).
+    """
+    try:
+        validate_username(username)
+    except ValueError:
+        return None
+    root = Path(user_data_root).resolve()
+    home = root / username
+    return home if home.parent == root else None
+
+
+def _moved_path(value: str | None, old_homes: tuple[Path, ...], new_home: Path) -> str | None:
+    """``value`` with its leading old home replaced, or None if it is not inside.
+
+    Compared as paths, part by part: ``bob`` is not the home of ``bobby``.
+    """
+    if not value:
+        return None
+    path = Path(value)
+    for old in old_homes:
+        if path == old or old in path.parents:
+            return str(new_home / path.relative_to(old))
+    return None
 
 
 def _hash_token(raw: str) -> str:
@@ -99,8 +166,9 @@ class AuthService:
 
         Raises:
             ValueError: If the username is unsafe (see ``validate_username``),
-                username or email already exists, or email missing for
-                non-tutorial.
+                username or email already exists, email is missing for
+                non-tutorial, or a home of that name is left from an
+                earlier account (anything but an empty folder; SEC-7).
             PermissionError: If directory creation fails.
         """
         from shyfem_ui.models.user import ROLE_TUTORIAL
@@ -125,6 +193,19 @@ class AuthService:
                 existing_email = session.query(User).filter_by(email=email).first()
                 if existing_email is not None:
                     raise ValueError(f"email already in use: {email}")
+
+            # SEC-7: confine_path grants <root>/<username> to whoever holds
+            # the name, whatever the role, so a name whose folder still has
+            # content is not free. After the duplicate checks: every existing
+            # user has such a folder.
+            if user_data_root:
+                taken = Path(user_data_root).resolve() / username
+                if home_in_use(taken):
+                    raise ValueError(
+                        f"A home folder named {username!r} is left from an earlier account "
+                        f"and is not empty. Move or remove {taken} on the server, "
+                        "or choose another username."
+                    )
 
             user = User(
                 username=username,
@@ -206,17 +287,28 @@ class AuthService:
         finally:
             session.close()
 
-    def delete_user(self, user_id: int) -> bool:
+    def delete_user(self, user_id: int, user_data_root: Path | None = None) -> DeletedUser | None:
         """Delete a user account and all related records.
 
         Removes the user, their sessions (via cascade), and any project
-        permissions. Does NOT delete the user's home directory on disk.
+        permissions. The files are kept. With ``user_data_root``, a home that
+        has content is moved aside to
+        ``<root>/.deleted/<username>-<id>-<UTC stamp>`` and the stored paths
+        that pointed into it follow (SEC-7): the name is then free, and a new
+        account of that name starts with an empty home. An empty home stays.
+        Without a root nothing on disk is touched, and ``create_user``
+        refuses the name while the home has content.
+
+        All or nothing: if the home cannot be moved, or the commit fails,
+        the account, its rows and its home are as they were.
 
         Returns:
-            True if the user was found and deleted, False if not found.
+            What was removed, or None if no user has that id.
 
         Raises:
-            ValueError: If attempting to delete the last admin user.
+            ValueError: If attempting to delete the last admin user, if a job
+                or workflow is still active in the home, or if the home
+                cannot be moved aside.
         """
         from shyfem_ui.models.user import ProjectPermission
 
@@ -224,7 +316,7 @@ class AuthService:
         try:
             user = session.query(User).filter_by(id=user_id).first()
             if user is None:
-                return False
+                return None
             # Prevent deleting the last active admin (an inactive one cannot
             # sign in, so it does not count).
             if user.role == ROLE_ADMIN and user.is_active:
@@ -232,6 +324,13 @@ class AuthService:
                     raise ValueError("Cannot delete the last admin user")
             from shyfem_ui.models.project import Job, Project
             from shyfem_ui.models.workflow import Workflow
+
+            username = user.username
+            home = moved_to = None
+            if user_data_root is not None:
+                home = _own_home(username, Path(user_data_root))
+            if home is not None and home_in_use(home):
+                moved_to = self._plan_home_move(session, user, home, Path(user_data_root))
 
             # No DB-level FK cascade, so clean up everything referencing this
             # user. Permissions + WS tokens are deleted; nullable ownership FKs
@@ -243,14 +342,102 @@ class AuthService:
             session.query(Job).filter_by(user_id=user_id).update({"user_id": None})
             session.query(Workflow).filter_by(user_id=user_id).update({"user_id": None})
             session.delete(user)
-            session.commit()
-            return True
+            session.flush()
+
+            # The folder moves between the flush and the commit: a move that
+            # fails rolls the rows back, and a commit that fails moves it back.
+            if moved_to is not None:
+                try:
+                    moved_to.parent.mkdir(exist_ok=True)
+                    home.rename(moved_to)
+                except OSError as e:
+                    raise ValueError(
+                        f"Could not move the home folder of {username!r} aside "
+                        f"({e.strerror or type(e).__name__}); the account was not deleted."
+                    ) from e
+            try:
+                session.commit()
+            except Exception:
+                if moved_to is not None:
+                    try:
+                        moved_to.rename(home)
+                    except OSError:
+                        logger.exception(
+                            "delete_user: the commit failed and %s could not be moved back to %s",
+                            moved_to,
+                            home,
+                        )
+                raise
+            if moved_to is not None:
+                logger.info("delete_user: home of %r moved to %s", username, moved_to)
+            return DeletedUser(username, moved_to)
         except Exception:
             session.rollback()
             logger.exception("Database error in delete_user")
             raise
         finally:
             session.close()
+
+    @staticmethod
+    def _plan_home_move(session, user: User, home: Path, user_data_root: Path) -> Path:
+        """Where ``home`` goes, with the stored paths inside it rewritten.
+
+        Rows are found by where their folder is, not by owner: another
+        user's project can live in this home. The session is only flushed
+        by the caller, so a refusal here leaves every row as it was.
+
+        Raises:
+            ValueError: if a job or workflow is still active in the home
+                (moving the folder would pull it out from under the running
+                tool), or if the destination exists.
+        """
+        from shyfem_ui.models.project import Job, Project
+        from shyfem_ui.models.workflow import Workflow, WorkflowStatus
+        from shyfem_ui.services.job_detached import ACTIVE_STATUSES
+
+        # Stored paths are resolved ones; the root as configured is matched too.
+        old_homes = tuple(dict.fromkeys((home, Path(user_data_root) / user.username)))
+        target = home.parent / DELETED_HOMES_DIR / f"{user.username}-{user.id}-{_deleted_stamp()}"
+
+        projects = [
+            p for p in session.query(Project).all() if _moved_path(p.work_dir, old_homes, target)
+        ]
+        project_ids = {p.id for p in projects}
+        active_jobs = session.query(Job).filter(Job.status.in_(ACTIVE_STATUSES)).all()
+        busy = any(
+            j.project_id in project_ids or _moved_path(j.working_dir, old_homes, target)
+            for j in active_jobs
+        )
+        if not busy and project_ids:
+            busy = (
+                session.query(Workflow.id)
+                .filter(Workflow.status.in_((WorkflowStatus.PENDING, WorkflowStatus.RUNNING)))
+                .filter(Workflow.project_id.in_(project_ids))
+                .first()
+                is not None
+            )
+        if busy:
+            raise ValueError(
+                f"A job or workflow is still active in the home of {user.username!r}. "
+                "Cancel it or wait until it has ended, then delete the user."
+            )
+        if target.exists() or target.is_symlink():
+            raise ValueError(
+                f"Cannot move the home of {user.username!r} aside: {target} already exists. "
+                "Try again in a moment."
+            )
+
+        for project in projects:
+            project.work_dir = _moved_path(project.work_dir, old_homes, target)
+        for job in session.query(Job).all():
+            for column in ("working_dir", "stdout_file", "stderr_file"):
+                moved = _moved_path(getattr(job, column), old_homes, target)
+                if moved is not None:
+                    setattr(job, column, moved)
+            files = job.output_files or []
+            if any(_moved_path(f, old_homes, target) for f in files):
+                job.output_files = [_moved_path(f, old_homes, target) or f for f in files]
+        return target
 
     def reset_password(self, user_id: int, new_password: str) -> bool:
         """Reset a user's password and sign out every session they have.
