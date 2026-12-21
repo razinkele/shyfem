@@ -396,6 +396,9 @@ async def test_a_preset_uses_the_times_it_checked(home, monkeypatch):
 # --- Run page ---------------------------------------------------------------------------
 
 
+_ABSENT = object()  # an input the browser has not sent: reading it stops the effect
+
+
 def _run(home, monkeypatch, **inputs):
     from shiny import reactive
 
@@ -417,6 +420,7 @@ def _run(home, monkeypatch, **inputs):
         "restart_until": "",
     }
     values.update(inputs)
+    values = {key: value for key, value in values.items() if value is not _ABSENT}
     queue = _Queue()
     page = _Page("r", monkeypatch)
     page.start(
@@ -458,6 +462,18 @@ async def test_run_refuses_a_field_that_is_not_text(home, monkeypatch, field, la
     assert page.notes == [f"{label} must be text."]
     assert queue.specs == []
     assert _tree(home) == before
+
+
+@pytest.mark.asyncio
+async def test_run_checks_the_job_before_it_reads_the_date_next_to_it(home, monkeypatch):
+    # "Continue until" exists only next to the job select. Read first, an
+    # unsent one stopped the handler silently, before the job was refused.
+    page, queue = _run(home, monkeypatch, restart_from=7, restart_until=_ABSENT)
+    errors = _watch(page, monkeypatch)
+    await page.click("submit_btn")
+    assert errors == []
+    assert page.notes == ["Continue from job must be text."]
+    assert queue.specs == []
 
 
 # --- Import Grid ------------------------------------------------------------------------

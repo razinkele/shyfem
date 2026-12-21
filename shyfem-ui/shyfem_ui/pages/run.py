@@ -927,11 +927,15 @@ def run_server(
         except Exception:
             logger.warning("Could not set restart_from file", exc_info=True)
             restart_from = None
-        # Read with its job, once: the restart STR below uses this value.
-        restart_until = input.restart_until() if restart_from else ""
-        problem = text_problem(restart_from, "Continue from job") or text_problem(
-            restart_until, "Continue until"
-        )
+        # The date is read with its job, once: the restart STR below uses this
+        # value. The job is checked first: the date box exists only next to
+        # the job select, and reading an input the browser has not sent stops
+        # the handler without a message.
+        restart_until = ""
+        problem = text_problem(restart_from, "Continue from job")
+        if not problem and restart_from:
+            restart_until = input.restart_until()
+            problem = text_problem(restart_until, "Continue until")
         if problem:
             logger.warning("Run page: refused a value: %s", problem)
             ui.notification_show(problem, type="error", duration=6)
