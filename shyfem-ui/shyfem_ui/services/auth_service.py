@@ -576,16 +576,20 @@ class AuthService:
                 return None
 
         # A project's folder is judged resolved as well, as the gate and the
-        # create check judge it: a record stored through a link follows the
-        # home, or it would block the name for good. (Through the moved link,
-        # if the home itself is an absolute link.)
-        real_home = home.resolve()
+        # create check judge it: a record stored through a link into the home
+        # follows it, or it would block the name for good. Not when the home
+        # is itself a link: its target is not the account's own (it can hold
+        # other accounts' folders), so records are matched by spelling only.
+        # Otherwise the home is already resolved (the root is, and its last
+        # part is no link).
+        home_is_link = home.is_symlink()
 
         def project_inside(value: object) -> str | None:
             moved = inside(value)
-            real = resolved(value) if moved is None else None
-            if real is not None and (real == real_home or real_home in real.parents):
-                moved = str(target / real.relative_to(real_home))
+            if moved is None and not home_is_link:
+                real = resolved(value)
+                if real is not None and (real == home or home in real.parents):
+                    moved = str(target / real.relative_to(home))
             return moved
 
         def job_values(job) -> tuple:

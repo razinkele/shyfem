@@ -353,6 +353,42 @@ def test_a_linked_home_moves_the_link_and_not_the_data(svc, root, tmp_path):
     assert not (root / "bob").exists() and not (root / "bob").is_symlink()
 
 
+@pytest.mark.parametrize("target", ["another account's home", "work_dir"])
+def test_a_linked_home_leaves_the_records_of_its_target_alone(svc, root, tmp_path, target):
+    # The target of a linked home is not the account's own: it can hold
+    # other accounts' folders. Their records stay as they are, and their
+    # running jobs do not refuse the delete.
+    alice = _add(svc, root, "alice")
+    bob = _add(svc, root)
+    (root / "bob").rmdir()
+    if target == "work_dir":
+        linked, owner = tmp_path / "work", None
+    else:
+        linked, owner = root / "alice", alice["id"]
+    _fill(linked)
+    (root / "bob").symlink_to(linked)
+    _record(svc, "Theirs", linked / "proj", owner=owner)
+    db = svc._session_factory()
+    pid = db.query(Project).filter_by(name="Theirs").one().id
+    db.add(
+        Job(
+            job_uuid="u-t",
+            name="Their run",
+            job_type="shyfem",
+            status=JobStatus.RUNNING,
+            project_id=pid,
+            working_dir=str(linked / "proj" / "run"),
+        )
+    )
+    db.commit()
+    db.close()
+    before = _rows(svc)
+    gone = svc.delete_user(bob["id"], root)
+    assert gone.home_moved_to.is_symlink()  # the link moved, not the data
+    assert _rows(svc) == before
+    assert (linked / "proj" / "case.str").read_text() == "old data"
+
+
 def test_a_home_that_is_a_relative_link_is_not_moved(svc, root, tmp_path):
     # Moved into .deleted, "../bigdisk/bob" would name another place: the
     # moved link and every rewritten path would lead nowhere.
@@ -1090,8 +1126,11 @@ def test_a_project_record_at_the_users_root_refuses_the_move_too(svc, root):
 
 
 def test_a_project_record_above_the_users_root_does_not_block(svc, root, tmp_path):
-    # The gate honours no record at or above a trusted base (work_dir, the
-    # users root): a legacy record at work_dir must not stop every delete.
+    # tmp_path holds both trusted bases (work_dir and the users root), and
+    # the gate honours no record at or above a trusted base: such a legacy
+    # record must not stop every delete. (In a layout with the users root
+    # inside work_dir, a record between the two IS honoured by the gate and
+    # is not seen here; only a database edit makes one.)
     bob = _add(svc, root)
     _fill(root / "bob")
     _record(svc, "Above", tmp_path)
