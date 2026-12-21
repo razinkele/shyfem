@@ -566,6 +566,22 @@ def test_paths_stored_through_a_linked_root_are_rewritten_too(svc, root, tmp_pat
         [
             Project(name="resolved", work_dir=str(root / "bob" / "proj")),
             Project(name="as configured", work_dir=str(link / "bob" / "shared")),
+            # Job rows are matched by spelling only (project records are also
+            # matched by where they resolve), so both spellings are needed.
+            Job(
+                job_uuid="u-r",
+                name="J resolved",
+                job_type="shyfem",
+                status=JobStatus.COMPLETED,
+                working_dir=str(root / "bob" / "proj" / "run"),
+            ),
+            Job(
+                job_uuid="u-c",
+                name="J as configured",
+                job_type="shyfem",
+                status=JobStatus.COMPLETED,
+                working_dir=str(link / "bob" / "shared" / "run"),
+            ),
         ]
     )
     db.commit()
@@ -573,11 +589,13 @@ def test_paths_stored_through_a_linked_root_are_rewritten_too(svc, root, tmp_pat
     gone = svc.delete_user(user["id"], link)
     new = root / ".deleted" / f"bob-{user['id']}-{STAMP}"
     assert gone.home_moved_to == new
-    projects, _jobs = _rows(svc)
+    projects, jobs = _rows(svc)
     assert projects == {
         "resolved": (str(new / "proj"), None),
         "as configured": (str(new / "shared"), None),
     }
+    assert jobs["J resolved"][0] == str(new / "proj" / "run")
+    assert jobs["J as configured"][0] == str(new / "shared" / "run")
 
 
 def _a_running_job_in_the_home(db, root, ids):
