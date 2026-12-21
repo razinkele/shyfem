@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import shutil
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -535,6 +536,23 @@ def test_delete_rewrites_the_stored_paths_inside_the_home(svc, root, victim, nea
     assert Path(projects["P1"][0]).is_dir() and Path(projects["P2"][0]).is_dir()
 
 
+def test_a_project_record_stored_through_a_link_follows_the_home(svc, root, tmp_path, gate):
+    # The create check judges a record's folder resolved; the delete rewrites
+    # it by the same rule, or the record would block the name for good.
+    alice = _add(svc, root, "alice")
+    bob = _add(svc, root)
+    _fill(root / "bob")
+    (tmp_path / "links").mkdir()
+    (tmp_path / "links" / "p").symlink_to(root / "bob" / "proj")
+    _record(svc, "Aliased", tmp_path / "links" / "p", owner=bob["id"], shared_with=alice["id"])
+    moved = svc.delete_user(bob["id"], root).home_moved_to
+    projects, _jobs = _rows(svc)
+    assert projects["Aliased"] == (str(moved / "proj"), None)
+    assert _add(svc, root)["username"] == "bob"  # the name is free
+    case = moved / "proj" / "case.str"
+    assert gate.confine_path(case, alice, must_exist=True, session_factory=svc._session_factory)
+
+
 def test_paths_stored_through_a_linked_root_are_rewritten_too(svc, root, tmp_path):
     # The configured root can be a link (a bigger disk). The page code stores
     # resolved paths; a row written with the path as configured is matched too.
@@ -646,6 +664,41 @@ def test_a_refusal_is_not_logged_as_a_database_error(svc, root, caplog):
     with caplog.at_level(logging.DEBUG), pytest.raises(ValueError, match="still active"):
         svc.delete_user(v["id"], root)
     assert "Database error" not in caplog.text and "Traceback" not in caplog.text
+
+
+def _backdate(svc, user_id, when=datetime(2026, 1, 1, 12, 0, 0)):
+    """Set an account's creation time (stored to the second) to an earlier one."""
+    db = svc._session_factory()
+    db.query(User).filter_by(id=user_id).update({"created_at": when})
+    db.commit()
+    db.close()
+    return when
+
+
+def test_the_account_an_id_names_is_its_name_and_creation_time(svc, root):
+    bob = _add(svc, root)
+    when = _backdate(svc, bob["id"])
+    assert svc.account_of(bob["id"]) == ("bob", when)
+    assert svc.account_of(12345) is None
+
+
+def test_delete_is_refused_when_the_id_names_a_newer_account_of_that_name(svc, root):
+    # Two sessions: one opened the dialog for bob; the other deleted bob and
+    # made a new bob, who got his id. The name alone does not tell them apart.
+    old = _add(svc, root)
+    when = _backdate(svc, old["id"])
+    svc.delete_user(old["id"], root)
+    new = _add(svc, root)
+    _fill(root / "bob")
+    assert new["id"] == old["id"] and svc.account_of(new["id"])[1] != when
+    before = _tree(root), _rows(svc)
+    with pytest.raises(ValueError, match="newer account named 'bob'"):
+        svc.delete_user(new["id"], root, expected_username="bob", expected_created_at=when)
+    assert (_tree(root), _rows(svc)) == before
+    assert _names(svc) == ["bob"]
+    now = svc.account_of(new["id"])[1]
+    gone = svc.delete_user(new["id"], root, expected_username="bob", expected_created_at=now)
+    assert gone.username == "bob" and _names(svc) == []
 
 
 def test_delete_is_refused_when_the_id_now_names_another_user(svc, root):
@@ -973,6 +1026,40 @@ def test_an_old_grant_does_not_reach_a_new_account_whose_home_was_empty(svc, roo
     _alice_is_shut_out_of_the_new_bob(svc, root, gate, alice)
 
 
+@pytest.mark.parametrize("spelling", ["plain", "through a link"])
+def test_a_home_is_not_moved_under_a_project_record_that_covers_the_place(
+    svc, root, tmp_path, gate, spelling
+):
+    # A project whose folder is .deleted, shared with alice, would make every
+    # home moved there readable by her.
+    alice = _add(svc, root, "alice")
+    bob = _add(svc, root)
+    _fill(root / "bob")
+    (root / ".deleted").mkdir()
+    if spelling == "plain":
+        folder = root / ".deleted"
+    else:
+        (root / "alice" / "all").symlink_to(root / ".deleted")
+        folder = root / "alice" / "all"
+    _record(svc, "Everything aside", folder, shared_with=alice["id"])
+    before = _tree(root), _rows(svc)
+    with pytest.raises(ValueError, match="'Everything aside'.*was not deleted"):
+        svc.delete_user(bob["id"], root)
+    assert (_tree(root), _rows(svc)) == before
+    assert _names(svc) == ["alice", "bob"]
+
+
+def test_a_project_record_at_the_users_root_does_not_block(svc, root, gate):
+    # The gate never honours a record at a trusted root itself: it would open
+    # every home. Such a record covers nothing.
+    alice = _add(svc, root, "alice")
+    bob = _add(svc, root)
+    _fill(root / "bob")
+    _record(svc, "The whole root", root, shared_with=alice["id"])
+    moved = svc.delete_user(bob["id"], root).home_moved_to
+    assert _refused(gate, svc, moved / "proj" / "case.str", alice)
+
+
 def test_a_place_aside_that_records_point_into_is_not_used_again(svc, root, gate, monkeypatch):
     # Nothing moved for the first bob, so no folder holds his place aside:
     # only his record names it. A second bob with his id, deleted within the
@@ -1193,6 +1280,27 @@ async def test_the_dialog_and_the_delete_go_by_who_has_the_id_now(svc, root, tmp
     assert page.notes == [f"User 'carol' deleted. Home moved to {target}"]
     assert _audit_lines(page)[0] == ("boss", "delete_user", f"target=carol, home moved to {target}")
     assert _names(svc) == ["boss"]
+
+
+@pytest.mark.asyncio
+async def test_a_confirm_is_refused_for_a_newer_account_of_the_same_name(
+    svc, root, tmp_path, monkeypatch
+):
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    _backdate(svc, uid)
+    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
+    await page.click(f"delete_user_{uid}")  # the dialog names bob
+    svc.delete_user(uid, root)  # another session
+    assert _add(svc, root)["id"] == uid  # a new bob, with the id
+    _fill(root / "bob")
+    before = _tree(root)
+    await page.click(f"confirm_delete_{uid}")
+    assert page.unhandled == []
+    assert len(page.notes) == 1 and "newer account named 'bob'" in page.notes[0]
+    assert _audit_lines(page) == []
+    assert _names(svc) == ["bob", "boss"]
+    assert _tree(root) == before
 
 
 @pytest.mark.asyncio

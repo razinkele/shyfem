@@ -316,6 +316,20 @@ class AuthService:
         finally:
             session.close()
 
+    def account_of(self, user_id: int) -> tuple[str, datetime] | None:
+        """The name and creation time of the account that has ``user_id`` now.
+
+        Together they say which account an id meant: SQLite gives a deleted
+        last id to the next account, which may even have the same name. The
+        time is stored to the second.
+        """
+        session = self._session_factory()
+        try:
+            user = session.query(User).filter_by(id=user_id).first()
+            return None if user is None else (user.username, user.created_at)
+        finally:
+            session.close()
+
     def list_users(self) -> list[dict]:
         """List all users.
 
@@ -373,6 +387,7 @@ class AuthService:
         user_data_root: Path | None = None,
         *,
         expected_username: str | None = None,
+        expected_created_at: datetime | None = None,
     ) -> DeletedUser | None:
         """Delete a user account and all related records.
 
@@ -399,12 +414,15 @@ class AuthService:
             expected_username: the name the caller believes the id has. An
                 id can change hands (SQLite gives a deleted last id to the
                 next account), so a caller that showed a name passes it.
+            expected_created_at: the creation time of the account the caller
+                means (``account_of``): a newer account can have the same
+                name as well as the same id.
 
         Returns:
             What was removed, or None if no user has that id.
 
         Raises:
-            ValueError: If the id now names another user than expected, if
+            ValueError: If the id now names another account than expected, if
                 attempting to delete the last admin user, if a job or
                 workflow is still active in the home, or if the home cannot
                 be moved aside.
@@ -420,6 +438,12 @@ class AuthService:
                 raise ValueError(
                     f"User id {user_id} is now {user.username!r}, not {expected_username!r}: "
                     "the list of users has changed. Reload the page and try again."
+                )
+            if expected_created_at is not None and user.created_at != expected_created_at:
+                raise ValueError(
+                    f"User id {user_id} is now a newer account named {user.username!r} "
+                    f"(created {user.created_at}), not the one that was chosen: the list of "
+                    "users has changed. Reload the page and try again."
                 )
             # Prevent deleting the last active admin (an inactive one cannot
             # sign in, so it does not count).
@@ -534,12 +558,31 @@ class AuthService:
         def inside(value: object) -> str | None:
             return _moved_path(value, old_homes, target)
 
+        def resolved(value: object) -> Path | None:
+            try:
+                return Path(value).resolve() if isinstance(value, str) and value else None
+            except (OSError, RuntimeError, ValueError):
+                return None
+
+        # A project's folder is judged resolved as well, as the gate and the
+        # create check judge it: a record stored through a link follows the
+        # home, or it would block the name for good. (Through the moved link,
+        # if the home itself is an absolute link.)
+        real_home = home.resolve()
+
+        def project_inside(value: object) -> str | None:
+            moved = inside(value)
+            real = resolved(value) if moved is None else None
+            if real is not None and (real == real_home or real_home in real.parents):
+                moved = str(target / real.relative_to(real_home))
+            return moved
+
         def job_values(job) -> tuple:
             files = job.output_files if isinstance(job.output_files, list) else []
             return (job.working_dir, job.stdout_file, job.stderr_file, *files)
 
         every_project = session.query(Project).all()
-        projects = [p for p in every_project if inside(p.work_dir)]
+        projects = [p for p in every_project if project_inside(p.work_dir)]
         project_ids = {p.id for p in projects}
         jobs = session.query(Job).all()
         workflows = session.query(Workflow).all()
@@ -581,6 +624,24 @@ class AuthService:
                     f"Cannot move the home of {user.username!r} aside: {aside} is not a plain "
                     "folder; the account was not deleted."
                 )
+            # The gate lets the users a project is shared with read its
+            # folder, if it lies below the users root. A record whose folder
+            # holds the place aside would open the moved home to them.
+            real_root = home.parent.resolve()
+            covering = sorted(
+                p.name
+                for p in every_project
+                if (real := resolved(p.work_dir)) is not None
+                and real_root in real.parents
+                and (real == target or real in target.parents)
+            )
+            if covering:
+                raise ValueError(
+                    f"Cannot move the home of {user.username!r} aside: the folder of project "
+                    f"record {', '.join(repr(n) for n in covering)} holds {target}, and the users "
+                    "it is shared with would read the moved files. Point the record elsewhere; "
+                    "the account was not deleted."
+                )
 
         jobs = [j for j in jobs if any(inside(v) for v in job_values(j))]
         workflows = [w for w in workflows if inside(_workflow_dir(w.steps))]
@@ -593,7 +654,7 @@ class AuthService:
             )
 
         for project in projects:
-            project.work_dir = inside(project.work_dir)
+            project.work_dir = project_inside(project.work_dir)
         for job in jobs:
             for column in ("working_dir", "stdout_file", "stderr_file"):
                 moved = inside(getattr(job, column))
