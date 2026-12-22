@@ -13,10 +13,12 @@ deadlocks under pytest): the helpers are tested for behaviour, the
 handler's use of them by source inspection (as tests/test_sharing_audit.py).
 """
 
+import logging
 import re
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 
 import shyfem_ui.pages.home as home_page
 from tests._test_helpers import get_server_source
@@ -126,3 +128,33 @@ def test_the_share_handler_writes_through_the_helper_and_stops_on_its_message():
     assert m, "_do_share does not stop on _share_with_user's message"
     assert m.end() < body.index("_audit_sharing(")  # no audit line for a failed share
     assert m.end() < body.index("ui.modal_remove()")  # the dialog stays
+
+
+# The gate's own reads. An exception out of a Share/Unshare effect closes the
+# session (Shiny's unhandled-error path), so a failed read must come back as a
+# refusal: never None (that would let the write go on), never raised.
+
+
+def _refusing_factory():
+    raise OperationalError("SELECT", {}, Exception("database is locked"))
+
+
+def _table_gone(db):
+    with db() as s:
+        s.execute(text("ALTER TABLE projects RENAME TO projects_gone"))
+        s.commit()
+    return db
+
+
+@pytest.mark.parametrize(
+    "who", ["boss", "alice"]
+)  # boss: the existence check; alice: the access check
+@pytest.mark.parametrize("failure", ["no session", "no table"])
+def test_a_failed_read_in_the_gate_is_a_refusal_not_an_exception(db, people, who, failure, caplog):
+    actor = _as(people, who, "admin" if who == "boss" else "user")
+    factory = _refusing_factory if failure == "no session" else _table_gone(db)
+    with caplog.at_level(logging.ERROR, logger=home_page.__name__):
+        reason = home_page._sharing_denied_reason(people["project"], actor, session_factory=factory)
+    assert reason and "Could not check" in reason
+    logged = [r for r in caplog.records if r.name == home_page.__name__ and r.exc_info]
+    assert logged, "the failed read is not logged with its traceback"
