@@ -376,6 +376,9 @@ def create_app(config: Config | None = None) -> App:
         redis_url=config.redis_url if config.use_celery else None,
         notification_service=notification_svc,
     )
+    # The next account may get a deleted account's id (SQLite): the queue's
+    # memory must not keep that id as the owner of the old account's jobs.
+    auth_service.on_user_deleted(job_queue.forget_user)
 
     # Build UI
     app_ui = _build_ui(config)
