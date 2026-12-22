@@ -289,7 +289,8 @@ async def test_a_reset_dialog_that_cannot_open_forgets_the_last_one(
     _add(svc, root, "boss", "admin")
     uid = _add(svc, root)["id"]
     page = _page(svc, root, tmp_path, monkeypatch, uid)
-    await page.click(f"reset_pw_{uid}")  # a dialog for bob, closed with Cancel
+    # A dialog for bob, opened and not confirmed (Cancel never reaches the server).
+    await page.click(f"reset_pw_{uid}")
     svc.delete_user(uid, root)  # another session
     await page.click(f"reset_pw_{uid}")  # the row still shows bob
     await page.click(f"confirm_reset_pw_{uid}")
