@@ -343,9 +343,10 @@ class AuthService:
     def account_of(self, user_id: int) -> tuple[str, datetime] | None:
         """The name and creation time of the account that has ``user_id`` now.
 
-        Together they say which account an id meant: SQLite gives a deleted
-        last id to the next account, which may even have the same name. The
-        time is stored to the second.
+        Together they say which account an id meant: an id can change hands
+        (SQLite gives a deleted last id to the next account, since dc4f049e0a19
+        only an id deleted before it, once), and the next account may even have
+        the same name. The time is stored to the second.
         """
         session = self._session_factory()
         try:
@@ -498,7 +499,8 @@ class AuthService:
         Args:
             expected_username: the name the caller believes the id has. An
                 id can change hands (SQLite gives a deleted last id to the
-                next account), so a caller that showed a name passes it.
+                next account, since dc4f049e0a19 only an id deleted before
+                it, once), so a caller that showed a name passes it.
             expected_created_at: the creation time of the account the caller
                 means (``account_of``): a newer account can have the same
                 name as well as the same id.

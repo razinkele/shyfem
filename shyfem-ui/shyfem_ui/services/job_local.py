@@ -891,7 +891,8 @@ class LocalJobQueue(JobQueue):
         """Drop the owner ``user_id`` from the jobs kept in memory.
 
         As ``delete_user`` has done to their database rows (``Job.user_id``
-        becomes NULL): the next account may get this id. See
+        becomes NULL), so that no job kept here names an account that is
+        gone. See
         ``JobQueue.forget_user``. Called on the event-loop thread, like every
         other change to ``_jobs``.
         """

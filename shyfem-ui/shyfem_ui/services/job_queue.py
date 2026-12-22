@@ -234,9 +234,10 @@ class JobQueue(ABC):
         """Drop the owner ``user_id`` from the jobs this process keeps.
 
         Called after the account is deleted (``AuthService.on_user_deleted``),
-        when its job rows have already lost their owner in the database:
-        SQLite gives a deleted last id to the next account, which must not
-        become the owner of these jobs. Returns how many jobs changed. This
+        when its job rows have already lost their owner in the database, so
+        that no job kept here names an account that is gone (and an id deleted
+        before dc4f049e0a19 can still go to the next account, once). Returns
+        how many jobs changed. This
         base changes nothing. ``LocalJobQueue`` overrides it; the Celery
         queue, which keeps its jobs' owners in Redis, does not yet (#478).
         """
