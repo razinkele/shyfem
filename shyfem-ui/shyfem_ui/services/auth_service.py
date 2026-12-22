@@ -357,27 +357,84 @@ class AuthService:
         """List all users.
 
         Returns:
-            List of dicts with user fields.
+            List of dicts with user fields, and each account's ``created_at``:
+            with the name it says which account a row means (``account_of``).
         """
         session = self._session_factory()
         try:
             users = session.query(User).order_by(User.id).all()
-            return [self._user_to_dict(u) for u in users]
+            return [{**self._user_to_dict(u), "created_at": u.created_at} for u in users]
         finally:
             session.close()
 
-    def update_user(self, user_id: int, **kwargs) -> dict | None:
-        """Update user fields (display_name, email, role).
+    def get_user(
+        self,
+        user_id: int,
+        *,
+        expected_username: str | None = None,
+        expected_created_at: datetime | None = None,
+    ) -> dict | None:
+        """The account that has ``user_id``, or None if none has.
+
+        Raises:
+            ValueError: If the id now names another account than expected
+                (see ``delete_user``).
+        """
+        session = self._session_factory()
+        try:
+            user = session.query(User).filter_by(id=user_id).first()
+            if user is None:
+                return None
+            self._refuse_another_account(user, expected_username, expected_created_at)
+            return self._user_to_dict(user)
+        finally:
+            session.close()
+
+    @staticmethod
+    def _refuse_another_account(
+        user: User, expected_username: str | None, expected_created_at: datetime | None
+    ) -> None:
+        """Raise ValueError if ``user`` is not the account the caller means.
+
+        An id can change hands (SQLite gives a deleted last id to the next
+        account, since dc4f049e0a19 only an id deleted before it, once), and
+        a newer account can have the same name as well: a caller that showed
+        an account passes its name and its creation time (``account_of``).
+        """
+        if expected_username is not None and user.username != expected_username:
+            raise ValueError(
+                f"User id {user.id} is now {user.username!r}, not {expected_username!r}: "
+                "the list of users has changed. Reload the page and try again."
+            )
+        if expected_created_at is not None and user.created_at != expected_created_at:
+            raise ValueError(
+                f"User id {user.id} is now a newer account named {user.username!r} "
+                f"(created {user.created_at}), not the one that was chosen: the list of "
+                "users has changed. Reload the page and try again."
+            )
+
+    def update_user(
+        self,
+        user_id: int,
+        *,
+        expected_username: str | None = None,
+        expected_created_at: datetime | None = None,
+        **kwargs,
+    ) -> dict | None:
+        """Update user fields (display_name, email, role, is_active).
 
         Args:
             user_id: User to update.
-            **kwargs: Fields to update (display_name, email, role).
+            expected_username, expected_created_at: the account the caller
+                means (see ``delete_user``).
+            **kwargs: Fields to update (display_name, email, role, is_active).
 
         Returns:
             Updated user dict, or None if not found.
 
         Raises:
-            ValueError: If the change would leave no active admin (SEC-01).
+            ValueError: If the id now names another account than expected, or
+                if the change would leave no active admin (SEC-01).
         """
         allowed = {"display_name", "email", "role", "is_active"}
         session = self._session_factory()
@@ -385,6 +442,7 @@ class AuthService:
             user = session.query(User).filter_by(id=user_id).first()
             if user is None:
                 return None
+            self._refuse_another_account(user, expected_username, expected_created_at)
             was_active_admin = user.role == ROLE_ADMIN and user.is_active
             for key, value in kwargs.items():
                 if key in allowed:
@@ -397,6 +455,9 @@ class AuthService:
                     )
             session.commit()
             return self._user_to_dict(user)
+        except ValueError:
+            session.rollback()  # a refusal, shown to the administrator; not a fault
+            raise
         except Exception:
             session.rollback()
             logger.exception("Database error in update_user")
@@ -457,17 +518,7 @@ class AuthService:
             user = session.query(User).filter_by(id=user_id).first()
             if user is None:
                 return None
-            if expected_username is not None and user.username != expected_username:
-                raise ValueError(
-                    f"User id {user_id} is now {user.username!r}, not {expected_username!r}: "
-                    "the list of users has changed. Reload the page and try again."
-                )
-            if expected_created_at is not None and user.created_at != expected_created_at:
-                raise ValueError(
-                    f"User id {user_id} is now a newer account named {user.username!r} "
-                    f"(created {user.created_at}), not the one that was chosen: the list of "
-                    "users has changed. Reload the page and try again."
-                )
+            self._refuse_another_account(user, expected_username, expected_created_at)
             # Prevent deleting the last active admin (an inactive one cannot
             # sign in, so it does not count).
             if user.role == ROLE_ADMIN and user.is_active:
@@ -727,7 +778,14 @@ class AuthService:
             )
         return target if moving else None
 
-    def reset_password(self, user_id: int, new_password: str) -> bool:
+    def reset_password(
+        self,
+        user_id: int,
+        new_password: str,
+        *,
+        expected_username: str | None = None,
+        expected_created_at: datetime | None = None,
+    ) -> bool:
         """Reset a user's password and sign out every session they have.
 
         Sessions opened with the old password -- an open tab or a stolen
@@ -736,19 +794,29 @@ class AuthService:
         effect at the holder's next action rather than at session expiry.
         Resetting your own password therefore signs you out too.
 
+        ``expected_username`` and ``expected_created_at`` name the account the
+        caller means (see ``delete_user``).
+
         Returns:
             True if the user was found and password was reset, False if not found.
+
+        Raises:
+            ValueError: If the id now names another account than expected.
         """
         session = self._session_factory()
         try:
             user = session.query(User).filter_by(id=user_id).first()
             if user is None:
                 return False
+            self._refuse_another_account(user, expected_username, expected_created_at)
             user.password_hash = self.hash_password(new_password)
             session.query(WSAuthToken).filter_by(user_id=user_id).delete()
             session.query(AuthSession).filter_by(user_id=user_id).delete()
             session.commit()
             return True
+        except ValueError:
+            session.rollback()  # a refusal, shown to the administrator; not a fault
+            raise
         except Exception:
             session.rollback()
             logger.exception("Database error in reset_password")
