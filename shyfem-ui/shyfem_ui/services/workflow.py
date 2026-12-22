@@ -739,6 +739,10 @@ class WorkflowEngine:
             row = session.query(Workflow).filter(Workflow.id == pk).first()
             if row is None:
                 return
+            # The owner as the row has it now: a deleted account's id is gone
+            # from it (and may be given to a new account), so the next step
+            # job must not carry it (#478).
+            wf.user_id = row.user_id
             if row.status == WorkflowStatus.CANCELLED and wf.status != WorkflowStatus.CANCELLED:
                 # Cancelled meanwhile, possibly by another session's engine,
                 # which cannot stop this driver task (J-05): keep CANCELLED

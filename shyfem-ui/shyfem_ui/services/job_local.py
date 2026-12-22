@@ -887,6 +887,23 @@ class LocalJobQueue(JobQueue):
 
         return [_snapshot(j) for j in jobs[:limit]]
 
+    def forget_user(self, user_id: int) -> int:
+        """Drop the owner ``user_id`` from the jobs kept in memory.
+
+        As ``delete_user`` has done to their database rows (``Job.user_id``
+        becomes NULL): the next account may get this id. See
+        ``JobQueue.forget_user``. Called on the event-loop thread, like every
+        other change to ``_jobs``.
+        """
+        changed = 0
+        for job in self._jobs.values():
+            if job.metadata.get("user_id") == user_id:
+                job.metadata["user_id"] = None
+                changed += 1
+        if changed:
+            logger.info("forget_user: %d job(s) of user id %s have no owner now", changed, user_id)
+        return changed
+
     async def get_output(self, job_id: str, stream: str = "stdout", tail: int = 100) -> str:
         """Get job output."""
         await self._ensure_history_loaded()

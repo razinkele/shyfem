@@ -230,6 +230,18 @@ class JobQueue(ABC):
         """Remove jobs older than N days. Returns count removed."""
         pass
 
+    def forget_user(self, user_id: int) -> int:
+        """Drop the owner ``user_id`` from the jobs this process keeps.
+
+        Called after the account is deleted (``AuthService.on_user_deleted``),
+        when its job rows have already lost their owner in the database:
+        SQLite gives a deleted last id to the next account, which must not
+        become the owner of these jobs. Returns how many jobs changed. This
+        base changes nothing. ``LocalJobQueue`` overrides it; the Celery
+        queue, which keeps its jobs' owners in Redis, does not yet (#478).
+        """
+        return 0
+
     @staticmethod
     def generate_job_id() -> str:
         """Generate a unique job ID."""

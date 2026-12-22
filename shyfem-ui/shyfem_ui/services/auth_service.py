@@ -4,6 +4,7 @@ import hashlib
 import logging
 import os
 import secrets
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple
@@ -179,6 +180,28 @@ class AuthService:
 
             session_factory = get_session_factory()
         self._session_factory = session_factory
+        self._delete_listeners: list[Callable[[int], object]] = []
+
+    def on_user_deleted(self, callback: Callable[[int], object]) -> None:
+        """Call ``callback(user_id)`` after each committed ``delete_user``.
+
+        For state kept in memory by user id (the job queue): SQLite gives a
+        deleted last id to the next account, so what is kept for the old
+        account must not pass to the new one. Not called for a refused or
+        failed delete, nor for an id nobody has. A listener that raises is
+        logged; the delete stands and the other listeners are still called.
+        Listeners run on the thread that calls ``delete_user`` (the Admin
+        page's effect, on the event loop), which ``LocalJobQueue.forget_user``
+        relies on. Only this process's listeners are called.
+        """
+        self._delete_listeners.append(callback)
+
+    def _tell_delete_listeners(self, user_id: int) -> None:
+        for callback in list(self._delete_listeners):
+            try:
+                callback(user_id)
+            except Exception:
+                logger.exception("delete_user: a listener failed for user id %s", user_id)
 
     # ------------------------------------------------------------------
     # Password hashing
@@ -520,6 +543,7 @@ class AuthService:
                 raise
             if moved_to is not None:
                 logger.info("delete_user: home of %r moved to %s", username, moved_to)
+            self._tell_delete_listeners(user_id)
             return DeletedUser(username, moved_to)
         except ValueError:
             session.rollback()  # a refusal, shown to the administrator; not a fault
