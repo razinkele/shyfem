@@ -170,12 +170,15 @@ def test_a_failing_listener_does_not_undo_the_delete(svc, caplog):
 
 @pytest.mark.parametrize("mode", ["local", "server"])
 def test_create_app_tells_the_job_queue_about_user_deletes(tmp_path, monkeypatch, mode):
+    import shyfem_ui.config as cfg
     from shyfem_ui.app import create_app
     from shyfem_ui.config import Config
 
     # Server mode needs an administrator password; no account is written to
-    # the session's database for it.
+    # the session's database for it. create_app sets the global config: put
+    # the previous one back afterwards, so later tests keep their mode.
     monkeypatch.setattr(AuthService, "ensure_admin", lambda self, *a, **k: None)
+    monkeypatch.setattr(cfg, "_config", None)
 
     app = create_app(
         Config(
