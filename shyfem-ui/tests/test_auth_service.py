@@ -518,7 +518,7 @@ class TestDeleteUserOrphanCleanup:
         pid, jid, wid = p.id, j.id, w.id
         db.close()
 
-        assert auth_service.delete_user(uid) is True
+        assert auth_service.delete_user(uid) == ("victim", None)
 
         db = S()
         try:

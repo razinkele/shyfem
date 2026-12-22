@@ -1,5 +1,7 @@
 """Playwright tests for authentication and server-mode features."""
 
+from pathlib import Path
+
 import pytest
 
 from tests.conftest import _dismiss_modals
@@ -149,6 +151,54 @@ class TestAdminPanel:
         # User should now appear in the table
         _dismiss_modals(pw_auth_page)
         assert pw_auth_page.locator("text=testuser").count() >= 1
+
+    def test_admin_delete_user_moves_its_home(self, pw_auth_page, _auth_app_server):
+        """Delete a user through its row's dialog: the row goes, the home moves aside.
+
+        The confirm acts on what the dialog read (the account's name and
+        creation time), so the two handlers are clicked in a real browser.
+        """
+        args = list(_auth_app_server.args)
+        root = Path(args[args.index("--workdir") + 1]) / "user_data"
+        page = pw_auth_page
+        _switch_tab(page, "Admin")
+        page.wait_for_timeout(500)
+
+        page.locator("#admin-create_user_btn").click(force=True)
+        page.locator(_MODAL).wait_for(state="visible", timeout=10000)
+        page.locator("#admin-new_username").fill("e2e_gone")
+        page.locator("#admin-new_password").fill("testpass123")
+        page.locator("#admin-new_email").fill("e2e_gone@example.com")
+        _wait_input_synced(page, "admin-new_username", "e2e_gone")
+        _wait_input_synced(page, "admin-new_email", "e2e_gone@example.com")
+        page.locator("#admin-confirm_create_user").click(force=True)
+        row = page.locator("tr", has_text="e2e_gone")
+        row.wait_for(state="visible", timeout=10000)
+        _dismiss_modals(page)
+
+        # Content in the home, as a project would leave.
+        (root / "e2e_gone" / "proj").mkdir(parents=True)
+        (root / "e2e_gone" / "proj" / "case.str").write_text("data")
+
+        link = row.locator("[id^='admin-delete_user_']")
+        uid = link.get_attribute("id").rsplit("_", 1)[1]
+        # A plain click scrolls the new last row into view; force=True would
+        # dispatch at the element's centre without scrolling, and miss it.
+        link.click()
+        modal = page.locator(_MODAL)
+        modal.wait_for(state="visible", timeout=10000)
+        assert "e2e_gone" in modal.inner_text()
+        page.locator(f"#admin-confirm_delete_{uid}").click()
+        page.locator(
+            ".shiny-notification", has_text="User 'e2e_gone' deleted. Home moved to"
+        ).wait_for(state="visible", timeout=10000)
+
+        assert not (root / "e2e_gone").exists()
+        moved = list((root / ".deleted").glob(f"e2e_gone-{uid}-*"))
+        assert len(moved) == 1
+        assert (moved[0] / "proj" / "case.str").read_text() == "data"
+        _dismiss_modals(page)
+        page.locator("tr", has_text="e2e_gone").wait_for(state="detached", timeout=10000)
 
     def test_admin_user_has_action_buttons(self, pw_auth_page):
         """Action buttons (Reset PW, Toggle) exist for users."""

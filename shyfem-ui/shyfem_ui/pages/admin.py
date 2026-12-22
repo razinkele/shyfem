@@ -12,7 +12,7 @@ from shiny import module, reactive, render, ui
 
 from shyfem_ui.config import Config
 from shyfem_ui.models.user import ROLE_ADMIN, ROLE_TUTORIAL, ROLE_USER
-from shyfem_ui.services.auth_service import AuthService
+from shyfem_ui.services.auth_service import DELETED_HOMES_DIR, AuthService
 
 logger = logging.getLogger(__name__)
 
@@ -531,16 +531,45 @@ def admin_server(
                 logger.exception("Failed to send test email to user %d", user_id)
                 ui.notification_show(f"SMTP error: {e}", type="error", duration=6)
 
+        # The account the delete dialog showed: its name and creation time.
+        # This row's handlers are made once per id, and SQLite gives a
+        # deleted last id to the next account (which may have the same
+        # name): the dialog reads who has the id now, and the delete is
+        # refused if that has changed by the time it is confirmed.
+        asked: dict[str, tuple | None] = {"account": None}
+
         @reactive.effect
         @reactive.event(input[f"delete_user_{user_id}"])
         def _delete_user():
+            asked["account"] = None
+            if not _is_admin():
+                ui.notification_show("Administrator access required.", type="error", duration=6)
+                return
+            try:
+                account = auth_service.account_of(user_id)
+                if account is None:
+                    ui.notification_show("This user no longer exists", type="warning", duration=6)
+                    _refresh()
+                    return
+            except Exception as e:
+                logger.exception("Failed to read user %d", user_id)
+                ui.notification_show(f"Error: {e}", type="error", duration=6)
+                return
+            asked["account"] = account
+            name = account[0]
             m = ui.modal(
                 ui.p(
                     "Are you sure you want to permanently delete user ",
-                    ui.tags.strong(username),
+                    ui.tags.strong(name),
                     "? This cannot be undone.",
                 ),
-                title=f"Delete User '{username}'",
+                ui.p(
+                    "The files are kept: a home folder that has content is moved aside, into ",
+                    ui.tags.code(str(config.user_data_root / DELETED_HOMES_DIR)),
+                    ".",
+                    class_="text-muted small",
+                ),
+                title=f"Delete User '{name}'",
                 easy_close=True,
                 footer=ui.div(
                     ui.input_action_button(
@@ -559,14 +588,42 @@ def admin_server(
             if not _is_admin():
                 ui.notification_show("Administrator access required.", type="error", duration=6)
                 return
+            if asked["account"] is None:
+                # No dialog told this session whom the id names (or its
+                # Delete button was already used).
+                ui.notification_show("Choose Delete in the user's row first", type="error")
+                return
+            name, created_at = asked["account"]
             try:
-                auth_service.delete_user(user_id)
-                _audit("delete_user", f"target={username}")
+                # With the users root: a home that has content is moved
+                # aside, so a new account of this name cannot inherit it.
+                gone = auth_service.delete_user(
+                    user_id,
+                    config.user_data_root,
+                    expected_username=name,
+                    expected_created_at=created_at,
+                )
+                asked["account"] = None
                 ui.modal_remove()
-                ui.notification_show(f"User '{username}' deleted", type="message", duration=4)
+                if gone is None:
+                    ui.notification_show(
+                        f"User '{name}' no longer exists", type="warning", duration=6
+                    )
+                elif gone.home_moved_to is None:
+                    _audit("delete_user", f"target={name}")
+                    ui.notification_show(f"User '{name}' deleted", type="message", duration=4)
+                else:
+                    moved_to = gone.home_moved_to
+                    _audit("delete_user", f"target={name}, home moved to {moved_to}")
+                    ui.notification_show(
+                        f"User '{name}' deleted. Home moved to {moved_to}",
+                        type="message",
+                        duration=10,
+                    )
                 _refresh()
             except ValueError as exc:
-                ui.notification_show(str(exc), type="error", duration=6)
+                # A refusal: the dialog stays, to try again once it is resolved.
+                ui.notification_show(str(exc), type="error", duration=10)
             except Exception as e:
                 logger.exception("Failed to delete user %d", user_id)
                 ui.notification_show(f"Error: {e}", type="error", duration=6)
@@ -654,7 +711,8 @@ def admin_server(
                 )
             _refresh()
         except ValueError as exc:
-            ui.notification_show(str(exc), type="error", duration=5)
+            # A refusal can name a folder and project records: time to read it.
+            ui.notification_show(str(exc), type="error", duration=12)
         except Exception as exc:
             logger.exception("Failed to create user")
             ui.notification_show(f"Error creating user: {exc}", type="error", duration=5)
