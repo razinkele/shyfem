@@ -26,6 +26,9 @@ class Project(Base):
     """A SHYFEM project containing grids and simulations."""
 
     __tablename__ = "projects"
+    # A removed record's id is never given out again (#481, migration
+    # f088f3abfc03); SQLite otherwise reuses the highest id when its row goes.
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
