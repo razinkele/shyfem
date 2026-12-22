@@ -1433,10 +1433,22 @@ async def test_the_admin_page_refuses_a_name_whose_home_has_content(
 async def test_the_dialog_and_the_delete_go_by_who_has_the_id_now(svc, root, tmp_path, monkeypatch):
     _add(svc, root, "boss", "admin")
     uid = _add(svc, root)["id"]
-    page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
+    page = _admin_page(
+        svc,
+        root,
+        tmp_path,
+        monkeypatch,
+        [*_delete_buttons(uid), "confirm_create_user"],
+        new_username="carol",
+        new_password="Str0ng-pass-word!",
+        new_role="user",
+        new_display_name="",
+        new_email="carol@example.com",
+    )
     await _ask_and_confirm(page, uid)  # bob goes, in this session
     _give_out_again(svc, uid)
-    assert _add(svc, root, "carol")["id"] == uid
+    await page.click("confirm_create_user")  # carol, made here, gets his id (#479)
+    assert svc.account_of(uid)[0] == "carol"
     _fill(root / "carol")
     del page.notes[:]
     seen = len(page.sent)
@@ -1533,11 +1545,11 @@ async def test_a_database_error_in_the_dialog_is_shown_not_fatal(svc, root, tmp_
     uid = _add(svc, root)["id"]
     page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
 
-    def locked(user_id):
+    def locked(user_id, **expected):
         raise RuntimeError("database is locked")
 
     with monkeypatch.context() as patch:  # undo() would also undo the page's own patches
-        patch.setattr(svc, "account_of", locked)
+        patch.setattr(svc, "get_user", locked)  # the dialog's read of the account (#479)
         await page.click(f"delete_user_{uid}")
     assert page.unhandled == []
     assert len(page.notes) == 1 and "database is locked" in page.notes[0]

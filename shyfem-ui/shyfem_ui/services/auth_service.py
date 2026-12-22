@@ -803,13 +803,17 @@ class AuthService:
         Raises:
             ValueError: If the id now names another account than expected.
         """
+        # The hash takes a while: it is made before the account is read, so
+        # the check is not that much older than the write. (SQLite begins
+        # the write transaction at the UPDATE, not at the read.)
+        password_hash = self.hash_password(new_password)
         session = self._session_factory()
         try:
             user = session.query(User).filter_by(id=user_id).first()
             if user is None:
                 return False
             self._refuse_another_account(user, expected_username, expected_created_at)
-            user.password_hash = self.hash_password(new_password)
+            user.password_hash = password_hash
             session.query(WSAuthToken).filter_by(user_id=user_id).delete()
             session.query(AuthSession).filter_by(user_id=user_id).delete()
             session.commit()

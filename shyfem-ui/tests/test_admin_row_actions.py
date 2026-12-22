@@ -7,11 +7,14 @@ account that another session has since deleted, or whose id SQLite has given
 to a newer account (since dc4f049e0a19, #478, only once, for an id deleted
 before that migration; ``_give_out_again`` makes it happen here).
 
-- Reset Password asks first: its dialog names who has the id when it opens,
-  and the reset is refused if the id names another account by the confirm.
+- Reset Password asks first: its dialog names the account, and the reset is
+  refused if the id names another account by the confirm.
 - Activate/deactivate, promote/demote and the test e-mail act at once, on the
   account the row shows; they are refused if the id names another account
-  now, and the list is read again, so the next click acts on the one shown.
+  now, and the page asks for a reload (the list is not read again, so a click
+  already sent from the old row is refused too).
+- Reset Password and Delete open their dialog only for the account the row
+  shows.
 - An account that is gone is reported as gone: nothing is changed, sent or
   written to the audit log.
 """
@@ -63,11 +66,25 @@ def _buttons(uid) -> list[str]:
         f"send_test_email_{uid}",
         f"delete_user_{uid}",
         f"confirm_delete_{uid}",
+        "confirm_create_user",
     ]
 
 
 def _page(svc, root, tmp_path, monkeypatch, uid):
-    return _admin_page(svc, root, tmp_path, monkeypatch, _buttons(uid), reset_pw_value=NEW_PW)
+    # The create form holds carol, for the tests that make her from the page.
+    return _admin_page(
+        svc,
+        root,
+        tmp_path,
+        monkeypatch,
+        _buttons(uid),
+        reset_pw_value=NEW_PW,
+        new_username="carol",
+        new_password="Str0ng-pass-word!",
+        new_role="user",
+        new_display_name="",
+        new_email="carol@example.com",
+    )
 
 
 async def _open(page):
@@ -131,6 +148,26 @@ def test_reset_and_update_are_refused_for_a_newer_account_of_that_name(svc, root
     assert _signs_in(svc, "bob", OLD_PW) and _account(svc, "bob")["role"] == "user"
 
 
+def test_a_reset_reads_the_account_after_the_slow_hash(svc, root, monkeypatch):
+    uid = _add(svc, root)["id"]
+    _, when = svc.account_of(uid)
+    real = AuthService.hash_password
+    swapped = []
+
+    def hash_while_another_session_swaps(plain):
+        if not swapped:
+            swapped.append(True)
+            _taken_by(svc, root, uid)  # while the hash is being computed
+        return real(plain)
+
+    monkeypatch.setattr(
+        AuthService, "hash_password", staticmethod(hash_while_another_session_swaps)
+    )
+    with pytest.raises(ValueError, match="is now 'carol', not 'bob'"):
+        svc.reset_password(uid, NEW_PW, expected_username="bob", expected_created_at=when)
+    assert swapped and _signs_in(svc, "carol", OLD_PW) and not _signs_in(svc, "carol", NEW_PW)
+
+
 def test_the_account_that_was_meant_is_changed(svc, root):
     uid = _add(svc, root)["id"]
     _, when = svc.account_of(uid)
@@ -174,8 +211,11 @@ async def test_the_reset_dialog_and_the_reset_go_by_who_has_the_id_now(
     page = _page(svc, root, tmp_path, monkeypatch, uid)
     await page.click(f"delete_user_{uid}")
     await page.click(f"confirm_delete_{uid}")  # bob goes, in this session
+    await page.click(f"reset_pw_{uid}")  # a click from his row, sent before it went
+    assert page.notes[-1] == "This user is not on the page any more; reload the page"
     _give_out_again(svc, uid)
-    assert _add(svc, root, "carol")["id"] == uid
+    await page.click("confirm_create_user")  # carol, made here, gets his id
+    assert _account(svc, "carol")["id"] == uid
     del page.notes[:]
     seen = len(page.sent)
     await page.click(f"reset_pw_{uid}")
@@ -186,6 +226,102 @@ async def test_the_reset_dialog_and_the_reset_go_by_who_has_the_id_now(
     assert page.notes == ["Password reset for 'carol'; their open sessions were signed out"]
     assert _audit_lines(page)[0] == ("boss", "reset_password", "target=carol")
     assert _signs_in(svc, "carol", NEW_PW)
+
+
+# open button, confirm button, the note for a confirm without its dialog
+DIALOGS = [
+    ("reset_pw", "confirm_reset_pw", "Choose Reset Password in the user's row first"),
+    ("delete_user", "confirm_delete", "Choose Delete in the user's row first"),
+]
+
+
+def _modal_shown(page, seen) -> bool:
+    return any("modal" in m for m in page.sent[seen:])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ask, confirm, ask_first", DIALOGS)
+async def test_a_dialog_does_not_open_when_the_id_changed_hands(
+    svc, root, tmp_path, monkeypatch, ask, confirm, ask_first
+):
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    page = _page(svc, root, tmp_path, monkeypatch, uid)
+    await _open(page)  # the row shows bob
+    _taken_by(svc, root, uid)
+    seen = len(page.sent)
+    await page.click(f"{ask}_{uid}")
+    assert page.unhandled == []
+    assert not _modal_shown(page, seen)
+    assert len(page.notes) == 1 and "is now 'carol', not 'bob'" in page.notes[0], page.notes
+    await page.click(f"{confirm}_{uid}")
+    assert page.notes[1:] == [ask_first]
+    assert _audit_lines(page) == []
+    assert _signs_in(svc, "carol", OLD_PW) and not _signs_in(svc, "carol", NEW_PW)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ask, confirm, ask_first", DIALOGS)
+async def test_a_dialog_does_not_open_for_a_newer_account_than_the_row_shows(
+    svc, root, tmp_path, monkeypatch, ask, confirm, ask_first
+):
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    _backdate(svc, uid)
+    page = _page(svc, root, tmp_path, monkeypatch, uid)
+    await _open(page)  # the row shows the first bob
+    _taken_by(svc, root, uid, "bob")
+    seen = len(page.sent)
+    await page.click(f"{ask}_{uid}")
+    assert page.unhandled == []
+    assert not _modal_shown(page, seen)
+    assert len(page.notes) == 1 and "newer account named 'bob'" in page.notes[0], page.notes
+    await page.click(f"{confirm}_{uid}")
+    assert page.notes[1:] == [ask_first]
+    assert _audit_lines(page) == []
+    assert _signs_in(svc, "bob", OLD_PW) and not _signs_in(svc, "bob", NEW_PW)
+
+
+@pytest.mark.asyncio
+async def test_a_reset_dialog_that_cannot_open_forgets_the_last_one(
+    svc, root, tmp_path, monkeypatch
+):
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    page = _page(svc, root, tmp_path, monkeypatch, uid)
+    await page.click(f"reset_pw_{uid}")  # a dialog for bob, closed with Cancel
+    svc.delete_user(uid, root)  # another session
+    await page.click(f"reset_pw_{uid}")  # the row still shows bob
+    await page.click(f"confirm_reset_pw_{uid}")
+    assert page.unhandled == []
+    assert page.notes == [
+        "User 'bob' no longer exists",
+        "Choose Reset Password in the user's row first",
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("button", ["reset_pw", "send_test_email"])
+async def test_a_list_that_cannot_be_read_again_is_reported(
+    svc, root, tmp_path, monkeypatch, mails, button
+):
+    _add(svc, root, "boss", "admin")
+    uid = _add(svc, root)["id"]
+    page = _page(svc, root, tmp_path, monkeypatch, uid)
+    await _open(page)  # the row shows bob
+    svc.delete_user(uid, root)
+
+    def unreadable():
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(svc, "list_users", unreadable)
+    await page.click(f"{button}_{uid}")
+    assert page.unhandled == []
+    assert page.notes == [
+        "User 'bob' no longer exists",
+        "Could not read the list of users; reload the page",
+    ]
+    assert mails == []
 
 
 @pytest.mark.asyncio
@@ -305,6 +441,7 @@ async def test_a_one_click_change_for_a_user_who_is_gone_records_nothing(
     await _open(page)  # the row shows bob
     svc.delete_user(uid, root)  # another session
     await page.click(f"{button}_{uid}")
+    await page.click(f"{button}_{uid}")  # the list was read again: no row, nothing to do
     assert page.unhandled == []
     assert page.notes == ["User 'bob' no longer exists"]
     assert _audit_lines(page) == []
@@ -326,10 +463,15 @@ async def test_a_one_click_change_is_refused_when_the_id_changed_hands(
     assert len(page.notes) == 1 and "is now 'carol', not 'bob'" in page.notes[0], page.notes
     assert _audit_lines(page) == []
     assert _account(svc, "carol") == before
-    # The refusal read the list again: the row shows carol, and acts on her.
+    # The list is not read again: a click the browser sent from bob's row
+    # (a double-click) is refused too. A reloaded page shows carol, and acts.
     await page.click(f"{button}_{uid}")
-    assert page.notes[1:] == [note.format("carol")]
-    assert _audit_lines(page) == [("boss", audit[0], audit[1].format("carol"))]
+    assert len(page.notes) == 2 and "is now 'carol', not 'bob'" in page.notes[1], page.notes
+    assert _account(svc, "carol") == before
+    reloaded = _page(svc, root, tmp_path, monkeypatch, uid)
+    await reloaded.click(f"{button}_{uid}")
+    assert reloaded.notes == [note.format("carol")]
+    assert _audit_lines(reloaded) == [("boss", audit[0], audit[1].format("carol"))]
     field, value = change
     assert _account(svc, "carol")[field] == value
 
@@ -404,8 +546,10 @@ async def test_no_test_email_when_the_id_changed_hands(svc, root, tmp_path, monk
     assert page.unhandled == []
     assert mails == []
     assert len(page.notes) == 1 and "is now 'carol', not 'bob'" in page.notes[0], page.notes
-    # The refusal read the list again: the row shows carol.
-    await page.click(f"send_test_email_{uid}")
+    await page.click(f"send_test_email_{uid}")  # still bob's row: refused again
+    assert mails == [] and len(page.notes) == 2
+    reloaded = _page(svc, root, tmp_path, monkeypatch, uid)
+    await reloaded.click(f"send_test_email_{uid}")
     assert mails == [("carol", "carol@example.com", str(root / "carol"))]
 
 

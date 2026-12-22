@@ -405,10 +405,11 @@ def admin_server(
 
         The handlers are made once per id, so they keep no name or address:
         the account an id names can change (#479). Each action reads it when
-        it runs. Reset Password and Delete ask first and act on the account
-        their dialog named; the one-click actions act on the account the row
-        shows. Either is refused if the id names another account by then,
-        and an account that is gone is reported, with nothing changed.
+        it runs, and acts on the account the row shows: Reset Password and
+        Delete open their dialog only for it, and act on the account their
+        dialog named. An action is refused if the id names another account by
+        then (the page asks for a reload), and an account that is gone is
+        reported, with nothing changed.
         """
         if user_id in _registered_user_ids:
             return
@@ -417,13 +418,53 @@ def admin_server(
         def _get_user() -> dict | None:
             return next((u for u in users_data.get() if u["id"] == user_id), None)
 
+        def _reread() -> None:
+            # A failure is reported, not raised: an exception out of a
+            # handler closes the session.
+            try:
+                _refresh()
+            except Exception:
+                logger.exception("Failed to read the list of users")
+                ui.notification_show(
+                    "Could not read the list of users; reload the page", type="error", duration=6
+                )
+
         def _gone(name: str) -> None:
             ui.notification_show(f"User '{name}' no longer exists", type="warning", duration=6)
-            _refresh()
+            _reread()
 
         def _refused(exc: ValueError) -> None:
+            # The list is not read again: a click the browser sent from the
+            # row as it was drawn would then act on an account it never showed.
             ui.notification_show(str(exc), type="error", duration=10)
-            _refresh()  # the row then shows the account the id names now
+
+        def _account_shown() -> tuple | None:
+            """For a dialog: the name and creation time of the account the row
+            shows, if the id still names it; else None, after a note."""
+            row = _get_user()
+            if row is None:  # not a row of this page (any more)
+                ui.notification_show(
+                    "This user is not on the page any more; reload the page",
+                    type="warning",
+                    duration=6,
+                )
+                return None
+            name, created_at = row["username"], row["created_at"]
+            try:
+                user = auth_service.get_user(
+                    user_id, expected_username=name, expected_created_at=created_at
+                )
+            except ValueError as exc:
+                _refused(exc)
+                return None
+            except Exception as e:
+                logger.exception("Failed to read user %d", user_id)
+                ui.notification_show(f"Error: {e}", type="error", duration=6)
+                return None
+            if user is None:
+                _gone(name)
+                return None
+            return name, created_at
 
         # The account the Reset Password dialog named (as for Delete below).
         asked_reset: dict[str, tuple | None] = {"account": None}
@@ -435,15 +476,8 @@ def admin_server(
             if not _is_admin():
                 ui.notification_show("Administrator access required.", type="error", duration=6)
                 return
-            try:
-                account = auth_service.account_of(user_id)
-            except Exception as e:
-                logger.exception("Failed to read user %d", user_id)
-                ui.notification_show(f"Error: {e}", type="error", duration=6)
-                return
+            account = _account_shown()
             if account is None:
-                ui.notification_show("This user no longer exists", type="warning", duration=6)
-                _refresh()
                 return
             asked_reset["account"] = account
             # Show a modal to enter new password
@@ -623,10 +657,11 @@ def admin_server(
                 ui.notification_show(f"SMTP error: {e}", type="error", duration=6)
 
         # The account the delete dialog showed: its name and creation time.
-        # This row's handlers are made once per id, and SQLite gives a
-        # deleted last id to the next account (which may have the same
-        # name): the dialog reads who has the id now, and the delete is
-        # refused if that has changed by the time it is confirmed.
+        # This row's handlers are made once per id, and an id can name a
+        # newer account (which may have the same name) than the row shows:
+        # the dialog opens only for the account the row shows, and the
+        # delete is refused if the id names another by the time it is
+        # confirmed.
         asked: dict[str, tuple | None] = {"account": None}
 
         @reactive.effect
@@ -636,15 +671,8 @@ def admin_server(
             if not _is_admin():
                 ui.notification_show("Administrator access required.", type="error", duration=6)
                 return
-            try:
-                account = auth_service.account_of(user_id)
-                if account is None:
-                    ui.notification_show("This user no longer exists", type="warning", duration=6)
-                    _refresh()
-                    return
-            except Exception as e:
-                logger.exception("Failed to read user %d", user_id)
-                ui.notification_show(f"Error: {e}", type="error", duration=6)
+            account = _account_shown()
+            if account is None:
                 return
             asked["account"] = account
             name = account[0]
