@@ -95,10 +95,17 @@ def _seed(db: Path) -> None:
                 },
             )
         for pid in (1, 2, 3):
+            # Record 1 has old time stamps, which a rebuild that let the
+            # defaults fill them again would change.
+            stamps = (
+                {"created_at": "2001-02-03 04:05:06", "updated_at": "2002-03-04 05:06:07"}
+                if pid == 1
+                else {}
+            )
             _fill(
                 conn,
                 "projects",
-                {"id": pid, "name": f"p{pid}", "work_dir": f"/w/p{pid}", "owner_id": 2},
+                {"id": pid, "name": f"p{pid}", "work_dir": f"/w/p{pid}", "owner_id": 2, **stamps},
             )
             _fill(conn, "project_permissions", {"project_id": pid, "user_id": 3, "role": "viewer"})
             _fill(conn, "grids", {"id": pid, "project_id": pid, "name": f"g{pid}"})
@@ -156,6 +163,14 @@ def _state(db: Path) -> dict:
                     "AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'"
                 )
             ),
+            # Every other table and index as SQLite keeps it: a rebuild that
+            # lost a child's ON DELETE CASCADE, say, changes its SQL.
+            "schema": sorted(
+                conn.execute(
+                    "SELECT type, name, sql FROM sqlite_master WHERE name != 'projects' "
+                    "AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'"
+                ).fetchall()
+            ),
             "columns": conn.execute("PRAGMA table_info(projects)").fetchall(),
             "foreign_keys": sorted(conn.execute("PRAGMA foreign_key_list(projects)").fetchall()),
             # Unique and plain indexes by what they cover; batch mode renames
@@ -201,7 +216,7 @@ def test_the_migration_keeps_every_row_and_stops_reusing_ids(tmp_path):
     after = _state(db)
     assert after["autoincrement"]
     assert after["rows"] == before["rows"]
-    for key in ("columns", "foreign_keys", "indexes", "tables"):
+    for key in ("schema", "columns", "foreign_keys", "indexes", "tables"):
         assert after[key] == before[key], key
     assert _no_dangling(db) == []
     conn = sqlite3.connect(db)
@@ -248,6 +263,7 @@ def test_the_migration_keeps_every_row_when_connections_turn_foreign_keys_on(tmp
     assert after["autoincrement"]
     assert after["rows"] == before["rows"]
     assert after["tables"] == before["tables"]
+    assert after["schema"] == before["schema"]
 
 
 def test_the_downgrade_gives_back_the_old_table(tmp_path):
