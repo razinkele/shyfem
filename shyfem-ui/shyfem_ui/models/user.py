@@ -48,6 +48,9 @@ class User(Base):
     """A registered user of the SHYFEM UI application."""
 
     __tablename__ = "users"
+    # SQLite AUTOINCREMENT: a deleted account's id is never given out again
+    # (#478; migration dc4f049e0a19). Without it SQLite reuses the highest id.
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)

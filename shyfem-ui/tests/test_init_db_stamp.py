@@ -18,7 +18,13 @@ from sqlalchemy import text
 from shyfem_ui.db.base import Base, get_engine, init_db
 from shyfem_ui.models import audit_log, feedback, project, user, workflow  # noqa: F401
 mode = sys.argv[1]
-if mode != "empty":
+if mode == "no_autoincrement":
+    # users as releases before dc4f049e0a19 created it (#478)
+    sqlite_opts = user.User.__table__.dialect_options["sqlite"]
+    sqlite_opts["autoincrement"] = False
+    Base.metadata.create_all(bind=get_engine())
+    sqlite_opts["autoincrement"] = True
+elif mode != "empty":
     Base.metadata.create_all(bind=get_engine())  # an unversioned, create_all DB
 if mode == "old":
     with get_engine().begin() as c:
@@ -73,6 +79,14 @@ def test_an_unversioned_older_schema_is_not_stamped(tmp_path):
     assert "feedbacks" in out["error"] and "jobs.output_files" in out["error"]
     assert "alembic stamp" in out["error"]
     assert not stamp, "an older schema must not be stamped head"
+
+
+def test_an_unversioned_users_table_without_autoincrement_is_not_stamped(tmp_path):
+    """Stamped head, it would never be rebuilt, and ids would be reused (#478)."""
+    out, stamp = _run(tmp_path, "no_autoincrement")
+    assert out["ok"] is False
+    assert "users AUTOINCREMENT" in out["error"] and "alembic stamp" in out["error"]
+    assert not stamp
 
 
 def test_an_empty_database_is_migrated_to_head(tmp_path):

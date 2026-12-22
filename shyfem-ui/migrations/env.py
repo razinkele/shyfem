@@ -67,6 +67,16 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
+        if connection.dialect.name == "sqlite":
+            # Batch mode rebuilds a table by dropping and renaming it, which
+            # needs foreign keys off: with them on, dropping a referenced table
+            # (users, dc4f049e0a19) first deletes its rows, which fails where a
+            # row is still referenced and otherwise runs ON DELETE CASCADE.
+            # SQLite ignores this PRAGMA inside a transaction, so it is
+            # set before the migrations' transaction begins, whatever a connect
+            # listener turned on.
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            connection.commit()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
