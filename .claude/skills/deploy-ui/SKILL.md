@@ -149,23 +149,37 @@ Shiny Server **deletes a worker's log on clean exit** — only crashed workers l
 
 ## Rollback
 
+The revision to go back to is the one `alembic current` printed before the upgrade (Step 1).
+
 ```bash
 cd /home/razinka/shyfem/shyfem-ui
 git log --oneline -5                                  # find the last-good commit
-git checkout <last-good-commit> -- .                  # or revert the merge
-# If a migration was applied and is the problem, restore the pre-migration backup:
-cp shyfem_ui.db.bak.<timestamp> shyfem_ui.db          # OR: alembic downgrade -1
+# Schema deploy: the database goes back FIRST, with the deployed code still
+# checked out (only it has the new revisions' downgrade steps); the tree and
+# the restart follow in the SAME command line, because the app runs
+# `alembic upgrade head` at start (db/base.py init_db): a worker of the
+# deployed code that starts in between migrates the database again.
+# (DB writes under sg shiny -c "umask 002; ..." as the checklist says.)
+/opt/micromamba/envs/shiny/bin/alembic downgrade <revision before the upgrade> \
+  && git -C /home/razinka/shyfem checkout --detach <last-good-commit> \
+  && touch restart.txt
+/opt/micromamba/envs/shiny/bin/alembic current        # must show that revision
+# Code-only deploy: the checkout and the touch alone.
 /opt/micromamba/envs/shiny/bin/pip install -e . --no-deps   # if version changed
-touch restart.txt
 # Re-verify /health.
 ```
+
+- Not `alembic downgrade -1`: it undoes one revision, and a deploy can bring several (#485 and #487 added one each).
+- Not `git checkout <last-good-commit> -- .`: a path checkout never removes files, so a migration the deploy added stays, and the app migrates again at start. `checkout --detach` switches the whole tree (to keep a branch checked out, `git revert -m 1 <merge>` instead).
+- In the other order, the old code on a migrated database does not start (`Can't locate revision identified by ...`), and the old tree has no downgrade step for the new revision.
+- Restoring the pre-migration backup (`cp shyfem_ui.db.bak.<timestamp> shyfem_ui.db`, then the checkout and the touch) is a separate way back, for a migration that went wrong: it loses every write since the backup was taken.
 
 ## Deploy checklist (create one todo per item)
 
 - [ ] Pre-flight: tree is the intended commit; app dir symlink confirmed; worker shiny version checked
 - [ ] Unit suite run with `PYTHONNOUSERSITE=1` against the worker env (only async-plugin failures allowed); diff scanned for shiny APIs new to the worker's version
 - [ ] `stat -c '%A' shyfem-ui` shows `drwxrwsr-x` (setgid) and `umask` is 0002; otherwise run DB writes under `sg shiny -c "umask 002; …"`
-- [ ] (Schema) DB backed up, then `alembic upgrade head`, then `alembic current` confirms advance
+- [ ] (Schema) `alembic current` noted (the rollback target), DB backed up, then `alembic upgrade head`, then `alembic current` confirms advance
 - [ ] (Version) `pip install -e . --no-deps` to refresh metadata
 - [ ] `touch restart.txt`
 - [ ] `/health` returns 200 with the expected version
