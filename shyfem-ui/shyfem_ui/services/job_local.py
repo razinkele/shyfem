@@ -892,7 +892,8 @@ class LocalJobQueue(JobQueue):
 
         As ``delete_user`` has done to their database rows (``Job.user_id``
         becomes NULL): the next account may get this id. See
-        ``JobQueue.forget_user``.
+        ``JobQueue.forget_user``. Called on the event-loop thread, like every
+        other change to ``_jobs``.
         """
         changed = 0
         for job in self._jobs.values():

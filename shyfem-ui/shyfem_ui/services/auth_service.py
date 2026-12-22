@@ -190,6 +190,9 @@ class AuthService:
         account must not pass to the new one. Not called for a refused or
         failed delete, nor for an id nobody has. A listener that raises is
         logged; the delete stands and the other listeners are still called.
+        Listeners run on the thread that calls ``delete_user`` (the Admin
+        page's effect, on the event loop), which ``LocalJobQueue.forget_user``
+        relies on. Only this process's listeners are called.
         """
         self._delete_listeners.append(callback)
 
