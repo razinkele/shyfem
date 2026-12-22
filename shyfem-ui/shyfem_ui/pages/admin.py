@@ -796,8 +796,17 @@ def admin_server(
 
     @reactive.effect
     def _load_projects():
-        if _is_admin():
+        if not _is_admin():
+            return
+        # Reported, not raised: an exception out of an effect closes the
+        # session.
+        try:
             _refresh_projects()
+        except Exception:
+            logger.exception("Failed to read the project records")
+            ui.notification_show(
+                "Could not read the project records; reload the page", type="error", duration=6
+            )
 
     @render.ui
     def project_table():

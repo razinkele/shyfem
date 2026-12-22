@@ -91,12 +91,13 @@ class ProjectRecordService:
 
     @staticmethod
     def _refuse_another_record(
-        project: Project,
+        project,
         expected_name: str | None,
         expected_work_dir: str | None,
         expected_created_at: datetime | None,
     ) -> None:
-        """Raise ValueError if ``project`` is not the record that was chosen."""
+        """Raise ValueError if ``project`` (a row or a record: id, name,
+        work_dir, created_at) is not the record that was chosen."""
         if (expected_name is not None and project.name != expected_name) or (
             expected_work_dir is not None and project.work_dir != expected_work_dir
         ):
@@ -240,6 +241,17 @@ class ProjectRecordService:
                 .where(ProjectPermission.project_id == project_id)
                 .execution_options(**_NO_WRITE)
             ).rowcount
+            # Read again, now that no other writer gets in: the record may
+            # have changed, or gone, since the first read.
+            now = session.execute(
+                select(Project.id, Project.name, Project.work_dir, Project.created_at).where(
+                    Project.id == project_id
+                )
+            ).one_or_none()
+            if now is None:
+                session.rollback()
+                return None
+            self._refuse_another_record(now, expected_name, expected_work_dir, expected_created_at)
             not_finished = self._not_finished(session, project_id)
             if not_finished:
                 raise ValueError(_not_finished_message(name, not_finished))

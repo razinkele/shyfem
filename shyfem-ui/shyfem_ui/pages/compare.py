@@ -175,10 +175,22 @@ def compare_server(
             ),
         )
 
+    def _picker_project() -> dict | None:
+        """The open project, its folder confined to this session's user, or
+        None. A session can hold a folder its user may no longer read (a
+        removed record, #481): the pickers list nothing of it."""
+        proj = active_project.get() if active_project is not None else None
+        if proj is None:
+            return None
+        from shyfem_ui.components.project_select import _confined_root
+
+        usr = current_user() if current_user is not None else None
+        root = _confined_root(proj, usr, config)
+        return None if root is None else {**proj, "work_dir": str(root)}
+
     @render.ui
     def str_file_inputs():
-        proj = active_project.get() if active_project is not None else None
-        choices = _extract_str_choices(proj)
+        choices = _extract_str_choices(_picker_project())
         placeholder = "Select..." if choices else "— no .str files in project —"
         select_choices = {"": placeholder} | choices
         return ui.div(
@@ -188,15 +200,13 @@ def compare_server(
 
     @render.ui
     def ts_picker_a():
-        proj = active_project.get() if active_project is not None else None
-        choices = _extract_ts_choices(proj)
+        choices = _extract_ts_choices(_picker_project())
         placeholder = "— select —" if choices else "— no time-series files in project —"
         return ui.input_select("ts_file_a", "Time Series A", choices={"": placeholder} | choices)
 
     @render.ui
     def ts_picker_b():
-        proj = active_project.get() if active_project is not None else None
-        choices = _extract_ts_choices(proj)
+        choices = _extract_ts_choices(_picker_project())
         placeholder = "— select —" if choices else "— no time-series files in project —"
         return ui.input_select("ts_file_b", "Time Series B", choices={"": placeholder} | choices)
 

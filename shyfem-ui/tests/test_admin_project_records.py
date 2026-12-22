@@ -272,6 +272,53 @@ def test_a_job_saved_just_before_the_first_write_is_seen(db, records, tmp_path):
     assert _count(db, "SELECT count(*) FROM jobs WHERE project_id = :p", p=p["id"]) == 2
 
 
+@pytest.mark.parametrize("change", ["renamed", "moved", "removed"])
+def test_a_change_just_before_the_first_write_is_seen(db, records, tmp_path, change):
+    """The record is read again inside the write transaction: a change that
+    another session commits between the first read and the first write is
+    seen, and nothing is removed."""
+    p = _project(db, "lagoon", tmp_path / "lagoon")
+    engine = db.kw["bind"]
+    started = []
+
+    def before(conn, cursor, statement, params, context, executemany):
+        if started or not statement.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE")):
+            return
+        started.append(statement)
+        with db() as s:  # another session
+            if change == "removed":
+                s.execute(
+                    text("DELETE FROM project_permissions WHERE project_id = :p"), {"p": p["id"]}
+                )
+                s.execute(text("UPDATE jobs SET project_id = NULL, simulation_id = NULL"))
+                s.execute(text("DELETE FROM project_files WHERE project_id = :p"), {"p": p["id"]})
+                s.execute(text("DELETE FROM simulations WHERE project_id = :p"), {"p": p["id"]})
+                s.execute(text("DELETE FROM grids WHERE project_id = :p"), {"p": p["id"]})
+                s.execute(text("DELETE FROM projects WHERE id = :p"), {"p": p["id"]})
+            else:
+                column = "name" if change == "renamed" else "work_dir"
+                s.execute(
+                    text(f"UPDATE projects SET {column} = :v WHERE id = :p"),
+                    {"v": "elsewhere", "p": p["id"]},
+                )
+            s.commit()
+
+    event.listen(engine, "before_cursor_execute", before)
+    try:
+        if change == "removed":
+            assert _remove(records, p) is None
+        else:
+            with pytest.raises(ValueError, match="Reload the page"):
+                _remove(records, p)
+    finally:
+        event.remove(engine, "before_cursor_execute", before)
+    assert started
+    if change != "removed":
+        assert _left(db, p["id"])["projects"] == 1 and _left(db, p["id"])["grids"] == 1
+        with db() as s:
+            assert s.get(Job, p["job"]).project_id == p["id"]
+
+
 def test_remove_is_refused_when_the_id_names_another_record(db, records, tmp_path):
     p = _project(db, "lagoon", tmp_path / "lagoon")
     with pytest.raises(ValueError, match="is now 'lagoon'.*not 'delta'.*Reload the page"):
@@ -479,6 +526,28 @@ def _modal_html(page, seen) -> str:
     import json
 
     return json.dumps(_modals(page, seen, "show"))
+
+
+@pytest.mark.asyncio
+async def test_a_list_that_cannot_be_read_is_reported_not_raised(
+    db, svc, records, root, tmp_path, monkeypatch
+):
+    def broken():
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(records, "list_records", broken)
+    page = _page(svc, records, root, tmp_path, monkeypatch, 1)
+    unhandled = []
+    real = page.session._unhandled_error
+
+    async def record(e):
+        unhandled.append(e)
+        await real(e)
+
+    monkeypatch.setattr(page.session, "_unhandled_error", record)
+    await _open(page)
+    assert unhandled == []
+    assert any("Could not read the project records" in n for n in page.notes)
 
 
 @pytest.mark.asyncio
