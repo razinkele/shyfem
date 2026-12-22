@@ -164,7 +164,8 @@ class TestConfinePathServerMode:
         with pytest.raises(ValueError):
             cfg.confine_path(tmp_path / "x", _user(".."))
 
-    @pytest.mark.parametrize("username", [".", "..", "a/b", "a\x00b", "", "foo bar"])
+    # "bob\n": a regex "$" also matches before a trailing newline (#480).
+    @pytest.mark.parametrize("username", [".", "..", "a/b", "a\x00b", "", "foo bar", "bob\n"])
     def test_confine_path_and_validate_username_agree(self, tmp_path, username):
         """Single source of truth: confine_path delegates to
         models.user.validate_username, so both must reject the exact same
