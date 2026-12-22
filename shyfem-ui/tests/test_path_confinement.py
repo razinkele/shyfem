@@ -177,10 +177,12 @@ class TestConfinePathServerMode:
         cfg = _server_config(tmp_path)
         with pytest.raises(ValueError):
             validate_username(username)
-        # A path inside the named home: only the username check can refuse it
-        # (a path elsewhere is refused by the containment check anyway).
-        with pytest.raises(ValueError):
-            cfg.confine_path(cfg.user_data_root / username / "x", _user(username), for_write=True)
+        # The username check itself must refuse the name, not a later guard
+        # (containment, escape). A NUL byte is refused before it is reached.
+        if "\x00" not in username:
+            with pytest.raises(ValueError, match="Username must be"):
+                path = cfg.user_data_root / username / "x"
+                cfg.confine_path(path, _user(username), for_write=True)
 
 
 class TestDisplayPath:
