@@ -304,8 +304,9 @@ class AuthService:
                         f"{len(records)} project record{'' if one else 's'} left from an earlier "
                         f"account still {'has its' if one else 'have their'} folder inside "
                         f"{taken} ({listed}), and a user such a project was shared with could "
-                        "read the new account's files there: the records must be removed from "
-                        "the database, or pointed elsewhere, first (no page does that yet)."
+                        "read the new account's files there: remove "
+                        f"{'it' if one else 'them'} first (Admin page, Projects tab; the files "
+                        "stay where they are)."
                     )
                 if in_the_way:
                     raise ValueError(" ".join(in_the_way) + " Or choose another username.")
@@ -731,8 +732,9 @@ class AuthService:
                 raise ValueError(
                     f"Cannot move the home of {user.username!r} aside: the folder of project "
                     f"record {', '.join(repr(n) for n in covering)} holds {target}, and the users "
-                    "it is shared with would read the moved files. Point the record elsewhere; "
-                    "the account was not deleted."
+                    "it is shared with would read the moved files. Remove the record first "
+                    "(Admin page, Projects tab; the files stay where they are); the account was "
+                    "not deleted."
                 )
 
         jobs = [j for j in jobs if any(inside(v) for v in job_values(j))]

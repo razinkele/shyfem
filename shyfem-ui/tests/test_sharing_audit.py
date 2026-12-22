@@ -80,7 +80,7 @@ def _handler_body(src: str, header: str) -> str:
 @pytest.mark.parametrize(
     "header, mutation, action",
     [
-        ("def _do_share():", "share_project(pid, uid, role)", '"share_project"'),
+        ("def _do_share():", "_share_with_user(pid, uid, role)", '"share_project"'),
         ("def _unshare():", "unshare_project(project_id, target_user_id)", '"unshare_project"'),
     ],
 )
