@@ -275,15 +275,25 @@ def _sharing_denied_reason(project_id: int, user: dict | None, session_factory=N
         return "You must be signed in to manage sharing."
     if user.get("role") == ROLE_TUTORIAL:
         return _TUTORIAL_READONLY_MSG
-    if (
-        check_project_access(project_id, user, min_role="owner", session_factory=session_factory)
-        is None
-    ):
+    # A failed read is a refusal, never None (the write would go on) and never
+    # raised (an exception out of the Share/Unshare effect closes the session).
+    try:
+        allowed = (
+            check_project_access(
+                project_id, user, min_role="owner", session_factory=session_factory
+            )
+            is not None
+        )
+        # An administrator passes the check above without the project being
+        # read: a record removed since the page was drawn (#481) would
+        # otherwise go on to a permission row that its foreign key refuses.
+        exists = allowed and _project_exists(project_id, session_factory)
+    except Exception:
+        logger.exception("Could not check sharing access to project %s", project_id)
+        return "Could not check your access to this project; try again or reload the page."
+    if not allowed:
         return "You are not authorized to manage sharing for this project."
-    # An administrator passes the check above without the project being read:
-    # a record removed since the page was drawn (#481) would otherwise go on
-    # to a permission row that its foreign key refuses.
-    if not _project_exists(project_id, session_factory):
+    if not exists:
         return "This project no longer exists; reload the page."
     return None
 
