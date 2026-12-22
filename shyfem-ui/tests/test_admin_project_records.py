@@ -152,11 +152,31 @@ def test_the_foreign_keys_are_on(db):
     assert _count(db, "PRAGMA foreign_keys") == 1
 
 
-def test_a_removed_last_project_id_is_given_to_the_next_project(db, records, tmp_path):
+def test_a_removed_last_project_id_is_not_given_to_the_next_project(db, records, tmp_path):
+    """Migration f088f3abfc03 (#487): whatever still holds a removed record's
+    id never names a later record."""
     _project(db, "a", tmp_path / "a")
     b = _project(db, "b", tmp_path / "b")
     _remove(records, b)
-    assert _project(db, "c", tmp_path / "c")["id"] == b["id"]
+    assert _project(db, "c", tmp_path / "c")["id"] > b["id"]
+
+
+def _changed_in_place(db, pid, change):
+    """Another session changes the record under the same id: its folder moved
+    (project relocation, a deleted owner's folder), or (by hand) a newer
+    creation time, the one thing that tells a same-named record apart."""
+    with db() as s:
+        if change == "moved":
+            s.execute(
+                text("UPDATE projects SET work_dir = work_dir || '-moved' WHERE id = :p"),
+                {"p": pid},
+            )
+        else:
+            s.execute(
+                text("UPDATE projects SET created_at = :t WHERE id = :p"),
+                {"t": datetime(2030, 1, 1), "p": pid},
+            )
+        s.commit()
 
 
 # -- the service ---------------------------------------------------------------
@@ -425,14 +445,13 @@ def test_the_queue_counts_the_jobs_of_a_project_not_finished(queue, status, busy
     assert queue.active_jobs_of_project(7) == busy
 
 
-def test_a_reused_project_id_gets_none_of_the_removed_projects_jobs(db, records, queue, tmp_path):
+def test_the_queue_forgets_a_removed_project_id(db, records, queue, tmp_path):
     _project(db, "a", tmp_path / "a")
     b = _project(db, "b", tmp_path / "b")
     _kept(queue, "old", b["id"])
     records.on_record_removed(queue.forget_project)
     records.on_busy_check(queue.active_jobs_of_project)
     _remove(records, b)
-    assert _project(db, "c", tmp_path / "c")["id"] == b["id"]
     assert queue._jobs["old"].metadata["project_id"] is None
 
 
@@ -583,43 +602,33 @@ async def test_the_confirm_needs_its_dialog_and_works_once(
     await page.click(f"remove_project_{p['id']}")
     await page.click(f"confirm_remove_project_{p['id']}")
     assert _left(db, p["id"]) == GONE
-    q = _project(db, "next", root / "next")  # the same id, given out again
-    assert q["id"] == p["id"]
+    q = _project(db, "next", root / "next")
     await page.click(f"confirm_remove_project_{p['id']}")
     assert _left(db, q["id"])["projects"] == 1
-    assert sum("Choose Remove" in n for n in page.notes) == 2  # not tried on "next"
+    assert sum("Choose Remove" in n for n in page.notes) == 2  # not tried again
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("change", ["another", "newer"])
-async def test_the_dialog_does_not_open_for_another_record(
+@pytest.mark.parametrize("change", ["moved", "newer"])
+async def test_the_dialog_does_not_open_for_a_changed_record(
     db, svc, records, root, tmp_path, monkeypatch, change
 ):
     _project(db, "first", root / "first")
     p = _project(db, "lagoon", root / "lagoon")
     page = _page(svc, records, root, tmp_path, monkeypatch, p["id"])
     await _open(page)
-    _remove(records, p)  # another admin's session
-    q = _project(db, "delta" if change == "another" else "lagoon", root / "lagoon")
-    assert q["id"] == p["id"]
-    if change == "newer":
-        with db() as s:
-            s.execute(
-                text("UPDATE projects SET created_at = :t WHERE id = :p"),
-                {"t": datetime(2030, 1, 1), "p": q["id"]},
-            )
-            s.commit()
+    _changed_in_place(db, p["id"], change)
     seen = len(page.sent)
     await page.click(f"remove_project_{p['id']}")
     assert not _modal_shown(page, seen)
     assert any("Reload the page" in n for n in page.notes)
     await page.click(f"confirm_remove_project_{p['id']}")
-    assert _left(db, q["id"])["projects"] == 1
+    assert _left(db, p["id"])["projects"] == 1
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("change", ["another", "newer"])
-async def test_the_confirm_is_refused_if_the_id_names_another_record_by_then(
+@pytest.mark.parametrize("change", ["moved", "newer"])
+async def test_the_confirm_is_refused_if_the_record_changed_by_then(
     db, svc, records, root, tmp_path, monkeypatch, change
 ):
     _project(db, "first", root / "first")
@@ -627,18 +636,9 @@ async def test_the_confirm_is_refused_if_the_id_names_another_record_by_then(
     page = _page(svc, records, root, tmp_path, monkeypatch, p["id"])
     await _open(page)
     await page.click(f"remove_project_{p['id']}")  # the dialog names lagoon
-    _remove(records, p)  # another admin's session, while the dialog is open
-    q = _project(db, "delta" if change == "another" else "lagoon", root / "lagoon")
-    assert q["id"] == p["id"]
-    if change == "newer":  # same name and folder: only the creation time tells
-        with db() as s:
-            s.execute(
-                text("UPDATE projects SET created_at = :t WHERE id = :p"),
-                {"t": datetime(2030, 1, 1), "p": q["id"]},
-            )
-            s.commit()
+    _changed_in_place(db, p["id"], change)  # while the dialog is open
     await page.click(f"confirm_remove_project_{p['id']}")
-    assert _left(db, q["id"])["projects"] == 1
+    assert _left(db, p["id"])["projects"] == 1
     assert any("Reload the page" in n for n in page.notes)
 
 
