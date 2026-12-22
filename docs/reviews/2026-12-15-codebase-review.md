@@ -37,8 +37,17 @@ text below is as written on 2026-12-15.
 - Act first, item 3: 165 GB free on 2026-12-20.
 - Act first, item 4: TOOL-5 and TOOL-6 by #446; TOOL-4, TOOL-1 and the
   tools' endless file-type probes of TOOL-2 by #447; RST-1, RST-2 and
-  PHYS-2 by #448 (merged and deployed 2026-12-18). The UI still sets no
-  timeout on tool runs (the rest of TOOL-2).
+  PHYS-2 by #448 (merged and deployed 2026-12-18).
+- Fixed after publication, each merged and deployed on laguna by
+  2026-12-22: SVC-8 / SEC-5 by #470 (a clone is checked against the
+  storage limit and the free disk space first, leaves out the box-model
+  cache, and removes its folder when the copy or the records fail; a
+  worker that stops during the copy can still leave the copied folder
+  without a project record, which is logged); the rest of TOOL-2 by
+  #471 (a time limit on tool runs started from the UI); SEC-4 by #472,
+  and its Post-process part by #473; SEC-8 by #474; SEC-3 by #475 (paths
+  the server cannot resolve) and #476 (forged field values); SEC-7 by
+  #477. Follow-ups that came out of SEC-7 are #478 to #481.
 - The other findings are as they were on 2026-12-15 unless a later pull
   request says otherwise.
 
