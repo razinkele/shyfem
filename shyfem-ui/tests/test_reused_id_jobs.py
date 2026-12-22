@@ -10,7 +10,7 @@ import logging
 from datetime import datetime
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from shyfem_ui.db.base import Base
@@ -42,6 +42,17 @@ def queue(tmp_path):
     return q
 
 
+def _give_out_again(svc, uid):
+    """Make the next account get ``uid``, as SQLite still does once for an id
+    deleted before migration dc4f049e0a19 (#478): the case these tests keep."""
+    db = svc._session_factory()
+    try:
+        db.execute(text("UPDATE sqlite_sequence SET seq = :s WHERE name = 'users'"), {"s": uid - 1})
+        db.commit()
+    finally:
+        db.close()
+
+
 def _account(svc, name, role="user"):
     return svc.create_user(name, "pw-12345678", email=f"{name}@example.com", role=role)
 
@@ -65,8 +76,9 @@ async def test_a_reused_id_gets_none_of_the_deleted_accounts_jobs(svc, queue):
     bob = _account(svc, "bob")
     _ended_job(queue, "j-bob", bob["id"])
     svc.delete_user(bob["id"])
+    _give_out_again(svc, bob["id"])
     carol = _account(svc, "carol")
-    assert carol["id"] == bob["id"]  # SQLite gave bob's id to carol
+    assert carol["id"] == bob["id"]
 
     assert await queue.list_jobs(user_id=carol["id"]) == []
     job = await queue.get_status("j-bob")

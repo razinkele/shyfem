@@ -26,7 +26,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from shyfem_ui.db.base import Base
@@ -73,6 +73,17 @@ def _tree(base: Path) -> dict:
         else:
             out[key] = path.read_text()
     return out
+
+
+def _give_out_again(svc, uid):
+    """Make the next account get ``uid``, as SQLite still does once for an id
+    deleted before migration dc4f049e0a19 (#478): the case these tests keep."""
+    db = svc._session_factory()
+    try:
+        db.execute(text("UPDATE sqlite_sequence SET seq = :s WHERE name = 'users'"), {"s": uid - 1})
+        db.commit()
+    finally:
+        db.close()
 
 
 def _add(svc, root, name="bob", role="user"):
@@ -742,6 +753,7 @@ def test_delete_is_refused_when_the_id_names_a_newer_account_of_that_name(svc, r
     old = _add(svc, root)
     when = _backdate(svc, old["id"])
     svc.delete_user(old["id"], root)
+    _give_out_again(svc, old["id"])
     new = _add(svc, root)
     _fill(root / "bob")
     assert new["id"] == old["id"] and svc.account_of(new["id"])[1] != when
@@ -1000,8 +1012,9 @@ def _reborn(svc, root, role="user"):
     db.commit()
     db.close()
     moved = svc.delete_user(old["id"], root).home_moved_to
+    _give_out_again(svc, old["id"])
     new = _add(svc, root, "bob", role)
-    # The hard case: SQLite gives the deleted last id to the next account.
+    # The hard case: the deleted last id goes to the next account.
     assert new["id"] == old["id"]
     return boss, alice, new, moved
 
@@ -1223,6 +1236,7 @@ def test_a_place_aside_that_records_point_into_is_not_used_again(svc, root, gate
     assert svc.delete_user(bob["id"], root).home_moved_to is None
     aside = root / ".deleted" / f"bob-{bob['id']}-{STAMP}"
     assert not aside.exists()
+    _give_out_again(svc, bob["id"])
     second = _add(svc, root)
     assert second["id"] == bob["id"]
     _fill(root / "bob")
@@ -1421,6 +1435,7 @@ async def test_the_dialog_and_the_delete_go_by_who_has_the_id_now(svc, root, tmp
     uid = _add(svc, root)["id"]
     page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
     await _ask_and_confirm(page, uid)  # bob goes, in this session
+    _give_out_again(svc, uid)
     assert _add(svc, root, "carol")["id"] == uid
     _fill(root / "carol")
     del page.notes[:]
@@ -1446,6 +1461,7 @@ async def test_a_confirm_is_refused_for_a_newer_account_of_the_same_name(
     page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
     await page.click(f"delete_user_{uid}")  # the dialog names bob
     svc.delete_user(uid, root)  # another session
+    _give_out_again(svc, uid)
     assert _add(svc, root)["id"] == uid  # a new bob, with the id
     _fill(root / "bob")
     before = _tree(root)
@@ -1466,6 +1482,7 @@ async def test_a_confirm_is_refused_when_the_id_changed_hands(svc, root, tmp_pat
     page = _admin_page(svc, root, tmp_path, monkeypatch, _delete_buttons(uid))
     await page.click(f"delete_user_{uid}")
     svc.delete_user(uid, root)
+    _give_out_again(svc, uid)
     assert _add(svc, root, "carol")["id"] == uid
     _fill(root / "carol")
     before = _tree(root)
