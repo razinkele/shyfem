@@ -805,7 +805,7 @@ class AuthService:
         """
         # The hash takes a while: it is made before the account is read, so
         # the check is not that much older than the write. (SQLite begins
-        # the write transaction at the UPDATE, not at the read.)
+        # the write transaction at the first write, not at the read.)
         password_hash = self.hash_password(new_password)
         session = self._session_factory()
         try:
