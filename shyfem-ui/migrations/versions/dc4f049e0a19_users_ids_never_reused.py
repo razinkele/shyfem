@@ -16,13 +16,13 @@ Dropping the old table requires foreign keys to be off for the
 migration's connection (``migrations/env.py`` turns them off). With them
 on, SQLite first deletes the old table's rows: where a row is still
 referenced that fails; where none is, ON DELETE CASCADE empties
-``project_permissions``. The upgrade refuses to run instead.
+``project_permissions``. The migration, up or down, refuses to run instead.
 
 The copy is created apart from the transaction that fills it, drops
 ``users`` and renames the copy, so a run that fails in between (a lock
 held too long, say) leaves the copy beside an intact ``users``, and every
 later run would fail on it. Such a copy is dropped first; with ``users``
-itself gone the copy may hold the only rows, and the upgrade refuses.
+itself gone the copy may hold the only rows, and the migration refuses.
 
 PostgreSQL, the other database the app supports, never takes an id back,
 so nothing is done there.
