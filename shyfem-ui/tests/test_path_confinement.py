@@ -164,7 +164,8 @@ class TestConfinePathServerMode:
         with pytest.raises(ValueError):
             cfg.confine_path(tmp_path / "x", _user(".."))
 
-    @pytest.mark.parametrize("username", [".", "..", "a/b", "a\x00b", "", "foo bar"])
+    # "bob\n": a regex "$" also matches before a trailing newline (#480).
+    @pytest.mark.parametrize("username", [".", "..", "a/b", "a\x00b", "", "foo bar", "bob\n"])
     def test_confine_path_and_validate_username_agree(self, tmp_path, username):
         """Single source of truth: confine_path delegates to
         models.user.validate_username, so both must reject the exact same
@@ -176,8 +177,12 @@ class TestConfinePathServerMode:
         cfg = _server_config(tmp_path)
         with pytest.raises(ValueError):
             validate_username(username)
-        with pytest.raises(ValueError):
-            cfg.confine_path(tmp_path / "x", _user(username))
+        # The username check itself must refuse the name, not a later guard
+        # (containment, escape). A NUL byte is refused before it is reached.
+        if "\x00" not in username:
+            with pytest.raises(ValueError, match="Username must be"):
+                path = cfg.user_data_root / username / "x"
+                cfg.confine_path(path, _user(username), for_write=True)
 
 
 class TestDisplayPath:

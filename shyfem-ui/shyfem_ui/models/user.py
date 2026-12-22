@@ -34,7 +34,8 @@ def validate_username(username: str) -> None:
         not username
         or len(username) > _MAX_USERNAME_LEN
         or username in (".", "..")
-        or not USERNAME_RE.match(username)
+        # fullmatch: with match, "$" also accepts a trailing newline (#480).
+        or not USERNAME_RE.fullmatch(username)
     ):
         raise ValueError(
             "Username must be 1-64 characters, start with a letter, digit, "
