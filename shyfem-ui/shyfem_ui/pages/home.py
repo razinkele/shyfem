@@ -1419,8 +1419,9 @@ def home_server(
             ui.notification_show("Project not found", type="error", duration=6)
             return
         # The current name: a handler is registered once per project id for
-        # the session, and SQLite reuses a deleted project's id, so the name
-        # captured at registration can belong to another, deleted project.
+        # the session, and the record may have changed under its id since.
+        # (Before migration f088f3abfc03 SQLite also gave a deleted
+        # project's id to the next project.)
         project_name = ctx["name"]
 
         work_dir = Path(ctx["work_dir"])
@@ -1474,8 +1475,9 @@ def home_server(
             ui.notification_show("Project not found", type="error", duration=6)
             return
         # The current name: a handler is registered once per project id for
-        # the session, and SQLite reuses a deleted project's id, so the name
-        # captured at registration can belong to another, deleted project.
+        # the session, and the record may have changed under its id since.
+        # (Before migration f088f3abfc03 SQLite also gave a deleted
+        # project's id to the next project.)
         project_name = ctx["name"]
 
         # Cloning creates a NEW owned project (a write). load_project_context
@@ -1649,7 +1651,7 @@ def home_server(
         @reactive.effect
         @reactive.event(input[key])
         def _share():
-            # Current name (see _do_export): the id may have been reused.
+            # Current name (see _do_export): the record may have changed.
             name = next((p["name"] for p in projects.get() if p["id"] == pid), pname)
             _show_share_modal(pid, name)
 

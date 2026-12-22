@@ -67,42 +67,33 @@ def test_actions_stay_inside_the_projects_card(pw_page, live_server, long_path_p
 
 
 @pytest.mark.e2e
-def test_a_reused_project_id_shows_the_current_name(pw_page, live_server, app_work_dir):
-    """SQLite reuses a deleted project's id; the Dashboard's per-id handlers
-    (registered once per session) must not act under the deleted one's name."""
+def test_a_renamed_project_shows_the_current_name(pw_page, live_server, app_work_dir):
+    """The Dashboard's per-id handlers are registered once per session, with
+    the name the project had then. No id is given out twice (migration
+    f088f3abfc03), but a record can change under its id: an action must use
+    its current name."""
     engine = create_engine(f"sqlite:///{app_work_dir.parent / 'test.db'}")
-    made = []
-
-    def add(name: str) -> int:
-        d = app_work_dir / name
-        d.mkdir(exist_ok=True)
-        with Session(engine) as db:
-            p = Project(name=name, work_dir=str(d))
-            db.add(p)
-            db.commit()
-            made.append(name)
-            return p.id
-
     try:
         pw_page.locator(".sf-nav-item[data-nav='Dashboard']").click(force=True)
-        old_id = add("reuse_old")
-        expect(pw_page.locator(f"#home-clone_{old_id}")).to_be_visible(timeout=25000)
+        d = app_work_dir / "rename_old"
+        d.mkdir(exist_ok=True)
         with Session(engine) as db:
-            db.query(Project).filter_by(id=old_id).delete()
+            p = Project(name="rename_old", work_dir=str(d))
+            db.add(p)
             db.commit()
-        new_id = add("reuse_new")
-        if new_id != old_id:
-            pytest.skip("the database did not reuse the id")
-        expect(pw_page.locator(f"#home-project_{new_id}")).to_contain_text(
-            "reuse_new", timeout=25000
-        )
-        pw_page.locator(f"#home-clone_{new_id}").click()
+            pid = p.id
+        expect(pw_page.locator(f"#home-clone_{pid}")).to_be_visible(timeout=25000)
+        with Session(engine) as db:
+            db.query(Project).filter_by(id=pid).update({"name": "rename_new"})
+            db.commit()
+        expect(pw_page.locator(f"#home-project_{pid}")).to_contain_text("rename_new", timeout=25000)
+        pw_page.locator(f"#home-clone_{pid}").click()
         expect(
-            pw_page.locator(".shiny-notification").filter(has_text="Cloned 'reuse_new'")
+            pw_page.locator(".shiny-notification").filter(has_text="Cloned 'rename_new'")
         ).to_be_visible(timeout=15000)
     finally:
         with Session(engine) as db:
-            for p in db.query(Project).filter(Project.name.like("reuse_%")).all():
+            for p in db.query(Project).filter(Project.name.like("rename_%")).all():
                 db.delete(p)
             db.commit()
         engine.dispose()
