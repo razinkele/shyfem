@@ -149,21 +149,26 @@ Shiny Server **deletes a worker's log on clean exit** — only crashed workers l
 
 ## Rollback
 
-The revision to go back to is the one `alembic current` printed before the upgrade (Step 1).
+The revision to go back to is the one `alembic current` printed before the upgrade (Step 1). Before a downgrade, read `downgrade()` in every revision between it and head: many drop a table or a column with its rows (`3ff08d13def3` drops `workflows`, `4fe049836d15` drops `projects`, `grids`, `simulations` and `jobs`), so take a backup first to keep what was written since the deploy. `dc4f049e0a19` and `f088f3abfc03` only rebuild a table and keep every row.
 
 ```bash
 cd /home/razinka/shyfem/shyfem-ui
 git log --oneline -5                                  # find the last-good commit
 # Schema deploy: the database goes back FIRST, with the deployed code still
-# checked out (only it has the new revisions' downgrade steps); the tree and
-# the restart follow in the SAME command line, because the app runs
-# `alembic upgrade head` at start (db/base.py init_db): a worker of the
-# deployed code that starts in between migrates the database again.
+# checked out (only it has the new revisions' downgrade steps). The app runs
+# `alembic upgrade head` at start (db/base.py init_db), so a worker of the
+# deployed code that starts before the checkout migrates the database again.
+# One command line keeps that window short but does not close it: the old
+# tree's `alembic current` then shows no match (or "Can't locate revision")
+# and the line stops before the restart. To close the window, stop Shiny
+# Server around the line (sudo; it stops every app it serves).
 # (DB writes under sg shiny -c "umask 002; ..." as the checklist says.)
 /opt/micromamba/envs/shiny/bin/alembic downgrade <revision before the upgrade> \
   && git -C /home/razinka/shyfem checkout --detach <last-good-commit> \
+  && /opt/micromamba/envs/shiny/bin/alembic current | grep -q '<revision before the upgrade>' \
   && touch restart.txt
-/opt/micromamba/envs/shiny/bin/alembic current        # must show that revision
+# Stopped at `alembic current`? A worker migrated again in between: check out
+# the deployed commit and run the line again.
 # Code-only deploy: the checkout and the touch alone.
 /opt/micromamba/envs/shiny/bin/pip install -e . --no-deps   # if version changed
 # Re-verify /health.
@@ -172,7 +177,7 @@ git log --oneline -5                                  # find the last-good commi
 - Not `alembic downgrade -1`: it undoes one revision, and a deploy can bring several (#485 and #487 added one each).
 - Not `git checkout <last-good-commit> -- .`: a path checkout never removes files, so a migration the deploy added stays, and the app migrates again at start. `checkout --detach` switches the whole tree (to keep a branch checked out, `git revert -m 1 <merge>` instead).
 - In the other order, the old code on a migrated database does not start (`Can't locate revision identified by ...`), and the old tree has no downgrade step for the new revision.
-- Restoring the pre-migration backup (`cp shyfem_ui.db.bak.<timestamp> shyfem_ui.db`, then the checkout and the touch) is a separate way back, for a migration that went wrong: it loses every write since the backup was taken.
+- Restoring the pre-migration backup is a separate way back, for a migration that went wrong; it loses every write since the backup was taken. It has the same window: run `cp shyfem_ui.db.bak.<timestamp> shyfem_ui.db` in place of the downgrade in the line above, with the same check before the touch (or with Shiny Server stopped).
 
 ## Deploy checklist (create one todo per item)
 
