@@ -40,7 +40,10 @@ text below is as written on 2026-12-15.
   PHYS-2 by #448 (merged and deployed 2026-12-18).
 - Fixed after publication, each merged and deployed on laguna by
   2026-12-22: SVC-8 / SEC-5 by #470 (a clone is checked against the
-  storage limit and the free disk space first); the rest of TOOL-2 by
+  storage limit and the free disk space first, leaves out the box-model
+  cache, and removes its folder when the copy or the records fail; a
+  worker that stops during the copy can still leave the copied folder
+  without a project record, which is logged); the rest of TOOL-2 by
   #471 (a time limit on tool runs started from the UI); SEC-4 by #472,
   and its Post-process part by #473; SEC-8 by #474; SEC-3 by #475 (paths
   the server cannot resolve) and #476 (forged field values); SEC-7 by
