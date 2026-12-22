@@ -165,10 +165,12 @@ def test_the_migration_keeps_every_row_and_stops_reusing_ids(tmp_path):
 
 
 def test_the_migration_keeps_every_row_when_connections_turn_foreign_keys_on(tmp_path):
-    """The app turns foreign keys on for each connection it opens. With them
-    on, dropping the old users table first deletes its rows, which fails
-    where a row is still referenced: migrations must turn them off for their
-    own connection, whatever a connect listener does."""
+    """The tests' conftest turns foreign keys on for every connection, the
+    migrations' own included (the app's engine does so for its own); this
+    test does it itself, so it holds without that listener. With them on,
+    dropping the old users table first deletes its rows, which fails where a
+    row is still referenced: migrations turn them off for their own
+    connection, whatever a connect listener does."""
     from alembic import command
 
     db = tmp_path / "old.db"
@@ -229,3 +231,53 @@ def test_the_migration_itself_refuses_to_run_with_foreign_keys_on(tmp_path):
     finally:
         engine.dispose()
     assert _state(db) == before
+
+
+def test_a_copy_left_by_a_failed_run_is_dropped_and_the_rebuild_runs(tmp_path):
+    """A run that fails after batch mode made its copy (a lock held too long,
+    say) leaves ``_alembic_tmp_users`` beside an intact ``users``; the next
+    start must not fail on it."""
+    from alembic import command
+
+    db = tmp_path / "old.db"
+    cfg = _alembic_cfg(db)
+    command.upgrade(cfg, _BEFORE)
+    _seed(db)
+    before = _state(db)
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE _alembic_tmp_users (id INTEGER PRIMARY KEY AUTOINCREMENT)")
+    conn.commit()
+    conn.close()
+
+    command.upgrade(cfg, "head")
+
+    after = _state(db)
+    assert after["autoincrement"]
+    assert after["rows"] == before["rows"]
+    assert after["tables"] == before["tables"]  # the copy is gone
+
+
+def test_the_rebuild_refuses_when_only_the_copy_is_left(tmp_path):
+    """``users`` gone and the copy there: the copy may hold the only rows, so
+    nothing is dropped; the database is to be restored from its backup."""
+    from alembic import command
+
+    db = tmp_path / "old.db"
+    cfg = _alembic_cfg(db)
+    command.upgrade(cfg, _BEFORE)
+    _seed(db)
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE users RENAME TO _alembic_tmp_users")
+    conn.commit()
+    rows = conn.execute("SELECT * FROM _alembic_tmp_users ORDER BY id").fetchall()
+    conn.close()
+
+    with pytest.raises(RuntimeError, match="backup"):
+        command.upgrade(cfg, "head")
+
+    conn = sqlite3.connect(db)
+    try:
+        assert conn.execute("SELECT * FROM _alembic_tmp_users ORDER BY id").fetchall() == rows
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [(_BEFORE,)]
+    finally:
+        conn.close()

@@ -5,6 +5,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 
 from sqlalchemy import create_engine, event, inspect
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from shyfem_ui.config import get_config
@@ -157,7 +158,8 @@ def init_db() -> None:
 
 
 def _missing_from_head(inspector) -> list[str]:
-    """The tables and columns of this release's models the database lacks."""
+    """The tables, columns and SQLite AUTOINCREMENTs of this release's models
+    the database lacks."""
     present = set(inspector.get_table_names())
     missing: list[str] = []
     for table in Base.metadata.sorted_tables:
@@ -166,7 +168,26 @@ def _missing_from_head(inspector) -> list[str]:
             continue
         cols = {c["name"] for c in inspector.get_columns(table.name)}
         missing += [f"{table.name}.{c.name}" for c in table.columns if c.name not in cols]
+        if (
+            inspector.dialect.name == "sqlite"
+            and table.dialect_options["sqlite"]["autoincrement"]
+            and "AUTOINCREMENT" not in _sqlite_table_sql(inspector.bind, table.name).upper()
+        ):
+            # Only a migration adds it (users, #478): stamped head, the
+            # table would keep reusing ids.
+            missing.append(f"{table.name} AUTOINCREMENT")
     return missing
+
+
+def _sqlite_table_sql(bind, name: str) -> str:
+    """The CREATE TABLE statement SQLite keeps for table ``name``."""
+    if isinstance(bind, Engine):
+        with bind.connect() as conn:
+            return _sqlite_table_sql(conn, name)
+    row = bind.exec_driver_sql(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
+    ).first()
+    return row[0] if row and row[0] else ""
 
 
 def get_db() -> Generator[Session, None, None]:

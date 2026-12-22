@@ -15,9 +15,14 @@ given out once more.
 Dropping the old table requires foreign keys to be off for the
 migration's connection (``migrations/env.py`` turns them off). With them
 on, SQLite first deletes the old table's rows: where a row is still
-referenced that fails, leaving the half-made copy behind (the next try
-then fails too); where none is, ON DELETE CASCADE empties
+referenced that fails; where none is, ON DELETE CASCADE empties
 ``project_permissions``. The upgrade refuses to run instead.
+
+The copy is created apart from the transaction that fills it, drops
+``users`` and renames the copy, so a run that fails in between (a lock
+held too long, say) leaves the copy beside an intact ``users``, and every
+later run would fail on it. Such a copy is dropped first; with ``users``
+itself gone the copy may hold the only rows, and the upgrade refuses.
 
 PostgreSQL, the other database the app supports, never takes an id back,
 so nothing is done there.
@@ -39,6 +44,9 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+_COPY = "_alembic_tmp_users"  # the name batch mode gives its copy
+
+
 def _rebuild_users(autoincrement: bool) -> None:
     bind = op.get_bind()
     if bind.dialect.name != "sqlite":
@@ -50,6 +58,17 @@ def _rebuild_users(autoincrement: bool) -> None:
             "which fails where a row is still referenced and otherwise empties "
             "project_permissions."
         )
+    tables = {
+        name
+        for (name,) in bind.exec_driver_sql("SELECT name FROM sqlite_master WHERE type = 'table'")
+    }
+    if _COPY in tables:
+        if "users" not in tables:
+            raise RuntimeError(
+                f"The users table is missing and {_COPY} is there, perhaps with the "
+                "only copy of its rows: restore the database from its backup."
+            )
+        op.drop_table(_COPY)  # left by a run that failed before its rename
     with op.batch_alter_table(
         "users",
         recreate="always",
