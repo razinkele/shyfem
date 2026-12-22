@@ -397,11 +397,19 @@ def admin_server(
     # Dynamic action handlers for user table buttons
     # ------------------------------------------------------------------
 
-    def _register_user_actions(user_id: int, username: str, email: str | None = None):
+    def _register_user_actions(user_id: int):
         """Register action handlers for a specific user row.
 
         Safe to call multiple times — subsequent calls for an already-registered
         user_id are silently ignored, preventing handler accumulation across refreshes.
+
+        The handlers are made once per id, so they keep no name or address:
+        the account an id names can change (#479). Each action reads it when
+        it runs, and acts on the account the row shows: Reset Password and
+        Delete open their dialog only for it, and act on the account their
+        dialog named. An action is refused if the id names another account by
+        then (the page asks for a reload), and an account that is gone is
+        reported, with nothing changed.
         """
         if user_id in _registered_user_ids:
             return
@@ -410,13 +418,72 @@ def admin_server(
         def _get_user() -> dict | None:
             return next((u for u in users_data.get() if u["id"] == user_id), None)
 
+        def _reread() -> None:
+            # A failure is reported, not raised: an exception out of a
+            # handler closes the session.
+            try:
+                _refresh()
+            except Exception:
+                logger.exception("Failed to read the list of users")
+                ui.notification_show(
+                    "Could not read the list of users; reload the page", type="error", duration=6
+                )
+
+        def _gone(name: str) -> None:
+            ui.notification_show(f"User '{name}' no longer exists", type="warning", duration=6)
+            _reread()
+
+        def _refused(exc: ValueError) -> None:
+            # The list is not read again: a click the browser sent from the
+            # row as it was drawn would then act on an account it never showed.
+            ui.notification_show(str(exc), type="error", duration=10)
+
+        def _account_shown() -> tuple | None:
+            """For a dialog: the name and creation time of the account the row
+            shows, if the id still names it; else None, after a note."""
+            row = _get_user()
+            if row is None:  # not a row of this page (any more)
+                ui.notification_show(
+                    "This user is not on the page any more; reload the page",
+                    type="warning",
+                    duration=6,
+                )
+                return None
+            name, created_at = row["username"], row["created_at"]
+            try:
+                user = auth_service.get_user(
+                    user_id, expected_username=name, expected_created_at=created_at
+                )
+            except ValueError as exc:
+                _refused(exc)
+                return None
+            except Exception as e:
+                logger.exception("Failed to read user %d", user_id)
+                ui.notification_show(f"Error: {e}", type="error", duration=6)
+                return None
+            if user is None:
+                _gone(name)
+                return None
+            return name, created_at
+
+        # The account the Reset Password dialog named (as for Delete below).
+        asked_reset: dict[str, tuple | None] = {"account": None}
+
         @reactive.effect
         @reactive.event(input[f"reset_pw_{user_id}"])
         def _reset_pw():
+            asked_reset["account"] = None
+            if not _is_admin():
+                ui.notification_show("Administrator access required.", type="error", duration=6)
+                return
+            account = _account_shown()
+            if account is None:
+                return
+            asked_reset["account"] = account
             # Show a modal to enter new password
             m = ui.modal(
                 ui.input_password("reset_pw_value", "New Password"),
-                title=f"Reset Password for {username}",
+                title=f"Reset Password for {account[0]}",
                 easy_close=True,
                 footer=ui.div(
                     ui.input_action_button(
@@ -435,24 +502,41 @@ def admin_server(
             if not _is_admin():
                 ui.notification_show("Administrator access required.", type="error", duration=6)
                 return
+            if asked_reset["account"] is None:
+                # No dialog told this session whom the id names (or its
+                # Reset button was already used).
+                ui.notification_show("Choose Reset Password in the user's row first", type="error")
+                return
             new_pw = input.reset_pw_value() or ""
             if len(new_pw) < 8:
                 ui.notification_show(
                     "Password must be at least 8 characters", type="error", duration=6
                 )
                 return
+            name, created_at = asked_reset["account"]
             try:
-                auth_service.reset_password(user_id, new_pw)
-                _audit("reset_password", f"target={username}")
-                ui.modal_remove()
-                ui.notification_show(
-                    f"Password reset for '{username}'; their open sessions were signed out",
-                    type="message",
-                    duration=5,
+                done = auth_service.reset_password(
+                    user_id, new_pw, expected_username=name, expected_created_at=created_at
                 )
+            except ValueError as exc:
+                # A refusal: the dialog stays, as Delete's does.
+                ui.notification_show(str(exc), type="error", duration=10)
+                return
             except Exception as e:
                 logger.exception("Failed to reset password for user %d", user_id)
                 ui.notification_show(f"Error: {e}", type="error", duration=6)
+                return
+            asked_reset["account"] = None
+            ui.modal_remove()
+            if not done:
+                _gone(name)
+                return
+            _audit("reset_password", f"target={name}")
+            ui.notification_show(
+                f"Password reset for '{name}'; their open sessions were signed out",
+                type="message",
+                duration=5,
+            )
 
         @reactive.effect
         @reactive.event(input[f"toggle_active_{user_id}"])
@@ -463,13 +547,24 @@ def admin_server(
             user = _get_user()
             if user is None:
                 return
+            name = user["username"]
             try:
                 new_active = not user.get("is_active", True)
-                auth_service.update_user(user_id, is_active=new_active)
+                done = auth_service.update_user(
+                    user_id,
+                    is_active=new_active,
+                    expected_username=name,
+                    expected_created_at=user["created_at"],
+                )
+                if done is None:
+                    _gone(name)
+                    return
                 status = "activated" if new_active else "deactivated"
-                _audit(f"user_{status}", f"target={username}")
-                ui.notification_show(f"User '{username}' {status}", type="message", duration=4)
+                _audit(f"user_{status}", f"target={name}")
+                ui.notification_show(f"User '{name}' {status}", type="message", duration=4)
                 _refresh()
+            except ValueError as exc:
+                _refused(exc)
             except Exception as e:
                 logger.exception("Failed to toggle active for user %d", user_id)
                 ui.notification_show(f"Error: {e}", type="error", duration=6)
@@ -483,7 +578,7 @@ def admin_server(
             user = _get_user()
             if user is None:
                 return
-            role = user["role"]
+            name, role = user["username"], user["role"]
             try:
                 if role == ROLE_ADMIN:
                     new_role = "user"
@@ -491,11 +586,21 @@ def admin_server(
                     new_role = "admin"
                 else:  # tutorial or unknown
                     new_role = "user"  # promote tutorial to user first
-                auth_service.update_user(user_id, role=new_role)
+                done = auth_service.update_user(
+                    user_id,
+                    role=new_role,
+                    expected_username=name,
+                    expected_created_at=user["created_at"],
+                )
+                if done is None:
+                    _gone(name)
+                    return
                 action = "demoted to user" if new_role == ROLE_USER else "promoted to admin"
-                _audit("change_role", f"target={username}, new_role={new_role}")
-                ui.notification_show(f"User '{username}' {action}", type="message", duration=4)
+                _audit("change_role", f"target={name}, new_role={new_role}")
+                ui.notification_show(f"User '{name}' {action}", type="message", duration=4)
                 _refresh()
+            except ValueError as exc:
+                _refused(exc)
             except Exception as e:
                 logger.exception("Failed to toggle role for user %d", user_id)
                 ui.notification_show(f"Error: {e}", type="error", duration=6)
@@ -509,10 +614,30 @@ def admin_server(
             if not _is_admin():
                 ui.notification_show("Administrator access required.", type="error", duration=6)
                 return
+            user = _get_user()
+            if user is None:
+                return
+            name = user["username"]
+            try:
+                # The address as it is now, of the account the row shows.
+                account = auth_service.get_user(
+                    user_id, expected_username=name, expected_created_at=user["created_at"]
+                )
+            except ValueError as exc:
+                _refused(exc)
+                return
+            except Exception as e:
+                logger.exception("Failed to read user %d", user_id)
+                ui.notification_show(f"Error: {e}", type="error", duration=6)
+                return
+            if account is None:
+                _gone(name)
+                return
+            email = account.get("email")
             if not email:
                 ui.notification_show("User has no email address.", type="warning")
                 return
-            user_dict = {"username": username, "email": email}
+            user_dict = {"username": name, "email": email}
             svc = NotificationService(config)
             try:
                 # SMTP can take seconds (or a timeout): in a thread.
@@ -522,7 +647,7 @@ def admin_server(
                     {
                         "name": "test notification",
                         "duration": None,
-                        "working_dir": str(config.user_data_root / username),
+                        "working_dir": str(config.user_data_root / name),
                         "stderr": "",
                     },
                 )
@@ -532,10 +657,11 @@ def admin_server(
                 ui.notification_show(f"SMTP error: {e}", type="error", duration=6)
 
         # The account the delete dialog showed: its name and creation time.
-        # This row's handlers are made once per id, and SQLite gives a
-        # deleted last id to the next account (which may have the same
-        # name): the dialog reads who has the id now, and the delete is
-        # refused if that has changed by the time it is confirmed.
+        # This row's handlers are made once per id, and an id can name a
+        # newer account (which may have the same name) than the row shows:
+        # the dialog opens only for the account the row shows, and the
+        # delete is refused if the id names another by the time it is
+        # confirmed.
         asked: dict[str, tuple | None] = {"account": None}
 
         @reactive.effect
@@ -545,15 +671,8 @@ def admin_server(
             if not _is_admin():
                 ui.notification_show("Administrator access required.", type="error", duration=6)
                 return
-            try:
-                account = auth_service.account_of(user_id)
-                if account is None:
-                    ui.notification_show("This user no longer exists", type="warning", duration=6)
-                    _refresh()
-                    return
-            except Exception as e:
-                logger.exception("Failed to read user %d", user_id)
-                ui.notification_show(f"Error: {e}", type="error", duration=6)
+            account = _account_shown()
+            if account is None:
                 return
             asked["account"] = account
             name = account[0]
@@ -638,7 +757,7 @@ def admin_server(
         """
         users = users_data.get()
         for u in users:
-            _register_user_actions(u["id"], u["username"], email=u.get("email"))
+            _register_user_actions(u["id"])
 
     # ------------------------------------------------------------------
     # Create user modal
