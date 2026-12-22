@@ -247,9 +247,9 @@ class JobQueue(ABC):
 
         Called after its record is removed (``ProjectRecordService.
         on_record_removed``), when its job rows have already lost the project
-        in the database: SQLite gives a removed last id to the next project,
-        which must not become the project of these jobs. Returns how many jobs
-        changed. This base changes nothing; ``LocalJobQueue`` overrides it (the
+        in the database, so that no job kept here still names a record that is
+        gone (no id is given out twice since migration f088f3abfc03, #487).
+        Returns how many jobs changed. This base changes nothing; ``LocalJobQueue`` overrides it (the
         Celery queue does not yet, #481).
         """
         return 0

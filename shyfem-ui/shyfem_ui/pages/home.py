@@ -280,6 +280,40 @@ def _sharing_denied_reason(project_id: int, user: dict | None, session_factory=N
         is None
     ):
         return "You are not authorized to manage sharing for this project."
+    # An administrator passes the check above without the project being read:
+    # a record removed since the page was drawn (#481) would otherwise go on
+    # to a permission row that its foreign key refuses.
+    if not _project_exists(project_id, session_factory):
+        return "This project no longer exists; reload the page."
+    return None
+
+
+def _project_exists(project_id: int, session_factory=None) -> bool:
+    from shyfem_ui.models.project import Project
+
+    if session_factory is None:
+        from shyfem_ui.db.base import get_session_factory
+
+        session_factory = get_session_factory()
+    with session_factory() as db:
+        return db.get(Project, project_id) is not None
+
+
+def _share_with_user(project_id: int, user_id: int, role: str, session_factory=None) -> str | None:
+    """Give ``user_id`` ``role`` on the project; return a message if that
+    failed, else None. Reported, not raised: an exception out of the share
+    handler closes the session, and the record can go between the gate and
+    this write."""
+    from shyfem_ui.services.sharing_service import SharingService
+
+    try:
+        SharingService(session_factory=session_factory).share_project(project_id, user_id, role)
+    except Exception:
+        logger.exception("Could not share project %s with user %s", project_id, user_id)
+        return (
+            "The user was not added: the project may have been removed or changed. "
+            "Reload the page."
+        )
     return None
 
 
@@ -1676,8 +1710,10 @@ def home_server(
                     "Invalid role; choose viewer or editor.", type="error", duration=6
                 )
                 return
-            svc_inner = SharingService()
-            svc_inner.share_project(pid, uid, role)
+            failed = _share_with_user(pid, uid, role)
+            if failed:
+                ui.notification_show(failed, type="error", duration=6)
+                return
             _audit_sharing(audit_service, actor, "share_project", pid, uid, role)
             ui.notification_show("User added", type="message", duration=4)
             ui.modal_remove()

@@ -7,10 +7,10 @@ and workflows lose their link to it (``project_id``, and a job's
 ``simulation_id``, become NULL), as ``delete_user`` does to the rows of a
 deleted account.
 
-The ``projects`` table has no AUTOINCREMENT, so the id of a removed last
-record is given to the next record. A removal is refused unless the id still
-names the record that was chosen (its name, folder and creation time), and
-what is kept in memory by project id is told to forget it
+No id is given out twice (migration f088f3abfc03, #487), but a record can
+change under its id (its folder moves). A removal is refused unless the id
+still names the record that was chosen (its name, folder and creation time),
+and what is kept in memory by project id is told to forget it
 (``on_record_removed``).
 """
 
@@ -68,8 +68,8 @@ class ProjectRecordService:
     def on_record_removed(self, callback: Callable[[int], object]) -> None:
         """Call ``callback(project_id)`` after each committed ``remove_record``.
 
-        For what is kept in memory by project id (the job queue): the id may
-        be given to the next record. Not called for a refused or failed
+        For what is kept in memory by project id (the job queue), which would
+        otherwise go on naming a record that is gone. Not called for a refused or failed
         removal. A listener that raises is logged; the removal stands and the
         other listeners are still called. Listeners run on the thread that
         calls ``remove_record`` (the Admin page's effect, on the event loop).

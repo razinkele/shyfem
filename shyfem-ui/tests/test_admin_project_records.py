@@ -13,9 +13,8 @@ The database here is built by the migrations, with the engine of
 ``db.base`` (foreign keys on, as in production): ``jobs.project_id`` has no
 ON DELETE, so a job still pointing at the record would stop the delete, and
 ``workflows.project_id`` has no foreign key, so one would silently dangle.
-The ``projects`` table has no AUTOINCREMENT: the id of a removed last record
-is given to the next one, so what is kept in memory by project id must
-forget it.
+No id is given out twice (migration f088f3abfc03, #487); what is kept in
+memory by project id is still told to forget a removed record.
 """
 
 import asyncio

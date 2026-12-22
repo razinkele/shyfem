@@ -848,8 +848,8 @@ def admin_server(
     def _register_project_actions(project_id: int):
         """Register the Remove handlers of one project row, once per id.
 
-        As for the users' rows (#479): the record an id names can change, as
-        SQLite gives a removed last id to the next record. The dialog opens
+        As for the users' rows (#479): the record an id names can change (its
+        folder moves, say). The dialog opens
         only if the id still names the record the row shows, and the removal
         is refused if it names another by the confirm.
         """

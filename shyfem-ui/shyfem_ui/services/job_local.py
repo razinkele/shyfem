@@ -908,8 +908,8 @@ class LocalJobQueue(JobQueue):
         """Drop the project ``project_id`` from the jobs kept in memory.
 
         As ``ProjectRecordService.remove_record`` has done to their database
-        rows (``Job.project_id`` becomes NULL): the next project may get this
-        id. See ``JobQueue.forget_project``. Called on the event-loop thread,
+        rows (``Job.project_id`` becomes NULL), so that no job kept here names
+        a record that is gone. See ``JobQueue.forget_project``. Called on the event-loop thread,
         like every other change to ``_jobs``.
         """
         changed = 0

@@ -380,9 +380,9 @@ def create_app(config: Config | None = None) -> App:
     # memory must not keep that id as the owner of the old account's jobs.
     auth_service.on_user_deleted(job_queue.forget_user)
 
-    # Project records, for the Admin page (#481). The next record may get a
-    # removed record's id: the queue forgets it, and a record is not removed
-    # while the queue keeps a job of it not finished.
+    # Project records, for the Admin page (#481). The queue forgets a removed
+    # record's id, and a record is not removed while the queue keeps a job of
+    # it not finished.
     from shyfem_ui.services.project_records import ProjectRecordService
 
     project_records = ProjectRecordService()
