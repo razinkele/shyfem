@@ -1,7 +1,8 @@
 """Admin panel for user management.
 
 Provides a Shiny module for listing users, creating new users,
-resetting passwords, toggling active status, and promoting/demoting roles.
+resetting passwords, toggling active status, and promoting/demoting roles,
+and for removing a project record (#481).
 """
 
 import asyncio
@@ -166,6 +167,23 @@ def admin_ui() -> ui.Tag:
                 ),
             ),
             ui.nav_panel(
+                "Projects",
+                ui.div(
+                    ui.div(
+                        ui.p(
+                            "A project record names a project's folder and who it is shared "
+                            "with. Removing a record takes away its sharing, grids, "
+                            "simulations and file list; its jobs and workflows are kept "
+                            "without it, and the files stay where they are.",
+                            class_="text-muted small",
+                        ),
+                        ui.output_ui("project_table"),
+                        class_="card p-3",
+                    ),
+                    class_="mt-3",
+                ),
+            ),
+            ui.nav_panel(
                 "Logs",
                 ui.div(
                     ui.row(
@@ -238,6 +256,8 @@ def admin_server(
     user_role=None,
     audit_service=None,
     current_user=None,
+    project_records=None,
+    active_project=None,
 ) -> None:
     """Admin panel server logic.
 
@@ -245,6 +265,10 @@ def admin_server(
     user dict bound to the ``_wsauth`` token, or None). It — NOT the
     client-pushed ``user_role()`` signal — is the authorization source for
     every admin mutation.
+
+    ``project_records`` (a ``ProjectRecordService``) gives the Projects tab;
+    without it the tab lists nothing. ``active_project`` is this session's
+    open project, cleared if its record is removed here.
     """
     from shyfem_ui.middleware.session_auth import get_current_user
 
@@ -758,6 +782,221 @@ def admin_server(
         users = users_data.get()
         for u in users:
             _register_user_actions(u["id"])
+
+    # ------------------------------------------------------------------
+    # Projects tab: remove a project record (#481)
+    # ------------------------------------------------------------------
+
+    projects_data: reactive.Value[list[dict]] = reactive.value([])
+    _registered_project_ids: set[int] = set()
+
+    def _refresh_projects():
+        if project_records is not None:
+            projects_data.set(project_records.list_records())
+
+    @reactive.effect
+    def _load_projects():
+        if _is_admin():
+            _refresh_projects()
+
+    @render.ui
+    def project_table():
+        if not _is_admin():
+            return ui.div()
+        records = projects_data.get()
+        if not records:
+            return ui.p("No project records.", class_="text-muted")
+        rows = [
+            ui.tags.tr(
+                ui.tags.td(r["name"]),
+                ui.tags.td(r["owner"] or "(none)"),
+                ui.tags.td(r["work_dir"], style="font-size:0.8em;word-break:break-all;"),
+                ui.tags.td(f"{r['created_at']:%Y-%m-%d %H:%M}" if r["created_at"] else ""),
+                ui.tags.td(
+                    ui.input_action_link(
+                        f"remove_project_{r['id']}",
+                        "Remove record",
+                        class_="btn btn-sm btn-outline-danger",
+                    )
+                ),
+            )
+            for r in records
+        ]
+        return ui.tags.table(
+            ui.tags.thead(
+                ui.tags.tr(
+                    ui.tags.th("Project"),
+                    ui.tags.th("Owner"),
+                    ui.tags.th("Folder"),
+                    ui.tags.th("Created"),
+                    ui.tags.th("Actions"),
+                )
+            ),
+            ui.tags.tbody(*rows),
+            class_="table table-hover",
+        )
+
+    def _register_project_actions(project_id: int):
+        """Register the Remove handlers of one project row, once per id.
+
+        As for the users' rows (#479): the record an id names can change, as
+        SQLite gives a removed last id to the next record. The dialog opens
+        only if the id still names the record the row shows, and the removal
+        is refused if it names another by the confirm.
+        """
+        if project_id in _registered_project_ids:
+            return
+        _registered_project_ids.add(project_id)
+
+        def _row() -> dict | None:
+            return next((r for r in projects_data.get() if r["id"] == project_id), None)
+
+        def _reread() -> None:
+            # Reported, not raised: an exception out of a handler closes the
+            # session.
+            try:
+                _refresh_projects()
+            except Exception:
+                logger.exception("Failed to read the project records")
+                ui.notification_show(
+                    "Could not read the project records; reload the page", type="error", duration=6
+                )
+
+        def _gone(name: str) -> None:
+            ui.notification_show(f"Project '{name}' no longer exists", type="warning", duration=6)
+            _reread()
+
+        # The record the dialog showed: name, folder, creation time.
+        asked: dict[str, tuple | None] = {"record": None}
+
+        @reactive.effect
+        @reactive.event(input[f"remove_project_{project_id}"])
+        def _remove_project():
+            asked["record"] = None
+            if not _is_admin():
+                ui.notification_show("Administrator access required.", type="error", duration=6)
+                return
+            row = _row()
+            if row is None or project_records is None:
+                ui.notification_show(
+                    "This project is not on the page any more; reload the page",
+                    type="warning",
+                    duration=6,
+                )
+                return
+            shown = (row["name"], row["work_dir"], row["created_at"])
+            try:
+                record = project_records.describe_record(
+                    project_id,
+                    expected_name=shown[0],
+                    expected_work_dir=shown[1],
+                    expected_created_at=shown[2],
+                )
+            except ValueError as exc:
+                # Not read again: a click already sent from the old row
+                # would then act on a record it never showed.
+                ui.notification_show(str(exc), type="error", duration=10)
+                return
+            except Exception as e:
+                logger.exception("Failed to read project record %d", project_id)
+                ui.notification_show(f"Error: {e}", type="error", duration=6)
+                return
+            if record is None:
+                _gone(shown[0])
+                return
+            asked["record"] = shown
+            busy = record["not_finished"]
+            m = ui.modal(
+                ui.p("Remove the record of project ", ui.tags.strong(shown[0]), "?"),
+                ui.tags.ul(
+                    ui.tags.li(
+                        "Its folder ",
+                        ui.tags.code(shown[1]),
+                        " and the files in it stay where they are.",
+                    ),
+                    ui.tags.li(
+                        f"Taken away: its sharing with {record['shared']} user(s), "
+                        f"{record['grids']} grid(s), {record['simulations']} simulation(s) "
+                        f"and {record['files']} file row(s)."
+                    ),
+                    ui.tags.li(
+                        f"Kept, without the project: {record['jobs']} job(s) and "
+                        f"{record['workflows']} workflow(s)."
+                    ),
+                ),
+                (
+                    ui.p(
+                        f"{busy} job(s) or workflow(s) of the project are not finished: the "
+                        "removal is refused until they end.",
+                        class_="text-danger",
+                    )
+                    if busy
+                    else None
+                ),
+                title=f"Remove Project Record '{shown[0]}'",
+                easy_close=True,
+                footer=ui.div(
+                    ui.input_action_button(
+                        f"confirm_remove_project_{project_id}",
+                        "Remove record",
+                        class_="btn-danger",
+                    ),
+                    ui.modal_button("Cancel"),
+                ),
+            )
+            ui.modal_show(m)
+
+        @reactive.effect
+        @reactive.event(input[f"confirm_remove_project_{project_id}"])
+        def _do_remove_project():
+            if not _is_admin():
+                ui.notification_show("Administrator access required.", type="error", duration=6)
+                return
+            if asked["record"] is None or project_records is None:
+                # No dialog told this session which record the id names (or
+                # its button was already used).
+                ui.notification_show(
+                    "Choose Remove record in the project's row first", type="error"
+                )
+                return
+            name, work_dir, created_at = asked["record"]
+            try:
+                removed = project_records.remove_record(
+                    project_id,
+                    expected_name=name,
+                    expected_work_dir=work_dir,
+                    expected_created_at=created_at,
+                )
+            except ValueError as exc:
+                # A refusal: the dialog stays, to try again once it is resolved.
+                ui.notification_show(str(exc), type="error", duration=10)
+                return
+            except Exception as e:
+                logger.exception("Failed to remove project record %d", project_id)
+                ui.notification_show(f"Error: {e}", type="error", duration=6)
+                return
+            asked["record"] = None
+            ui.modal_remove()
+            if removed is None:
+                _gone(name)
+                return
+            _audit("remove_project", f"target={name}, folder={work_dir}")
+            if active_project is not None:
+                with reactive.isolate():
+                    open_now = active_project.get()
+                if isinstance(open_now, dict) and open_now.get("id") == project_id:
+                    active_project.set(None)
+            ui.notification_show(
+                f"Project record '{name}' removed; the files stay in {work_dir}",
+                type="message",
+                duration=8,
+            )
+            _reread()
+
+    @reactive.effect
+    def _register_all_project_actions():
+        for r in projects_data.get():
+            _register_project_actions(r["id"])
 
     # ------------------------------------------------------------------
     # Create user modal

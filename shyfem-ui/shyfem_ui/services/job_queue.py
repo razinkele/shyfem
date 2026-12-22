@@ -242,6 +242,25 @@ class JobQueue(ABC):
         """
         return 0
 
+    def forget_project(self, project_id: int) -> int:
+        """Drop the project ``project_id`` from the jobs this process keeps.
+
+        Called after its record is removed (``ProjectRecordService.
+        on_record_removed``), when its job rows have already lost the project
+        in the database: SQLite gives a removed last id to the next project,
+        which must not become the project of these jobs. Returns how many jobs
+        changed. This base changes nothing; ``LocalJobQueue`` overrides it (the
+        Celery queue does not yet, #481).
+        """
+        return 0
+
+    def active_jobs_of_project(self, project_id: int) -> int:
+        """How many jobs of the project ``project_id`` this process keeps not
+        finished (pending, queued or running). A project record is not removed
+        while it has any. This base knows of none; ``LocalJobQueue`` overrides it.
+        """
+        return 0
+
     @staticmethod
     def generate_job_id() -> str:
         """Generate a unique job ID."""

@@ -380,12 +380,30 @@ def create_app(config: Config | None = None) -> App:
     # memory must not keep that id as the owner of the old account's jobs.
     auth_service.on_user_deleted(job_queue.forget_user)
 
+    # Project records, for the Admin page (#481). The next record may get a
+    # removed record's id: the queue forgets it, and a record is not removed
+    # while the queue keeps a job of it not finished.
+    from shyfem_ui.services.project_records import ProjectRecordService
+
+    project_records = ProjectRecordService()
+    project_records.on_record_removed(job_queue.forget_project)
+    project_records.on_busy_check(job_queue.active_jobs_of_project)
+
     # Build UI
     app_ui = _build_ui(config)
 
     # Build server
     def server(input, output, session):
-        _build_server(input, output, session, config, job_queue, auth_service, audit_service)
+        _build_server(
+            input,
+            output,
+            session,
+            config,
+            job_queue,
+            auth_service,
+            audit_service,
+            project_records=project_records,
+        )
 
     app = App(app_ui, server, static_assets=Path(__file__).parent / "www")
 
@@ -936,6 +954,7 @@ def _build_server(
     job_queue: JobQueue,
     auth_service: AuthService | None = None,
     audit_service: AuditService | None = None,
+    project_records=None,
 ):
     """Build the application server logic."""
     active_project = reactive.value(None)
@@ -1255,6 +1274,8 @@ def _build_server(
             user_role=_current_role,
             audit_service=audit_service,
             current_user=current_user,
+            project_records=project_records,
+            active_project=active_project,
         )
 
     # --- Cross-page job notifications ---

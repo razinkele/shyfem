@@ -904,6 +904,35 @@ class LocalJobQueue(JobQueue):
             logger.info("forget_user: %d job(s) of user id %s have no owner now", changed, user_id)
         return changed
 
+    def forget_project(self, project_id: int) -> int:
+        """Drop the project ``project_id`` from the jobs kept in memory.
+
+        As ``ProjectRecordService.remove_record`` has done to their database
+        rows (``Job.project_id`` becomes NULL): the next project may get this
+        id. See ``JobQueue.forget_project``. Called on the event-loop thread,
+        like every other change to ``_jobs``.
+        """
+        changed = 0
+        for job in self._jobs.values():
+            if job.metadata.get("project_id") == project_id:
+                job.metadata["project_id"] = None
+                changed += 1
+        if changed:
+            logger.info(
+                "forget_project: %d job(s) of project id %s have no project now",
+                changed,
+                project_id,
+            )
+        return changed
+
+    def active_jobs_of_project(self, project_id: int) -> int:
+        """How many jobs of the project ``project_id`` are kept not finished."""
+        return sum(
+            1
+            for job in self._jobs.values()
+            if job.is_active and job.metadata.get("project_id") == project_id
+        )
+
     async def get_output(self, job_id: str, stream: str = "stdout", tail: int = 100) -> str:
         """Get job output."""
         await self._ensure_history_loaded()
