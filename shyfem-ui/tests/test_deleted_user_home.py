@@ -768,8 +768,9 @@ def test_delete_is_refused_when_the_id_names_a_newer_account_of_that_name(svc, r
 
 
 def test_delete_is_refused_when_the_id_now_names_another_user(svc, root):
-    # SQLite gives a deleted last id to the next account: the caller says
-    # which user it means, and a row that has changed hands is left alone.
+    # An id can change hands (since dc4f049e0a19 only an id deleted before
+    # it, once): the caller says which user it means, and a row that has
+    # changed hands is left alone.
     v, _other, _ids = _seed(svc, root)
     before = _tree(root), _rows(svc), _flows(svc)
     with pytest.raises(ValueError, match="is now 'bob', not 'carol'"):
@@ -897,8 +898,8 @@ def test_a_move_that_fails_deletes_nothing(svc, root, monkeypatch, caplog):
 
 
 def test_a_taken_destination_refuses_the_delete(svc, root):
-    # SQLite gives a deleted last id to the next account, so name and id
-    # can repeat; the stamp is to the second.
+    # Name and id can repeat (an id deleted before dc4f049e0a19 can be given
+    # out once more); the stamp is to the second.
     v, _other, _ids = _seed(svc, root)
     (root / ".deleted" / f"bob-{v['id']}-{STAMP}").mkdir(parents=True)
     before = _tree(root), _rows(svc)
@@ -1424,7 +1425,8 @@ async def test_the_admin_page_refuses_a_name_whose_home_has_content(
     assert _tree(root) == before
 
 
-# SQLite gives a deleted last id to the next account, and the page registers a
+# An id can name another account than when the page was drawn (an id deleted
+# before dc4f049e0a19 can be given out once more), and the page registers a
 # row's handlers once per id. The dialog and the delete go by the user the id
 # has when the dialog opens, and the delete is refused if that has changed.
 
