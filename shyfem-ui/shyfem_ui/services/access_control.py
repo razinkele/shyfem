@@ -16,8 +16,9 @@ ROLE_HIERARCHY = {"owner": 3, "editor": 2, "viewer": 1}
 # identity / job-cancel), from the server-validated user dict.
 _TUTORIAL_READONLY_MSG = "Tutorial accounts are read-only. Contact your admin for a full account."
 
-# Shown when a user's role on a project cannot be read (the database is
-# locked or unreadable). A refusal, never an allow: the action does not run.
+# Shown when an access check cannot read what it needs from the database (a
+# user's role on a project, or the project a file belongs to): the database is
+# locked or unreadable. A refusal, never an allow: the action does not run.
 _ACCESS_CHECK_FAILED_MSG = (
     "Could not check your access to this project; try again or reload the page."
 )

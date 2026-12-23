@@ -429,9 +429,19 @@ def files_server(
         async def _download():
             # Access check: viewer role on the file's *actual* project (not
             # active_project — defense-in-depth against crafted file_ids).
-            from shyfem_ui.services.access_control import editor_denied_reason
+            from shyfem_ui.services.access_control import (
+                _ACCESS_CHECK_FAILED_MSG,
+                editor_denied_reason,
+            )
 
-            file_project_id = FileService.get_file_project_id(file_id)
+            try:
+                file_project_id = FileService.get_file_project_id(file_id)
+            except Exception:
+                # A failed read (a locked database, a missing table) must not
+                # leave the effect: Shiny would close the session.
+                logger.exception("Could not look up the project of file %s", file_id)
+                ui.notification_show(_ACCESS_CHECK_FAILED_MSG, type="error", duration=6)
+                return
             if file_project_id is None:
                 ui.notification_show("File not found", type="error", duration=4)
                 return
@@ -485,10 +495,21 @@ def files_server(
             # (not active_project — defense-in-depth against crafted file_ids,
             # and so the guard still runs when no project is active). Fail-closed
             # in server mode.
-            from shyfem_ui.services.access_control import editor_denied_reason
+            from shyfem_ui.services.access_control import (
+                _ACCESS_CHECK_FAILED_MSG,
+                editor_denied_reason,
+            )
 
             user = current_user() if current_user is not None else None
-            file_project_id = FileService.get_file_project_id(file_id)
+            try:
+                file_project_id = FileService.get_file_project_id(file_id)
+            except Exception:
+                # A failed read (a locked database, a missing table) must not
+                # leave the effect: Shiny would close the session.
+                logger.exception("Could not look up the project of file %s", file_id)
+                ui.notification_show(_ACCESS_CHECK_FAILED_MSG, type="error", duration=6)
+                ui.modal_remove()
+                return
             if file_project_id is None:
                 ui.notification_show("File not found", type="error", duration=4)
                 ui.modal_remove()
