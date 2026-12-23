@@ -16,7 +16,7 @@ ROLE_HIERARCHY = {"owner": 3, "editor": 2, "viewer": 1}
 # identity / job-cancel), from the server-validated user dict.
 _TUTORIAL_READONLY_MSG = "Tutorial accounts are read-only. Contact your admin for a full account."
 
-# Shown when the role of a project member cannot be read (the database is
+# Shown when a user's role on a project cannot be read (the database is
 # locked or unreadable). A refusal, never an allow: the action does not run.
 _ACCESS_CHECK_FAILED_MSG = (
     "Could not check your access to this project; try again or reload the page."
@@ -52,6 +52,27 @@ def check_project_access(
     if ROLE_HIERARCHY.get(actual_role, 0) >= ROLE_HIERARCHY.get(min_role, 0):
         return actual_role
     return None
+
+
+def _role_refusal(
+    project_id: int, user: dict, min_role: str, session_factory, denied: str
+) -> str | None:
+    """Return None if ``user`` holds at least ``min_role`` on the project, else
+    ``denied``. When the role cannot be read, log the error and return
+    ``_ACCESS_CHECK_FAILED_MSG``.
+
+    A failed read is a refusal, never None (the action would go on) and never
+    raised: the gates are called from Shiny effects, and an exception out of
+    an effect closes the session.
+    """
+    try:
+        role = check_project_access(
+            project_id, user, min_role=min_role, session_factory=session_factory
+        )
+    except Exception:
+        logger.exception("Could not check %s access to project %s", min_role, project_id)
+        return _ACCESS_CHECK_FAILED_MSG
+    return None if role is not None else denied
 
 
 def accessible_shared_work_dirs(user: dict | None, *, session_factory=None) -> list:
@@ -172,6 +193,10 @@ def job_cancel_denied_reason(
     * **Local mode** — single-user desktop has no auth; ``user`` is legitimately
       None and cancellation is allowed.
 
+    For anyone but an admin or the job's owner the role on the job's project is
+    read from the database; when it cannot be read the cancel is refused
+    (``_ACCESS_CHECK_FAILED_MSG``), never allowed or raised.
+
     Args:
         job_user_id: The job's owner user id (from job metadata), or None.
         job_project_id: The job's project id (from job metadata), or None.
@@ -194,17 +219,12 @@ def job_cancel_denied_reason(
         return None
     if job_user_id is not None and user.get("id") == job_user_id:
         return None
-    if (
-        job_project_id is not None
-        and check_project_access(
-            job_project_id, user, min_role="editor", session_factory=session_factory
-        )
-        is not None
-    ):
-        return None
-    return (
+    denied = (
         "Permission denied: only the job owner, a project editor, or an admin may cancel this job."
     )
+    if job_project_id is None:
+        return denied
+    return _role_refusal(job_project_id, user, "editor", session_factory, denied)
 
 
 def job_read_denied_reason(
@@ -222,7 +242,10 @@ def job_read_denied_reason(
     **admin**, or any **project member (viewer+)** — broader than the cancel gate
     (which needs editor) since reading is non-destructive, and a tutorial account
     may read jobs it owns or has access to. Fail-closed on an unresolved identity
-    in server mode; allowed in local (single-user) mode.
+    in server mode; allowed in local (single-user) mode. For anyone but an admin
+    or the job's owner the role on the job's project is read from the database;
+    when it cannot be read the read is refused (``_ACCESS_CHECK_FAILED_MSG``),
+    never allowed or raised.
 
     Args:
         job_user_id: The job's owner user id (from job metadata), or None.
@@ -244,15 +267,10 @@ def job_read_denied_reason(
         return None
     if job_user_id is not None and user.get("id") == job_user_id:
         return None
-    if (
-        job_project_id is not None
-        and check_project_access(
-            job_project_id, user, min_role="viewer", session_factory=session_factory
-        )
-        is not None
-    ):
-        return None
-    return "Permission denied: you do not have access to this job."
+    denied = "Permission denied: you do not have access to this job."
+    if job_project_id is None:
+        return denied
+    return _role_refusal(job_project_id, user, "viewer", session_factory, denied)
 
 
 def editor_denied_reason(
@@ -321,19 +339,10 @@ def editor_denied_reason(
         return _TUTORIAL_READONLY_MSG
     if user is None or project_id is None:
         return None
-    # A failed read is a refusal, never None (the action would go on) and never
-    # raised: the callers are Shiny effects, and an exception out of an effect
-    # closes the session.
-    try:
-        allowed = (
-            check_project_access(
-                project_id, user, min_role=min_role, session_factory=session_factory
-            )
-            is not None
-        )
-    except Exception:
-        logger.exception("Could not check %s access to project %s", min_role, project_id)
-        return _ACCESS_CHECK_FAILED_MSG
-    if not allowed:
-        return f"Permission denied: {min_role} role required for this project."
-    return None
+    return _role_refusal(
+        project_id,
+        user,
+        min_role,
+        session_factory,
+        f"Permission denied: {min_role} role required for this project.",
+    )
