@@ -16,6 +16,12 @@ ROLE_HIERARCHY = {"owner": 3, "editor": 2, "viewer": 1}
 # identity / job-cancel), from the server-validated user dict.
 _TUTORIAL_READONLY_MSG = "Tutorial accounts are read-only. Contact your admin for a full account."
 
+# Shown when the role of a project member cannot be read (the database is
+# locked or unreadable). A refusal, never an allow: the action does not run.
+_ACCESS_CHECK_FAILED_MSG = (
+    "Could not check your access to this project; try again or reload the page."
+)
+
 
 def check_project_access(
     project_id: int,
@@ -281,9 +287,9 @@ def editor_denied_reason(
     ``if active_project is not None`` was skipped when no project was active);
     in local mode it is allowed.
 
-    Distinguishes the unresolved-actor, no-active-project, and
-    resolved-but-unauthorized cases so each surfaces its own notification (no
-    silent ``return``).
+    Distinguishes the unresolved-actor, no-active-project,
+    resolved-but-unauthorized and role-could-not-be-read cases so each
+    surfaces its own notification (no silent ``return``).
 
     Args:
         project_id: Project being mutated, or None if no project is active.
@@ -313,13 +319,21 @@ def editor_denied_reason(
         and ROLE_HIERARCHY.get(min_role, 0) >= ROLE_HIERARCHY["editor"]
     ):
         return _TUTORIAL_READONLY_MSG
-    if (
-        user is not None
-        and project_id is not None
-        and check_project_access(
-            project_id, user, min_role=min_role, session_factory=session_factory
+    if user is None or project_id is None:
+        return None
+    # A failed read is a refusal, never None (the action would go on) and never
+    # raised: the callers are Shiny effects, and an exception out of an effect
+    # closes the session.
+    try:
+        allowed = (
+            check_project_access(
+                project_id, user, min_role=min_role, session_factory=session_factory
+            )
+            is not None
         )
-        is None
-    ):
+    except Exception:
+        logger.exception("Could not check %s access to project %s", min_role, project_id)
+        return _ACCESS_CHECK_FAILED_MSG
+    if not allowed:
         return f"Permission denied: {min_role} role required for this project."
     return None
