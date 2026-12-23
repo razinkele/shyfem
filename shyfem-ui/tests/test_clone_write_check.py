@@ -29,6 +29,10 @@ _TUTORIAL_MSG = "Tutorial accounts are read-only"
 
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
+    return _alice_lagoon(tmp_path, monkeypatch)
+
+
+def _alice_lagoon(tmp_path, monkeypatch):
     """alice owns the project lagoon, in her home under user_data_root; the
     app runs in server mode."""
     import shyfem_ui.config as cfg

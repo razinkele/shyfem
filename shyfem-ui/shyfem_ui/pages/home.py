@@ -38,6 +38,15 @@ _PROJECT_READ_FAILED_MSG = (
     "Could not read the project from the database; try again or reload the page."
 )
 
+# Shown when the project list cannot be read again after a change that is
+# already saved (a clone): the change stands, so this is a warning about the
+# list, not a verdict on the change. _poll_visible_projects reads the list
+# again every IDENTITY_POLL_SECONDS.
+_LIST_REFRESH_FAILED_MSG = (
+    "The project list could not be refreshed; it is read again every "
+    f"{IDENTITY_POLL_SECONDS} seconds."
+)
+
 
 def _safe_filename(name: str) -> str:
     """Sanitize a project name for use as a filename.
@@ -592,6 +601,17 @@ def home_server(
             if rows == projects.get():
                 return
         projects.set(rows)
+
+    def _refresh_projects_after(action: str):
+        # Re-read the list after a change that is already saved. A failed read
+        # (a locked database) must not leave the effect -- Shiny would close
+        # the session -- nor read as a failure of the change: it is logged and
+        # the user is warned that the list is stale until its next re-check.
+        try:
+            _refresh_projects()
+        except Exception:
+            logger.exception("%s: the project list could not be refreshed", action)
+            ui.notification_show(_LIST_REFRESH_FAILED_MSG, type="warning", duration=6)
 
     # A share or unshare changes neither the user's id nor role, so
     # identity_rev cannot see it: re-query what this user may see.
@@ -1639,7 +1659,7 @@ def home_server(
         ui.notification_show(
             f"Cloned '{project_name}' as '{result['name']}'", type="message", duration=4
         )
-        _refresh_projects()
+        _refresh_projects_after("Clone")
 
     # Import project from ZIP
     @reactive.effect
