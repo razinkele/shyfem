@@ -28,6 +28,14 @@ from shyfem_ui.tutorial_content import TUTORIAL_CONTENT
 
 logger = logging.getLogger(__name__)
 
+# Shown when a project cannot be read from the database (it is locked or
+# unreadable) after the action's access check: load_project_context reads the
+# user's role again, then the project with its grids, simulations and files.
+# A refusal: the action does not run.
+_PROJECT_READ_FAILED_MSG = (
+    "Could not read the project from the database; try again or reload the page."
+)
+
 
 def _safe_filename(name: str) -> str:
     """Sanitize a project name for use as a filename.
@@ -1349,7 +1357,10 @@ def home_server(
             ui.notification_show("Select a target project", type="error", duration=6)
             return
 
-        # Validate source file (confined to the requesting user's sandbox)
+        # Validate source file (confined to the requesting user's sandbox).
+        # The user is read once: in server mode each _user() call reads the
+        # database and is None when that read fails, so a second read after
+        # the editor check would turn a failed read into "Project not found".
         _usr = _user()
         try:
             src_path = config.confine_path(grd_path_str, _usr, must_exist=True)
@@ -1366,7 +1377,7 @@ def home_server(
         # access (load_project_context below is only a viewer-level read gate).
         from shyfem_ui.services.access_control import editor_denied_reason
 
-        _denied = editor_denied_reason(project_id, _user(), min_role="editor")
+        _denied = editor_denied_reason(project_id, _usr, min_role="editor")
         if _denied:
             ui.notification_show(_denied, type="error", duration=6)
             return
@@ -1374,7 +1385,15 @@ def home_server(
         # Look up project work_dir
         from shyfem_ui.services.project_context import load_project_context
 
-        ctx = load_project_context(project_id, user=(_user()))
+        try:
+            ctx = load_project_context(project_id, user=_usr)
+        except Exception:
+            # A failed read (a locked database, a missing table) must not
+            # leave the effect: Shiny would close the session. The dialog
+            # stays open, as on the refusals above.
+            logger.exception("Import Grid: could not read project %s", project_id)
+            ui.notification_show(_PROJECT_READ_FAILED_MSG, type="error", duration=6)
+            return
         if ctx is None:
             ui.notification_show("Project not found", type="error", duration=6)
             return
