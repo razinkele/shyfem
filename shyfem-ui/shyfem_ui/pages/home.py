@@ -1564,9 +1564,6 @@ def home_server(
 
         logger.info("User cloning project %s %r", project_id, project_name)
 
-        # The user is read once: in server mode each _user() call reads the
-        # database and is None when that read fails, and the identity check
-        # below must judge the user the copy is made for.
         _usr = _user()
         try:
             ctx = load_project_context(project_id, user=_usr)
@@ -1588,9 +1585,16 @@ def home_server(
         # Cloning creates a NEW owned project (a write). load_project_context
         # above is only a viewer-level read gate, so also fail closed on an
         # unresolved identity AND on a read-only tutorial account before writing.
+        # The session is read again for the write, after the project read: in
+        # server mode each _user() call re-validates it against the database,
+        # so a logout, a deactivation or a demotion to a tutorial account since
+        # the first read is refused here. This check, the target folder and the
+        # owner judge this one read, and nothing is awaited between it and the
+        # copy.
         from shyfem_ui.services.access_control import identity_denied_reason
 
-        _denied = identity_denied_reason(_usr)
+        _writer = _user()
+        _denied = identity_denied_reason(_writer)
         if _denied:
             ui.notification_show(_denied, type="error", duration=6)
             return
@@ -1613,8 +1617,8 @@ def home_server(
                 clone_and_register(
                     work_dir,
                     meta,
-                    config.user_projects_root(_usr),
-                    owner_id=_usr["id"] if _usr else None,
+                    config.user_projects_root(_writer),
+                    owner_id=_writer["id"] if _writer else None,
                 )
             )
         except Exception as e:
