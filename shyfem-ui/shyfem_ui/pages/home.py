@@ -269,7 +269,11 @@ def _sharing_denied_reason(project_id: int, user: dict | None, session_factory=N
     ``user`` dict, mirroring ``editor_denied_reason``.
     """
     from shyfem_ui.models.user import ROLE_TUTORIAL
-    from shyfem_ui.services.access_control import _TUTORIAL_READONLY_MSG, check_project_access
+    from shyfem_ui.services.access_control import (
+        _ACCESS_CHECK_FAILED_MSG,
+        _TUTORIAL_READONLY_MSG,
+        check_project_access,
+    )
 
     if user is None:
         return "You must be signed in to manage sharing."
@@ -290,7 +294,7 @@ def _sharing_denied_reason(project_id: int, user: dict | None, session_factory=N
         exists = allowed and _project_exists(project_id, session_factory)
     except Exception:
         logger.exception("Could not check sharing access to project %s", project_id)
-        return "Could not check your access to this project; try again or reload the page."
+        return _ACCESS_CHECK_FAILED_MSG
     if not allowed:
         return "You are not authorized to manage sharing for this project."
     if not exists:
