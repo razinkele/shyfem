@@ -28,10 +28,12 @@ from shyfem_ui.tutorial_content import TUTORIAL_CONTENT
 
 logger = logging.getLogger(__name__)
 
-# Shown when a project cannot be read from the database (it is locked or
-# unreadable) after the action's access check: load_project_context reads the
-# user's role again, then the project with its grids, simulations and files.
-# A refusal: the action does not run.
+# Shown when load_project_context cannot read from the database (it is locked
+# or unreadable): it reads the user's role on the project (for a signed-in
+# user other than an administrator), then the project with its grids,
+# simulations and files. For Open, Details, Export and Clone that read is the
+# access check; Import Grid makes it after its editor check. A refusal: the
+# action does not run.
 _PROJECT_READ_FAILED_MSG = (
     "Could not read the project from the database; try again or reload the page."
 )
@@ -1083,7 +1085,15 @@ def home_server(
         """Load project context, set active, navigate to Grid Prep."""
         from shyfem_ui.services.project_context import load_project_context
 
-        ctx = load_project_context(project_id, user=(_user()))
+        _usr = _user()
+        try:
+            ctx = load_project_context(project_id, user=_usr)
+        except Exception:
+            # A failed read (a locked database, a missing table) must not
+            # leave the effect: Shiny would close the session.
+            logger.exception("Open project: could not read project %s", project_id)
+            ui.notification_show(_PROJECT_READ_FAILED_MSG, type="error", duration=6)
+            return
         if ctx is None:
             ui.notification_show("Project not found", type="error", duration=6)
             return
@@ -1198,7 +1208,16 @@ def home_server(
             # a security boundary: _registered_handlers never shrinks, so a
             # handler registered while a project was shared outlives the
             # share's revocation for the rest of the session.
-            ctx = load_project_context(pid, user=(_user()))
+            # The user is read once, for the read and the directory shown.
+            _usr = _user()
+            try:
+                ctx = load_project_context(pid, user=_usr)
+            except Exception:
+                # A failed read (a locked database, a missing table) must not
+                # leave the effect: Shiny would close the session.
+                logger.exception("Details: could not read project %s", pid)
+                ui.notification_show(_PROJECT_READ_FAILED_MSG, type="error", duration=6)
+                return
             if ctx is None:
                 ui.notification_show("Project not found or access denied", type="error", duration=6)
                 return
@@ -1242,7 +1261,7 @@ def home_server(
                     ui.tags.dd(ctx.get("description") or "—"),
                     ui.tags.dt("Directory"),
                     ui.tags.dd(
-                        ui.tags.code(config.display_path(ctx["work_dir"], _user()), class_="small")
+                        ui.tags.code(config.display_path(ctx["work_dir"], _usr), class_="small")
                     ),
                     class_="row",
                 ),
@@ -1481,7 +1500,15 @@ def home_server(
 
         logger.info("User exporting project %s %r", project_id, project_name)
 
-        ctx = load_project_context(project_id, user=(_user()))
+        _usr = _user()
+        try:
+            ctx = load_project_context(project_id, user=_usr)
+        except Exception:
+            # A failed read (a locked database, a missing table) must not
+            # leave the effect: Shiny would close the session.
+            logger.exception("Export: could not read project %s", project_id)
+            ui.notification_show(_PROJECT_READ_FAILED_MSG, type="error", duration=6)
+            return
         if ctx is None:
             ui.notification_show("Project not found", type="error", duration=6)
             return
@@ -1537,7 +1564,18 @@ def home_server(
 
         logger.info("User cloning project %s %r", project_id, project_name)
 
-        ctx = load_project_context(project_id, user=(_user()))
+        # The user is read once: in server mode each _user() call reads the
+        # database and is None when that read fails, and the identity check
+        # below must judge the user the copy is made for.
+        _usr = _user()
+        try:
+            ctx = load_project_context(project_id, user=_usr)
+        except Exception:
+            # A failed read (a locked database, a missing table) must not
+            # leave the effect: Shiny would close the session.
+            logger.exception("Clone: could not read project %s", project_id)
+            ui.notification_show(_PROJECT_READ_FAILED_MSG, type="error", duration=6)
+            return
         if ctx is None:
             ui.notification_show("Project not found", type="error", duration=6)
             return
@@ -1552,7 +1590,7 @@ def home_server(
         # unresolved identity AND on a read-only tutorial account before writing.
         from shyfem_ui.services.access_control import identity_denied_reason
 
-        _denied = identity_denied_reason(_user())
+        _denied = identity_denied_reason(_usr)
         if _denied:
             ui.notification_show(_denied, type="error", duration=6)
             return
@@ -1565,7 +1603,6 @@ def home_server(
         meta = export_meta(ctx)
 
         try:
-            user = _user()
             # The owner's home in server mode, so they can write in the clone (F-02).
             # Shielded: Shiny 1.9 cancels this effect when the tab closes while
             # it waits. The copy (checked first against the storage limit and
@@ -1576,8 +1613,8 @@ def home_server(
                 clone_and_register(
                     work_dir,
                     meta,
-                    config.user_projects_root(user),
-                    owner_id=user["id"] if user else None,
+                    config.user_projects_root(_usr),
+                    owner_id=_usr["id"] if _usr else None,
                 )
             )
         except Exception as e:

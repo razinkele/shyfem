@@ -161,7 +161,7 @@ class TestServerModeFailClosed:
     """In server mode an unresolved identity (user=None) must NOT load a project.
 
     home.py activation/clone/export delegate authorization entirely to
-    ``load_project_context(pid, user=_user())``. Behind the proxy a viewer who
+    ``load_project_context(pid, user=_usr)``. Behind the proxy a viewer who
     never pushes ``_wsauth`` resolves to user=None; if the access check is
     skipped for None, that viewer can open/export/clone ANY project by id
     (data exfiltration). Server mode therefore fails closed on None; local

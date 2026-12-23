@@ -459,14 +459,25 @@ def test_the_clone_belongs_to_the_user_who_made_it():
     ]
     assert len(calls) == 1
     owner = [ast.unparse(k.value) for k in calls[0].keywords if k.arg == "owner_id"]
-    assert owner == ["user['id'] if user else None"]
-    # ... and user is the server-checked identity of this session.
+    assert owner == ["_usr['id'] if _usr else None"]
+    # ... and _usr is the server-checked identity of this session, read once:
+    # in server mode each _user() call reads the database, so the identity
+    # check and the target folder must judge the same read as the owner.
     assigned = [
         ast.unparse(a.value)
         for a in ast.walk(fn)
-        if isinstance(a, ast.Assign) and [ast.unparse(t) for t in a.targets] == ["user"]
+        if isinstance(a, ast.Assign) and [ast.unparse(t) for t in a.targets] == ["_usr"]
     ]
     assert assigned == ["_user()"]
+    reads = [c for c in ast.walk(fn) if isinstance(c, ast.Call) and ast.unparse(c.func) == "_user"]
+    assert len(reads) == 1, "the clone reads the user more than once"
+    for name in ("identity_denied_reason", "config.user_projects_root"):
+        args = [
+            [ast.unparse(a) for a in c.args]
+            for c in ast.walk(fn)
+            if isinstance(c, ast.Call) and ast.unparse(c.func) == name
+        ]
+        assert args == [["_usr"]], (name, args)
 
 
 def test_the_page_logs_unexpected_errors_with_their_stack():
