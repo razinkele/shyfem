@@ -459,25 +459,50 @@ def test_the_clone_belongs_to_the_user_who_made_it():
     ]
     assert len(calls) == 1
     owner = [ast.unparse(k.value) for k in calls[0].keywords if k.arg == "owner_id"]
-    assert owner == ["_usr['id'] if _usr else None"]
-    # ... and _usr is the server-checked identity of this session, read once:
-    # in server mode each _user() call reads the database, so the identity
-    # check and the target folder must judge the same read as the owner.
-    assigned = [
-        ast.unparse(a.value)
-        for a in ast.walk(fn)
-        if isinstance(a, ast.Assign) and [ast.unparse(t) for t in a.targets] == ["_usr"]
-    ]
-    assert assigned == ["_user()"]
+    assert owner == ["_writer['id'] if _writer else None"]
+
+    # ... and _writer is the server-checked identity of this session as it
+    # stands at the write. In server mode each _user() call re-validates the
+    # session against the database: _usr is read for the project read, and
+    # _writer after it, so a logout, a deactivation or a demotion to a
+    # tutorial account in between is refused. The identity check, the target
+    # folder and the owner judge _writer.
+    def assigned(name):
+        return [
+            a
+            for a in ast.walk(fn)
+            if isinstance(a, ast.Assign) and [ast.unparse(t) for t in a.targets] == [name]
+        ]
+
+    usr, writer = assigned("_usr"), assigned("_writer")
+    assert [ast.unparse(a.value) for a in usr + writer] == ["_user()", "_user()"]
     reads = [c for c in ast.walk(fn) if isinstance(c, ast.Call) and ast.unparse(c.func) == "_user"]
-    assert len(reads) == 1, "the clone reads the user more than once"
+    assert len(reads) == 2, "the clone must read the user exactly twice"
+    load = [
+        c
+        for c in ast.walk(fn)
+        if isinstance(c, ast.Call) and ast.unparse(c.func) == "load_project_context"
+    ]
+    assert [ast.unparse(k.value) for k in load[0].keywords if k.arg == "user"] == ["_usr"]
+    assert load[0].lineno < writer[0].lineno, "the write's read must come after the project read"
     for name in ("identity_denied_reason", "config.user_projects_root"):
         args = [
             [ast.unparse(a) for a in c.args]
             for c in ast.walk(fn)
             if isinstance(c, ast.Call) and ast.unparse(c.func) == name
         ]
-        assert args == [["_usr"]], (name, args)
+        assert args == [["_writer"]], (name, args)
+    # Nothing is awaited between that read and the copy: another session's
+    # logout or deactivation could run there.
+    awaits = [
+        a.lineno
+        for a in ast.walk(fn)
+        if isinstance(a, ast.Await) and writer[0].lineno < a.lineno < calls[0].lineno
+    ]
+    copy_await = [
+        a.lineno for a in ast.walk(fn) if isinstance(a, ast.Await) and calls[0] in list(ast.walk(a))
+    ]
+    assert [ln for ln in awaits if ln not in copy_await] == [], awaits
 
 
 def test_the_page_logs_unexpected_errors_with_their_stack():
