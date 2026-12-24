@@ -190,6 +190,9 @@
 ! 08.03.2025    ggu	write compiler information
 ! 09.03.2025    ggu	write compiler profile
 ! 10.03.2025    ggu	write local commit
+! 25.12.2026    arb	check_partition_quality reads pqual as a real, prints
+!			its explanation once and stops every process with exit
+!			code 33 through shympi_exit (the check now gets the index)
 !
 !*****************************************************************
 !
@@ -1067,9 +1070,10 @@
 
 	real pqual
 
-	pqual = nint(getpar("pqual"))
+	pqual = getpar("pqual")		!a real limit: no nint (2.5 was 3)
 
 	if( pquality > pqual ) then
+	 if( shympi_is_master() ) then
 	  write(6,*) 'the partition quality index is an empirical'
 	  write(6,*) 'index that shows the quality of the partition'
 	  write(6,*) 'smaller numbers indicate better quality'
@@ -1084,7 +1088,12 @@
 	  write(6,*) 'if you are satisfied with this partition,'
 	  write(6,*) 'set the value of pqual in the $para section'
 	  write(6,*) 'to a value higher then the computed quality'
-	  call error_stop('partition quality')
+	  write(6,*) 'error stop check_partition_quality: partition quality'
+	  flush(6)
+	 end if
+	 !every process has the same pquality and stops here: end MPI
+	 !normally (MPI_Abort could lose the lines above, #409)
+	 call shympi_exit(33)
 	end if
 
 	end

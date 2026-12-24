@@ -134,11 +134,17 @@
 #      restart file goes on as the run that was not interrupted (bed mass
 #      and height rebuilt from the stored bed), 2D and 3D, serial and on
 #      NP processes; PASS line "SSEDI RESTART CHECK: PASS"
-#   Checks 6 to 20 are separate scripts in this folder; each counts as
+#  22. check_partition_quality.sh NP: the partition quality limit pqual:
+#      a METIS partition above it stops the run before the time loop
+#      (exit 33, the explanation once), below it the run ends; one
+#      process is never stopped; a partition stored in the basin is not
+#      limited (before, the check compared 0 and never fired); PASS line
+#      "PARTITION QUALITY CHECK: PASS"
+#   Checks 6 to 22 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, partition_quality; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
@@ -365,6 +371,9 @@ sub_check 19 ssedi_mpi "SSEDI MPI CHECK: PASS" check_ssedi_mpi.sh "$NP"
 
 echo "=== 20. simple sediment read from a restart file goes on as the continuous run, serial and on $NP processes"
 sub_check 20 ssedi_restart "SSEDI RESTART CHECK: PASS" check_ssedi_restart.sh 1 "$NP"
+
+echo "=== 22. partition quality limit pqual: a worse METIS partition stops the run, a basin partition is not limited"
+sub_check 22 partition_quality "PARTITION QUALITY CHECK: PASS" check_partition_quality.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
