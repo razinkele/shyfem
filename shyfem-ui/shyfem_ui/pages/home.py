@@ -47,6 +47,14 @@ _LIST_REFRESH_FAILED_MSG = (
     f"{IDENTITY_POLL_SECONDS} seconds."
 )
 
+# Shown when a tutorial project is saved but cannot then be opened: its read
+# (load_project_context) fails, or finds nothing for this session (in server
+# mode, a session that cannot be read). The project stands; only opening it
+# failed.
+_TUTORIAL_OPEN_FAILED_MSG = (
+    "The tutorial project was created but could not be opened; open it from the project list."
+)
+
 
 def _safe_filename(name: str) -> str:
     """Sanitize a project name for use as a filename.
@@ -1033,7 +1041,8 @@ def home_server(
             )
             return
 
-        # Create database records
+        # Create database records. Only a failure here may remove the copied
+        # folder: the transaction is rolled back, so no record points at it.
         try:
             with db_session() as db:
                 project = Project(
@@ -1074,22 +1083,6 @@ def home_server(
 
                 FileService.register_existing_files(project.id, db=db)
                 project_id = project.id
-
-            # Activate project so target pages can auto-fill fields
-            from shyfem_ui.services.project_context import load_project_context
-
-            ctx = load_project_context(project_id, user=(_user()))
-            if ctx and active_project is not None:
-                active_project.set(ctx)
-
-            ui.notification_show(
-                f"Tutorial project '{name}' created successfully!", type="message", duration=4
-            )
-            ui.modal_remove()
-            _refresh_projects()
-            if nav_callback:
-                nav_callback("Tutorial")
-
         except Exception as e:
             # Clean up copied directory on DB failure
             if project_path.exists():
@@ -1098,6 +1091,42 @@ def home_server(
             ui.notification_show(
                 f"Failed to create tutorial project: {e}", type="error", duration=6
             )
+            return
+
+        # The project is saved. From here on a failure must neither remove its
+        # folder (its records stay) nor leave the effect (Shiny would close the
+        # session): opening it and reading the list again are each guarded.
+
+        # Activate project so target pages can auto-fill fields
+        from shyfem_ui.services.project_context import load_project_context
+
+        try:
+            ctx = load_project_context(project_id, user=(_user()))
+        except Exception:
+            logger.exception("Tutorial project %r (%s): could not open it", name, project_id)
+            ctx = None
+        else:
+            if ctx is None:
+                logger.warning(
+                    "Tutorial project %r (%s): saved, but not found for this session",
+                    name,
+                    project_id,
+                )
+        if ctx and active_project is not None:
+            active_project.set(ctx)
+
+        ui.notification_show(
+            f"Tutorial project '{name}' created successfully!", type="message", duration=4
+        )
+        if ctx is None:
+            ui.notification_show(_TUTORIAL_OPEN_FAILED_MSG, type="warning", duration=6)
+        ui.modal_remove()
+        _refresh_projects_after("Tutorial project")
+        # Not opened: stay on the Dashboard, whose list it can be opened from.
+        # The Tutorial page works on the open project, which would still be
+        # whichever project was open before.
+        if nav_callback and ctx is not None:
+            nav_callback("Tutorial")
 
     # --- Active project handlers ---
 
