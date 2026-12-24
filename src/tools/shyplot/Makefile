@@ -89,7 +89,6 @@ OBJ := \
 	suplag.o \
 	suplin.o \
 	suplin1.o \
-	supmpi.o \
 	suprgf.o \
 	supsim.o \
 	suptim.o \

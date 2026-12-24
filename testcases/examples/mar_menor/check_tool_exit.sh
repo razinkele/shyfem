@@ -56,6 +56,11 @@
 #          it, and with -catmode -1 one not later than the record before
 #          it); 7 in both orders for a file cut inside a record, also right
 #          after a record header (99 or 1)
+#        shyplot   noelem.grd (3 nodes and a line, no element): exit 33 with
+#                  "basin contains no nodes or elements" (shympi_init stops
+#                  through shympi_stop; shyplot linked supmpi.f90's empty
+#                  MPI_ABORT, so the stop returned and shyplot went on to a
+#                  bare STOP in levels_init_2d with exit 0; shybas: exit 33)
 #        shyfem    ibio = 1 and imerc = 1 on a build without that module: exit 33
 #                  (#338; a probe run that reaches the end of the simulation means the
 #                  build links the module: skipped; any other probe result fails)
@@ -240,6 +245,8 @@ printf "0 Azuolas test grid\n$grd5" > ascii.grd
 # nodes, the grades do not add up: "element layout") and MM_coarse.grd with
 # node 3 of element 100 moved onto node 1 of it (an element of zero area)
 printf '1 1 0 0.0 0.0\n1 2 0 1000.0 0.0\n1 3 0 1000.0 1000.0\n1 4 0 0.0 1000.0\n2 1 0 3 1 2 3 5.0\n2 2 0 3 1 3 4 5.0\n' > square.grd
+# a grid shyplot reads but cannot plot: 3 nodes and a line, no element
+printf '1 1 0 0.0 0.0 1.0\n1 2 0 1000.0 0.0 1.0\n1 3 0 0.0 1000.0 1.0\n\n3 1 0 3\n 1 2 3\n' > noelem.grd
 awk 'NR == FNR { if ($1 == 1) { x[$2] = $4; y[$2] = $5 }
                  if ($1 == 2 && $2 == 100) { a = $5; c = $7 }; next }
      $1 == 1 && $2 == c { print $1, $2, $3, x[a], y[a]; next }
@@ -361,6 +368,9 @@ row 7 "error stop shyelab: file not existing"                    lgrelab missing
 row 7 "error stop shyelab: not a valid shy file"                 lgrelab wrong.lgr
 row 7 "error stop extelab: cannot open file"                     extelab missing.ext
 row 7 "error stop flxelab: cannot open file"                     flxelab missing.flx
+
+echo "=== shyplot stops on a grid it cannot plot (exit 33, message on stdout)"
+row 33 "basin contains no nodes or elements" shyplot noelem.grd
 
 echo "=== a file that starts with a negative record length: exit 7 at once (the file type probes never ended)"
 # the probes of basin.f90, io_shy.f90, io_ext.f90, io_flx.f90 and
