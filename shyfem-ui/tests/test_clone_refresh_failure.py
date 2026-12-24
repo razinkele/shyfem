@@ -176,9 +176,9 @@ async def test_the_list_shows_the_copy_at_its_next_re_check(setup, monkeypatch):
 
 
 def test_only_these_handlers_read_the_project_list_without_the_guard():
-    """Clone reads the list after its saved change through
-    _refresh_projects_after, which keeps a failed read from closing the
-    session. The bare _refresh_projects() calls left are listed here, so a
+    """Clone and the tutorial project read the list after their saved change
+    through _refresh_projects_after, which keeps a failed read from closing
+    the session. The bare _refresh_projects() calls left are listed here, so a
     new one is a decision: the start-up load and the re-check have their
     own handlers; the others are not yet converted. Only direct calls by
     name are seen: a call through another name for the function is not."""
@@ -204,11 +204,10 @@ def test_only_these_handlers_read_the_project_list_without_the_guard():
             "_poll_visible_projects",
             "_refresh_projects_after",
             "_create_project",
-            "_create_tutorial_project",
             "_do_import_grid",
             "_do_import_project",
             "_do_share",
             "_unshare",
         ]
     )
-    assert callers("_refresh_projects_after") == ["_do_clone"]
+    assert callers("_refresh_projects_after") == ["_create_tutorial_project", "_do_clone"]
