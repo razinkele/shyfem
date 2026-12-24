@@ -513,6 +513,8 @@ async def test_import_database_error_note_has_no_error_text(setup, monkeypatch, 
 
 # A project file long enough to be stored compressed.
 _STR = "$title\n" + "x = 1\n" * 200 + "$end\n"
+# zipfile's reason for a compression method it cannot read, as Import shows it.
+_UNSUPPORTED = "the archive cannot be read: That compression method is not supported"
 # Members an import skips unread: a job's output, the cache, bookkeeping.
 _SKIPPED = ("run.stdout", ".boxmodel_cache/x.parquet", ".project_summary.json")
 
@@ -577,8 +579,8 @@ def _archive(path, kind, only=None, duplicate=False):
         ("not a ZIP", None, "File is not a zip file"),
         ("encrypted", "manifest.json", "encrypted files ('manifest.json')"),
         ("encrypted", "INPUT/a.str", "encrypted files ('INPUT/a.str')"),
-        ("unknown compression", "manifest.json", "cannot be read ('manifest.json')"),
-        ("unknown compression", "INPUT/a.str", "cannot be read ('INPUT/a.str')"),
+        ("unknown compression", "manifest.json", _UNSUPPORTED),
+        ("unknown compression", "INPUT/a.str", _UNSUPPORTED),
         ("newer version", None, "the archive cannot be read: zip file version 6.4"),
         ("damaged", "INPUT/a.str", "the archive cannot be read: "),
     ],
@@ -643,6 +645,88 @@ async def test_import_when_the_home_folder_cannot_be_made(setup, monkeypatch, ca
     assert errors == [], errors
     assert page.notes == [home._IMPORT_FAILED_MSG], page.notes
     assert len(_errors_logged(caplog)) == 1
+
+
+def _record_without_folder(setup, name, owner, folder, spelling="resolved"):
+    """A project row whose folder is not on disk (removed by hand, say). The
+    row names the folder resolved, with a trailing slash, or through a link
+    to the users' folder."""
+    stored = str(folder)
+    if spelling == "trailing slash":
+        stored += "/"
+    elif spelling == "through a link":
+        link = setup["root"] / "link"
+        link.symlink_to(setup["root"] / "users")
+        stored = str(link / folder.relative_to(setup["root"] / "users"))
+    with setup["db"]() as s:
+        s.execute(
+            text("INSERT INTO projects (name, work_dir, owner_id) VALUES (:n, :w, :o)"),
+            {"n": name, "w": stored, "o": owner},
+        )
+        s.commit()
+    assert not folder.exists()
+
+
+def _work_dirs(setup):
+    with setup["db"]() as s:
+        return [r[0] for r in s.execute(text("SELECT work_dir FROM projects ORDER BY id"))]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("spelling", ["resolved", "trailing slash", "through a link"])
+@pytest.mark.parametrize("zip_name", ["lagoon x", "lagoon_x"])
+async def test_import_into_a_folder_another_project_uses_is_refused(
+    setup, monkeypatch, zip_name, spelling
+):
+    """bob's project 'lagoon x' has the folder lagoon_x, which is not on
+    disk. A ZIP whose name gives the same folder ('lagoon x' itself, or
+    'lagoon_x') is refused: a second project there would share the first
+    one's folder, and whoever the first is shared with would see the second
+    one's files. The folder the import made is removed again. The row may
+    name the folder in another spelling."""
+    from shyfem_ui.services.project_export import export_project
+
+    folder = setup["root"] / "users" / "bob" / "lagoon_x"
+    _record_without_folder(setup, "lagoon x", setup["bob"], folder, spelling)
+    before = _work_dirs(setup)
+    source = setup["root"] / "users" / "alice" / "lagoon"
+    data = await export_project(source, {"name": zip_name, "grids": [], "simulations": []})
+    path = setup["root"] / "x.zip"
+    path.write_bytes(data.getvalue())
+    page, errors = await _import(setup, monkeypatch, path)
+    assert errors == [], errors
+    assert page.notes == [
+        "Import failed: another project already uses the folder 'lagoon_x'"
+    ], page.notes
+    _no_leak(page.notes, setup)
+    assert _work_dirs(setup) == before
+    assert not folder.exists()
+
+
+@pytest.mark.asyncio
+async def test_clone_into_a_folder_another_project_uses_is_refused(setup, monkeypatch):
+    """alice's project 'lagoon (Copy)' has the folder lagoon__Copy_, which
+    is not on disk. Her clone of lagoon would take that folder under the
+    name 'lagoon (Copy 2)'; it is refused, and the copy removed."""
+    from shyfem_ui.pages import home
+
+    folder = setup["root"] / "users" / "alice" / "lagoon__Copy_"
+    _record_without_folder(setup, "lagoon (Copy)", setup["alice"], folder)
+    before = _work_dirs(setup)
+    _, _, identity = _signed_in(setup)
+    page = _Page("home", monkeypatch)
+    errors = _watch(page, monkeypatch)
+    button = f"clone_{setup['pid']}"
+    page.start(home.home_server, [button], {}, setup["config"], current_user=identity.current)
+    await _settle(page)
+    await page.click(button)
+    assert errors == [], errors
+    assert page.notes == [
+        "Clone failed: another project already uses the folder 'lagoon__Copy_'"
+    ], page.notes
+    _no_leak(page.notes, setup)
+    assert _work_dirs(setup) == before
+    assert not folder.exists()
 
 
 def test_a_project_import_or_clone_records_the_name_it_was_given(setup):

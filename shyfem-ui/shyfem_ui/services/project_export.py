@@ -43,11 +43,6 @@ MAX_IMPORT_FILES = 10000
 # would keep one worker thread resolving paths for minutes. Generous enough that
 # no real project trips it: MAX_IMPORT_FILES is 10 000.
 MAX_IMPORT_ENTRIES = 200000
-# The compression methods zipfile can read; any other raises
-# NotImplementedError when the member is read.
-_READABLE_COMPRESSION = frozenset(
-    {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA}
-)
 MAX_IMPORT_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
 MAX_IMPORT_COMPRESSION_RATIO = 100
 # Only apply the per-member ratio (zip-bomb) check to members whose UNCOMPRESSED
@@ -181,12 +176,14 @@ def _import_project_sync(zip_data: BytesIO, base_dir: Path) -> dict:
         names = [info.filename for info in infos]
         if len(names) > MAX_IMPORT_ENTRIES:
             raise ValueError(f"archive contains too many entries (max {MAX_IMPORT_ENTRIES})")
-        # Members zipfile cannot read, among those the import reads, are refused
-        # here with the reason, before anything is made. Reading an encrypted
-        # member raises RuntimeError, which the page cannot tell from any
-        # other failure. A member the import skips unread (a job file, the cache) may be
-        # either: it never reaches zipfile's reader. A read by name gets the
-        # last entry of a repeated name, so that is the one judged.
+        # Encrypted members, among those the import reads, are refused here
+        # with the reason, before anything is made: reading one raises
+        # RuntimeError, which the page cannot tell from any other failure.
+        # (What else zipfile cannot read, such as a compression method this
+        # Python lacks, raises an error import_project shows.) A member the
+        # import skips unread (a job file, the cache) may be encrypted: it
+        # never reaches zipfile's reader. A read by name gets the last entry
+        # of a repeated name, so that is the one judged.
         for member in dict.fromkeys(names):
             if not _read_by_import(member):
                 continue
@@ -195,11 +192,6 @@ def _import_project_sync(zip_data: BytesIO, base_dir: Path) -> dict:
                 raise ValueError(
                     f"the archive has encrypted files ({info.filename!r}), "
                     "which cannot be imported"
-                )
-            if info.compress_type not in _READABLE_COMPRESSION:
-                raise ValueError(
-                    f"the archive uses a compression method that cannot be read "
-                    f"({info.filename!r})"
                 )
         if "manifest.json" not in names:
             raise ValueError("Invalid archive: missing manifest.json")
@@ -579,6 +571,11 @@ def create_project_records(result: dict, owner_id: int | None) -> int:
     Project names are unique across all users: when ``result["name"]`` is
     taken, the next free one is recorded ('x (Copy 2)', 'x (2)'), and
     ``result["name"]`` is set to the name recorded, which the notes show.
+
+    A folder that another project's row names is refused (ValueError), also
+    when that folder is not on disk: the copy was made there because the
+    folder was missing, and two projects in one folder would each show the
+    other's files to whoever it is shared with.
     """
     from shyfem_ui.db.base import db_session
     from shyfem_ui.models.project import Grid, Project, Simulation
@@ -586,7 +583,17 @@ def create_project_records(result: dict, owner_id: int | None) -> int:
     from shyfem_ui.services.project_names import free_project_name
 
     config = get_config()
+    work_dir = Path(result["work_dir"])
     with db_session() as db:
+        # A row may name the folder in another spelling (through a link, with
+        # a trailing slash): the rows that contain the folder's name are
+        # compared resolved.
+        target = os.path.realpath(work_dir)
+        stored = db.query(Project.work_dir).filter(
+            Project.work_dir.contains(work_dir.name, autoescape=True)
+        )
+        if any(row and os.path.realpath(row) == target for (row,) in stored):
+            raise ValueError(f"another project already uses the folder {work_dir.name!r}")
         name = free_project_name(db, result["name"])
         project = Project(
             name=name,
