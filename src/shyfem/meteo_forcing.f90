@@ -117,6 +117,8 @@
 !                       refuse stops every process (exit 33, #388)
 ! 25.12.2026    arb     output_meteo_data writes the rain in mm/day (zconv was
 !                       86400/1000, a million times too small; upstream BUGZCONV)
+! 25.12.2026    arb     meteo_set_rain_data reads rfact as a real (was nint:
+!                       a factor below 0.5 gave no rain, 2.4 gave 2)
 !
 ! notes :
 !
@@ -1116,7 +1118,7 @@
 	  stop 'error stop meteo_set_rain_data: rain'
 	end if
 
-        rfact = nint(getpar('rfact'))
+        rfact = getpar('rfact')		!a real factor: no nint
         ievap = nint(getpar('ievap'))
         irain = nint(getpar('irain'))
 
