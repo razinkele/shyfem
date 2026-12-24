@@ -32,8 +32,12 @@ class TestHomeProjectFolder:
         norm = create.index("if not Path(work_dir).is_absolute():")
         assert "work_dir = str(Path(config.work_dir) / work_dir)" in create[norm : norm + 200]
         assert norm < create.index("config.validate_save_path(work_dir)")
-        # Server mode takes the name as typed (H-08), not the rooted path.
-        assert "new_project_path(\n                    input.project_dir()," in create
+        # Server mode takes the name as typed (H-08), not the rooted path:
+        # ``folder`` is the input's value, checked as text; ``work_dir`` is
+        # the one that gets rooted.
+        assert "folder = input.project_dir()" in create
+        assert "new_project_path(folder, user, allow_existing=True)" in create
+        assert "new_project_path(work_dir" not in create
 
 
 class TestFilesUploadSubdir:
