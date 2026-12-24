@@ -3247,7 +3247,7 @@ def physics_server(
                     4,
                     ui.input_numeric(
                         "rfact",
-                        "Wind stress scaling factor",
+                        "Rain unit factor (rain data to mm/day)",
                         value=float(_shown(params, "rfact", 1.0)),
                         min=0,
                         step=0.01,
