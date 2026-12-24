@@ -672,7 +672,7 @@ class TestImportFailureCleanup:
     async def test_failed_extraction_removes_the_partial_directory(self, tmp_path):
         base = tmp_path / "projects"
         base.mkdir()
-        with pytest.raises(zipfile.BadZipFile):
+        with pytest.raises(ValueError, match="the archive cannot be read: Bad CRC-32"):
             await import_project(self._zip_with_corrupt_second_member(), base)
         assert list(base.iterdir()) == []
 
@@ -681,7 +681,7 @@ class TestImportFailureCleanup:
         existing = base / "Broken"
         existing.mkdir(parents=True)
         (existing / "keep.str").write_text("mine")
-        with pytest.raises(zipfile.BadZipFile):
+        with pytest.raises(ValueError, match="the archive cannot be read: Bad CRC-32"):
             await import_project(self._zip_with_corrupt_second_member(), base)
         assert sorted(p.name for p in base.iterdir()) == ["Broken"]
         assert (existing / "keep.str").read_text() == "mine"

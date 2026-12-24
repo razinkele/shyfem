@@ -9,6 +9,7 @@ import shutil
 import stat
 import threading
 import zipfile
+import zlib
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path, PurePosixPath
@@ -42,6 +43,11 @@ MAX_IMPORT_FILES = 10000
 # would keep one worker thread resolving paths for minutes. Generous enough that
 # no real project trips it: MAX_IMPORT_FILES is 10 000.
 MAX_IMPORT_ENTRIES = 200000
+# The compression methods zipfile can read; any other raises
+# NotImplementedError when the member is read.
+_READABLE_COMPRESSION = frozenset(
+    {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA}
+)
 MAX_IMPORT_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
 MAX_IMPORT_COMPRESSION_RATIO = 100
 # Only apply the per-member ratio (zip-bomb) check to members whose UNCOMPRESSED
@@ -153,9 +159,15 @@ async def import_project(zip_data: BytesIO, base_dir: Path) -> dict:
         files (each {rel_path, file_type}; feed it to create_project_records).
 
     Raises:
-        ValueError: If the archive is invalid.
+        ValueError: If the archive is invalid, or zipfile cannot read it.
     """
-    return await asyncio.to_thread(_import_project_sync, zip_data, base_dir)
+    try:
+        return await asyncio.to_thread(_import_project_sync, zip_data, base_dir)
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError) as e:
+        # zipfile cannot read the archive: not a ZIP, damaged, or a feature it
+        # does not support. It reads from memory, so its text names only the
+        # archive's own members, never a server folder.
+        raise ValueError(f"the archive cannot be read: {e}") from e
 
 
 def _import_project_sync(zip_data: BytesIO, base_dir: Path) -> dict:
@@ -169,6 +181,26 @@ def _import_project_sync(zip_data: BytesIO, base_dir: Path) -> dict:
         names = [info.filename for info in infos]
         if len(names) > MAX_IMPORT_ENTRIES:
             raise ValueError(f"archive contains too many entries (max {MAX_IMPORT_ENTRIES})")
+        # Members zipfile cannot read, among those the import reads, are refused
+        # here with the reason, before anything is made. Reading an encrypted
+        # member raises RuntimeError, which the page cannot tell from any
+        # other failure. A member the import skips unread (a job file, the cache) may be
+        # either: it never reaches zipfile's reader. A read by name gets the
+        # last entry of a repeated name, so that is the one judged.
+        for member in dict.fromkeys(names):
+            if not _read_by_import(member):
+                continue
+            info = zf.getinfo(member)
+            if info.flag_bits & 0x1:
+                raise ValueError(
+                    f"the archive has encrypted files ({info.filename!r}), "
+                    "which cannot be imported"
+                )
+            if info.compress_type not in _READABLE_COMPRESSION:
+                raise ValueError(
+                    f"the archive uses a compression method that cannot be read "
+                    f"({info.filename!r})"
+                )
         if "manifest.json" not in names:
             raise ValueError("Invalid archive: missing manifest.json")
         # Our exports never write a ".." component. Refused before any check
@@ -228,15 +260,14 @@ def _import_project_sync(zip_data: BytesIO, base_dir: Path) -> dict:
             for member in names:
                 if member == "manifest.json":
                     continue
-                if member.endswith("/"):
+                if not _read_by_import(member):
+                    # Directories; and job files, cache and bookkeeping, which get
+                    # no file row, so they would sit on disk uncounted by the
+                    # storage limit (F-01).
                     continue
                 # Without ".." (refused above) this is the path written; "./x" and
                 # "a//x" are the forms it still collapses.
                 rel = PurePosixPath(posixpath.normpath(member))
-                if not is_project_file(rel):
-                    # Job files, cache and bookkeeping get no file row, so they
-                    # would sit on disk uncounted by the storage limit (F-01).
-                    continue
                 target = project_dir / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with zf.open(member) as src, open(target, "wb") as dst:
@@ -287,6 +318,16 @@ def is_project_file(rel: PurePosixPath) -> bool:
     if rel.suffix in _EXCLUDE_EXTENSIONS or _EXCLUDE_DIRNAMES.intersection(rel.parts):
         return False
     return str(rel) not in _EXCLUDE_ROOT_FILES
+
+
+def _read_by_import(member: str) -> bool:
+    """Whether an import reads this archive member: the manifest, and each
+    project file the extraction loop extracts (it asks this function)."""
+    if member == "manifest.json":
+        return True
+    if member.endswith("/"):
+        return False
+    return is_project_file(PurePosixPath(posixpath.normpath(member)))
 
 
 def _is_cache_member(name: str) -> bool:
@@ -534,15 +575,21 @@ def create_project_records(result: dict, owner_id: int | None) -> int:
     already in ``result["work_dir"]``. All rows go in one transaction, which
     is rolled back (and ValueError raised) when the files exceed the project
     storage limit. Returns the new project id.
+
+    Project names are unique across all users: when ``result["name"]`` is
+    taken, the next free one is recorded ('x (Copy 2)', 'x (2)'), and
+    ``result["name"]`` is set to the name recorded, which the notes show.
     """
     from shyfem_ui.db.base import db_session
     from shyfem_ui.models.project import Grid, Project, Simulation
     from shyfem_ui.services.file_service import FileService, _sum_project_bytes
+    from shyfem_ui.services.project_names import free_project_name
 
     config = get_config()
     with db_session() as db:
+        name = free_project_name(db, result["name"])
         project = Project(
-            name=result["name"],
+            name=name,
             description=result.get("description"),
             work_dir=str(result["work_dir"]),
             owner_id=owner_id,
@@ -593,6 +640,7 @@ def create_project_records(result: dict, owner_id: int | None) -> int:
                 f"the project's files ({used // (1024 * 1024)} MB) exceed the project "
                 f"storage limit ({config.max_project_storage_mb} MB)"
             )
+        result["name"] = name
         return project.id
 
 

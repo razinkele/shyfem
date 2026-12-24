@@ -22,6 +22,12 @@ from shyfem_ui.models.user import ROLE_ADMIN, ProjectPermission
 from shyfem_ui.services.downloads import SessionDownloads
 from shyfem_ui.services.file_utils import make_folder
 from shyfem_ui.services.job_queue import JobQueue, JobStatus
+from shyfem_ui.services.project_names import (
+    free_project_name,
+    name_taken_message,
+    project_name_taken,
+    taken_meanwhile,
+)
 from shyfem_ui.services.run_logic import list_scoped_jobs, row_id, text_problem
 from shyfem_ui.services.ws_identity import IDENTITY_POLL_SECONDS
 from shyfem_ui.tutorial_content import TUTORIAL_CONTENT
@@ -54,6 +60,16 @@ _LIST_REFRESH_FAILED_MSG = (
 _TUTORIAL_OPEN_FAILED_MSG = (
     "The tutorial project was created but could not be opened; open it from the project list."
 )
+
+# Project names are unique across all users (projects.name). The tutorial
+# dialog proposes the first free of these.
+_TUTORIAL_NAME = "mar_menor_tutorial"
+_NAME_CHECK_FAILED_MSG = "Could not check whether that project name is free; please try again"
+# Notes for a failed create. The error itself (SQL, parameters, host paths)
+# goes to the log only.
+_CREATE_FAILED_MSG = "Failed to create project; the details are in the server log"
+_TUTORIAL_FAILED_MSG = "Failed to create tutorial project; the details are in the server log"
+_IMPORT_FAILED_MSG = "Import failed; the details are in the server log"
 
 
 def _safe_filename(name: str) -> str:
@@ -621,6 +637,31 @@ def home_server(
             logger.exception("%s: the project list could not be refreshed", action)
             ui.notification_show(_LIST_REFRESH_FAILED_MSG, type="warning", duration=6)
 
+    def _name_refused(name: str) -> bool:
+        # Refuse a name some project already has (names are unique across all
+        # users), before anything is made on disk; also when that cannot be
+        # read. True when refused, the note shown.
+        try:
+            with db_session() as db:
+                taken = project_name_taken(db, name)
+        except Exception:
+            logger.exception("Could not check whether the project name %r is free", name)
+            ui.notification_show(_NAME_CHECK_FAILED_MSG, type="error", duration=6)
+            return True
+        if taken:
+            ui.notification_show(name_taken_message(name), type="error", duration=6)
+        return taken
+
+    def _proposed_tutorial_name() -> str:
+        # The first free of mar_menor_tutorial, mar_menor_tutorial_2, … When
+        # the names cannot be read, the plain one (refused at Create if taken).
+        try:
+            with db_session() as db:
+                return free_project_name(db, _TUTORIAL_NAME, lambda n: f"{_TUTORIAL_NAME}_{n}")
+        except Exception:
+            logger.exception("Could not pick a free name for the tutorial dialog")
+            return _TUTORIAL_NAME
+
     # A share or unshare changes neither the user's id nor role, so
     # identity_rev cannot see it: re-query what this user may see.
     @reactive.effect
@@ -911,6 +952,9 @@ def home_server(
             )
             return
 
+        if _name_refused(name):
+            return
+
         try:
             project_path.mkdir(parents=True, exist_ok=True)
         except Exception:
@@ -938,7 +982,12 @@ def home_server(
 
         except Exception as e:
             logger.exception("Failed to create project %r", name)
-            ui.notification_show(f"Failed to create project: {e}", type="error", duration=6)
+            # Taken since the check above: the same refusal.
+            ui.notification_show(
+                name_taken_message(name) if taken_meanwhile(e, name) else _CREATE_FAILED_MSG,
+                type="error",
+                duration=6,
+            )
 
     # Tutorial handlers
     @reactive.effect
@@ -953,7 +1002,7 @@ def home_server(
             ui.input_text(
                 "tutorial_project_name",
                 "Project Name",
-                value="mar_menor_tutorial",
+                value=_proposed_tutorial_name(),
             ),
             ui.hr(),
             ui.h6("Tutorial Phases"),
@@ -1026,6 +1075,9 @@ def home_server(
             )
             return
 
+        if _name_refused(name):
+            return
+
         try:
             project_path.parent.mkdir(parents=True, exist_ok=True)
             # copytree refuses an existing destination, so a folder made since
@@ -1088,8 +1140,11 @@ def home_server(
             if project_path.exists():
                 shutil.rmtree(project_path, ignore_errors=True)
             logger.exception("Failed to save tutorial project %r to database", name)
+            # Taken since the check before the copy: the same refusal.
             ui.notification_show(
-                f"Failed to create tutorial project: {e}", type="error", duration=6
+                name_taken_message(name) if taken_meanwhile(e, name) else _TUTORIAL_FAILED_MSG,
+                type="error",
+                duration=6,
             )
             return
 
@@ -1759,8 +1814,13 @@ def home_server(
         # the shared work_dir.
         try:
             import_root = config.user_projects_root(user)
-        except (ValueError, OSError) as e:
+        except ValueError as e:
             ui.notification_show(f"Import failed: {e}", type="error", duration=6)
+            return
+        except OSError:
+            # Its text names the folder on the server; keep it in the log.
+            logger.exception("Could not make the home folder for a project import")
+            ui.notification_show(_IMPORT_FAILED_MSG, type="error", duration=6)
             return
 
         try:
@@ -1774,12 +1834,14 @@ def home_server(
                 import_and_register(zip_data, import_root, owner_id=user["id"] if user else None)
             )
         except ValueError as e:
+            # A refusal, or an archive zipfile cannot read: the reason, which
+            # names no server folder.
             logger.exception("Project ZIP import rejected: %s", file_path)
             ui.notification_show(f"Import failed: {e}", type="error", duration=6)
             return
-        except Exception as e:
+        except Exception:
             logger.exception("Importing project ZIP failed: %s", file_path)
-            ui.notification_show(f"Import failed: {e}", type="error", duration=6)
+            ui.notification_show(_IMPORT_FAILED_MSG, type="error", duration=6)
             return
 
         ui.notification_show(f"Imported project '{result['name']}'", type="message", duration=4)
