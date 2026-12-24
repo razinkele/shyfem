@@ -74,6 +74,7 @@ _IMPORT_FAILED_MSG = "Import failed; the details are in the server log"
 _GRID_COPY_FAILED_MSG = "Failed to copy grid file; the details are in the server log"
 _GRID_RECORD_FAILED_MSG = "Failed to create grid record; the details are in the server log"
 _UNSHARE_FAILED_MSG = "Access could not be removed; try again or reload the page."
+_SHARE_USER_MSG = "Choose a user to share with."
 
 
 def _safe_filename(name: str) -> str:
@@ -933,7 +934,21 @@ def home_server(
     def _create_project():
         name = input.project_name()
         description = input.project_description()
-        work_dir = input.project_dir()
+        folder = input.project_dir()
+
+        # Text boxes and a folder picker send text. Any other JSON value comes
+        # from a client that set the input itself: Path() raised on it outside
+        # this handler's error handling, which closes the session, and a
+        # number was saved as the name or the description.
+        problem = (
+            text_problem(name, "Project name")
+            or text_problem(description, "Description")
+            or text_problem(folder, "Project directory")
+        )
+        if problem:
+            ui.notification_show(problem, type="error", duration=6)
+            return
+        work_dir = folder
 
         logger.info("User creating project %r in %r", name, work_dir)
 
@@ -965,9 +980,7 @@ def home_server(
         # folder is reused.
         try:
             if config.deployment_mode == "server" and user is not None:
-                project_path = config.new_project_path(
-                    input.project_dir(), user, allow_existing=True
-                )
+                project_path = config.new_project_path(folder, user, allow_existing=True)
             else:
                 project_path = config.validate_save_path(work_dir)
         except ValueError as e:
@@ -1087,7 +1100,14 @@ def home_server(
     @reactive.effect
     @reactive.event(input.confirm_tutorial_btn)
     def _create_tutorial_project():
-        name = input.tutorial_project_name().strip()
+        name = input.tutorial_project_name()
+        # A text box sends text; .strip() raised on a null value, or on any
+        # other value a client set, before this handler could show the error.
+        problem = text_problem(name, "Project name")
+        if problem:
+            ui.notification_show(problem, type="error", duration=6)
+            return
+        name = (name or "").strip()
         logger.info("User creating tutorial project %r", name)
         if not name:
             ui.notification_show("Project name is required", type="error", duration=6)
@@ -1950,7 +1970,13 @@ def home_server(
             if denied:
                 ui.notification_show(denied, type="error", duration=6)
                 return
-            uid = int(input.share_user_id())
+            # The select sends a user's id as text of digits. int() raised on
+            # other text or a list, and read true as user 1 and 2.5 as user 2;
+            # row_id takes only plain ASCII digits and returns None otherwise.
+            uid = row_id(input.share_user_id())
+            if uid is None:
+                ui.notification_show(_SHARE_USER_MSG, type="error", duration=6)
+                return
             role = input.share_role()
             if role not in SharingService.SHAREABLE_ROLES:
                 ui.notification_show(
