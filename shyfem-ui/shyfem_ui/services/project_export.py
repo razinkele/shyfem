@@ -560,6 +560,20 @@ def _type_hints(files) -> dict[str, str]:
     return hints
 
 
+def folder_in_use(db, work_dir: Path) -> bool:
+    """Whether a project row names ``work_dir``, also when the folder is not
+    on disk. A row may name it in another spelling (through a link, with a
+    trailing slash): the rows that contain the folder's name are compared
+    resolved."""
+    from shyfem_ui.models.project import Project
+
+    target = os.path.realpath(work_dir)
+    stored = db.query(Project.work_dir).filter(
+        Project.work_dir.contains(Path(work_dir).name, autoescape=True)
+    )
+    return any(row and os.path.realpath(row) == target for (row,) in stored)
+
+
 def create_project_records(result: dict, owner_id: int | None) -> int:
     """Create the Project, Grid, Simulation and file rows for an import or clone.
 
@@ -585,14 +599,7 @@ def create_project_records(result: dict, owner_id: int | None) -> int:
     config = get_config()
     work_dir = Path(result["work_dir"])
     with db_session() as db:
-        # A row may name the folder in another spelling (through a link, with
-        # a trailing slash): the rows that contain the folder's name are
-        # compared resolved.
-        target = os.path.realpath(work_dir)
-        stored = db.query(Project.work_dir).filter(
-            Project.work_dir.contains(work_dir.name, autoescape=True)
-        )
-        if any(row and os.path.realpath(row) == target for (row,) in stored):
+        if folder_in_use(db, work_dir):
             raise ValueError(f"another project already uses the folder {work_dir.name!r}")
         name = free_project_name(db, result["name"])
         project = Project(
