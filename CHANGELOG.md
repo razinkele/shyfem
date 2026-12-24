@@ -79,6 +79,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Two OpenMP critical sections no longer have the name of the procedure they are in, so `tvd.f90` compiles with Intel's ifx.** The critical sections in `tvd_error_record` and `tvd_test_take` (`src/utils/shyutil/tvd.f90`; the first name is also used in `src/shyfem/tvd_admin.f90`) were named after those procedures. OpenMP treats the name of a critical section as a global name; gfortran accepts the clash, but ifx 2026.1 refuses it (error #6468), so `tvd.f90` did not compile. They are now `tvd_err_lock` and `tvd_test_lock`. Each name still covers the same sections, so the locking is unchanged.
 
+### Changed — Docs
+
+- **The manual and the parameter docs say what an omitted or unused key does.** Each sentence was checked against the code, and the run-time ones by a run:
+  - `date` has no default: a run without it stops at start-up (exit 33, also with a date string as `itanf`); the docs said "Default 0" and that only the time keys are compulsory.
+  - `thpar`, `shpar` and `chpar` default to `dhpar`, `nad` to `nadist`, and `dlat` to the latitude stored in the basin; the docs said 0. `c_phi` defaults to 0, not 0.9996 (a copy of `c_skal`'s line).
+  - `netcdf`, `tz`, `idtvol`/`itmvol` and `bfmini` are accepted but not read: `netcdf = 1` still writes SHY files, `idtvol` writes no VOL file, and a `$volume` section stops the run (exit 33).
+  - The runtime tidal analysis (`itmtid`, `idttid`) is not available: the keys are not parameters (a run that sets them stops with exit 7), and the analysis is never called.
+
 ### Changed — CI
 
 - **The MPI gate runs the checks of the tool exit status, the NetCDF fill value and the restart warnings.** `testcases/examples/mar_menor/check_mpi.sh`, which the Fortran CI's MPI job runs on 4 processes, now also runs `check_tool_exit.sh` (check 15), `check_nc_fill.sh` (16) and `check_rst_cold_start_warn.sh` (17); before, they ran only by hand. With tools and a model built before those fixes, each of the three fails and the gate says `MPI GATE: FAIL`. CI builds without NetCDF, so check 16 prints `NC FILL GATE: SKIP` there and checks nothing; the gate accepts that line for this check alone and prints it. The rows a passed check left out (no NetCDF, no AQUABC, no EUTRO file) are now printed too, at most 5 per check. The three add about 2 minutes, most of it check 15.

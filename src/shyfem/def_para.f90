@@ -279,7 +279,8 @@
 ! 
 ! Note that the only compulsory parameters in this section are
 ! the ones that chose the duration of the simulation and the
-! integration time step. All other parameters are optional.
+! integration time step, and |date| (see below; |date| = 0 runs
+! without a date). All other parameters are optional.
 !
 ! DOCS	COMPULS		Compulsory time parameters
 !
@@ -428,6 +429,8 @@
 !			The transects that are used to compute the volumes
 !			are given in section |volume| of
 !			the parameter file.
+!			Not used at present: no VOL file is written, and
+!			a section |volume| stops the run at start-up.
 
 	call addpar('idtvol',0.)
 	call addpar('itmvol',-1.)
@@ -435,6 +438,9 @@
 ! |netcdf|		This parameter chooses output in NetCDF format 
 !			if |netcdf| is 1, else the format is unformatted
 !			FORTRAN files. (Default 0)
+!			Not used at present: the output is written in the
+!			SHY format whatever |netcdf| is (|shyelab -outformat nc|
+!			converts it).
 
 	call addpar('netcdf',0.)
 
@@ -553,10 +559,15 @@
 ! You can also give a time zone if your time is not referring to
 ! GMT but to another time zone such as MET.
 
-! |date|                The real date corresponding to time 0. (Default 0)
+! |date|                The real date corresponding to time 0.
+!                       It must be given: a run without |date| stops
+!                       at start-up. Set |date| = 0 to run without
+!                       a date. (No default)
 ! |time|                The real time corresponding to time 0. (Default 0)
 ! |tz|                  The time zone you are in. This is 0 for GMT, 1 for MET
 !                       and 2 for MEST (MET summer time). (Default 0)
+!                       Not used at present: the model reads no
+!                       time zone, and setting |tz| changes nothing.
 
         call addpar('date',-1.)
         call addpar('time',0.)
@@ -717,7 +728,9 @@
 !		compute the Coriolis parameter $f$. This parameter 
 !		is not used if spherical coordinates are used 
 !		(|isphe|=1) or if a coordinate 	projection is set 
-!		(|iproj| $>$0). (Default 0)
+!		(|iproj| $>$0). If |dlat| is not given (or is above
+!		90), the latitude stored in the basin is used, 0 if
+!		the basin has none. (Default: the latitude of the basin)
 ! |isphe|	If 0 a cartesian coordinate system is used,
 !		if 1 the coordinates are in the spherical system (lat/lon).
 !		Please note that in case of spherical coordinates the
@@ -1216,9 +1229,9 @@
 ! horizontal diffusion |dhpar|.
 
 ! |thpar|	Horizontal diffusion parameter for temperature.
-!		(Default 0)
+!		(Default: the value of |dhpar|)
 ! |shpar|	Horizontal diffusion parameter for salinity.
-!		(Default 0)
+!		(Default: the value of |dhpar|)
 
 	call addpar('thpar',-1.)	!horiz. diff. coeff. for temp.
 	call addpar('shpar',-1.)	!horiz. diff. coeff. for sal.
@@ -1315,7 +1328,7 @@
 
 ! |chpar|	Horizontal diffusion parameter for the tracer.
 !		This value overwrites the general parameter for
-!		horizontal diffusion |dhpar|. (Default 0)
+!		horizontal diffusion |dhpar|. (Default: the value of |dhpar|)
 
 	call addpar('chpar',-1.)	!diffusion parameter
 
@@ -1851,7 +1864,7 @@
 
 	call addpar('c_skal',0.9996)
 
-! |c\_phi|	Central parallel for CPP (default 0.9996)
+! |c\_phi|	Central parallel for CPP (default 0)
 
 	call addpar('c_phi',0.)
 
@@ -2204,6 +2217,7 @@
         call addfnm('salttau',' ')
 
 ! |bfmini|	Name of file containing initial conditions for bfm
+!		(not read at present)
 ! |offlin|	Name of the file if a offline is to be performed. The
 !		file has to be produced by a previous run
 !		with the parameter |idtoff| greater than 0.
