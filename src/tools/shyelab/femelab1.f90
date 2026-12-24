@@ -72,6 +72,7 @@
 ! 30.11.2022	ggu	rain_elab() revised
 ! 23.04.2024	ggu	conversion routines for wind implemented
 ! 18.12.2026	arb	a file that is not a FEM file exits 7
+! 25.12.2026	arb	handle_open_output_file has no limit of 10 files
 !
 !******************************************************************
 
@@ -2008,26 +2009,42 @@
 
         subroutine handle_open_output_file(ius,file)
 
+! remembers the name of an output file opened (ius > 0) and lists all
+! of them (ius == 0); the list grows, so there is no limit on the
+! number of files (it was 10: femelab -split stopped at the 11th)
+
+        use mod_error_stop, only : error_stop
+
         implicit none
 
         integer ius
         character*(*) file
 
-        integer, parameter :: nmax = 10
         integer, save :: nfill = 0
-        character*80, save :: openfiles(nmax)
+        character*80, save, allocatable :: openfiles(:)
+        character*80, allocatable :: aux(:)
 
-        integer i
+        integer i,n,ierr
 
         if( ius == 0 ) then
           do i=1,nfill
             write(6,*) '  ',trim(openfiles(i))
           end do
         else if( ius > 0 ) then
-          nfill = nfill + 1
-          if( nfill > nmax ) then
-            stop 'error stop handle_open_output_file: nfill>nmax'
+          if( .not. allocated(openfiles) ) then
+            allocate(openfiles(10),stat=ierr)
+            if( ierr /= 0 ) call error_stop('handle_open_output_file' &
+     &                                     ,'allocation failed')
           end if
+          n = size(openfiles)
+          if( nfill >= n ) then                 !the list is full: double it
+            allocate(aux(2*n),stat=ierr)
+            if( ierr /= 0 ) call error_stop('handle_open_output_file' &
+     &                                     ,'allocation failed')
+            aux(1:n) = openfiles(1:n)
+            call move_alloc(aux,openfiles)
+          end if
+          nfill = nfill + 1
           openfiles(nfill) = file
         end if
 
