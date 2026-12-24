@@ -45,7 +45,8 @@ _PROJECT_READ_FAILED_MSG = (
 )
 
 # Shown when the project list cannot be read again after a change that is
-# already saved (a clone): the change stands, so this is a warning about the
+# already saved (a project created, cloned or imported, a grid imported, a
+# share added or removed): the change stands, so this is a warning about the
 # list, not a verdict on the change. _poll_visible_projects reads the list
 # again every IDENTITY_POLL_SECONDS.
 _LIST_REFRESH_FAILED_MSG = (
@@ -70,6 +71,9 @@ _NAME_CHECK_FAILED_MSG = "Could not check whether that project name is free; ple
 _CREATE_FAILED_MSG = "Failed to create project; the details are in the server log"
 _TUTORIAL_FAILED_MSG = "Failed to create tutorial project; the details are in the server log"
 _IMPORT_FAILED_MSG = "Import failed; the details are in the server log"
+_GRID_COPY_FAILED_MSG = "Failed to copy grid file; the details are in the server log"
+_GRID_RECORD_FAILED_MSG = "Failed to create grid record; the details are in the server log"
+_UNSHARE_FAILED_MSG = "Access could not be removed; try again or reload the page."
 
 
 def _safe_filename(name: str) -> str:
@@ -354,6 +358,30 @@ def _project_exists(project_id: int, session_factory=None) -> bool:
         session_factory = get_session_factory()
     with session_factory() as db:
         return db.get(Project, project_id) is not None
+
+
+def _remove_made_folder(path: Path) -> None:
+    """Remove the folder Create project made, after its save failed: only
+    while it is empty (rmdir), and only when no project names it -- another
+    worker process may have reused it and saved first. When that cannot be
+    read, the folder is kept."""
+    from shyfem_ui.services.project_export import folder_in_use
+
+    try:
+        with db_session() as db:
+            if folder_in_use(db, path):
+                logger.warning("Create project: kept the folder %s: a project names it", path)
+                return
+    except Exception:
+        logger.exception(
+            "Create project: kept the folder %s: could not read whether a project names it",
+            path,
+        )
+        return
+    try:
+        path.rmdir()
+    except OSError as err:
+        logger.warning("Create project: kept the folder %s after the failed save: %s", path, err)
 
 
 def _share_with_user(project_id: int, user_id: int, role: str, session_factory=None) -> str | None:
@@ -955,15 +983,37 @@ def home_server(
         if _name_refused(name):
             return
 
+        # Made here or picked (reused as it is): a failed insert removes only
+        # a folder this handler made, and only while it is empty.
+        made = False
         try:
-            project_path.mkdir(parents=True, exist_ok=True)
+            project_path.mkdir(parents=True)
+            made = True
+        except FileExistsError:
+            # is_dir raises an OSError other than "not there" (a stat that
+            # fails: permissions, I/O); out of this handler it would close
+            # the session, so it reads as the same failure.
+            try:
+                reusable = project_path.is_dir()
+            except OSError as err:
+                logger.warning(
+                    "Create project: could not check the folder %s: %s", project_path, err
+                )
+                reusable = False
+            if not reusable:
+                logger.exception("Failed to create project directory %s", project_path)
+                ui.notification_show(
+                    "Failed to create the project folder", type="error", duration=6
+                )
+                return
         except Exception:
             # The OSError text names host paths; keep it in the log.
             logger.exception("Failed to create project directory %s", project_path)
             ui.notification_show("Failed to create the project folder", type="error", duration=6)
             return
 
-        # Create project in database
+        # Create project in database. Only the save is in the try: what
+        # follows it must not read as a failed save (#498).
         try:
             with db_session() as db:
                 project = Project(
@@ -973,21 +1023,21 @@ def home_server(
                     owner_id=user["id"] if user else None,
                 )
                 db.add(project)
-
-            ui.notification_show(
-                f"Project '{name}' created successfully", type="message", duration=4
-            )
-            ui.modal_remove()
-            _refresh_projects()
-
         except Exception as e:
             logger.exception("Failed to create project %r", name)
+            if made:
+                _remove_made_folder(project_path)
             # Taken since the check above: the same refusal.
             ui.notification_show(
                 name_taken_message(name) if taken_meanwhile(e, name) else _CREATE_FAILED_MSG,
                 type="error",
                 duration=6,
             )
+            return
+
+        ui.notification_show(f"Project '{name}' created successfully", type="message", duration=4)
+        ui.modal_remove()
+        _refresh_projects_after("Create project")
 
     # Tutorial handlers
     @reactive.effect
@@ -1553,11 +1603,22 @@ def home_server(
             )
             return
         except Exception as e:
+            # The OSError text names host paths; keep it in the log. Its
+            # reason (strerror, "No space left on device") names none.
             logger.exception("Failed to copy grid file %s to %s", src_path, dest_path)
-            ui.notification_show(f"Failed to copy grid file: {e}", type="error", duration=6)
+            reason = e.strerror if isinstance(e, OSError) and e.strerror else None
+            ui.notification_show(
+                (
+                    f"Failed to copy grid file: {reason}; the details are in the server log"
+                    if reason
+                    else _GRID_COPY_FAILED_MSG
+                ),
+                type="error",
+                duration=6,
+            )
             return
 
-        # Create DB record
+        # Create DB record. Only the save is in the try (as Create project).
         try:
             with db_session() as db:
                 grid = Grid(
@@ -1566,17 +1627,18 @@ def home_server(
                     grd_file=f"GRID/{src_path.name}",
                 )
                 db.add(grid)
-
-            ui.notification_show(
-                f"Imported grid '{grid_name}' into project", type="message", duration=4
-            )
-            ui.modal_remove()
-            _refresh_projects()
-        except Exception as e:
+        except Exception:
             logger.exception(
                 "Failed to create grid record for %r in project %s", grid_name, project_id
             )
-            ui.notification_show(f"Failed to create grid record: {e}", type="error", duration=6)
+            ui.notification_show(_GRID_RECORD_FAILED_MSG, type="error", duration=6)
+            return
+
+        ui.notification_show(
+            f"Imported grid '{grid_name}' into project", type="message", duration=4
+        )
+        ui.modal_remove()
+        _refresh_projects_after("Import Grid")
 
     # --- Export/Import/Clone project handlers ---
 
@@ -1846,7 +1908,7 @@ def home_server(
 
         ui.notification_show(f"Imported project '{result['name']}'", type="message", duration=4)
         ui.modal_remove()
-        _refresh_projects()
+        _refresh_projects_after("Import ZIP")
 
     # ------------------------------------------------------------------
     # Share project handlers
@@ -1902,7 +1964,7 @@ def home_server(
             _audit_sharing(audit_service, actor, "share_project", pid, uid, role)
             ui.notification_show("User added", type="message", duration=4)
             ui.modal_remove()
-            _refresh_projects()
+            _refresh_projects_after("Share")
 
     def _show_share_modal(project_id: int, project_name: str):
         _u = _user()
@@ -2002,11 +2064,24 @@ def home_server(
                 ui.notification_show(denied, type="error", duration=6)
                 return
             svc = SharingService()
-            if svc.unshare_project(project_id, target_user_id):
+            try:
+                removed = svc.unshare_project(project_id, target_user_id)
+            except Exception as e:
+                # An exception out of the effect closes the session.
+                # SharingService has logged the traceback.
+                logger.warning(
+                    "Unshare: could not remove user %s from project %s: %s",
+                    target_user_id,
+                    project_id,
+                    e,
+                )
+                ui.notification_show(_UNSHARE_FAILED_MSG, type="error", duration=6)
+                return
+            if removed:
                 _audit_sharing(audit_service, actor, "unshare_project", project_id, target_user_id)
             ui.notification_show("Access removed", type="message", duration=4)
             ui.modal_remove()
-            _refresh_projects()
+            _refresh_projects_after("Unshare")
 
     return {
         "projects": projects,

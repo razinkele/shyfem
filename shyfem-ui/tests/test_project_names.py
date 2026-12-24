@@ -49,6 +49,10 @@ def _taken(name):
 
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
+    return _two_users(tmp_path, monkeypatch)
+
+
+def _two_users(tmp_path, monkeypatch):
     """alice owns lagoon; bob is signed in (server mode). A made-up Mar
     Menor case is under the configured SHYFEM folder."""
     import shyfem_ui.config as cfg
