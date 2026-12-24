@@ -380,6 +380,40 @@ async def test_a_failed_insert_keeps_a_folder_that_was_there(setup, monkeypatch,
 
 
 @pytest.mark.asyncio
+async def test_an_unreadable_existing_folder_is_a_note(setup, monkeypatch, caplog):
+    """The folder is there, but whether it is a folder cannot be read (the
+    stat fails: permissions changed, an I/O error): the failure note, not
+    a closed session; no record, and the folder kept."""
+    import sys
+
+    folder = setup["root"] / "users" / "bob" / "mine"
+    folder.mkdir()
+    real = Path.is_dir
+    state = {"fired": 0}
+
+    def unreadable(self, *a, **k):
+        if sys._getframe(1).f_code.co_name == "_create_project" and self == folder:
+            state["fired"] += 1
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "is_dir", unreadable)
+    buttons, inputs, clicks = _create()
+    with caplog.at_level(logging.WARNING, logger="shyfem_ui.pages.home"):
+        page, errors, _, _ = await _run(setup, monkeypatch, "bob", buttons, inputs, clicks)
+    assert state["fired"] == 1, "Create project did not check the existing folder"
+    assert errors == [], errors
+    assert page.notes == ["Failed to create the project folder"], page.notes
+    assert ("estuary", setup["bob"]) not in _projects(setup)
+    assert real(folder)
+    assert len(_logged(caplog)) == 1
+    assert any(
+        "could not check the folder" in r.getMessage() and "Permission denied" in r.getMessage()
+        for r in caplog.records
+    ), [r.getMessage() for r in caplog.records]
+
+
+@pytest.mark.asyncio
 async def test_a_failed_insert_keeps_a_new_folder_written_into_meanwhile(
     setup, monkeypatch, caplog
 ):

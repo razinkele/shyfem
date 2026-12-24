@@ -990,7 +990,17 @@ def home_server(
             project_path.mkdir(parents=True)
             made = True
         except FileExistsError:
-            if not project_path.is_dir():
+            # is_dir raises an OSError other than "not there" (a stat that
+            # fails: permissions, I/O); out of this handler it would close
+            # the session, so it reads as the same failure.
+            try:
+                reusable = project_path.is_dir()
+            except OSError as err:
+                logger.warning(
+                    "Create project: could not check the folder %s: %s", project_path, err
+                )
+                reusable = False
+            if not reusable:
                 logger.exception("Failed to create project directory %s", project_path)
                 ui.notification_show(
                     "Failed to create the project folder", type="error", duration=6
