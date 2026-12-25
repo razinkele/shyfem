@@ -139,11 +139,17 @@
 #      10, 2.5 and 24 mm/day (before, the output was a million times too
 #      small, and rfact was read with nint: 0 and 20); PASS line "RAIN
 #      UNITS CHECK: PASS"
-#   Checks 6 to 21 are separate scripts in this folder; each counts as
+#  22. check_partition_quality.sh NP: the partition quality limit pqual:
+#      a METIS partition above it stops the run before the time loop
+#      (exit 33, the explanation once), below it the run ends; one
+#      process is never stopped; a partition stored in the basin is not
+#      limited (before, the check compared 0 and never fired); PASS line
+#      "PARTITION QUALITY CHECK: PASS"
+#   Checks 6 to 22 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
@@ -373,6 +379,9 @@ sub_check 20 ssedi_restart "SSEDI RESTART CHECK: PASS" check_ssedi_restart.sh 1 
 
 echo "=== 21. rain units: the rain factor rfact is a real number, the meteo file has the rain in mm/day"
 sub_check 21 rain_units "RAIN UNITS CHECK: PASS" check_rain_units.sh
+
+echo "=== 22. partition quality limit pqual: a worse METIS partition stops the run, a basin partition is not limited"
+sub_check 22 partition_quality "PARTITION QUALITY CHECK: PASS" check_partition_quality.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
