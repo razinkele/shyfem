@@ -85,11 +85,17 @@ layout: layout.o
 
 libs: $(LIBFPS) $(LIBFCP)
 
+# each library holds the objects of its list and nothing else: the
+# archive is made anew, so that objects of the other library, of
+# demopost or of an earlier build (ar only adds) do not end up in it
+
 $(LIBFPS): general.o gustd.o psgraph.o psgraphf.o colorutil.o
-	ar rvs $(LIBFPS) *.o
+	rm -f $(LIBFPS)
+	ar rvs $(LIBFPS) $^
 
 $(LIBFCP): general.o pgraph.o pcalp.o pcalpf.o
-	ar rvs $(LIBFCP) *.o
+	rm -f $(LIBFCP)
+	ar rvs $(LIBFCP) $^
 
 #----------------------------- documentation
 
