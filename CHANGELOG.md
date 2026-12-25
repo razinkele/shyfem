@@ -116,6 +116,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Two OpenMP critical sections no longer have the name of the procedure they are in, so `tvd.f90` compiles with Intel's ifx.** The critical sections in `tvd_error_record` and `tvd_test_take` (`src/utils/shyutil/tvd.f90`; the first name is also used in `src/shyfem/tvd_admin.f90`) were named after those procedures. OpenMP treats the name of a critical section as a global name; gfortran accepts the clash, but ifx 2026.1 refuses it (error #6468), so `tvd.f90` did not compile. They are now `tvd_err_lock` and `tvd_test_lock`. Each name still covers the same sections, so the locking is unchanged.
 
+- **`lagrange_mpi.f90` is compiled with the flags of every other file in `src/shyfem`, plus `-fallow-argument-mismatch`, so a bounds-checked build (`COMPILER_PROFILE=CHECK`, or `BOUNDS=true` with `DEBUG=true` as in the default profile) checks it too, and an Intel build gets the optimisation, debug and warning flags.**
+  - Its rule used `FFLAG_SPECIAL`. For gfortran that leaves out `-fcheck=all`; for Intel it leaves out every optimisation, debug and warning flag.
+  - The mismatch flag stays: without it gfortran stops with 51 errors (29 rank and 22 type mismatches), because the file's MPI calls (through `mpif.h`) pass buffers of different types and ranks.
+  - A default gfortran build compiles the same code: the object differs from before only in the compile options recorded in its debug information.
+  - make does not track flags: a tree built before this change keeps its `lagrange_mpi.o` until that file is compiled again (`make cleanall` or a change to the source). In a default build its code is the same either way.
+
 ### Changed — Docs
 
 - **The manual and the parameter docs say what an omitted or unused key does.** Each sentence was checked against the code, and the run-time ones by a run:
