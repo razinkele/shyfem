@@ -800,7 +800,7 @@ COMMON_PARAMS: dict[str, dict[str, ParamInfo]] = {
         "itdrag": _p("Drag calculation type", "int", 0, "", "0/1"),
         "dragco": _p("Wind drag coefficient", "float", 2.5e-3, "", ">0"),
         "wsmax": _p("Maximum wind speed", "float", 50.0, "m/s", ">0"),
-        "rfact": _p("Wind stress scaling factor", "float", 1.0, "", ">0"),
+        "rfact": _p("Rain unit factor (rain data times rfact = mm/day)", "float", 1.0, "", ">0"),
         # --- Heat flux ---
         "iheat": _p(
             "Heat flux algorithm",

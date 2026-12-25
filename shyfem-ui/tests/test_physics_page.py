@@ -1062,6 +1062,21 @@ class TestWindPanel:
         for p in ("iwtype", "dragco", "wsmax", "rfact"):
             assert p in params
 
+    def test_rfact_is_the_rain_factor(self):
+        """rfact converts the rain data to mm/day (meteo_forcing.f90,
+        meteo_set_rain_data): it is not a wind setting, whatever panel shows it."""
+        import inspect
+        import re
+
+        from shyfem_ui.pages import physics
+
+        desc = COMMON_PARAMS["para"]["rfact"][0].lower()
+        assert "rain" in desc and "wind" not in desc, desc
+        m = re.search(r'input_numeric\(\s*"rfact",\s*"([^"]*)"', inspect.getsource(physics))
+        assert m, "the rfact input of the physics page was not found"
+        label = m.group(1).lower()
+        assert "rain" in label and "wind" not in label, label
+
     def test_build_wind_defaults(self):
         result = build_panel_params(StrFile(), "wind")
         assert result["dragco"] == 2.5e-3
