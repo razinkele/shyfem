@@ -23,13 +23,19 @@
 	subroutine check_shympi_check_sub
 
 ! simplified version of check_shympi_debug
+!
+! exit status: 0 the files are equal (or one file was listed), 1 the
+! values differ, 7 an error (shympi_abort_internal): a file cannot be
+! opened or read, the records or the element and node numbers do not
+! match, or one file has more time records; a file cut inside a
+! record ends with a runtime error of the read (exit 2)
 
 	use clo
 
 	implicit none
 
 	logical btwo
-	integer ierr,ierr_alloc,iu,iu2,ios
+	integer ierr,ierr2,ierr_alloc,iu,iu2,ios
 	integer l,ll,lmax
 	integer ll2,lmax2
 	integer nrec,icall,isact,nsize
@@ -67,10 +73,19 @@
 
 	do
 	  call read_time_header(iu,dtime,isact,nsize,lmax,belem,what,ierr)
+	  if( ierr < 0 .and. btwo ) then	!file 1 ends: file 2 must end too
+	    call read_time_header(iu2,dtime2,isact2,nsize2 &
+     &					,lmax2,belem2,what2,ierr2)
+	    if( ierr2 == 0 ) call shympi_abort_internal( &
+     &		'error stop check500: file 2 has more time records')
+	    if( ierr2 > 0 ) ierr = ierr2
+	  end if
 	  if( ierr /= 0 ) exit
 	  if( btwo ) then
 	    call read_time_header(iu2,dtime2,isact2,nsize2 &
      &					,lmax2,belem2,what2,ierr)
+	    if( ierr < 0 ) call shympi_abort_internal( &
+     &		'error stop check500: file 2 has fewer time records')
 	    if( ierr /= 0 ) exit
 	    if( dtime /= dtime2 ) goto 99
 	    if( isact /= isact2 ) goto 99
@@ -93,11 +108,13 @@
 	      if( icall /= icall2 ) goto 98
 	    end if
 	    allocate(ies(2,nsize),vals(nsize),stat=ierr_alloc)
-	    if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	    if( ierr_alloc /= 0 ) call shympi_abort_internal( &
+     &		'error stop: allocation failed')
 	    call read_data(iu,nsize,ies,vals)
 	    if( btwo ) then
 	      allocate(ies2(2,nsize),vals2(nsize),stat=ierr_alloc)
-	      if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	      if( ierr_alloc /= 0 ) call shympi_abort_internal( &
+     &		'error stop: allocation failed')
 	      call read_data(iu2,nsize,ies2,vals2)
 	      call compare_files(l,nsize,ies,vals,ies2,vals2)
 	      deallocate(ies2,vals2)
@@ -110,7 +127,8 @@
 
 	if( ierr > 0 ) call shympi_abort_internal('error stop check500: read error')
 
-	call shympi_abort_internal('check_shympi_check: done')
+	write(6,*) 'check_shympi_check: done'
+	return			!exit 0
    98	continue
 	write(6,*) 'level records are not comparable:'
 	write(6,*) ll,nsize,nrec,icall
@@ -171,7 +189,9 @@
 	  else
 	    write(6,*) '*** errors found: ',ierror
 	  end if
-	  call shympi_abort_internal('error stop: error in vals')
+	  write(6,*) 'check_shympi_check: the values differ'
+	  flush(6)
+	  call exit(1)
 	end if
 
  1000	format(5i8,2e18.8)
@@ -365,7 +385,9 @@
 
 	subroutine shympi_abort_internal(message)
 
-! local stub for standalone debug tool - just stops execution
+! local stub for standalone debug tool - stops with exit status 7
+
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -373,6 +395,6 @@
 
 	write(6,*) 'ERROR: ',trim(message)
 	flush(6)
-	stop 'error stop'
+	call error_stop		!exit 7 (a stop gave exit 0)
 
 	end subroutine shympi_abort_internal
