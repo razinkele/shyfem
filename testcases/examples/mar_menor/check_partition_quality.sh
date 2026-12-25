@@ -14,16 +14,16 @@
 #
 # Each row runs a scratch copy of mm_hyd_41.str cut to one hour (run name
 # of its own, made by sed in this folder, its outputs and partition files
-# removed at the end; the logs go to a folder made with mktemp under
-# ${TMPDIR:-/tmp}, removed when every row passed, kept and named when one
-# failed).  A run has ended only if it exits with 0, its log has
+# removed at the end, and partition.* files that were in this folder put
+# back; the logs go to a folder made with mktemp under ${TMPDIR:-/tmp},
+# removed when every row passed, kept and named when one failed).  A run has ended only if it exits with 0, its log has
 # "simulation end" and no "STOP" line.
 #
 #   1. NP processes, pqual left out: the run ends, and its log has the
 #      index Q ("partition quality:"), 0 < Q < 2.5 (1.75 for
 #      MM_coarse_smooth on 4 processes).
 #   2. NP processes, pqual = Q - 0.05 (two decimals): the run stops before
-#      the time loop: exit status not 0, no "simulation end", the
+#      the time loop: exit status 33, no "simulation end", the
 #      explanation "computed partition quality" printed once (by the
 #      master only).  Before the fix it ran to the end.
 #   3. one process (no mpirun), pqual = 0.: the run ends (one domain has
@@ -60,12 +60,23 @@ SCR="$(mktemp -d "${TMPDIR:-/tmp}/pquality.XXXXXX")" || exit 1
 TAG="pq$$_"			# the _ ends the PID: the cleanup glob of PID 123 misses PID 1234
 # a run writes partition.NP.* in this folder: keep the ones that were here
 PSAVE="$SCR/partition-saved"
-mkdir "$PSAVE" && for f in partition.*; do [ -e "$f" ] && cp -p "$f" "$PSAVE/"; done
+nosave() { rm -rf "$SCR"; echo "PARTITION QUALITY CHECK FAIL: cannot keep a copy of $1 in $PSAVE"; exit 1; }
+mkdir "$PSAVE" || nosave "the partition files"
+for f in partition.*; do
+  [ -e "$f" ] || continue
+  cp -p "$f" "$PSAVE/" || nosave "$f"
+done
+DROP_SCR=0			# set on PASS: then $SCR goes, after the partition files are back
 cleanup() {
-  local f
+  local f ok=1
+  trap - EXIT			# once: INT/TERM run it and then exit, which would run it again
   for f in "$HERE/${TAG}"*; do [ -e "$f" ] && rm -f "$f"; done
   rm -f "$HERE"/partition.*
-  for f in "$PSAVE"/partition.*; do [ -e "$f" ] && cp -p "$f" "$HERE/"; done
+  for f in "$PSAVE"/partition.*; do
+    [ -e "$f" ] || continue
+    cp -p "$f" "$HERE/" || { ok=0; echo "PARTITION QUALITY CHECK: cannot put back $f: the copies stay in $PSAVE"; }
+  done
+  if [ "$DROP_SCR" = 1 ] && [ "$ok" = 1 ]; then rm -rf "$SCR"; fi
 }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT TERM
@@ -119,7 +130,7 @@ if awk -v q="${Q:-x}" 'BEGIN { exit !(q+0 > 0.1) }'; then
   run "${TAG}b" "$NP"
   n=$(grep -a -c 'computed partition quality' "$SCR/${TAG}b.log")
   echo "  exit $R, 'simulation end' $(grep -a -c 'simulation end' "$SCR/${TAG}b.log"), explanation printed $n time(s)"
-  [ "$R" != 0 ] || fail "row 2: exit status 0 with pqual = $P below the quality $Q"
+  [ "$R" = 33 ] || fail "row 2: exit status $R, not 33, with pqual = $P below the quality $Q"
   grep -a -q 'simulation end' "$SCR/${TAG}b.log" && fail "row 2: the run went to the end with pqual = $P below the quality $Q"
   [ "$n" = 1 ] || fail "row 2: the explanation was printed $n times, not once"
 else
@@ -184,7 +195,7 @@ else
 fi
 
 if [ "$rc" -eq 0 ]; then
-  rm -rf "$SCR"
+  DROP_SCR=1			# cleanup removes $SCR once the partition files are back
   echo "PARTITION QUALITY CHECK: PASS"
 else
   echo "PARTITION QUALITY CHECK: FAIL (logs kept in $SCR)"
