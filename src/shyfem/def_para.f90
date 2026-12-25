@@ -1183,7 +1183,7 @@
 !			 in external files |tempobs| and |saltobs|.
 !			 Moreover, a time scale for the nudging has to be
 !			 provided, either as a constant using
-!			 |temptaup| and |salttaip| or in spatially and
+!			 |temptaup| and |salttaup| or in spatially and
 !			 temporarily varying fields given in external
 !			 files |temptau| and |salttau|.
 !		\item[5] As for case 4, but no baroclinic mode. It therefore
@@ -1244,10 +1244,10 @@
 ! They can be given in the parameters |temptaup| and |salttaup| or
 ! in external files |temptau| and |salttau|.
 
-! |temptaup|	Time scale for temperature nudging in seconds.
-!		(Default 0)
-! |salttaup|	Time scale for salinity nudging in seconds.
-!		(Default 0)
+! |temptaup|	Time scale for temperature nudging in seconds. Only a
+!		value greater than 0 is used (Default -1, not given).
+! |salttaup|	Time scale for salinity nudging in seconds. Only a
+!		value greater than 0 is used (Default -1, not given).
 
 	call addpar('temptaup',-1.)	!tau for temperature
 	call addpar('salttaup',-1.)	!tau for salinity

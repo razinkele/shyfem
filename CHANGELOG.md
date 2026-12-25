@@ -124,6 +124,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `netcdf`, `tz`, `idtvol`/`itmvol` and `bfmini` are accepted but not read: `netcdf = 1` still writes SHY files, `idtvol` writes no VOL file, and a `$volume` section stops the run (exit 33).
   - The runtime tidal analysis (`itmtid`, `idttid`) is not available: the keys are not parameters (a run that sets them stops with exit 7), and the analysis is never called.
 - **Those notes now come first.** For `netcdf`, `tz` (with the time-zone sentence of the time and date section), `idtvol`/`itmvol`, `bfmini` and the runtime tidal analysis, the docs said what the key does and then that it is not used; they now say first that it is not used, then what it is meant to do, so no sentence says that it works. Found by a CodeRabbit review of #505.
+- **The parameter docs give the registered defaults of `temptaup`, `salttaup` and `adjtime`, say that `itmsed` also starts the sediment model, and spell `salttaup` right in the text of `ibarcl`.**
+  - `temptaup` and `salttaup` default to -1, not 0. Only a value greater than 0 is used as a time scale, so the two behave the same.
+  - `adjtime` defaults to -1, not 0. The sediment reset is done in the time step that ends exactly at t = `adjtime`. In a run that starts at t = 0, a run with `adjtime` omitted and one with `adjtime = 0` did no reset; one with `adjtime = 1800` (time step 300 s) reset once, in the step that ends at 1800 s.
+  - `itmsed` was documented only as the start of the sediment output, but the sediment model also runs only from the first time step that ends at t ≥ `itmsed`: with `itmsed = 3600`, `adjtime = 1800` did no reset and `adjtime = 5400` reset once. The `adjtime` text now names that condition.
+  - The `ibarcl` text named `salttaip`; a STR with that key stops with "no parameter with this name" (exit 7).
 
 ### Changed — CI
 

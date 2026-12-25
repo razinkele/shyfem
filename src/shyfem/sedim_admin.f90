@@ -550,7 +550,10 @@
 
 ! |idtsed|, |itmsed|	Time step and start time for writing to files sed e sco,
 ! 			the files containing sediment variables and suspended
-! 			sediment concentration.
+! 			sediment concentration. |itmsed| also starts the
+! 			sediment model: it runs from the first time step
+! 			that ends at t >= |itmsed| on (Default |idtsed| 0,
+! 			|itmsed| -1).
 
         call addpar('idtsed',0.)
         call addpar('itmsed',-1.)
@@ -582,7 +585,11 @@
 ! 		state. When t = |adjtime| the bed evolution change in the output
 ! 		is reset. Keep in mind that |adjtime| has to be chosen case by 
 ! 		case in function of the morphology and the parameters used for 
-! 		the simulation (Default 0).
+! 		the simulation. The reset is done in the time step that ends
+! 		exactly at t = |adjtime|, if the sediment model runs by then
+! 		(see |itmsed|): a time at or before the start of the run,
+! 		such as the default, one before the sediment model starts or
+! 		one at which no time step ends gives no reset (Default -1).
 
         call addpar('adjtime',-1.)
 
