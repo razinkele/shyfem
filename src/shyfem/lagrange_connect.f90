@@ -46,6 +46,7 @@
 ! 31.01.2020    ggu     integrated into new framework for lagrange
 ! 30.04.2020    mcg     adapted to new applications
 ! 24.05.2021    ggu     bug fixes in lagr_connect_read_params()
+! 25.12.2026    arb     element of origin, coordinate type, idtcnn > 0
 
 !*******************************************************************
 
@@ -134,6 +135,13 @@
 	if( lagr_connect_pps == 0.  ) then
 	  write(6,*) 'connectivity: stations defined but no release'
 	  stop 'error stop lagr_connect_read_params: pps == 0'
+	end if
+
+	if( lagr_connect_itout <= 0 ) then	!divisor of the output step
+	  write(6,*) 'connectivity: idtcnn = ',dgetpar('idtcnn')
+	  write(6,*) 'the output interval idtcnn must be greater than 0'
+	  call shympi_abort_internal(					&
+     &		'error stop lagr_connect_read_params: idtcnn')
 	end if
 
 	if( lagr_connect_station_file == ' ' ) then
@@ -336,9 +344,12 @@
 
 	subroutine lagr_connect_mark_elems(ip,xp,yp,iep,r)
 
-! marks elements contained in circle (x,y) with radius r
-! mgh : it doesn't work in spherical coordinates
-! 
+! marks elements contained in circle (x,y) with radius r [m]
+!
+! the distance from (x,y) to the centre of an element is the great-circle
+! distance (haversine) on a spherical basin, the plane distance otherwise
+! (the coordinate type of the basin, get_coords_ev)
+!
 ! from : https://en.wikipedia.org/wiki/Great-circle_distance
 ! phi1,lambda1 = lat e lon in rad point 1 
 ! phi2,lambda2 = lat e lon in rad point 2 
@@ -389,13 +400,8 @@
 	fact = 1.
 	itmpc = 0
 	Rearth = 6372.8*1000
-	isphe = 1 
+	call get_coords_ev(isphe)	!1: spherical basin
 
-	 write(6,*)'%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%'
-	 write(6,*)'   WARNING:isphe=',isphe
-	 write(6,*)'   CHECK in lagrange_connect_mark_elems '
-	 write(6,*)'%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%'
-	
 !	if(isphe.eq.1)then
 	 !rsphe =to_radian(rkm,rsphe)
 !	 raux2= 2 asin (sqrt (cos(xp)*cos(XX) ) !x di un punto
@@ -455,11 +461,11 @@
 	!endif
 	end do
 
-	  if(itmpc.eq.0)then
-	    if( i_connect_elems(ie) .gt. 0 ) then
-	      write(6,*) 'element is in more than one station: ',ie
+	  if(itmpc.eq.0)then		!no centre in the circle: element iep
+	    if( i_connect_elems(iep) .gt. 0 ) then
+	      write(6,*) 'element is in more than one station: ',iep
 	      write(6,*) 'radius probably too high, overlapping circles: ',r
-	      write(6,*) 'stations old/new: ',i_connect_elems(ie),ip
+	      write(6,*) 'stations old/new: ',i_connect_elems(iep),ip
 	      stop 'error stop lagr_connect_mark_elems: non unique station'
 	    end if
 	    i_connect_elems(iep) = ip
@@ -556,6 +562,7 @@
 	ip_from = i_connect_elems(ie_from)
 
 	call lagr_get_initial_vals(ibdy,ie_orig,l_orig,tinit)
+	ie_orig = abs(ie_orig)	!negative until the release record is written
 	ip_orig = i_connect_elems(ie_orig)
 
 	if( ip_orig .le. 0 ) then
