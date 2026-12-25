@@ -1776,7 +1776,7 @@ def physics_server(
                     4,
                     ui.input_numeric(
                         "tz",
-                        "Time zone offset (h)",
+                        "Time zone (not read by the model)",
                         value=int(_shown(params, "tz", 0)),
                     ),
                 ),
@@ -2965,7 +2965,7 @@ def physics_server(
                     4,
                     ui.input_text(
                         "idtvol",
-                        "Volume monitoring",
+                        "Volume monitoring (not read: no VOL file)",
                         value=format_param_display(_shown(params, "idtvol", "0")),
                     ),
                 ),
@@ -2993,7 +2993,7 @@ def physics_server(
                     4,
                     _select(
                         "netcdf",
-                        "Output format",
+                        "Output format (not read: always SHY)",
                         choices={"0": "0 - Fortran", "1": "1 - NetCDF"},
                         selected=format_param_display(_shown(params, "netcdf", 0)),
                     ),

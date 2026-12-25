@@ -1676,3 +1676,52 @@ class TestListValuedParamRoundTrip:
         assert collect_errors(FakeInputs({"beachrate": "0.3, 0.25, 0.1"}), sf) == []
         out = StrParser.generate(sf)
         assert "beachrate = '0.3, 0.25, 0.1'" in out, out
+
+
+class TestKeysTheModelDoesNotRead:
+    """netcdf, tz, idtvol and bfmini are accepted by the model but not read
+    (def_para.f90): netcdf = 1 still writes SHY files, tz changes nothing,
+    idtvol writes no VOL file, bfmini is never opened. The UI must not
+    present them as working settings."""
+
+    def test_descriptions_say_not_read(self):
+        for section, key in (
+            ("para", "netcdf"),
+            ("para", "tz"),
+            ("para", "idtvol"),
+            ("name", "bfmini"),
+        ):
+            desc = COMMON_PARAMS[section][key][0].lower()
+            assert "not read" in desc, (key, desc)
+
+    def test_volume_section_says_it_stops_the_run(self):
+        """The STR editor offers COMMON_SECTIONS in its Insert Section menu;
+        the model stops at start-up on a $volume section ("Cannot handle
+        section : volume", exit 33)."""
+        from shyfem_ui.services.parser_str import COMMON_SECTIONS
+
+        desc = COMMON_SECTIONS["volume"].lower()
+        assert "stops the run" in desc, desc
+
+    def test_options_are_unchanged(self):
+        """The options field is parsed (choices, range checks): only the
+        descriptions change."""
+        assert COMMON_PARAMS["para"]["netcdf"][1:] == ("int", 0, "", "0=Fortran, 1=NetCDF")
+        assert COMMON_PARAMS["para"]["tz"][1:] == ("int", 0, "", "0=GMT, 1=MET, 2=MEST")
+        assert COMMON_PARAMS["para"]["idtvol"][1:] == ("string", "0", "s", "")
+
+    def test_physics_labels_say_not_read(self):
+        import inspect
+        import re
+
+        from shyfem_ui.pages import physics
+
+        src = inspect.getsource(physics)
+        for widget, key in (
+            ("input_numeric", "tz"),
+            ("input_text", "idtvol"),
+            ("_select", "netcdf"),
+        ):
+            m = re.search(rf'{widget}\(\s*"{key}",\s*"([^"]*)"', src)
+            assert m, f"the {key} input of the physics page was not found"
+            assert "not read" in m.group(1).lower(), (key, m.group(1))
