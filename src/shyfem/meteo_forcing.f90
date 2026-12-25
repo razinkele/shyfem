@@ -115,6 +115,10 @@
 ! 07.12.2026    arb     meteo_set_wind_data (nvar, iwtype), meteo_set_rain_data
 !                       (ievap with iatm), meteo_set_heat_data (ihtype): what they
 !                       refuse stops every process (exit 33, #388)
+! 25.12.2026    arb     output_meteo_data writes the rain in mm/day (zconv was
+!                       86400/1000, a million times too small; upstream BUGZCONV)
+! 25.12.2026    arb     meteo_set_rain_data reads rfact as a real (was nint:
+!                       a factor below 0.5 gave no rain, 2.4 gave 2)
 !
 ! notes :
 !
@@ -615,7 +619,7 @@
 	integer, save		:: nvar = 0
 	logical, save 		:: b2d = .true.
 	logical, save		:: bwind,bheat,brain,bice,bhflx
-        real, parameter		:: zconv = 86400. / 1000. !convert m/s to mm/day
+        real, parameter		:: zconv = 86400. * 1000. !convert m/s to mm/day
 	real, allocatable	:: maux(:)
 
 	logical has_output_d,next_output_d
@@ -1114,7 +1118,7 @@
 	  stop 'error stop meteo_set_rain_data: rain'
 	end if
 
-        rfact = nint(getpar('rfact'))
+        rfact = getpar('rfact')		!a real factor: no nint
         ievap = nint(getpar('ievap'))
         irain = nint(getpar('irain'))
 
