@@ -150,6 +150,7 @@ demopost
 
 src/utils/shympi/MPI_NODE
 src/utils/shympi/MPI_NONE
+src/utils/shympi/PARTS_*
 
 #-----------------------------------------------
 

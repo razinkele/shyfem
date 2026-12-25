@@ -91,7 +91,12 @@ all:	fem
 fem:	$(CLEAN) $(NCDF_TARGETS) links
 lib:	$(CLEAN) $(LIB)
 
+# the archive is made anew: ar only adds, and after a make clean the
+# check above cannot see a NETCDF switch, so the objects of the other
+# setting (elab_nc_dummy.o or the NetCDF ones) would stay in it
+
 $(LIB): $(ALL)
+	rm -f $(LIB)
 	ar rvs $(LIB) $(ALL)
 
 LIBUTIL         = util
