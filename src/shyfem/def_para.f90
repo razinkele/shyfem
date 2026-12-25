@@ -538,6 +538,12 @@
 ! It is important to note that the
 ! quality index does not concern the quality of the results, just
 ! the speed of execution of the program.
+!
+! The limit is for the partition that |shyfem| makes itself (with
+! METIS, written to partition.np.node.grd). A partition stored in the
+! basin (|shypre -partition|) is used as it is: its quality index is
+! printed, but |pqual| does not stop the run. A run on one process
+! has no partition and is never stopped.
 
 ! |pqual|		Maximum quality index allowed. (Default 2.5)
 
