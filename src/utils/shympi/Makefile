@@ -85,6 +85,13 @@ all:	fem
 fem: shyfem
 shyfem: lib $(EXES) links
 #fem: lib
+# reset (a cleanall) must end before make looks at the objects, the
+# archive and the programs: under make -j it would delete objects that
+# make has already found up to date. This folder therefore builds
+# serially, also under make -j (it holds few files)
+
+.NOTPARALLEL:
+
 lib: $(MPI_TARGET) $(PARTS_TARGET) $(LIB) nothing
 
 nothing:
