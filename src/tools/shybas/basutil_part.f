@@ -47,11 +47,12 @@
 ! 04.04.2023    ggu     minor changes
 ! 21.11.2024    ggu     renamed some routines
 ! 25.12.2026    arb     connection check on the domain itself, errors exit 7
+! 26.12.2026    arb     module renamed mod_save_index_bas (shympi has its own)
 !
 !****************************************************************
 
 !================================================================
-	module mod_save_index
+	module mod_save_index_bas
 !================================================================
 
 	implicit none
@@ -166,7 +167,7 @@
 	end subroutine
 
 !================================================================
-	end module mod_save_index
+	end module mod_save_index_bas
 !================================================================
 
         subroutine bas_partition(llfile)
@@ -417,7 +418,7 @@
 ! a partition with connection errors ends the program with an error
 
 	use basin
-	use mod_save_index
+	use mod_save_index_bas
 	use shympi
 	use mod_error_stop, only: tool_error_stop => error_stop
 
