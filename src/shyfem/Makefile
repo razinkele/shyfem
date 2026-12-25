@@ -287,13 +287,17 @@ default: fem
 
 fem: $(EXES) links nothing
 
-shyfem: $(MODULES) $(OBJ) $(XFILES) $(LIBF) shyfem.o
+# $(LIBFGOTM) is linked through $(LIBL) and is a prerequisite so that
+# a changed libgotm.a relinks; it stands after the main object because
+# the recipe links $^ and an archive is searched where it stands
+
+shyfem: $(MODULES) $(OBJ) $(XFILES) $(LIBF) shyfem.o $(LIBFGOTM)
 	 $(F77) $(FFLAGS) $(INCLUDE) $(LFLAGS) $^ $(LIBL) -o $@ 
 
-rstinf: $(MODULES) $(OBJ) $(XFILES) $(LIBF) rstinf.o
+rstinf: $(MODULES) $(OBJ) $(XFILES) $(LIBF) rstinf.o $(LIBFGOTM)
 	 $(F77) $(FFLAGS) $(INCLUDE) $(LFLAGS) $^ $(LIBL) -o $@ 
 
-rst2shy: $(MODULES) $(OBJ) $(XFILES) $(LIBF) rst2shy.o
+rst2shy: $(MODULES) $(OBJ) $(XFILES) $(LIBF) rst2shy.o $(LIBFGOTM)
 	 $(F77) $(FFLAGS) $(INCLUDE) $(LFLAGS) $^ $(LIBL) -o $@ 
 
 links:
