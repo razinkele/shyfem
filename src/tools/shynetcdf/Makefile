@@ -121,7 +121,7 @@ LIBF = $(LIBFNC) $(LIBFUM) $(LIBFMP) $(LIBFSU) $(LIBFUT)
 nc2fem: $(NC2FEM_OBJ) $(LIBF)
 	$(F77) $(FLAGS) $(NC2FEM_OBJ) $(LIBL) -o $@
 
-ts2nc: ts2nc.o
+ts2nc: ts2nc.o $(LIBF)
 	$(F77) $(FLAGS) ts2nc.o $(LIBL) -o $@
 
 links:
