@@ -92,7 +92,12 @@ reset: cleanall
 	@echo "resetting library to $(MPI_FILE)"
 	touch $(MPI_FILE)
 
+# the archive is made anew: ar only adds, and a PARTS switch is not
+# detected (only PARALLEL_MPI is, above), so the partition objects of
+# the other setting would stay in it
+
 $(LIB): $(ALL)
+	rm -f $(LIB)
 	ar rvs $(LIB) $(ALL)
 
 LIBUTIL     = util

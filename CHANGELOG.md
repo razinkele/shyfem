@@ -97,6 +97,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed — Build
 
+- **`libshynetcdf.a` and `libshympi.a` are made anew, so switching `NETCDF` or `PARTS` no longer leaves the objects of the other setting in them.** Their object lists depend on the switch, and `ar rvs` only adds members:
+  - After a `NETCDF=false` build and `make clean`, a `NETCDF=true` build failed to link `nc2fem` ("multiple definition of `nc_set_quiet_'"): the archive kept `elab_nc_dummy.o`. The folder detects a `NETCDF` switch by looking for that object, which `make clean` removes.
+  - A `PARTS` switch is not detected at all: after a `PARTS=SDDA` build, a `PARTS=METIS` build linked SDDA's `shyparts_custom.o` from the archive and failed.
+  - The two rules now remove the archive before adding the objects of the current setting.
 - **An incremental build relinks `shyfem`, `rstinf`, `rst2shy`, `shyplot` and `ts2nc` when a library they link changes.**
   - `libgotm.a` (GOTM = true is the default) was linked but was no prerequisite of `shyfem`, `rstinf` and `rst2shy`, so after a change confined to the GOTM sources `make fem` kept the old turbulence code in those programs. The same held for `libpost.a` in `shyplot` and for every library of `ts2nc` (built with NETCDF = true).
   - `make -n -W <library> <program>` now shows the link for all 9 library and program pairs; before, it showed none.
