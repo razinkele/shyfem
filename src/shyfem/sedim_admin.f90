@@ -588,8 +588,9 @@
 ! 		the simulation. The reset is done in the time step that ends
 ! 		exactly at t = |adjtime|, if the sediment model runs by then
 ! 		(see |itmsed|): a time at or before the start of the run,
-! 		such as the default, one before the sediment model starts or
-! 		one at which no time step ends gives no reset (Default -1).
+! 		one before the sediment model starts or one at which no time
+! 		step ends gives no reset (Default -1, so no reset in a run
+! 		that starts at t >= -1).
 
         call addpar('adjtime',-1.)
 
