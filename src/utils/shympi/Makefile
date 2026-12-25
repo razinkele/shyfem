@@ -45,9 +45,11 @@ else
   MPI_FILE = MPI_NONE
 endif
 
-#---- next is needed if PARALLEL_MPI has changed -> recreate library
+#---- next is needed if PARALLEL_MPI or PARTS has changed -> recreate library
 
 MPI_TARGET = $(shell [ ! -f $(MPI_FILE) ] && echo reset )
+PARTS_FILE = PARTS_$(PARTS)
+PARTS_TARGET = $(shell [ ! -f $(PARTS_FILE) ] && echo reset )
 
 #--------------------------------------------- objects
 
@@ -83,18 +85,17 @@ all:	fem
 fem: shyfem
 shyfem: lib $(EXES) links
 #fem: lib
-lib: $(MPI_TARGET) $(LIB) nothing
+lib: $(MPI_TARGET) $(PARTS_TARGET) $(LIB) nothing
 
 nothing:
 	@true
 
 reset: cleanall
-	@echo "resetting library to $(MPI_FILE)"
-	touch $(MPI_FILE)
+	@echo "resetting library to $(MPI_FILE) $(PARTS_FILE)"
+	touch $(MPI_FILE) $(PARTS_FILE)
 
-# the archive is made anew: ar only adds, and a PARTS switch is not
-# detected (only PARALLEL_MPI is, above), so the partition objects of
-# the other setting would stay in it
+# the archive is made anew from the objects of the current setting:
+# ar only adds, so members of an earlier setting would stay in it
 
 $(LIB): $(ALL)
 	rm -f $(LIB)
@@ -148,7 +149,7 @@ endif
 #--------------------------------------------- clean
 
 cleanall: clean cleanlib
-	-rm -f MPI_*
+	-rm -f MPI_* PARTS_*
 
 clean: cleanobj cleanvar cleanlinks
 
@@ -167,7 +168,7 @@ cleanvar:
 	-rm -f fort.*
 	-rm -f gmon.out
 	-rm -f out.ps plot.ps
-	-rm -f MPI_NODE MPI_NONE
+	-rm -f MPI_NODE MPI_NONE PARTS_*
 
 cleanlinks:
 	@$(FEMBIN)/symlink -remove $(FEMBIN) $(EXES)
