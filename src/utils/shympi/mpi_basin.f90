@@ -42,6 +42,9 @@
 ! 21.11.2024	ggu	new call to check_partition() and write_partition()
 ! 23.11.2024	ggu	eliminate error stop in handle_partition()
 ! 24.11.2026	arb	check the owner order the output gathers need (#268)
+! 25.12.2026	arb	handle_partition stores the quality of a METIS partition
+!		in pquality of module shympi, on every process (it went to
+!		a local); a partition read from the basin is not limited
 
 ! notes :
 !
@@ -1178,11 +1181,12 @@
 
 	logical, save :: bwritegrd = .true.
 	logical, save :: bdebug_grd = .false.
-	real pqual
+	logical bmetis
 	character*256, save :: grdname = 'partition'
 
 	ierr1 = 0
 	ierr2 = 0
+	bmetis = .false.		!set .true. where METIS makes the partition
 
 	allocate(area_elem(nel),stat=ierr)
 	if( ierr /= 0 ) then
@@ -1203,6 +1207,7 @@
 	    write(6,*) 'no partitiones contained in basin...'
 	    write(6,*) 'we will do partitioning for domains: ',nparts
 	  end if
+	  bmetis = .true.
 	  call do_partition(nkn,nel,nen3v,nparts,area_node,area_elem)
 	  !the element partition of the file is the one from the partitioner
 	  !(elem_part, copied before check_partition), written by the master
@@ -1230,6 +1235,7 @@
 	  deallocate(elem_part)
 	  area_node = area_node - 1	!gives back 1-nparts
 	else if( nnp == nparts ) then
+	  bmetis = .false.
 	  if( shympi_is_master() ) then
 	    write(6,*) 'partitiones contained in basin: ',nnp
 	    write(6,*) 'using these partitiones...'
@@ -1274,7 +1280,19 @@
 	  !write(6,*) nmin,nmax
 	  write(6,*) 'domains: ',nmin,nmax
 
-	  call info_partition(nparts,area_node,pqual)
+	  call info_partition(nparts,area_node,pquality)
+	end if
+	!only the master computes it: check_partition_quality reads it
+	!on every process (the others have 0, the index is not negative).
+	!The limit pqual is for the partition made here with METIS: a
+	!partition stored in the basin (shypre -partition) was chosen by
+	!the user and is used as it is (its quality is printed above).
+	pquality = shympi_max(pquality)
+	if( .not. bmetis ) then
+	  if( shympi_is_master() .and. pquality > 0. ) then
+	    write(6,*) 'partition of the basin: the limit pqual does not apply'
+	  end if
+	  pquality = 0.
 	end if
 
 	!if( ierr1 /= 0 .or. ierr2 /= 0 ) then
