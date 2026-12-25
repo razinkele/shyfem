@@ -102,6 +102,9 @@
 ! write an output file .tide.shy containing amplitudes and phases
 ! of all tidal constituents over the computational domain (on the 
 ! nodes).
+! This runtime analysis is not available at present: |itmtid| and
+! |idttid| are not parameters of the model (a run that sets them
+! stops at start-up), and the analysis is never called.
 !
 ! DOCS  END
 !********************************************************************

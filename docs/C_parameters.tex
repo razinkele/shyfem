@@ -184,6 +184,8 @@ defined by transects.
 The transects that are used to compute the volumes
 are given in section |volume| of
 the parameter file.
+Not used at present: no VOL file is written, and
+a section |volume| stops the run at start-up.
 }
 \par
 
@@ -192,6 +194,9 @@ the parameter file.
 This parameter chooses output in NetCDF format
 if |netcdf| is 1, else the format is unformatted
 fortran files. (Default 0)
+Not used at present: the output is written in the
+SHY format whatever |netcdf| is (|shyelab -outformat nc|
+converts it).
 }
 \par
 
@@ -228,10 +233,15 @@ YYYYMMDD and for the time HHMMSS.
 You can also give a time zone if your time is not referring to
 GMT but to another time zone such as MET.
 
-|date|                The real date corresponding to time 0. (Default 0)
+|date|                The real date corresponding to time 0.
+It must be given: a run without |date| stops
+at start-up. Set |date| = 0 to run without
+a date. (No default)
 |time|                The real time corresponding to time 0. (Default 0)
 |tz|                  The time zone you are in. This is 0 for GMT, 1 for MET
 and 2 for MEST (MET summer time). (Default 0)
+Not used at present: the model reads no
+time zone, and setting |tz| changes nothing.
 
 
 \paragraph{Model parameters}
@@ -414,7 +424,9 @@ Average latitude of the basin. This is used to
 compute the Coriolis parameter $f$. This parameter
 is not used if spherical coordinates are used
 (|isphe|=1) or if a coordinate 	projection is set
-(|iproj| $>$0). (Default 0)
+(|iproj| $>$0). If |dlat| is not given (or is above
+90), the latitude stored in the basin is used, 0 if
+the basin has none. (Default: the latitude of the basin)
 }
 \par
 \descrpitem{|isphe|}
@@ -977,13 +989,13 @@ horizontal diffusion |dhpar|.
 \descrpitem{|thpar|}
 \descrptext{%
 Horizontal diffusion parameter for temperature.
-(Default 0)
+(Default: the value of |dhpar|)
 }
 \par
 \descrpitem{|shpar|}
 \descrptext{%
 Horizontal diffusion parameter for salinity.
-(Default 0)
+(Default: the value of |dhpar|)
 }
 \par
 
@@ -1020,7 +1032,7 @@ this case |contau| is the decay rate (e-folding time) in days.
 \descrptext{%
 Horizontal diffusion parameter for the tracer.
 This value overwrites the general parameter for
-horizontal diffusion |dhpar|. (Default 0)
+horizontal diffusion |dhpar|. (Default: the value of |dhpar|)
 }
 \par
 
@@ -1099,7 +1111,7 @@ Scale factor for non-std UTM (default 0.9996)
 
 \descrpitem{|c\_phi|}
 \descrptext{%
-Central parallel for CPP (default 0.9996)
+Central parallel for CPP (default 0)
 }
 \par
 
@@ -1678,7 +1690,8 @@ of temperature}
 of salinity}
 
 \descrpitem{|bfmini|}
-\descrptext{Name of file containing initial conditions for bfm}
+\descrptext{Name of file containing initial conditions for bfm
+(not read at present)}
 
 \descrpitem{|offlin|}
 \descrptext{Name of the file if a offline is to be performed. The
@@ -2052,7 +2065,8 @@ equation because instabilities may occur. Setting
 the parameter |nad| to a value different from 0
 indicates that in the first |nad| nodes from the
 boundary the non linear terms are switched off.
-(Default 0)
+(Default: the value of |nadist| in section |para|,
+whose default is 0)
 }
 \par
 

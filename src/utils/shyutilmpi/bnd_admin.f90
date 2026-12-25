@@ -533,7 +533,8 @@
 !			the parameter |nad| to a value different from 0
 !			indicates that in the first |nad| nodes from the
 !			boundary the non linear terms are switched off.
-!			(Default 0)
+!			(Default: the value of |nadist| in section |para|,
+!			whose default is 0)
 
 	call addpar('nad',-1.)		!no advective terms for this boundary
 
