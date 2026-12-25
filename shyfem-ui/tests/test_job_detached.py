@@ -112,9 +112,11 @@ def _alive(pid: int) -> bool:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    # A zombie still answers kill(0); it is not running.
+    # A zombie (Z) and a process its reaper is releasing (X; x on kernels
+    # 2.6.33 to 3.13) still answer kill(0); they are not running. X follows Z,
+    # so a check that knows only Z flips back to True for a moment (#511).
     try:
-        return Path(f"/proc/{pid}/stat").read_text().split()[2] != "Z"
+        return Path(f"/proc/{pid}/stat").read_text().split()[2] not in ("Z", "X", "x")
     except OSError:
         return False
 

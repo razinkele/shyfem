@@ -22,17 +22,24 @@ from shyfem_ui.services.shyfem_wrapper import ShyfemWrapper
 MODEL = sorted(set(ShyfemWrapper.SOLVER_EXECUTABLES.values()))
 
 
+# States of a process that no longer runs: a zombie (Z) and a process its
+# reaper is releasing (X; x on kernels 2.6.33 to 3.13). kill(0) still succeeds
+# for them, and X follows Z: a check that knows only Z answers False, then
+# True, then False for one killed process (#511).
+GONE_STATES = ("Z", "X", "x")
+
+
 def _alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    # A zombie no longer runs. It can also be reaped between the kill(0)
-    # above and this read: the file is then gone (FileNotFoundError), or the
-    # read of a file already open fails with ESRCH (ProcessLookupError).
+    # It can also be reaped between the kill(0) above and this read: the file
+    # is then gone (FileNotFoundError), or the read of a file already open
+    # fails with ESRCH (ProcessLookupError).
     try:
         with open(f"/proc/{pid}/stat") as f:
-            return f.read().split(")")[-1].split()[0] != "Z"
+            return f.read().split(")")[-1].split()[0] not in GONE_STATES
     except OSError:
         return False
 
@@ -211,7 +218,10 @@ async def test_an_inline_timeout_also_stops_helpers_that_ignore_sigterm(
         assert not _alive(helper)
     finally:
         if helper and _alive(helper):
-            os.kill(helper, 9)
+            try:
+                os.kill(helper, 9)
+            except ProcessLookupError:
+                pass  # it ended between the check and the kill
 
 
 def test_every_shyfem_binary_counts_as_the_model():
