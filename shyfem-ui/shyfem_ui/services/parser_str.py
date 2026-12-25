@@ -999,7 +999,7 @@ COMMON_PARAMS: dict[str, dict[str, ParamInfo]] = {
         "sedhpar": _p("Sediment horizontal diffusion", "float", 0.0, "m2/s", ">=0"),
         "adjtime": _p("Morphology equilibration time", "float", -1.0, "s", "-1=off"),
         "idtsed": _p("Sediment output interval", "int", 0, "s", ""),
-        "itmsed": _p("Sediment output start time", "int", -1, "s", ""),
+        "itmsed": _p("Sediment model and output start time", "int", -1, "s", ""),
     },
     "lagrg": {
         "ilagr": _p("Lagrangian mode", "int", 0, "", "0=off, 1=surface, 2=2D, 3=3D"),

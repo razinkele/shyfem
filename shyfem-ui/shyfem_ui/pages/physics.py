@@ -2597,7 +2597,7 @@ def physics_server(
                     4,
                     ui.input_text(
                         "itmsed",
-                        "Sediment output start time",
+                        "Sediment model and output start time",
                         value=format_param_display(_shown(params, "itmsed", "-1")),
                     ),
                 ),

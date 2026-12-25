@@ -1725,3 +1725,31 @@ class TestKeysTheModelDoesNotRead:
             m = re.search(rf'{widget}\(\s*"{key}",\s*"([^"]*)"', src)
             assert m, f"the {key} input of the physics page was not found"
             assert "not read" in m.group(1).lower(), (key, m.group(1))
+
+
+class TestItmsedStartsTheModel:
+    """itmsed is not only the start of the sediment output: sedi returns
+    before doing anything until the first time step that ends at
+    t >= itmsed (sedim_admin.f90; documented in #522). With itmsed = 3600 a
+    reset at adjtime = 1800 never happens, one at 5400 does. The UI must not
+    present itmsed as an output setting only."""
+
+    def test_description_names_the_model(self):
+        desc = COMMON_PARAMS["sedtr"]["itmsed"][0].lower()
+        assert "model" in desc, desc
+        assert "output" in desc, desc
+
+    def test_options_are_unchanged(self):
+        """Only the description changes; the rest is parsed."""
+        assert COMMON_PARAMS["sedtr"]["itmsed"][1:] == ("int", -1, "s", "")
+
+    def test_physics_label_names_the_model(self):
+        import inspect
+        import re
+
+        from shyfem_ui.pages import physics
+
+        src = inspect.getsource(physics)
+        m = re.search(r'input_text\(\s*"itmsed",\s*"([^"]*)"', src)
+        assert m, "the itmsed input of the physics page was not found"
+        assert "model" in m.group(1).lower(), m.group(1)
