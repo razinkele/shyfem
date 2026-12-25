@@ -114,7 +114,12 @@ fem: $(EXES) links
 links:
 	@$(FEMBIN)/symlink $(EXELINKS)
 
-$(EXES): $(OBJ) $(LIBF) $(EXES).o
+# $(LIBFPS) is linked through $(LIBL) and is a prerequisite so that a
+# changed libpost.a relinks; it stands after the main object because the
+# recipe links $^, and libpost.a can hold demopost.o (its rule archives
+# every *.o of tools/postscript), whose C main an earlier place pulls in
+
+$(EXES): $(OBJ) $(LIBF) $(EXES).o $(LIBFPS)
 	$(F77) $(FFLAGS) $(INCLUDE) $(LFLAGS) $^ $(LIBL) -o $@
 
 #----------------------------------------------------------------------------
@@ -147,13 +152,13 @@ depend:
 #----------------------------------------------------------------------------
 
 %.o:%.f
-	${F77} $(FFLAGS) $(INCLUDE) -c $<
+	${F77} $(FFLAGS) $(INCLUDE) -c $< -o $@
 
 %.o:%.f90
-	${F77} $(FFLAGS) $(INCLUDE) -c $<
+	${F77} $(FFLAGS) $(INCLUDE) -c $< -o $@
 
 %.o:%.c
-	${CC} $(CFLAGS) $(INCLUDE) -c $<
+	${CC} $(CFLAGS) $(INCLUDE) -c $< -o $@
 
 #----------------------------------------------------------------------------
 

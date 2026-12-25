@@ -98,12 +98,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed — Build
 
+- **An incremental build relinks `shyfem`, `rstinf`, `rst2shy`, `shyplot` and `ts2nc` when a library they link changes.**
+  - `libgotm.a` (GOTM = true is the default) was linked but was no prerequisite of `shyfem`, `rstinf` and `rst2shy`, so after a change confined to the GOTM sources `make fem` kept the old turbulence code in those programs. The same held for `libpost.a` in `shyplot` and for every library of `ts2nc` (built with NETCDF = true).
+  - `make -n -W <library> <program>` now shows the link for all 9 library and program pairs; before, it showed none.
+  - The library stands after the program's main object, because the recipe links `$^`: `libpost.a` can hold `demopost.o` (its archive rule takes every `*.o` of `src/tools/postscript`), whose C `main` an earlier place pulls in ("multiple definition of `main'").
+  - The relinked programs have the same symbols, with the same types and sizes. In `shyplot`, 31 functions of four `libshyutil.a` members now lie after `libpost.a`'s, so its code is 13 bytes longer (alignment).
 - **`make depend` runs again in `src/shyfem`, and the dependency lines there list every module the sources use, so an incremental build recompiles the objects that use a changed module.**
   - `bin/mkdp.pl` stopped with "Cannot open file mpif.h" at `lagrange_mpi.f90`'s `include 'mpif.h'` (since commit 67c71bba of 2026-03-05). An include file that is not in the folder (a system header) is now no dependency, and the script says so once.
   - Since then the lines were added by hand, and 70 module uses in 57 objects were missing: `para` in most of them, `mod_subset` in `hydrodynamic.o`, `mod_bstress` and `mod_sediment` in `lagrange_main.o`, `mod_restart` in `simple_sedi.o`, and others. After a change to one of these modules, `make fem` did not recompile its users.
   - The section below `# DO NOT DELETE THIS LINE` is now `make depend`'s output: 69 module uses and 2 module-producer lines added, and 4 lines removed that no `use` statement asks for. One use is still not listed: `nuopc_shyfem_cap.f90`'s `NUOPC_Model`, an ESMF module on a continued `use` line that the script does not read.
   - The object lists above that line are unchanged, and so is the compile order of a clean build.
   - `bin/mkdp.pl` also lists no compiler-provided module (`ieee_arithmetic`, `ieee_exceptions`, `ieee_features`, `omp_lib`) any more. In `src/utils/shympi` it wrote `ieee_*` lines that no rule makes, so a regenerated Makefile there stopped the build with "No rule to make target".
+- **`make` in `src/shyfem` or `src/tools/shyplot` writes an object that belongs to another folder back into that folder, so the program links the new code.**
+  - `shyplot` links `elabtime.o`, `elabutil.o` and `shy_util2.o` from `src/tools/shyelab`. `shyfem` links `mercury_dummy.o` and `bfm_dummy.o` from `src/contrib/ecological`, and that folder's EUTRO or AQUABC objects when one is chosen.
+  - Their compile rules had no `-o $@`. After a change to such a source, `make` in the linking folder compiled it into the current folder, linked the old object, and compiled it again on the next `make`.
+  - Checked with a marker routine added to `elabtime.f90`: after `make` in `src/tools/shyplot`, `shyplot` lacked it; now it has it.
+  - A clean build compiles the same files with the same flags in the same order; only `-o` is added.
 
 - **Two OpenMP critical sections no longer have the name of the procedure they are in, so `tvd.f90` compiles with Intel's ifx.** The critical sections in `tvd_error_record` and `tvd_test_take` (`src/utils/shyutil/tvd.f90`; the first name is also used in `src/shyfem/tvd_admin.f90`) were named after those procedures. OpenMP treats the name of a critical section as a global name; gfortran accepts the clash, but ifx 2026.1 refuses it (error #6468), so `tvd.f90` did not compile. They are now `tvd_err_lock` and `tvd_test_lock`. Each name still covers the same sections, so the locking is unchanged.
 
