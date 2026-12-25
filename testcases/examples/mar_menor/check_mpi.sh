@@ -157,15 +157,26 @@
 #      partitions of two domains or more that were tried stopped in that
 #      check: "STOP error stop insert_item_in_list", exit 0); PASS line
 #      "SHYBAS PART CHECK: PASS"
-#   Checks 6 to 24 are separate scripts in this folder; each counts as
+#  25. check_lgr_connect.sh (serial only, no NP): Lagrangian connectivity
+#      (icnn = 2) for one day on the cartesian and on the geographic Mar
+#      Menor basin: both runs end, and each station receives in the
+#      elements whose centre is within radcnn (plane distance on the
+#      cartesian basin, great-circle on the geographic one), or in the
+#      element that holds it when no centre is; idtcnn = 0 is refused
+#      (before, every connectivity run that was tried stopped at its first
+#      step with "error stop lagr_connect_count: no source", the cartesian
+#      basin received in one element per station, and idtcnn = 0 ended
+#      with a floating-point exception); PASS line
+#      "LGR CONNECT CHECK: PASS"
+#   Checks 6 to 25 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
-#   the UI runs too; check 18: check_shympi_debug; check 24: shybas), python3 (with numpy for
+#   the UI runs too; check 18: check_shympi_debug; check 24: shybas; check 25: shyfem and shypre), python3 (with numpy for
 #   checks 19 and 20, with netCDF4 only
 #   for the optional variable-by-variable report of check 6), git (check 7
 #   finds the d5 partitions through the checkout), ncdump (check 16, only
@@ -400,6 +411,9 @@ sub_check 23 femelab_split "FEMELAB SPLIT CHECK: PASS" check_femelab_split.sh
 
 echo "=== 24. shybas -part: the connection check of each domain runs (two domains, one domain, a C-shaped domain with one error)"
 sub_check 24 shybas_part "SHYBAS PART CHECK: PASS" check_shybas_part.sh
+
+echo "=== 25. Lagrangian connectivity on one process: runs end on a cartesian and a geographic basin, stations receive in the right elements, idtcnn = 0 refused"
+sub_check 25 lgr_connect "LGR CONNECT CHECK: PASS" check_lgr_connect.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
