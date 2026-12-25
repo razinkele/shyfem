@@ -145,11 +145,16 @@
 #      process is never stopped; a partition stored in the basin is not
 #      limited (before, the check compared 0 and never fired); PASS line
 #      "PARTITION QUALITY CHECK: PASS"
-#   Checks 6 to 22 are separate scripts in this folder; each counts as
+#  23. check_femelab_split.sh (serial only, no NP): femelab -split on FEM
+#      files the script writes with 11, 11 (a wind x/y pair: three files)
+#      and 27 output files: every file written with both time records
+#      (before, the 11th file stopped it: "nfill>nmax", exit 0); PASS line
+#      "FEMELAB SPLIT CHECK: PASS"
+#   Checks 6 to 23 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
@@ -382,6 +387,9 @@ sub_check 21 rain_units "RAIN UNITS CHECK: PASS" check_rain_units.sh
 
 echo "=== 22. partition quality limit pqual: a worse METIS partition stops the run, a basin partition is not limited"
 sub_check 22 partition_quality "PARTITION QUALITY CHECK: PASS" check_partition_quality.sh "$NP"
+
+echo "=== 23. femelab -split: every output file written, however many (11, a wind pair, 27)"
+sub_check 23 femelab_split "FEMELAB SPLIT CHECK: PASS" check_femelab_split.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
