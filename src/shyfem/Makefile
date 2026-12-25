@@ -403,11 +403,12 @@ cleanlinks:
 ../../lib/mod/lgr_sedim_module.mod: lagrange_sedim.o
 ../../lib/mod/lines.mod: line_admin.o
 ../../lib/mod/meteo_forcing_module.mod: meteo_forcing.o
-../../lib/mod/mod_bndo.mod: bndo.o
-../../lib/mod/mod_bstress.mod: substress.o
 ../../lib/mod/mod_assimil_admin.mod: assimil_admin.o
 ../../lib/mod/mod_beaching.mod: beaching.o
+../../lib/mod/mod_bndo.mod: bndo.o
+../../lib/mod/mod_bstress.mod: substress.o
 ../../lib/mod/mod_conz.mod: conz_common.o
+../../lib/mod/mod_custom_channel_units.mod: custom_admin.o
 ../../lib/mod/mod_gotm_aux.mod: gotm_aux.o
 ../../lib/mod/mod_keps.mod: turbulence_util.o
 ../../lib/mod/mod_lagrange.mod: lagrange_data.o
@@ -416,6 +417,7 @@ cleanlinks:
 ../../lib/mod/mod_nudge.mod: nudge.o
 ../../lib/mod/mod_parwaves.mod: waves_admin.o
 ../../lib/mod/mod_renewal_time.mod: water_ren_time.o
+../../lib/mod/mod_rstinf.mod: rstinf.o
 ../../lib/mod/mod_sedtrans05.mod: sedim_util.o
 ../../lib/mod/mod_shyfem.mod: shyfem_subs.o
 ../../lib/mod/mod_subset.mod: subset.o
@@ -432,6 +434,11 @@ cleanlinks:
 ../../lib/mod/stab.mod: stability.o
 ../../lib/mod/subqfx.mod: heat_admin.o
 ../../lib/mod/tide.mod: tide_utils.o
+assimil.o: ../../lib/mod/basin.mod ../../lib/mod/intp_fem_file.mod \
+		../../lib/mod/levels.mod \
+		../../lib/mod/mod_assimil_admin.mod \
+		../../lib/mod/shympi.mod 
+assimil_admin.o: ../../lib/mod/nls.mod ../../lib/mod/para.mod
 baroclinic.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mkonst.mod \
 		../../lib/mod/mod_diff_visc_fric.mod \
@@ -439,9 +446,11 @@ baroclinic.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_hydro_print.mod \
 		../../lib/mod/mod_info_output.mod \
 		../../lib/mod/mod_layer_thickness.mod \
+		../../lib/mod/mod_sediment.mod \
+		../../lib/mod/mod_sediment_para.mod \
 		../../lib/mod/mod_trace_point.mod \
-		../../lib/mod/mod_ts.mod ../../lib/mod/pkonst.mod \
-		../../lib/mod/shympi.mod 
+		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod \
+		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod 
 bcvel.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_bclfix.mod \
 		../../lib/mod/mod_geom_dynamic.mod \
@@ -449,6 +458,10 @@ bcvel.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_internal.mod \
 		../../lib/mod/mod_layer_thickness.mod \
+		../../lib/mod/shympi.mod 
+beaching.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
+		../../lib/mod/mod_conz.mod \
+		../../lib/mod/mod_geom.mod ../../lib/mod/para.mod \
 		../../lib/mod/shympi.mod 
 bnd_routines.o: ../../lib/mod/basin.mod \
 		../../lib/mod/intp_fem_file.mod \
@@ -459,7 +472,8 @@ bnd_routines.o: ../../lib/mod/basin.mod \
 		../../lib/mod/mod_geom_dynamic.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_hydro_print.mod \
-		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod 
+		../../lib/mod/para.mod ../../lib/mod/pkonst.mod \
+		../../lib/mod/shympi.mod 
 bnd_scalar.o: ../../lib/mod/intp_fem_file.mod \
 		../../lib/mod/iso8601.mod ../../lib/mod/shympi.mod 
 bndo.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
@@ -484,8 +498,8 @@ boxes.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_layer_thickness.mod \
 		../../lib/mod/mod_meteo.mod \
-		../../lib/mod/mod_ts.mod ../../lib/mod/shympi.mod \
-		../../lib/mod/simul.mod 
+		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod \
+		../../lib/mod/shympi.mod ../../lib/mod/simul.mod 
 check.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/femtime.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mkonst.mod \
@@ -505,22 +519,24 @@ check.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_layer_thickness.mod \
 		../../lib/mod/mod_meteo.mod \
 		../../lib/mod/mod_nohyd.mod \
-		../../lib/mod/mod_ts.mod ../../lib/mod/shympi.mod 
+		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod \
+		../../lib/mod/shympi.mod 
 chezy.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_diff_visc_fric.mod \
 		../../lib/mod/mod_fluidmud.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_hydro_print.mod \
 		../../lib/mod/mod_layer_thickness.mod \
+		../../lib/mod/mod_physical_constants.mod \
 		../../lib/mod/mod_roughness.mod \
-		../../lib/mod/nls.mod ../../lib/mod/pkonst.mod \
-		../../lib/mod/shympi.mod 
+		../../lib/mod/nls.mod ../../lib/mod/para.mod \
+		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod 
 closing.o: ../../lib/mod/arrays.mod ../../lib/mod/basin.mod \
 		../../lib/mod/mkonst.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_hydro_print.mod \
 		../../lib/mod/mod_internal.mod \
-		../../lib/mod/shympi.mod 
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 concentration.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod ../../lib/mod/mkonst.mod \
 		../../lib/mod/mod_area.mod \
@@ -534,7 +550,8 @@ concentration.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_hydro_print.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_layer_thickness.mod \
-		../../lib/mod/mod_ts.mod ../../lib/mod/shympi.mod \
+		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod \
+		../../lib/mod/shympi.mod \
 		../../lib/mod/shympi_debug.mod 
 concentration_omp.o: ../../lib/mod/basin.mod \
 		../../lib/mod/evgeom.mod ../../lib/mod/levels.mod \
@@ -552,16 +569,8 @@ concentration_omp.o: ../../lib/mod/basin.mod \
 const.o: ../../lib/mod/basin.mod ../../lib/mod/befor_after.mod \
 		../../lib/mod/mkonst.mod ../../lib/mod/mod_bnd.mod \
 		../../lib/mod/mod_bound_geom.mod \
-		../../lib/mod/pkonst.mod 
-assimil.o: ../../lib/mod/basin.mod ../../lib/mod/intp_fem_file.mod \
-		../../lib/mod/levels.mod \
-		../../lib/mod/mod_assimil_admin.mod \
-		../../lib/mod/shympi.mod
-assimil_admin.o: ../../lib/mod/nls.mod ../../lib/mod/para.mod
-beaching.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
-		../../lib/mod/mod_conz.mod \
-		../../lib/mod/mod_geom.mod ../../lib/mod/para.mod \
-		../../lib/mod/shympi.mod
+		../../lib/mod/mod_physical_constants.mod \
+		../../lib/mod/para.mod ../../lib/mod/pkonst.mod 
 conz_admin.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mkonst.mod \
 		../../lib/mod/mod_conz.mod \
@@ -573,7 +582,7 @@ conz_common.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_restart.mod \
 		../../lib/mod/shympi.mod 
 conz_util.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
-		../../lib/mod/mod_ts.mod 
+		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod 
 coo_matrix.o: ../../lib/mod/mod_system.mod
 custom_admin.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/femtime.mod \
@@ -593,8 +602,8 @@ custom_admin.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_meteo.mod \
 		../../lib/mod/mod_physical_constants.mod \
 		../../lib/mod/mod_ts.mod \
-		../../lib/mod/mod_waves.mod \
-		../../lib/mod/shympi.mod
+		../../lib/mod/mod_waves.mod ../../lib/mod/para.mod \
+		../../lib/mod/shympi.mod 
 def_para.o: ../../lib/mod/para.mod
 diffusion_admin.o: ../../lib/mod/basin.mod \
 		../../lib/mod/evgeom.mod ../../lib/mod/levels.mod \
@@ -604,7 +613,7 @@ diffusion_admin.o: ../../lib/mod/basin.mod \
 		../../lib/mod/mod_geom.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_hydro_print.mod \
-		../../lib/mod/shympi.mod 
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 discharge_flux.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_bound_dynamic.mod \
@@ -615,13 +624,15 @@ discharge_flux.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_hydro_baro.mod \
 		../../lib/mod/mod_hydro_vel.mod 
+ecological_dummy.o: ../../lib/mod/para.mod
 elems_dealing.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_area.mod \
 		../../lib/mod/mod_depth.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_layer_thickness.mod \
-		../../lib/mod/mod_sort.mod \
+		../../lib/mod/mod_sediment.mod \
+		../../lib/mod/mod_sort.mod ../../lib/mod/para.mod \
 		../../lib/mod/shympi.mod 
 explicit.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod \
@@ -633,8 +644,8 @@ explicit.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_internal.mod \
 		../../lib/mod/mod_layer_thickness.mod \
-		../../lib/mod/mod_ts.mod ../../lib/mod/pkonst.mod \
-		../../lib/mod/shympi.mod \
+		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod \
+		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod \
 		../../lib/mod/shympi_debug.mod \
 		../../lib/mod/shympi_tripple.mod 
 extra.o: ../../lib/mod/basin.mod ../../lib/mod/befor_after.mod \
@@ -647,7 +658,8 @@ extra.o: ../../lib/mod/basin.mod ../../lib/mod/befor_after.mod \
 		../../lib/mod/mod_trace_point.mod \
 		../../lib/mod/mod_ts.mod \
 		../../lib/mod/mod_waves.mod ../../lib/mod/nls.mod \
-		../../lib/mod/shympi.mod ../../lib/mod/simul.mod 
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod \
+		../../lib/mod/simul.mod 
 f_vol.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_area.mod \
 		../../lib/mod/mod_layer_thickness.mod 
@@ -659,7 +671,8 @@ flux.o: ../../lib/mod/basin.mod ../../lib/mod/befor_after.mod \
 		../../lib/mod/mod_sediment.mod \
 		../../lib/mod/mod_trace_point.mod \
 		../../lib/mod/mod_ts.mod ../../lib/mod/nls.mod \
-		../../lib/mod/shympi.mod ../../lib/mod/simul.mod 
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod \
+		../../lib/mod/simul.mod 
 flux_util.o: ../../lib/mod/levels.mod ../../lib/mod/mod_geom.mod \
 		../../lib/mod/shympi.mod 
 flxm.o: ../../lib/mod/shympi.mod ../../lib/mod/simul.mod
@@ -672,14 +685,17 @@ heat_admin2.o: ../../lib/mod/basin.mod \
 		../../lib/mod/mod_debug.mod \
 		../../lib/mod/mod_hydro_print.mod \
 		../../lib/mod/mod_meteo.mod \
-		../../lib/mod/mod_ts.mod 
+		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod \
+		../../lib/mod/shympi.mod 
 heat_areg.o: ../../lib/mod/heat_const.mod \
-		../../lib/mod/mod_physical_constants.mod
+		../../lib/mod/mod_physical_constants.mod 
 heat_coare.o: ../../lib/mod/heat_const.mod
 heat_default.o: ../../lib/mod/heat_const.mod
 heat_gill.o: ../../lib/mod/heat_const.mod
 heat_gotm.o: ../../lib/mod/heat_const.mod
-heat_temp.o: ../../lib/mod/heat_const.mod
+heat_mfsbulk.o: ../../lib/mod/mod_physical_constants.mod
+heat_temp.o: ../../lib/mod/heat_const.mod ../../lib/mod/para.mod
+heat_util2.o: ../../lib/mod/mod_physical_constants.mod
 hydrodynamic.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod ../../lib/mod/mkonst.mod \
 		../../lib/mod/mod_area.mod \
@@ -698,14 +714,16 @@ hydrodynamic.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_meteo.mod \
 		../../lib/mod/mod_nudging.mod \
 		../../lib/mod/mod_roughness.mod \
+		../../lib/mod/mod_subset.mod \
 		../../lib/mod/mod_system.mod \
 		../../lib/mod/mod_trace_point.mod \
 		../../lib/mod/mod_waves.mod \
 		../../lib/mod/mod_zeta_system.mod \
-		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod \
+		../../lib/mod/para.mod ../../lib/mod/pkonst.mod \
+		../../lib/mod/shympi.mod \
 		../../lib/mod/shympi_debug.mod \
 		../../lib/mod/tide.mod 
-ice.o: ../../lib/mod/basin.mod
+ice.o: ../../lib/mod/basin.mod ../../lib/mod/para.mod
 initialize.o: ../../lib/mod/basin.mod \
 		../../lib/mod/coordinates.mod \
 		../../lib/mod/intp_fem_file.mod \
@@ -716,15 +734,18 @@ initialize.o: ../../lib/mod/basin.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_internal.mod \
 		../../lib/mod/mod_roughness.mod \
-		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod 
-intp_tst.o: ../../lib/mod/basin.mod ../../lib/mod/mod_hydro.mod
+		../../lib/mod/para.mod ../../lib/mod/pkonst.mod \
+		../../lib/mod/shympi.mod 
+intp_tst.o: ../../lib/mod/basin.mod ../../lib/mod/mod_hydro.mod \
+		../../lib/mod/para.mod 
 iostr.o: ../../lib/mod/basin.mod ../../lib/mod/befor_after.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_info_output.mod \
 		../../lib/mod/mod_trace_point.mod \
-		../../lib/mod/nls.mod ../../lib/mod/shympi.mod \
-		../../lib/mod/simul.mod 
-lagrange_back.o: ../../lib/mod/basin.mod \
+		../../lib/mod/nls.mod ../../lib/mod/para.mod \
+		../../lib/mod/shympi.mod ../../lib/mod/simul.mod 
+kepsilon.o: ../../lib/mod/mod_physical_constants.mod
+lagrange_back.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_depth.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_hydro_print.mod \
@@ -733,86 +754,83 @@ lagrange_connect.o: ../../lib/mod/basin.mod \
 		../../lib/mod/femtime.mod \
 		../../lib/mod/mod_debug.mod \
 		../../lib/mod/mod_lagrange.mod \
-		../../lib/mod/para.mod
+		../../lib/mod/para.mod 
 lagrange_cont.o: ../../lib/mod/basin.mod \
-		../../lib/mod/mod_geom.mod \
 		../../lib/mod/mod_lagrange.mod \
-		../../lib/mod/mod_lagrange_random.mod
+		../../lib/mod/mod_lagrange_random.mod \
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 lagrange_data.o: ../../lib/mod/shympi.mod
 lagrange_decay.o: ../../lib/mod/femtime.mod \
 		../../lib/mod/mod_lagrange.mod \
 		../../lib/mod/mod_lagrange_random.mod \
 		../../lib/mod/mod_physical_constants.mod \
-		../../lib/mod/para.mod
+		../../lib/mod/para.mod 
 lagrange_dif.o: ../../lib/mod/basin.mod ../../lib/mod/femtime.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_diff_visc_fric.mod \
 		../../lib/mod/mod_lagrange.mod \
 		../../lib/mod/mod_lagrange_mpi.mod \
-		../../lib/mod/mod_lagrange_random.mod \
-		../../lib/mod/shympi.mod
+		../../lib/mod/mod_lagrange_random.mod 
 lagrange_flux.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_geom.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_lagrange.mod \
 		../../lib/mod/mod_lagrange_mpi.mod \
 		../../lib/mod/mod_layer_thickness.mod \
-		../../lib/mod/shympi.mod
+		../../lib/mod/shympi.mod 
 lagrange_init.o: ../../lib/mod/basin.mod \
 		../../lib/mod/mod_lagrange.mod \
 		../../lib/mod/mod_lagrange_mpi.mod \
-		../../lib/mod/shympi.mod \
-		../../lib/mod/para.mod
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 lagrange_inout.o: ../../lib/mod/basin.mod \
 		../../lib/mod/femtime.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_lagrange.mod \
 		../../lib/mod/mod_lagrange_mpi.mod \
 		../../lib/mod/mod_lagrange_random.mod \
 		../../lib/mod/mod_layer_thickness.mod \
-		../../lib/mod/shyfile.mod \
-		../../lib/mod/shympi.mod
+		../../lib/mod/shyfile.mod ../../lib/mod/shympi.mod 
 lagrange_larve.o: ../../lib/mod/mod_lagrange.mod \
-		../../lib/mod/mod_lagrange_random.mod
-lagrange_mpi.o: ../../lib/mod/basin.mod \
-		../../lib/mod/connectivity.mod ../../lib/mod/evgeom.mod \
-		../../lib/mod/femtime.mod \
+		../../lib/mod/mod_lagrange_random.mod 
+lagrange_main.o: ../../lib/mod/basin.mod ../../lib/mod/femtime.mod \
 		../../lib/mod/levels.mod \
-		../../lib/mod/mod_bnd.mod \
+		../../lib/mod/lgr_sedim_module.mod \
+		../../lib/mod/mod_bstress.mod \
+		../../lib/mod/mod_depth.mod \
+		../../lib/mod/mod_geom_dynamic.mod \
+		../../lib/mod/mod_lagrange.mod \
+		../../lib/mod/mod_lagrange_mpi.mod \
+		../../lib/mod/mod_lagrange_random.mod \
+		../../lib/mod/mod_sediment.mod \
+		../../lib/mod/para.mod ../../lib/mod/shyfile.mod \
+		../../lib/mod/shympi.mod 
+lagrange_mpi.o: ../../lib/mod/basin.mod \
+		../../lib/mod/connectivity.mod \
+		../../lib/mod/evgeom.mod ../../lib/mod/femtime.mod \
+		../../lib/mod/levels.mod ../../lib/mod/mod_bnd.mod \
 		../../lib/mod/mod_bound_dynamic.mod \
 		../../lib/mod/mod_diff_visc_fric.mod \
 		../../lib/mod/mod_geom.mod \
 		../../lib/mod/mod_geom_dynamic.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_lagrange.mod \
-		../../lib/mod/mod_meteo.mod ../../lib/mod/para.mod \
-		../../lib/mod/shympi.mod \
-		../../lib/mod/mod_physical_constants.mod
-lagrange_main.o: ../../lib/mod/basin.mod ../../lib/mod/femtime.mod \
-		../../lib/mod/levels.mod \
-		../../lib/mod/lgr_sedim_module.mod \
-		../../lib/mod/mod_depth.mod \
-		../../lib/mod/mod_geom_dynamic.mod \
-		../../lib/mod/mod_lagrange.mod \
-		../../lib/mod/mod_lagrange_mpi.mod \
-		../../lib/mod/mod_lagrange_random.mod \
-		../../lib/mod/shyfile.mod ../../lib/mod/shympi.mod \
-		../../lib/mod/para.mod
+		../../lib/mod/mod_meteo.mod \
+		../../lib/mod/mod_physical_constants.mod \
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 lagrange_sedim.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_bstress.mod \
 		../../lib/mod/mod_diff_visc_fric.mod \
 		../../lib/mod/mod_lagrange.mod \
-		../../lib/mod/mod_lagrange_random.mod \
-		../../lib/mod/mod_sediment.mod 
+		../../lib/mod/mod_lagrange_random.mod 
 lagrange_stk.o: ../../lib/mod/basin.mod \
 		../../lib/mod/mod_lagrange.mod \
 		../../lib/mod/mod_lagrange_mpi.mod \
-		../../lib/mod/mod_meteo.mod
+		../../lib/mod/mod_meteo.mod 
 lagrange_track.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_geom.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_lagrange.mod 
 lagrange_util.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
-		../../lib/mod/mod_lagrange_mpi.mod
+		../../lib/mod/mod_lagrange_mpi.mod 
 lagrange_util_tr.o: ../../lib/mod/basin.mod
 lagrange_utils.o: ../../lib/mod/mod_lagrange.mod
 lagrange_vertical.o: ../../lib/mod/basin.mod \
@@ -822,7 +840,7 @@ lagrange_vertical.o: ../../lib/mod/basin.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_lagrange.mod \
-		../../lib/mod/mod_lagrange_mpi.mod
+		../../lib/mod/mod_lagrange_mpi.mod 
 line_admin.o: ../../lib/mod/basin.mod ../../lib/mod/mod_geom.mod
 lnkmpi.o: ../../lib/mod/basin.mod ../../lib/mod/mod_connect.mod \
 		../../lib/mod/mod_geom.mod \
@@ -832,17 +850,20 @@ meteo_admin.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/meteo_forcing_module.mod \
 		../../lib/mod/mod_bound_dynamic.mod \
 		../../lib/mod/mod_meteo.mod \
-		../../lib/mod/mod_ts.mod ../../lib/mod/shympi.mod 
+		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod \
+		../../lib/mod/shympi.mod 
 meteo_forcing.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/intp_fem_file.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_depth.mod \
 		../../lib/mod/mod_info_output.mod \
 		../../lib/mod/mod_meteo.mod \
+		../../lib/mod/mod_physical_constants.mod \
+		../../lib/mod/para.mod \
 		../../lib/mod/shyfem_strings.mod \
 		../../lib/mod/shympi.mod 
 mkdistance.o: ../../lib/mod/basin.mod ../../lib/mod/mod_geom.mod \
-		../../lib/mod/shympi.mod 
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 model3d_util.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_depth.mod \
@@ -885,17 +906,17 @@ nohydro.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_system.mod \
 		../../lib/mod/mod_ts.mod \
 		../../lib/mod/mod_zeta_system.mod \
-		../../lib/mod/pkonst.mod 
+		../../lib/mod/para.mod ../../lib/mod/pkonst.mod 
 nudge.o: ../../lib/mod/basin.mod ../../lib/mod/intp_fem_file.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_internal.mod \
 		../../lib/mod/mod_layer_thickness.mod \
 		../../lib/mod/mod_nudging.mod \
-		../../lib/mod/shympi.mod 
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 nuopc_shyfem_cap.o: ../../lib/mod/esmf.mod \
 		../../lib/mod/mod_shyfem.mod \
-		../../lib/mod/nuopc.mod 
+		../../lib/mod/nuopc.mod ../../lib/mod/para.mod 
 offline_data.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_diff_visc_fric.mod \
 		../../lib/mod/mod_hydro.mod \
@@ -903,15 +924,14 @@ offline_data.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_offline.mod \
 		../../lib/mod/mod_trace_point.mod \
-		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod \
-		../../lib/mod/shympi.mod
+		../../lib/mod/mod_ts.mod ../../lib/mod/shympi.mod 
 ous_admin.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_depth.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_trace_point.mod \
 		../../lib/mod/shyfile.mod ../../lib/mod/shympi.mod \
 		../../lib/mod/simul.mod 
-outputd.o: ../../lib/mod/femtime.mod
+outputd.o: ../../lib/mod/femtime.mod ../../lib/mod/para.mod
 poisson.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod ../../lib/mod/mkonst.mod \
 		../../lib/mod/mod_depth.mod \
@@ -919,13 +939,13 @@ poisson.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_layer_thickness.mod \
 		../../lib/mod/mod_system.mod \
 		../../lib/mod/mod_zeta_system.mod \
-		../../lib/mod/pkonst.mod 
+		../../lib/mod/para.mod ../../lib/mod/pkonst.mod 
 residual.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_depth.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_hydro_baro.mod \
 		../../lib/mod/mod_layer_thickness.mod \
-		../../lib/mod/simul.mod 
+		../../lib/mod/para.mod ../../lib/mod/simul.mod 
 restart.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_diff_visc_fric.mod \
 		../../lib/mod/mod_geom_dynamic.mod \
@@ -934,20 +954,24 @@ restart.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_keps.mod \
 		../../lib/mod/mod_meteo.mod \
 		../../lib/mod/mod_restart.mod \
-		../../lib/mod/mod_ts.mod ../../lib/mod/shympi.mod 
+		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod \
+		../../lib/mod/shympi.mod 
 rst2shy.o: ../../lib/mod/basin.mod ../../lib/mod/clo.mod \
-		../../lib/mod/iso8601.mod \
-		../../lib/mod/levels.mod ../../lib/mod/mod_conz.mod \
+		../../lib/mod/iso8601.mod ../../lib/mod/levels.mod \
+		../../lib/mod/mod_conz.mod \
+		../../lib/mod/mod_error_stop.mod \
 		../../lib/mod/mod_geom_dynamic.mod \
+		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_restart.mod \
-		../../lib/mod/mod_hydro.mod ../../lib/mod/mod_ts.mod \
-		../../lib/mod/shympi.mod ../../lib/mod/shyfile.mod
+		../../lib/mod/mod_ts.mod ../../lib/mod/shyfile.mod \
+		../../lib/mod/shympi.mod 
 rstinf.o: ../../lib/mod/basin.mod ../../lib/mod/clo.mod \
-		../../lib/mod/mod_restart.mod \
 		../../lib/mod/levels.mod \
+		../../lib/mod/mod_error_stop.mod \
 		../../lib/mod/mod_geom_dynamic.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_hydro_vel.mod \
+		../../lib/mod/mod_restart.mod \
 		../../lib/mod/mod_ts.mod 
 sedim_admin.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/intp_fem_file.mod \
@@ -968,7 +992,9 @@ sedim_admin.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_sediment_para.mod \
 		../../lib/mod/mod_sedtrans05.mod \
 		../../lib/mod/mod_ts.mod \
-		../../lib/mod/mod_waves.mod ../../lib/mod/para.mod 
+		../../lib/mod/mod_waves.mod ../../lib/mod/para.mod \
+		../../lib/mod/shympi.mod 
+sedim_util.o: ../../lib/mod/mod_physical_constants.mod
 shyfem_subs.o: ../../lib/mod/basin.mod \
 		../../lib/mod/befor_after.mod \
 		../../lib/mod/clo.mod \
@@ -1015,6 +1041,7 @@ shyfem_subs.o: ../../lib/mod/basin.mod \
 		../../lib/mod/mod_ts.mod ../../lib/mod/mod_tvd.mod \
 		../../lib/mod/mod_waves.mod \
 		../../lib/mod/mod_zeta_system.mod \
+		../../lib/mod/para.mod \
 		../../lib/mod/projection.mod \
 		../../lib/mod/shympi.mod \
 		../../lib/mod/shympi_debug.mod \
@@ -1023,10 +1050,13 @@ shypre_noopti.o: ../../lib/mod/basin.mod ../../lib/mod/grd.mod
 shypre_opti.o: ../../lib/mod/basin.mod ../../lib/mod/grd.mod
 shypre_subs.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_sort.mod 
+sigma_admin.o: ../../lib/mod/para.mod
 simple_sedi.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_conz.mod \
-		../../lib/mod/mod_layer_thickness.mod 
+		../../lib/mod/mod_layer_thickness.mod \
+		../../lib/mod/mod_restart.mod \
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 simsys_lp.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_system.mod 
 simsys_spkaux.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
@@ -1034,13 +1064,15 @@ simsys_spkaux.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_system_interface.mod \
 		../../lib/mod/shympi.mod 
 sparskit_admin.o: ../../lib/mod/mod_system.mod \
-		../../lib/mod/mod_system_interface.mod 
+		../../lib/mod/mod_system_interface.mod \
+		../../lib/mod/shympi.mod 
 stability.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_diff_visc_fric.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_info_output.mod \
-		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod 
-subset.o: ../../lib/mod/basin.mod
+		../../lib/mod/para.mod ../../lib/mod/pkonst.mod \
+		../../lib/mod/shympi.mod 
+subset.o: ../../lib/mod/basin.mod ../../lib/mod/shympi.mod
 substress.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_depth.mod \
@@ -1050,19 +1082,21 @@ substress.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_parwaves.mod \
 		../../lib/mod/mod_physical_constants.mod \
 		../../lib/mod/mod_ts.mod \
-		../../lib/mod/mod_waves.mod \
-		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod
+		../../lib/mod/mod_waves.mod ../../lib/mod/para.mod \
+		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod 
 test_zeta.o: ../../lib/mod/basin.mod ../../lib/mod/mod_hydro.mod \
 		../../lib/mod/shympi.mod 
+tide_utils.o: ../../lib/mod/mod_physical_constants.mod
 tidef.o: ../../lib/mod/basin.mod ../../lib/mod/coordinates.mod \
 		../../lib/mod/iso8601.mod \
 		../../lib/mod/mod_depth.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_physical_constants.mod \
-		../../lib/mod/shympi.mod ../../lib/mod/tide.mod
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod \
+		../../lib/mod/tide.mod 
 time_admin.o: ../../lib/mod/femtime.mod \
 		../../lib/mod/mod_info_output.mod \
-		../../lib/mod/shympi.mod 
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 topological_admin.o: ../../lib/mod/basin.mod \
 		../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_geom.mod \
@@ -1070,7 +1104,8 @@ topological_admin.o: ../../lib/mod/basin.mod \
 		../../lib/mod/shympi.mod 
 toxical.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mkonst.mod \
-		../../lib/mod/mod_diff_visc_fric.mod 
+		../../lib/mod/mod_diff_visc_fric.mod \
+		../../lib/mod/para.mod 
 trace.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_geom_dynamic.mod \
 		../../lib/mod/mod_hydro.mod \
@@ -1085,7 +1120,7 @@ transforms.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_hydro_print.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_layer_thickness.mod \
-		../../lib/mod/shympi.mod 
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 tsfile_admin.o: ../../lib/mod/intp_fem_file.mod \
 		../../lib/mod/levels.mod 
 turbine.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
@@ -1099,7 +1134,7 @@ turbine.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_internal.mod \
 		../../lib/mod/mod_nudging.mod \
-		../../lib/mod/mod_physical_constants.mod
+		../../lib/mod/mod_physical_constants.mod 
 turbulence.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/femtime.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_area.mod \
@@ -1114,21 +1149,22 @@ turbulence.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_meteo.mod \
 		../../lib/mod/mod_restart.mod \
 		../../lib/mod/mod_roughness.mod \
-		../../lib/mod/mod_ts.mod ../../lib/mod/pkonst.mod \
-		../../lib/mod/shympi.mod
+		../../lib/mod/mod_ts.mod ../../lib/mod/para.mod \
+		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod 
 tvd_admin.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_hydro_print.mod \
 		../../lib/mod/mod_hydro_vel.mod \
 		../../lib/mod/mod_layer_thickness.mod \
 		../../lib/mod/mod_quad_tree.mod \
-		../../lib/mod/mod_tvd.mod ../../lib/mod/shympi.mod \
+		../../lib/mod/mod_tvd.mod ../../lib/mod/para.mod \
+		../../lib/mod/shympi.mod \
 		../../lib/mod/shympi_tvd.mod 
 water_ren_time.o: ../../lib/mod/basin.mod \
 		../../lib/mod/custom_dates.mod \
 		../../lib/mod/evgeom.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_conz.mod \
-		../../lib/mod/mod_depth.mod \
+		../../lib/mod/mod_depth.mod ../../lib/mod/para.mod \
 		../../lib/mod/shympi.mod ../../lib/mod/simul.mod 
 waves_admin.o: ../../lib/mod/basin.mod \
 		../../lib/mod/coordinates.mod \
@@ -1142,15 +1178,16 @@ waves_admin.o: ../../lib/mod/basin.mod \
 		../../lib/mod/mod_meteo.mod \
 		../../lib/mod/mod_physical_constants.mod \
 		../../lib/mod/mod_roughness.mod \
-		../../lib/mod/mod_waves.mod \
-		../../lib/mod/pkonst.mod
+		../../lib/mod/mod_waves.mod ../../lib/mod/para.mod \
+		../../lib/mod/pkonst.mod 
+waves_spm.o: ../../lib/mod/mod_physical_constants.mod
 wetdry.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mkonst.mod \
 		../../lib/mod/mod_geom_dynamic.mod \
 		../../lib/mod/mod_hydro.mod \
 		../../lib/mod/mod_hydro_baro.mod \
 		../../lib/mod/mod_info_output.mod \
-		../../lib/mod/shympi.mod 
+		../../lib/mod/para.mod ../../lib/mod/shympi.mod 
 ww3.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod \
 		../../lib/mod/mod_depth.mod \
@@ -1158,7 +1195,7 @@ ww3.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_meteo.mod \
 		../../lib/mod/mod_physical_constants.mod \
 		../../lib/mod/mod_roughness.mod \
-		../../lib/mod/mod_waves.mod \
+		../../lib/mod/mod_waves.mod ../../lib/mod/para.mod \
 		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod \
 		../../lib/mod/w3cplshyfem.mod \
 		../../lib/mod/w3gdatmd.mod \
@@ -1168,10 +1205,5 @@ ww3.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/wminitmd.mod \
 		../../lib/mod/wmwavemd.mod \
 		../../lib/mod/yowdatapool.mod \
-		../../lib/mod/yownodepool.mod
-heat_mfsbulk.o: ../../lib/mod/mod_physical_constants.mod
-heat_util2.o: ../../lib/mod/mod_physical_constants.mod
-kepsilon.o: ../../lib/mod/mod_physical_constants.mod
-tide_utils.o: ../../lib/mod/mod_physical_constants.mod
-waves_spm.o: ../../lib/mod/mod_physical_constants.mod
+		../../lib/mod/yownodepool.mod 
 

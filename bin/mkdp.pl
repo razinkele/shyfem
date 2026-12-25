@@ -16,6 +16,7 @@
 # 04.01.2016	ggu	sort targets and dependencies alphabetically
 # 24.06.2019    mbj     adapted for F90 files
 # 23.10.2024    ggu     avoid infinite loop
+# 25.12.2026    arb     an include file not found here (mpif.h) is no dependency
 #
 #------------------------------------------------------
 
@@ -49,6 +50,7 @@ use strict;
 
 #------------------------------------------------------
 
+%::missing_inc = ();		# include files not found, reported once
 $::moddir = "" unless $::moddir;
 $::nomake = 1 if $::nomake;
 $::debug = 1 if $::debug;
@@ -135,8 +137,10 @@ sub handle_file {
 
     if( $hfile ) {
       print STDERR "include found: $hfile\n" if $::debug;
-      my $ins = insert_inc($rlist,$hfile);
-      if( $ins ) {	#new
+      if( not -f $hfile ) {	# a system header (mpif.h): no dependency
+        print STDERR "include file not found, not a dependency: $hfile\n"
+		unless $::missing_inc{$hfile}++;
+      } elsif( insert_inc($rlist,$hfile) ) {	#new
         handle_file($hfile,$rlist);
       }
       $hfile = "";

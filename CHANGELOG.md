@@ -97,6 +97,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed — Build
 
+- **`make depend` runs again in `src/shyfem`, and the dependency lines there list every module the sources use, so an incremental build recompiles the objects that use a changed module.**
+  - `bin/mkdp.pl` stopped with "Cannot open file mpif.h" at `lagrange_mpi.f90`'s `include 'mpif.h'`. An include file that is not in the folder (a system header) is now no dependency, and the script says so once.
+  - Since then the lines were added by hand, and 70 module uses in 57 objects were missing: `para` in most of them, `mod_subset` in `hydrodynamic.o`, `mod_bstress` and `mod_sediment` in `lagrange_main.o`, `mod_restart` in `simple_sedi.o`, and others. After a change to one of these modules, `make fem` did not recompile its users.
+  - The section below `# DO NOT DELETE THIS LINE` is now `make depend`'s output: 71 dependencies added, and 4 removed that no `use` statement asks for. One use is still not listed: `nuopc_shyfem_cap.f90`'s `NUOPC_Model`, an ESMF module on a continued `use` line that the script does not read.
+  - The object lists above that line are unchanged.
+
 - **Two OpenMP critical sections no longer have the name of the procedure they are in, so `tvd.f90` compiles with Intel's ifx.** The critical sections in `tvd_error_record` and `tvd_test_take` (`src/utils/shyutil/tvd.f90`; the first name is also used in `src/shyfem/tvd_admin.f90`) were named after those procedures. OpenMP treats the name of a critical section as a global name; gfortran accepts the clash, but ifx 2026.1 refuses it (error #6468), so `tvd.f90` did not compile. They are now `tvd_err_lock` and `tvd_test_lock`. Each name still covers the same sections, so the locking is unchanged.
 
 ### Changed — Docs
