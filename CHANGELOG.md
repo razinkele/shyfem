@@ -103,6 +103,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The section below `# DO NOT DELETE THIS LINE` is now `make depend`'s output: 69 module uses and 2 module-producer lines added, and 4 lines removed that no `use` statement asks for. One use is still not listed: `nuopc_shyfem_cap.f90`'s `NUOPC_Model`, an ESMF module on a continued `use` line that the script does not read.
   - The object lists above that line are unchanged, and so is the compile order of a clean build.
   - `bin/mkdp.pl` also lists no compiler-provided module (`ieee_arithmetic`, `ieee_exceptions`, `ieee_features`, `omp_lib`) any more. In `src/utils/shympi` it wrote `ieee_*` lines that no rule makes, so a regenerated Makefile there stopped the build with "No rule to make target".
+- **`make` in `src/shyfem` or `src/tools/shyplot` writes an object that belongs to another folder back into that folder, so the program links the new code.**
+  - `shyplot` links `elabtime.o`, `elabutil.o` and `shy_util2.o` from `src/tools/shyelab`. `shyfem` links `mercury_dummy.o` and `bfm_dummy.o` from `src/contrib/ecological`, and that folder's EUTRO or AQUABC objects when one is chosen.
+  - Their compile rules had no `-o $@`. After a change to such a source, `make` in the linking folder compiled it into the current folder, linked the old object, and compiled it again on the next `make`.
+  - Checked with a marker routine added to `elabtime.f90`: after `make` in `src/tools/shyplot`, `shyplot` lacked it; now it has it.
+  - A clean build compiles the same files with the same flags in the same order; only `-o` is added.
 
 - **Two OpenMP critical sections no longer have the name of the procedure they are in, so `tvd.f90` compiles with Intel's ifx.** The critical sections in `tvd_error_record` and `tvd_test_take` (`src/utils/shyutil/tvd.f90`; the first name is also used in `src/shyfem/tvd_admin.f90`) were named after those procedures. OpenMP treats the name of a critical section as a global name; gfortran accepts the clash, but ifx 2026.1 refuses it (error #6468), so `tvd.f90` did not compile. They are now `tvd_err_lock` and `tvd_test_lock`. Each name still covers the same sections, so the locking is unchanged.
 

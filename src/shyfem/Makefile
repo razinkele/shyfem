@@ -317,16 +317,16 @@ info:
 #------------------------------------------------------------------------
 
 %.o: %.F90
-	$(F77) $(XWW3FFLAGS) $(FFLAGS) -c $<
+	$(F77) $(XWW3FFLAGS) $(FFLAGS) -c $< -o $@
 
 %.o: %.f
-	$(F77) $(FFLAGS) $(INCLUDE) -c $<
+	$(F77) $(FFLAGS) $(INCLUDE) -c $< -o $@
 
 lagrange_mpi.o: lagrange_mpi.f90
 	$(F77) $(FFLAG_SPECIAL) $(INCLUDE) -c $<
 
 %.o: %.f90
-	$(F77) $(FFLAGS) $(INCLUDE) -c $<
+	$(F77) $(FFLAGS) $(INCLUDE) -c $< -o $@
 
 #------------------------------------------------------------------------
 
