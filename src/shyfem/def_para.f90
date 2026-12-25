@@ -423,24 +423,21 @@
 	call addpar('idtdbg',0.)
 	call addpar('itmdbg',-1.)
 
-! |idtvol|, |itmvol|	Time step and start time for writing to file VOL,
-!			the file containing volume information of areas
-!			defined by transects.
-!			The transects that are used to compute the volumes
-!			are given in section |volume| of
-!			the parameter file.
-!			Not used at present: no VOL file is written, and
+! |idtvol|, |itmvol|	Not used at present: no VOL file is written, and
 !			a section |volume| stops the run at start-up.
+!			They are meant to give the time step and start
+!			time for writing to file VOL, the file containing
+!			volume information of areas defined by transects
+!			(given in section |volume| of the parameter file).
 
 	call addpar('idtvol',0.)
 	call addpar('itmvol',-1.)
 
-! |netcdf|		This parameter chooses output in NetCDF format 
-!			if |netcdf| is 1, else the format is unformatted
-!			FORTRAN files. (Default 0)
-!			Not used at present: the output is written in the
+! |netcdf|		Not used at present: the output is written in the
 !			SHY format whatever |netcdf| is (|shyelab -outformat nc|
-!			converts it).
+!			converts it). The parameter is meant to choose output
+!			in NetCDF format if |netcdf| is 1, else unformatted
+!			FORTRAN files. (Default 0)
 
 	call addpar('netcdf',0.)
 
@@ -562,18 +559,19 @@
 ! A time and date can be assigned to the simulation. These values
 ! refer to the time 0 of the FEM model. The format for the date is
 ! YYYYMMDD and for the time HHMMSS.
-! You can also give a time zone if your time is not referring to
-! GMT but to another time zone such as MET.
+! A time zone (|tz|) is meant to be given if your time does not refer
+! to GMT but to another time zone such as MET; it is not read at present.
 
 ! |date|                The real date corresponding to time 0.
 !                       It must be given: a run without |date| stops
 !                       at start-up. Set |date| = 0 to run without
 !                       a date. (No default)
 ! |time|                The real time corresponding to time 0. (Default 0)
-! |tz|                  The time zone you are in. This is 0 for GMT, 1 for MET
-!                       and 2 for MEST (MET summer time). (Default 0)
-!                       Not used at present: the model reads no
+! |tz|                  Not used at present: the model reads no
 !                       time zone, and setting |tz| changes nothing.
+!                       It is meant to give the time zone you are in:
+!                       0 for GMT, 1 for MET and 2 for MEST (MET summer
+!                       time). (Default 0)
 
         call addpar('date',-1.)
         call addpar('time',0.)
@@ -2222,8 +2220,8 @@
         call addfnm('temptau',' ')
         call addfnm('salttau',' ')
 
-! |bfmini|	Name of file containing initial conditions for bfm
-!		(not read at present)
+! |bfmini|	Not read at present. It is meant to name the file
+!		containing initial conditions for bfm.
 ! |offlin|	Name of the file if a offline is to be performed. The
 !		file has to be produced by a previous run
 !		with the parameter |idtoff| greater than 0.

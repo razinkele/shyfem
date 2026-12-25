@@ -94,17 +94,15 @@
 !    \end{itemize}
 ! \end{itemize}
 !
-! SHYFEM also allows to perform the tidal analysis of water levels
-! during the model runtime. The tidal analysis is actived by setting
-! |itmtid| and |idttid|. |idttid| should be long enough to perform 
-! a reliable analysis. The parameter |itmtid| can be used to start 
-! the analysis after the simulation spin-up. The tidal analysis module
-! write an output file .tide.shy containing amplitudes and phases
-! of all tidal constituents over the computational domain (on the 
-! nodes).
-! This runtime analysis is not available at present: |itmtid| and
-! |idttid| are not parameters of the model (a run that sets them
-! stops at start-up), and the analysis is never called.
+! A tidal analysis of water levels during the model runtime is not
+! available at present: |itmtid| and |idttid| are not parameters of
+! the model (a run that sets them stops at start-up), and the analysis
+! is never called. It is meant to work as follows: the analysis is
+! activated by setting |itmtid| and |idttid|. |idttid| should be long
+! enough to perform a reliable analysis, and |itmtid| can be used to
+! start the analysis after the simulation spin-up. The module would
+! write an output file .tide.shy containing amplitudes and phases of
+! all tidal constituents over the computational domain (on the nodes).
 !
 ! DOCS  END
 !********************************************************************

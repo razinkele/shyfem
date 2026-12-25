@@ -94,6 +94,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `thpar`, `shpar` and `chpar` default to `dhpar`, `nad` to `nadist`, and `dlat` to the latitude stored in the basin; the docs said 0. `c_phi` defaults to 0, not 0.9996 (a copy of `c_skal`'s line).
   - `netcdf`, `tz`, `idtvol`/`itmvol` and `bfmini` are accepted but not read: `netcdf = 1` still writes SHY files, `idtvol` writes no VOL file, and a `$volume` section stops the run (exit 33).
   - The runtime tidal analysis (`itmtid`, `idttid`) is not available: the keys are not parameters (a run that sets them stops with exit 7), and the analysis is never called.
+- **Those notes now come first.** For `netcdf`, `tz` (with the time-zone sentence of the time and date section), `idtvol`/`itmvol`, `bfmini` and the runtime tidal analysis, the docs said what the key does and then that it is not used; they now say first that it is not used, then what it is meant to do, so no sentence says that it works. Found by a CodeRabbit review of #505.
 
 ### Changed — CI
 
