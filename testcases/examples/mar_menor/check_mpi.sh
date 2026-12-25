@@ -150,15 +150,22 @@
 #      and 27 output files: every file written with both time records
 #      (before, the 11th file stopped it: "nfill>nmax", exit 0); PASS line
 #      "FEMELAB SPLIT CHECK: PASS"
-#   Checks 6 to 23 are separate scripts in this folder; each counts as
+#  24. check_shybas_part.sh (serial only, no NP): shybas -part on a
+#      regular grid the script writes: two domains and one domain pass
+#      the connection check (exit 0), a C-shaped domain has one
+#      connection error, node 42, and ends with exit 7 (before, the
+#      partitions of two domains or more that were tried stopped in that
+#      check: "STOP error stop insert_item_in_list", exit 0); PASS line
+#      "SHYBAS PART CHECK: PASS"
+#   Checks 6 to 24 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
-#   the UI runs too; check 18: check_shympi_debug), python3 (with numpy for
+#   the UI runs too; check 18: check_shympi_debug; check 24: shybas), python3 (with numpy for
 #   checks 19 and 20, with netCDF4 only
 #   for the optional variable-by-variable report of check 6), git (check 7
 #   finds the d5 partitions through the checkout), ncdump (check 16, only
@@ -390,6 +397,9 @@ sub_check 22 partition_quality "PARTITION QUALITY CHECK: PASS" check_partition_q
 
 echo "=== 23. femelab -split: every output file written, however many (11, a wind pair, 27)"
 sub_check 23 femelab_split "FEMELAB SPLIT CHECK: PASS" check_femelab_split.sh
+
+echo "=== 24. shybas -part: the connection check of each domain runs (two domains, one domain, a C-shaped domain with one error)"
+sub_check 24 shybas_part "SHYBAS PART CHECK: PASS" check_shybas_part.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"

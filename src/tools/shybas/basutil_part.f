@@ -46,6 +46,7 @@
 ! 13.04.2022    ggu     new call to make_links (ibound)
 ! 04.04.2023    ggu     minor changes
 ! 21.11.2024    ggu     renamed some routines
+! 25.12.2026    arb     connection check on the domain itself, errors exit 7
 !
 !****************************************************************
 
@@ -404,35 +405,56 @@
 
 	subroutine check_bas_connections(kerr)
 
-! this checks connections with link/lenk data structure
+! checks the connections of the whole basin and of each domain with
+! the connection framework of connections.f90: a node whose elements
+! do not form one fan has a connection error
+!
+! errors are only reported: bas_partition.grd has been written
+! before this check, so a correction made here would not reach it
+! (the correction loop is kept, switched off by bhandle_errors,
+! as in check_bas_connections of shyparts_basutil.f90)
+!
+! a partition with connection errors ends the program with an error
 
 	use basin
 	use mod_save_index
 	use shympi
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
-	integer kerr
+	integer, intent(out) :: kerr
 
 	logical bloop
 	logical bwrite
+	logical bhandle_errors
 	integer nloop
-	integer ic,nc,ncol,kext,iu
-	integer nk,ne
+	integer ic,nc,ncol,kext,iu,k
+	integer nk,ne,ierr
+	integer nerr_basin,nerr
 	integer nenv(3,nel)
 	integer icolor(nkn)
 	integer icol(nkn)
 	integer nodep(nkn)
 	integer elemp(nel)
+	integer, allocatable :: kerror(:)
 	character*256 grdfile
 
 	integer ipint,ipext
 
 	bwrite = .false.
+	bhandle_errors = .false.	!errors are only reported
 	bloop = .true.
 	nloop = 0
+	nerr = 0
 	icolor = iarnv
 	nc = maxval(icolor)
+
+	allocate(kerror(nkn),stat=ierr)
+	if( ierr /= 0 ) then
+	  call tool_error_stop('check_bas_connections'
+     +			,'allocation failed')
+	end if
 
 	iu = 0
 	if( shympi_is_master() ) iu = 777
@@ -441,7 +463,12 @@
 	write(6,*) 'checking total domain... total domains = ',nc
 	write(6,*) '========================================'
 
-	call check_elem_index(nkn,nel,nen3v,kerr)
+	do k=1,nkn
+	  nodep(k) = k
+	end do
+	call check_elem_index(nkn,nel,nen3v,kerr,kerror)
+	nerr_basin = kerr
+	if( kerr > 0 ) call print_conn_errors(0,kerr,kerror,nodep)
 
 !---------------------------------------------
 ! loop on domains
@@ -451,29 +478,30 @@
 
 	nloop = nloop + 1
 	if( nloop > 10 ) exit
-	!if( nloop > 1 ) exit
+	nerr = 0
 
 	do ic=1,nc
 	  ncol = count( icolor == ic )
 	  if( ncol == 0 ) cycle
 
-	  !write(6,*) '========================================'
 	  if( bwrite ) write(6,*) 'checking domain ',ic,ncol
-	  !write(6,*) '========================================'
 
 	  call make_elem_index(.true.,ic,icolor
      +				,nk,ne,nenv,nodep,elemp)
 	  call make_new_index(nk,ne,nenv,nodep,elemp)
-	  call check_elem_index(nk,ne,nenv,kerr)
+	  call check_elem_index(nk,ne,nenv,kerr,kerror)
+	  if( kerr > 0 ) then
+	    call print_conn_errors(ic,kerr,kerror,nodep)
+	    nerr = nerr + kerr
+	  end if
 
 	  !-------------------------------------------
-	  ! handle errors
+	  ! handle errors (switched off, see above)
 	  !-------------------------------------------
 
 	  kext = 0
-	  if( kerr /= 0 ) then
-	    kext = ipext(kerr)
-	    !write(6,*) 'adjusting node kerr = ',kerr,kext,ic
+	  if( bhandle_errors .and. kerr /= 0 ) then
+	    kext = ipext(kerror(1))
 	    call restore_old_index
 	    call adjust_domain(ic,nkn,icolor,kext)
 	    exit
@@ -482,7 +510,7 @@
 	  call restore_old_index
 	end do
 
-	if( kerr > 0 ) then
+	if( bhandle_errors .and. kerr > 0 ) then
 	  if( iu > 0 ) write(iu,*) 'check_bas_connections: '
      &				,nloop,kerr,kext
 	  call elim_isolated_element(icolor,kerr)
@@ -491,10 +519,11 @@
 	if( ic > nc ) bloop = .false.
 	end do
 
-
 !---------------------------------------------
 ! end of loop on domains
 !---------------------------------------------
+
+	kerr = nerr_basin + nerr
 
 	if( kerr == 0 ) then
 	  if( nloop > 1 ) then
@@ -503,8 +532,9 @@
 	    write(6,*) 'no problems found in domains'
 	  end if
 	else
-	  write(6,*) 'could not correct error in connections...',nloop
-	  write(6,*) 'error occurred in domain ',my_id
+	  write(6,*) 'total connection errors: ',kerr
+	  write(6,*) 'bas_partition.grd has been written'
+     +			,' but has connection errors'
 	  call write_partition_bas_grd(icolor)  
 	end if
 
@@ -512,9 +542,49 @@
 
 	call shympi_syncronize
 
+	if( kerr > 0 ) then
+	  call tool_error_stop('check_bas_connections'
+     +			,'partition has connection errors')
+	end if
+
 !---------------------------------------------
 ! end of routine
 !---------------------------------------------
+
+	end
+
+!*******************************************************************
+
+	subroutine print_conn_errors(ic,nerr,kerror,nodep)
+
+! prints the nodes with a connection error (ic = 0: whole basin)
+!
+! kerror(1:nerr) are nodes of the checked mesh, nodep maps them to
+! basin nodes, ipv holds their external numbers
+
+	use basin
+
+	implicit none
+
+	integer, intent(in) :: ic
+	integer, intent(in) :: nerr
+	integer, intent(in) :: kerror(nerr)
+	integer, intent(in) :: nodep(*)
+
+	integer i,k,kb
+
+	if( ic == 0 ) then
+	  write(6,*) 'connection errors in the whole basin: ',nerr
+	else
+	  write(6,*) 'connection errors in domain ',ic-1
+     +			,' (area code ',ic,'): ',nerr
+	end if
+	write(6,'(a)') '    node (ext)               x               y'
+	do i=1,nerr
+	  k = kerror(i)
+	  kb = nodep(k)
+	  write(6,'(i14,2f16.3)') ipv(k),xgv(kb),ygv(kb)
+	end do
 
 	end
 
@@ -587,29 +657,36 @@
 
 !*******************************************************************
 
-	subroutine check_elem_index(nk,ne,nenv,kerr)
+	subroutine check_elem_index(nk,ne,nenv,kerr,kerror)
 
-! checks the element structure
+! checks the element structure of the basin or of a domain with the
+! connection framework, as check_elem_index in shyparts_basutil.f90
 !
-! in order to get correct error feed back, the original arrays
-! nen3v, ipv, ipev have to be altered
-! they are saved at the beginning and then restored at the end
+! returns in kerr the number of nodes with a connection error and in
+! kerror(1:kerr) these nodes (numbered as in nenv, 1 to nk)
+!
+! set_geom is not called: for a domain the basin arrays hold the
+! domain only in their first ne elements, and set_geom, which works
+! on the whole basin, stopped on that mix in the cases run (shybas.f
+! has already called it for the basin)
 
-	use basin
-	use mod_geom
+	use mod_connect
 
 	implicit none
 
-	integer nk,ne
-	integer nenv(3,ne)
-	integer kerr
+	integer, intent(in) :: nk,ne
+	integer, intent(in) :: nenv(3,ne)
+	integer, intent(out) :: kerr
+	integer, intent(out) :: kerror(nk)
 
-	integer k,ie,ngrm
-	integer ibound(nkn)
+	integer ierr
 
-	call set_geom
-
-	call make_links(nk,ne,nenv,ibound,kerr)
+	kerror = 0
+	call connect_init(nk,ne,nenv,ierr)
+	kerr = nk
+	call connect_errors(kerr,kerror)	!kerr unchanged if no error
+	if( kerror(1) == 0 ) kerr = 0
+	call connect_release
 
 	end
 
