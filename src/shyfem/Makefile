@@ -322,8 +322,15 @@ info:
 %.o: %.f
 	$(F77) $(FFLAGS) $(INCLUDE) -c $<
 
+# lagrange_mpi.f90 includes mpif.h, whose MPI calls pass buffers of
+# different types and ranks: it gets FFLAGS (so DEBUG and BOUNDS apply to it as to
+# every other file) plus -fallow-argument-mismatch where the compiler
+# section of Rules.make puts it in FFLAG_SPECIAL (gfortran)
+
+MPIF_FLAG = $(filter -fallow-argument-mismatch,$(FFLAG_SPECIAL))
+
 lagrange_mpi.o: lagrange_mpi.f90
-	$(F77) $(FFLAG_SPECIAL) $(INCLUDE) -c $<
+	$(F77) $(FFLAGS) $(MPIF_FLAG) $(INCLUDE) -c $<
 
 %.o: %.f90
 	$(F77) $(FFLAGS) $(INCLUDE) -c $<
