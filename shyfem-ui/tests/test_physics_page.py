@@ -1732,18 +1732,21 @@ class TestItmsedStartsTheModel:
     before doing anything until the first time step that ends at
     t >= itmsed (sedim_admin.f90; documented in #522). With itmsed = 3600 a
     reset at adjtime = 1800 never happens, one at 5400 does. The UI must not
-    present itmsed as an output setting only."""
+    present itmsed as an output setting only. It gates the full sediment
+    transport ($sedtr, isedi) only: the simple module of the same panel
+    (issedi, simple_sedi.f90) starts at its first call whatever itmsed is,
+    so the text names full sediment transport, not "sediment" alone."""
 
-    def test_description_names_the_model(self):
+    def test_description_names_full_sediment_transport(self):
         desc = COMMON_PARAMS["sedtr"]["itmsed"][0].lower()
-        assert "model" in desc, desc
+        assert "full sediment transport" in desc, desc
         assert "output" in desc, desc
 
     def test_options_are_unchanged(self):
         """Only the description changes; the rest is parsed."""
         assert COMMON_PARAMS["sedtr"]["itmsed"][1:] == ("int", -1, "s", "")
 
-    def test_physics_label_names_the_model(self):
+    def test_physics_label_names_full_sediment_transport(self):
         import inspect
         import re
 
@@ -1752,4 +1755,4 @@ class TestItmsedStartsTheModel:
         src = inspect.getsource(physics)
         m = re.search(r'input_text\(\s*"itmsed",\s*"([^"]*)"', src)
         assert m, "the itmsed input of the physics page was not found"
-        assert "model" in m.group(1).lower(), m.group(1)
+        assert "full sediment transport" in m.group(1).lower(), m.group(1)
