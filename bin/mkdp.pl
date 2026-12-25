@@ -17,6 +17,7 @@
 # 24.06.2019    mbj     adapted for F90 files
 # 23.10.2024    ggu     avoid infinite loop
 # 25.12.2026    arb     an include file not found here (mpif.h) is no dependency
+# 25.12.2026    arb     intrinsic modules ieee_* and omp_lib are no dependency
 #
 #------------------------------------------------------
 
@@ -32,6 +33,10 @@ use strict;
 			'ifposix.mod'			=> 	1,
 			'iso_c_binding.mod'		=> 	1,
 			'iso_fortran_env.mod'		=> 	1,
+			'ieee_arithmetic.mod'		=> 	1,
+			'ieee_exceptions.mod'		=> 	1,
+			'ieee_features.mod'		=> 	1,
+			'omp_lib.mod'			=> 	1,
 		    );
 
 %::ignore_define_modules = (
