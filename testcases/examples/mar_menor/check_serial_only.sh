@@ -61,7 +61,7 @@ SCR="$(mktemp -d "${TMPDIR:-/tmp}/serialonly.XXXXXX")" || exit 1
 TAG="sol$$"
 cleanup() {
   local f
-  for f in "$HERE/${TAG}"*; do [ -e "$f" ] && rm -f "$f"; done
+  for f in "$HERE/${TAG}_"*; do [ -e "$f" ] && rm -f "$f"; done
 }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT TERM
@@ -81,7 +81,7 @@ mkstr() {
   sed -e "s/^        mm_hyd_41\$/        $name/" \
       -e "s/itend = '[^']*'/itend = '2009-01-01::00:30:00'/" \
       -e '/^[[:space:]]*ztilt[[:space:]]*=/d' -e '/^[[:space:]]*ktilt[[:space:]]*=/d' \
-      mm_hyd_41.str > "$name.str" || return 1
+      mm_hyd_41.str > "$name.str" || { fail "cannot copy mm_hyd_41.str to $name.str"; return 1; }
   [ "$is" = - ] || sed -i -e "${SED/ISEDI/$is}" "$name.str"
   [ "$iw" = - ] || sed -i -e "${WAV/IWAVE/$iw}" "$name.str"
   local nsed=0 nwav=0
