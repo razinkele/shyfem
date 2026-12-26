@@ -1,8 +1,9 @@
 #!/bin/bash
 #------------------------------------------------------------------------
 # shyelab -averbas (the basin average, the web UI's Basin Average),
-# issues #380, #382 and #386; and the closing lists of -averbas and
-# -node, issue #384 (rows 8 and 9).
+# issues #380, #382 and #386; the closing lists of -averbas and -node,
+# issue #384 (rows 8 and 9); and the line file formats of -areas, issue
+# #527 (row 11).
 #
 # Usage:  ./check_averbas.sh
 #
@@ -124,6 +125,19 @@
 #      fill of layers 2..n: 742 average 0.019 at every record (surface
 #      value times top-layer volume over column volume), 742.2d.1 1.538
 #      where the field is 35.000.
+#  11. -areas with the polygon of rows 5 and 6 as a .bnd file (x y flag,
+#      the flag 1 on the first point of a line) and as an .xy file (x y):
+#      on the T/S file the files written are those of row 5 with the
+#      .grd (folder ats), the same names, byte for byte.  Before #527
+#      is_bnd_file and is_xy_file read the first line list-directed into
+#      a character variable, which keeps only its first number: neither
+#      format was recognised and shyelab stopped with "cannot determine
+#      file format" (exit 7).  And a .bnd file whose first line is 300
+#      characters long (its flag after column 256, the buffer of the
+#      two tests) is refused: exit 7, "cannot determine file format".
+#      With the first fix of #527 the tests judged the first 256
+#      characters, two numbers, and took the .bnd file for an .xy file,
+#      which joins its separate lines into one.
 # Not checked: an -areas line around no node; in row 9 the pattern
 # lines of the list (what.dim.txt, what.dim.point); a call that
 # elaborates no record (it prints its lists and writes no file: #423).
@@ -476,6 +490,49 @@ elif averbas 10 eco "$ECO"; then
   else
     fail "row 10: shyelab -node 340,628,241 failed (log in $SCR/enode)"
   fi
+fi
+
+echo "=== 11. -areas with the polygon of row 5 as a .bnd and an .xy file: the files of the .grd"
+cat > "$SCR/east.bnd" << 'EOF'
+698000. 4169500. 1
+711000. 4169500. 0
+711000. 4194000. 0
+698000. 4194000. 0
+698000. 4169500. 0
+EOF
+awk '{ print $1, $2 }' "$SCR/east.bnd" > "$SCR/east.xy"
+want=$(cd "$SCR/ats" 2> /dev/null && ls | grep -v '^shyelab\.log$' | tr '\n' ' ')
+if [ -z "$want" ]; then
+  fail "row 11: row 5 wrote no files in ats to compare with"
+else
+  for e in bnd xy; do
+    averbas 11 "a$e" "$RUN.ts.shy" -areas "$SCR/east.$e" || continue
+    got=$(cd "$SCR/a$e" && ls | grep -v '^shyelab\.log$' | tr '\n' ' ')
+    if [ "$got" != "$want" ]; then
+      fail "row 11: the .$e area wrote '$got', the .grd of row 5 '$want'"
+      continue
+    fi
+    bad=""
+    for f in $want; do cmp -s "$SCR/ats/$f" "$SCR/a$e/$f" || bad="$bad $f"; done
+    if [ -n "$bad" ]; then
+      fail "row 11: with the .$e area these files differ from row 5's:$bad"
+    else
+      echo "  .$e: the files of the .grd, byte for byte: $want"
+    fi
+  done
+fi
+printf '%s%284s\n' '698000. 4169500.' 1 > "$SCR/long.bnd"
+tail -n +2 "$SCR/east.bnd" >> "$SCR/long.bnd"
+d="$SCR/along"
+if mkdir "$d"; then
+  ( cd "$d" && shyelab -averbas -areas "$SCR/long.bnd" "$HERE/$RUN.ts.shy" > shyelab.log 2>&1 ); r=$?
+  if [ "$r" = 7 ] && grep -q "cannot determine file format" "$d/shyelab.log"; then
+    echo "  .bnd with a first line of $(head -1 "$SCR/long.bnd" | wc -L) characters: refused (exit 7, cannot determine file format)"
+  else
+    fail "row 11: a .bnd with a first line of 300 characters gave exit $r, not 7 with \"cannot determine file format\" (log in $d)"
+  fi
+else
+  fail "row 11: cannot make $d"
 fi
 
 if [ "$rc" = 0 ]; then

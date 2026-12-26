@@ -77,6 +77,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `shyadj` declared its dummy arrays with size 1 (`ngrade(1)`, `nen3v(3,1)`, `ngri(2*ngrddi,1)`, ...), the F77 way of saying "any size", so every index above 1 was reported as out of bounds. They now get their size (`nkn`, `nel`, `n`) where the routine has it, else `(*)`, which a bounds check leaves unchecked in its last dimension.
   - Allocatable arrays were passed unallocated, which Fortran does not allow: in the counting call of `read_all_lines` (`shyelab -areas`, and `shyplot` with `bndlin`), `ivars` in `lgrelab` without `-lgdens`, `fmreg`, `xlon` and `ylat` in `shyelab` without a regular grid (`-outformat nc`), and `ipv` and `ipev` in `check_shympi_debug` when the files hold none. They are now arrays of size 0.
   - `write_grd_with_flags` (`shyelab -areas`, the file `flags.grd`) read `xgv(nkn+1)` and `ygv(nkn+1)` in its element loop and did not use the values; the two lines are removed.
+- **`shyelab -areas` and `shyplot`'s `bndlin` now read line files in the `.bnd` and `.xy` formats (#527).** Only `.grd` files worked: a `.bnd` or `.xy` file stopped the tool with "cannot determine file format" (exit 7).
+  - `is_bnd_file` and `is_xy_file` read the first line list-directed into a character variable, which keeps only its first number, so neither format was ever recognised. They now read the whole line.
+  - A first line of 256 characters or more, longer than the tests' buffer, is not judged on its first part: such a file stops with "cannot determine file format" as before. Judged on its first 256 characters, a `.bnd` file whose flag stands after them would be taken for an `.xy` file, which joins its separate lines into one.
+  - The same polygon as `.grd`, `.bnd` and `.xy` now gives the same files of `shyelab -averbas -areas`, byte for byte (row 11 of `check_averbas.sh`, check 13 of the MPI gate).
 
 ### Fixed — MPI
 

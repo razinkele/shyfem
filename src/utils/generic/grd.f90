@@ -122,6 +122,7 @@
 ! 07.11.2024	ggu	in write_grd_file_with_detail() also write zoom window
 ! 08.03.2025	ggu	in grd_init() make sure that lines are allocated
 ! 26.11.2026	arb	errors exit 7 through mod_error_stop (#336)
+! 26.12.2026	arb	is_bnd_file, is_xy_file read the whole first line (#527)
 !
 ! notes :
 !
@@ -2240,10 +2241,13 @@
 
 	open(newunit=iu,iostat=ios,file=file,status='old',form='formatted')
 	if( ios /= 0 ) return
-	read(iu,*,iostat=ios) line
+	! the whole line ('*' stops at a blank); non-advancing, so a line
+	! that does not fit (256 characters or more) ends with ios = 0, not
+	! with end of record, and is not judged on its first part
+	read(iu,'(a)',advance='no',iostat=ios) line
 	close(iu)
 
-	if( ios /= 0 ) return
+	if( .not. is_iostat_eor(ios) ) return
 	ianz = iscanf(line,f,4)
 	if( ianz /= 3 ) return
 	if( nint(f(3)) /= 0 .and. nint(f(3)) /= 1 ) return
@@ -2270,10 +2274,13 @@
 
 	open(newunit=iu,iostat=ios,file=file,status='old',form='formatted')
 	if( ios /= 0 ) return
-	read(iu,*,iostat=ios) line
+	! the whole line ('*' stops at a blank); non-advancing, so a line
+	! that does not fit (256 characters or more) ends with ios = 0, not
+	! with end of record, and is not judged on its first part
+	read(iu,'(a)',advance='no',iostat=ios) line
 	close(iu)
 
-	if( ios /= 0 ) return
+	if( .not. is_iostat_eor(ios) ) return
 	ianz = iscanf(line,f,4)
 	if( ianz /= 2 ) return
 
