@@ -54,6 +54,7 @@
 ! 28.01.2020	ggu	changes for vorticity
 ! 28.04.2023    ggu     update function calls for belem
 ! 03.10.2024    ggu     added var_dim
+! 26.12.2026    arb     fmreg, xlon, ylat allocated (zero size) without a regular grid
 !
 !***************************************************************
 !
@@ -181,6 +182,9 @@
 	  ycoord = ygv
 	  ilcoord = ilhkv
 	  call makehkv_minmax(hcoord,+1)
+	  ! no regular grid: passed on to nc output all the same, zero size
+	  allocate(fmreg(4,0),xlon(0),ylat(0),stat=ierr_alloc)
+	  if( ierr_alloc /= 0 ) call error_stop('shyelab_init_output','allocation failed')
 	end if
 
 	if( breg .and. ( bsplit .or. bshy ) ) then

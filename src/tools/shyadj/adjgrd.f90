@@ -61,6 +61,7 @@
 !  30.07.2015	ggu	changed VERS_7_1_83
 !  18.12.2018	ggu	changed VERS_7_5_52
 !  21.05.2019	ggu	changed VERS_7_5_62
+!  26.12.2026	arb	dummy arrays get their size or (*), not (1) (bounds check)
 ! 
 ! ***********************************************************
 
@@ -104,8 +105,8 @@
 	implicit none
 
 	integer nkn,nel
-	integer nen3v(3,1)
-	integer ngrade(1)
+	integer nen3v(3,nel)
+	integer ngrade(nkn)
 
 	integer k,ie,ii
 
@@ -135,8 +136,8 @@
 
 	character*(*) text
 	integer nkn,nmax
-	integer ngrade(1)
-	integer nbound(1)
+	integer ngrade(nkn)
+	integer nbound(nkn)
 
 	integer nsa(0:30)
 	integer nsi(0:30)
@@ -213,10 +214,10 @@
 	implicit none
 
 	integer nkn,nel,ngrddi
-	integer nen3v(3,1)
-	integer ngrade(1)
-	integer nbound(1)
-	integer ngri(2*ngrddi,1)
+	integer nen3v(3,nel)
+	integer ngrade(nkn)
+	integer nbound(nkn)
+	integer ngri(2*ngrddi,nkn)
 
 	integer k,ie,ii,n,nb
 	integer i1,i2
@@ -358,7 +359,7 @@
 	implicit none
 
 	integer n
-	integer iv(1)
+	integer iv(n)
 
 	integer ivold,i,idiff,nmax
 
@@ -412,8 +413,8 @@
 
 	integer nextgr
 	integer k,kgr,ngrddi
-	integer ngrade(1)
-	integer ngri(2*ngrddi,1)
+	integer ngrade(*)
+	integer ngri(2*ngrddi,*)
 
 	integer i,n,kn,kext
 
@@ -451,8 +452,8 @@
 	implicit none
 
 	integer k,kold,knew,ngrddi
-	integer ngrade(1)
-	integer ngri(2*ngrddi,1)
+	integer ngrade(*)
+	integer ngri(2*ngrddi,*)
 
 	integer n,i
 
@@ -480,8 +481,8 @@
 	implicit none
 
 	integer k,kold,ngrddi
-	integer ngrade(1)
-	integer ngri(2*ngrddi,1)
+	integer ngrade(*)
+	integer ngri(2*ngrddi,*)
 
 	integer n,i,idiff
 
@@ -514,8 +515,8 @@
 	implicit none
 
 	integer k,kbefor,knew,ngrddi
-	integer ngrade(1)
-	integer ngri(2*ngrddi,1)
+	integer ngrade(*)
+	integer ngri(2*ngrddi,*)
 
 	integer n,i
 
@@ -546,8 +547,8 @@
 	implicit none
 
 	integer k,kafter,knew,ngrddi
-	integer ngrade(1)
-	integer ngri(2*ngrddi,1)
+	integer ngrade(*)
+	integer ngri(2*ngrddi,*)
 
 	integer n,i
 
@@ -577,8 +578,8 @@
 	implicit none
 
 	integer k,ngrddi
-	integer ngrade(1)
-	integer ngri(2*ngrddi,1)
+	integer ngrade(*)
+	integer ngri(2*ngrddi,*)
 
 	integer n,i
 

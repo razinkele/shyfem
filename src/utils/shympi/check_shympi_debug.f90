@@ -42,6 +42,7 @@
 ! 05.06.2023    ggu     handle exceptions, show records with highest errrors
 ! 09.06.2023    ggu     handle non existing files
 ! 21.12.2024    ggu     more functionallity, possible dump of data record
+! 26.12.2026    arb     ipv and ipev allocated with zero size before use
 
 ! note :
 !
@@ -477,6 +478,17 @@
 	  end if
 	  rewind(iu1)
 	  rewind(iu2)
+	end if
+
+	! info gets ipv and ipev also when the files hold none: zero size
+	! (after read_header, which reads an allocated ipv as already read)
+	if( .not. allocated(ipv) ) then
+	  allocate(ipv(0),stat=ierr)
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
+	end if
+	if( .not. allocated(ipev) ) then
+	  allocate(ipev(0),stat=ierr)
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop: allocation failed')
 	end if
 
 	do while(.true.)
