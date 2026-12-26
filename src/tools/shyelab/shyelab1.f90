@@ -393,6 +393,19 @@
 
 	boutput = boutput .or. btrans
 
+	! -2d of a hydro file of more than one layer is averaged only into
+	! a shy file: the other formats are written from the 3D hydro
+	! record (fem and gis wrote all layers, nc crashed)
+	if( b2d .and. ftype == 1 .and. nlv > 1 ) then
+	  if( outformat /= 'shy' .and. outformat /= 'native' ) then
+	    write(6,*) '-2d of a hydro file of more than one layer' &
+     &			,' is written only as shy, not as: ',trim(outformat)
+	    write(6,*) 'use -2d -out, then -outformat ',trim(outformat) &
+     &			,' out.shy'
+	    call tool_error_stop('shyelab1','2d hydro output format')
+	  end if
+	end if
+
 	! -sumvar and -influencemap work on the variables of a file of
 	! concentrations: of a hydro file they wrote its hydro record (fem,
 	! gis, nc) or a shy file of one variable that shyelab cannot read

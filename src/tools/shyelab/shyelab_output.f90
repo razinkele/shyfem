@@ -342,6 +342,7 @@
 	integer ftype
 	logical bscalar,bhydro,bshy
 	character*60 string
+	real, allocatable :: caux(:,:)
 
 	if( .not. boutput ) return
 	if( bsumvar ) return
@@ -358,10 +359,20 @@
 	if( breg ) then
 	  if( n /= nkn ) goto 98
 	  np = nxreg * nyreg
-	  call fem_regular_interpolate_shell(regexpand,nlvdi,cv3,svalue)
+	  if( nlvddi < nlvdi ) then
+	    ! a record of fewer layers than the basin (-2d: one value per
+	    ! node): the interpolation reads and fills nlvdi layers
+	    allocate(caux(nlvdi,nkn),stat=ierr)
+	    if( ierr /= 0 ) call error_stop('shyelab_record_output' &
+     &					,'allocation failed')
+	    caux(1:nlvddi,1:nkn) = cv3(1:nlvddi,1:nkn)
+	    call fem_regular_interpolate_shell(regexpand,nlvddi,caux,svalue)
+	  else
+	    call fem_regular_interpolate_shell(regexpand,nlvdi,cv3,svalue)
+	  end if
 	else if( .not. belem ) then
 	  np = nkn
-	  svalue(:,1:nkn) = cv3(:,1:nkn)
+	  svalue(1:nlvddi,1:nkn) = cv3(1:nlvddi,1:nkn)
 	else if( belem ) then
 	  if( .not. bhydro ) then
 	    !convert from nel to nkn
@@ -390,8 +401,9 @@
      &						,belem,n,m &
      &						,lmax,nlvddi,cv3)
 	  else if( outformat == 'gis' ) then
+	    ! svalue has nlvdi layers, the record nlvddi (1 with -2d)
             call gis_write_record(dtime,ivar,np,nlvddi,ilcoord &
-     &					,svalue,xcoord,ycoord)
+     &					,svalue(1:nlvddi,1:np),xcoord,ycoord)
 	  else if( outformat == 'fem' ) then
 	    iunit = idout
 	    nvers = 0
@@ -400,7 +412,7 @@
      &                          ,nvers,np,lmax &
      &                          ,string &
      &                          ,ilcoord,hcoord &
-     &                          ,nlvddi,svalue)
+     &                          ,nlvddi,svalue(1:nlvddi,1:np))
 	  else if( outformat == 'nc' ) then
 	    ncid = idout
 	    call nc_output_get_var_id(iv,var_id)
