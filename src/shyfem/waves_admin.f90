@@ -1763,7 +1763,9 @@
 		! the offset is the term iie+nhit of the R2 sequence, so
 		! runs repeat (random_number gave each run, and each
 		! OpenMP thread, other offsets: #536); no saved state,
-		! as the fetch of each element is an OpenMP task
+		! as the fetch of each element is an OpenMP task; the
+		! cost: an element's offset is the same in every run, so
+		! its error (a few m of fetch) no longer averages out
 		nhit = nhit + 1
 		rx = real(modulo(0.5d0 + (iie+nhit)*r2a, 1.d0))
 		ry = real(modulo(0.5d0 + (iie+nhit)*r2b, 1.d0))

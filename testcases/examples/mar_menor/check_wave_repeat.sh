@@ -30,7 +30,8 @@
 #      and .inf: idtout = '3h' writes no hydro record in an hour) equals
 #      the one of the second byte for byte.  On the build before the fix
 #      the .wave.shy files differ.
-#   2. the same with four OpenMP threads (nomp = 4, OMP_NUM_THREADS = 4):
+#   2. the same with four OpenMP threads (nomp = 4, OMP_NUM_THREADS =
+#      OMP_THREAD_LIMIT = 4, OMP_DYNAMIC = false):
 #      the fetch walks run as concurrent tasks.  Skipped (a line "SKIP
 #      row 2: ...") when the log says the build cannot run in OpenMP
 #      parallel mode, or the first run ends without saying it used four
@@ -84,9 +85,12 @@ mkstr() {
 }
 ended() { [ "$1" = 0 ] && grep -q "simulation end" "$2"; }
 count() { grep -cF -- "$2" "$1"; }
-run() {  # NAME THREADS: run NAME.str with OMP_NUM_THREADS=THREADS, log $SCR/NAME.log
-  OMP_NUM_THREADS="$2" timeout 900 nice -n 10 shyfem "$1.str" \
-    > "$SCR/$1.log" 2>&1 < /dev/null
+# run NAME THREADS: run NAME.str on THREADS OpenMP threads, log $SCR/NAME.log;
+# OMP_THREAD_LIMIT and OMP_DYNAMIC are set too, as an inherited limit
+# would make the team smaller while the log still names the nomp asked for
+run() {
+  OMP_NUM_THREADS="$2" OMP_THREAD_LIMIT="$2" OMP_DYNAMIC=false \
+    timeout 900 nice -n 10 shyfem "$1.str" > "$SCR/$1.log" 2>&1 < /dev/null
 }
 # pair ROW A B THREADS: run A and B with THREADS threads; both must end,
 # run the wave model, and write the same output files byte for byte
