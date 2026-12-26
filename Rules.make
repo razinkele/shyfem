@@ -164,10 +164,12 @@ endif
 # Please note that if PARTS = PARMETIS, both libraries
 # metis and parmetis must be installed.
 #
+# PARTS = SDDA is refused: its partitioner
+# (src/utils/shympi/shyparts_custom.f90) does not link.
+#
 ##############################################
 
 #PARTS = NONE
-#PARTS = SDDA
 PARTS = METIS
 #PARTS = PARMETIS
 METISDIR = /usr
@@ -515,6 +517,11 @@ ifeq ($(PARALLEL_MPI),NODE)
     RULES_MAKE_PARAMETERS = RULES_MAKE_PARAMETER_ERROR
     RULES_MAKE_MESSAGE = "MPI parallelization PARTS = METIS"
   endif
+endif
+
+ifeq ($(PARTS),SDDA)
+  RULES_MAKE_PARAMETERS = RULES_MAKE_PARAMETER_ERROR
+  RULES_MAKE_MESSAGE = "PARTS=SDDA is not supported - its partitioner shyparts_custom.f90 does not link. Use PARTS=METIS, the default"
 endif
 
 ifeq ($(PARALLEL_MPI),ELEM)

@@ -136,6 +136,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A default gfortran build compiles the same code: the object differs from before only in the compile options recorded in its debug information.
   - make does not track flags: a tree built before this change keeps its `lagrange_mpi.o` until that file is compiled again (`make cleanall` or a change to the source). In a default build its code is the same either way.
 
+- **`make fem` and `make petsc` refuse `PARTS=SDDA` at once, with "PARTS=SDDA is not supported - its partitioner shyparts_custom.f90 does not link. Use PARTS=METIS, the default", instead of compiling the whole tree and failing at the link.**
+  - `shyparts_custom.f90` (the SDDA partitioner) calls `connect_init` and `connect_get_grades` as external routines, but they are procedures of the module `mod_connect`, and `connect_init` takes an `ierr` argument more: a clean SDDA build stops with "undefined reference to `connect_init_'". The refusal uses the `checkv` check that already stops unsupported `SOLVER` values; `make clean` and `make cleanall` still run with `PARTS=SDDA`.
+  - The SDDA sources and the `PARTS=SDDA` branch of `src/utils/shympi/Makefile` stay. A `make` run inside a sub-directory does not run `checkv`, as for the other refusals.
+
 ### Changed — Docs
 
 - **The manual and the parameter docs say what an omitted or unused key does.** Each sentence was checked against the code, and the run-time ones by a run:
