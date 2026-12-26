@@ -246,8 +246,9 @@
 	else
 	  if( nkn /= np ) stop 'error stop nc_output_record: nkn'
 	  if( var_dim == 3 ) then
-	    ! the file and var3d have nlvnc layers: 1 with -2d
-            call nc_compact_3d(nlv,nlvnc,nkn,sv,var3d)
+	    ! sv has nlvdi layers (lgrelab -lg2d sets nlvdi = 1), the file
+	    ! and var3d nlvnc (1 with -2d and -lg2d)
+            call nc_compact_3d(nlvdi,nlvnc,nkn,sv,var3d)
 	    call nc_fill_no_data(nlvnc,nkn,lmaxrec,var3d)
             call nc_write_data_3d(ncid,var_id,iwrite,nlvnc,nkn,var3d)
 	  else

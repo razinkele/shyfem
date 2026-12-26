@@ -31,6 +31,11 @@
 #      (nc only with NetCDF), ends with exit 7, the message "error stop
 #      shyelab1: 2d hydro output format" and no output file; shyelab -2d
 #      -out of it exits 0 (the route the message names)
+#   4. lgrelab, which writes nc through the same routine: -lgdens -lg2d
+#      -outformat nc of a 6 hour run of mm_lgr_c.str (19 layers) has the
+#      particle density, the age and the level of lgrelab -lgdens -lg2d
+#      (shy) converted by shyelab -outformat nc (before, it ended with a
+#      segmentation fault; nc only, SKIP without NetCDF)
 #
 # Requires the mar_menor basin (make init).
 # Usage:  ./check_shyelab_2d.sh      (SHYFEM_BIN=<bin dir> for another build)
@@ -156,5 +161,40 @@ if [ "$r" = 0 ] && [ -s "$TMP/hy-out/out.shy" ]; then
   echo "ok   hydro -2d -out: exit 0, out.shy written"
 else
   fail "hydro -2d -out: exit $r"
+fi
+
+echo "=== 4. lgrelab -lgdens -lg2d -outformat nc of a 19-layer run: its shy output in nc (SKIP without NetCDF)"
+if [ -z "$NC" ]; then
+  echo "SKIP row 4: this build has no NetCDF"
+else
+  mkdir "$TMP/lgr" && cd "$TMP/lgr" || exit 1
+  cp -r "$HERE/GRID" "$HERE/INPUT" "$HERE/release_areas.txt" . || exit 1
+  sed -e "s/itend = '[^']*'/itend = '2009-01-01::06:00:00'/" "$HERE/mm_lgr_c.str" > mm_lgr_c.str
+  grep -q "itend = '2009-01-01::06:00:00'" mm_lgr_c.str || { fail "cannot shorten mm_lgr_c.str"; verdict; }
+  timeout 600 shyfem mm_lgr_c.str > run.log 2>&1 < /dev/null; r=$?
+  if [ "$r" != 0 ] || ! grep -q "simulation end" run.log || [ ! -s mm_lgr_c.lgr.shy ]; then
+    fail "shyfem mm_lgr_c.str did not complete (exit $r)"; tail -3 run.log; verdict
+  fi
+  # the density in shy (lgrelab writes one layer), then in nc by shyelab:
+  # the reference; and lgrelab's own nc
+  mkdir "$TMP/lg-shy" "$TMP/lg-nc" || exit 1
+  ( cd "$TMP/lg-shy" && timeout 300 $NOLIMIT lgrelab -lgdens -lg2d "$TMP/lgr/mm_lgr_c.lgr.shy" > log 2>&1 < /dev/null ); ra=$?
+  ( cd "$TMP/lg-nc" && timeout 300 $NOLIMIT lgrelab -lgdens -lg2d -outformat nc "$TMP/lgr/mm_lgr_c.lgr.shy" > log 2>&1 < /dev/null ); rb=$?
+  elab lg-ref "$TMP/lg-shy/out.shy" -outformat nc; rr=$?
+  if [ "$ra" != 0 ] || [ "$rb" != 0 ] || [ "$rr" != 0 ]; then
+    fail "lgrelab -lgdens -lg2d -outformat nc: exit $rb (shy: $ra, its conversion: $rr)"
+  else
+    # the particle variables and the level (total_depth is taken from
+    # different sources and is not compared)
+    V=particle_density,particle_age,level
+    ncdump -v "$V" "$TMP/lg-ref/out.nc" 2>&1 | grep -v '^[[:space:]]*:history = ' > "$TMP/lg-ref/dump"
+    ncdump -v "$V" "$TMP/lg-nc/out.nc" 2>&1 | grep -v '^[[:space:]]*:history = ' > "$TMP/lg-nc/dump"
+    nd=$(diff "$TMP/lg-ref/dump" "$TMP/lg-nc/dump" | grep -c '^[<>]')
+    if [ "$nd" = 0 ] && [ "$(wc -l < "$TMP/lg-ref/dump")" -gt 1000 ]; then
+      echo "ok   lgrelab -lgdens -lg2d -outformat nc: the same as its shy output in nc ($(wc -l < "$TMP/lg-ref/dump") lines of ncdump)"
+    else
+      fail "lgrelab -lgdens -lg2d -outformat nc: $nd lines of ncdump differ from its shy output in nc"
+    fi
+  fi
 fi
 verdict
