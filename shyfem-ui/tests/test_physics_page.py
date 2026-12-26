@@ -1756,3 +1756,30 @@ class TestItmsedStartsTheModel:
         m = re.search(r'input_text\(\s*"itmsed",\s*"([^"]*)"', src)
         assert m, "the itmsed input of the physics page was not found"
         assert "full sediment transport" in m.group(1).lower(), m.group(1)
+
+
+class TestIdtsedBelongsToFullSedimentTransport:
+    """idtsed is read only by full sediment transport (sedim_admin.f90,
+    init_output_d('itmsed','idtsed',...)). The simple module of the same
+    panel (issedi, simple_sedi.f90) takes its output interval from idtcon,
+    so "Sediment output interval" alone could be read as covering it."""
+
+    def test_description_names_full_sediment_transport(self):
+        desc = COMMON_PARAMS["sedtr"]["idtsed"][0].lower()
+        assert "full sediment transport" in desc, desc
+        assert "output interval" in desc, desc
+
+    def test_options_are_unchanged(self):
+        """Only the description changes; the rest is parsed."""
+        assert COMMON_PARAMS["sedtr"]["idtsed"][1:] == ("int", 0, "s", "")
+
+    def test_physics_label_names_full_sediment_transport(self):
+        import inspect
+        import re
+
+        from shyfem_ui.pages import physics
+
+        src = inspect.getsource(physics)
+        m = re.search(r'input_text\(\s*"idtsed",\s*"([^"]*)"', src)
+        assert m, "the idtsed input of the physics page was not found"
+        assert "full sediment transport" in m.group(1).lower(), m.group(1)
