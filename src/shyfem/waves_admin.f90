@@ -1355,7 +1355,7 @@
 	use basin
 	use mod_meteo
 	use mod_parwaves
-	use mod_physical_constants, only : g => grav_sp
+	use pkonst, only : g => grav
 
 	implicit none
 

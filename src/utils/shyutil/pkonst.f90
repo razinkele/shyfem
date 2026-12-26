@@ -29,14 +29,26 @@
 ! 23.12.2014	ggu	changed VERS_7_0_11
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 09.11.2023	ggu	converted to module
+! 26.12.2026	arb	dgrav: grav in double precision (the STR value)
 
 !--------------------------------------------------------------------------
 
 	module pkonst
 
+	use mod_physical_constants, only : grav_sp, grav_dp
+
 	implicit none
 
-	real, save :: grav,fcor,dcor,dirn,rowass,roluft
+	private :: grav_sp, grav_dp	!not exported with pkonst
+
+	! grav is the STR value (cstinit sets the default, cstcheck the
+	! value read); the initial values serve code run before cstinit
+	real, save :: grav = grav_sp
+	real, save :: fcor,dcor,dirn,rowass,roluft
+
+	! grav in double precision (the STR value as read: 9.81d0 by
+	! default), for the modules that compute in double precision
+	double precision, save :: dgrav = grav_dp
 
 	end module pkonst
 

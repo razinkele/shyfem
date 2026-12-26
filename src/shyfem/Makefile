@@ -614,8 +614,9 @@ custom_admin.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_physical_constants.mod \
 		../../lib/mod/mod_ts.mod \
 		../../lib/mod/mod_waves.mod ../../lib/mod/para.mod \
-		../../lib/mod/shympi.mod 
-def_para.o: ../../lib/mod/para.mod
+		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod 
+def_para.o: ../../lib/mod/mod_physical_constants.mod \
+		../../lib/mod/para.mod 
 diffusion_admin.o: ../../lib/mod/basin.mod \
 		../../lib/mod/evgeom.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_depth.mod \
@@ -706,7 +707,8 @@ heat_gill.o: ../../lib/mod/heat_const.mod
 heat_gotm.o: ../../lib/mod/heat_const.mod
 heat_mfsbulk.o: ../../lib/mod/mod_physical_constants.mod
 heat_temp.o: ../../lib/mod/heat_const.mod ../../lib/mod/para.mod
-heat_util2.o: ../../lib/mod/mod_physical_constants.mod
+heat_util2.o: ../../lib/mod/mod_physical_constants.mod \
+		../../lib/mod/pkonst.mod 
 hydrodynamic.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/levels.mod ../../lib/mod/mkonst.mod \
 		../../lib/mod/mod_area.mod \
@@ -755,7 +757,8 @@ iostr.o: ../../lib/mod/basin.mod ../../lib/mod/befor_after.mod \
 		../../lib/mod/mod_trace_point.mod \
 		../../lib/mod/nls.mod ../../lib/mod/para.mod \
 		../../lib/mod/shympi.mod ../../lib/mod/simul.mod 
-kepsilon.o: ../../lib/mod/mod_physical_constants.mod
+kepsilon.o: ../../lib/mod/mod_physical_constants.mod \
+		../../lib/mod/pkonst.mod 
 lagrange_back.o: ../../lib/mod/basin.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_depth.mod \
 		../../lib/mod/mod_hydro.mod \
@@ -1005,7 +1008,8 @@ sedim_admin.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_ts.mod \
 		../../lib/mod/mod_waves.mod ../../lib/mod/para.mod \
 		../../lib/mod/shympi.mod 
-sedim_util.o: ../../lib/mod/mod_physical_constants.mod
+sedim_util.o: ../../lib/mod/mod_physical_constants.mod \
+		../../lib/mod/pkonst.mod 
 shyfem_subs.o: ../../lib/mod/basin.mod \
 		../../lib/mod/befor_after.mod \
 		../../lib/mod/clo.mod \
@@ -1191,7 +1195,7 @@ waves_admin.o: ../../lib/mod/basin.mod \
 		../../lib/mod/mod_roughness.mod \
 		../../lib/mod/mod_waves.mod ../../lib/mod/para.mod \
 		../../lib/mod/pkonst.mod 
-waves_spm.o: ../../lib/mod/mod_physical_constants.mod
+waves_spm.o: ../../lib/mod/pkonst.mod
 wetdry.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mkonst.mod \
 		../../lib/mod/mod_geom_dynamic.mod \

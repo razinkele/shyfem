@@ -77,7 +77,8 @@
 
       MODULE mod_sedtrans05
 
-      USE mod_physical_constants, ONLY : G => grav_dp, PII => pi_dp
+      USE mod_physical_constants, ONLY : PII => pi_dp
+      USE pkonst, ONLY : G => dgrav	! the STR value grav
 
       IMPLICIT NONE
 
@@ -3580,10 +3581,10 @@
             RHOFLOC=RHOW+0.03d0*(RHOCLAY-RHOW)
             CVOL=TCONC1/RHOCLAY
             DE=SQRT(19.8d0*RHOW*VISK*RHOCLAY**MFLOC*KFLOC/      &
-     &         (9.81d0*(RHOFLOC-RHOW))) * CVOL**(MFLOC/2d0)
+     &         (G*(RHOFLOC-RHOW))) * CVOL**(MFLOC/2d0)
             CF=(RHOCLAY-RHOW)*CVOL/(RHOFLOC-RHOW)
             WSFLOC=VISK/DE*((10.36d0**2+1.049d0*(1-CF)**4.7d0*  &
-     &         DE**3 * 9.81d0*(RHOFLOC-RHOW)/(RHOW*VISK**2) )**0.5d0-10.36d0)
+     &         DE**3 * G*(RHOFLOC-RHOW)/(RHOW*VISK**2) )**0.5d0-10.36d0)
          ELSEIF(TCONC1.LE.82) THEN
             WSFLOC=0.00462d0*(1d0-0.01d0*TCONC1)**3.54d0
          ELSE
@@ -3764,10 +3765,10 @@
             RHOFLOC=RHOW+0.03d0*(RHOCLAY-RHOW)
             CVOL=TCONC1/RHOCLAY
             DE=SQRT(19.8d0*RHOW*VISK*RHOCLAY**MFLOC*KFLOC/      &
-     &         (9.81d0*(RHOFLOC-RHOW))) * CVOL**(MFLOC/2d0)
+     &         (G*(RHOFLOC-RHOW))) * CVOL**(MFLOC/2d0)
             CF=(RHOCLAY-RHOW)*CVOL/(RHOFLOC-RHOW)
             WSFLOC=VISK/DE*((10.36d0**2+1.049d0*(1-CF)**4.7d0*  &
-     &         DE**3 * 9.81d0*(RHOFLOC-RHOW)/(RHOW*VISK**2) )**0.5d0-10.36d0)
+     &         DE**3 * G*(RHOFLOC-RHOW)/(RHOW*VISK**2) )**0.5d0-10.36d0)
          ELSEIF(TCONC1.LE.82) THEN
             WSFLOC=0.00462d0*(1d0-0.01d0*TCONC1)**3.54d0
          ELSE

@@ -121,8 +121,8 @@
 
 	subroutine charnock(w,cd)
 
-	use mod_physical_constants, only : g => grav_sp, &
-     &			k => vonkarman_sp
+	use pkonst, only : g => grav
+	use mod_physical_constants, only : k => vonkarman_sp
 
 	implicit none
 
