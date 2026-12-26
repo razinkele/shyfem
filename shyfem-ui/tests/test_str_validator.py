@@ -128,6 +128,11 @@ class TestRangeValidation:
         errors = [m for m in msgs if m.level == "error"]
         assert any("iwave=8 is invalid" in m.message for m in errors)
 
+    def test_iwave_11_ww3_is_valid(self):
+        """def_para.f90 lists iwave = 11 (WW3); a run with it ends normally."""
+        msgs = validate_str({"para": self._VALID, "waves": {"iwave": 11}})
+        assert [m for m in msgs if m.level == "error"] == []
+
     def test_itdrag_3_without_waves(self):
         msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": 0}})
         errors = [m for m in msgs if m.level == "error"]

@@ -1058,7 +1058,7 @@ COMMON_PARAMS: dict[str, dict[str, ParamInfo]] = {
             "",
             "0=off, 1=parametric wave model (one process only: a run on several MPI "
             "processes stops at start-up), 2=WWMIII rad+SHYFEM wind, 3=WWMIII vort+SHYFEM wind, "
-            "4=WWMIII rad+WWM wind, 5=WWMIII vort+WWM wind",
+            "4=WWMIII rad+WWM wind, 5=WWMIII vort+WWM wind, 11=WW3 (a build with WW3)",
         ),
         "dtwave": _p(
             "Wave-current coupling time step",

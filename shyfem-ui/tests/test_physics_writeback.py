@@ -443,3 +443,15 @@ def test_editor_validate_button_rejects_a_waves_key_in_para(key):
         f"$para\n        itanf = 0  itend = 10  idt = 1\n$end\n$waves\n        {key} = 1\n$end\n"
     )
     assert not any(key in m for m in ok), ok
+
+
+def test_the_real_setup_with_waves_shows_them_and_saves_unchanged():
+    """The real STR among the fixtures sets iwave = 1 in $waves (its dtwave
+    sits after $end, which the model ignores): the panel showed "0 - Off"."""
+    from tests.test_parser_str import CURONIAN_STR
+
+    assert build_panel_params(StrParser.parse(CURONIAN_STR), "waves")["iwave"] == 1
+    working, errors = _save(CURONIAN_STR)
+    assert errors == []
+    assert StrParser.generate(working) == CURONIAN_STR
+    assert [m for m in validate_str(working.sections) if m.level == "error"] == []

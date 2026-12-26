@@ -277,13 +277,15 @@ def validate_str(sections: dict) -> list[ValidationMessage]:
                 )
             )
 
-    # --- Dependency: iwave valid range (waves_admin.f90:1227-1229) ---
+    # --- Dependency: iwave valid range (def_para.f90 nlsinh_waves):
+    # 0 off, 1 parametric, 2-5 WWMIII, 11 WW3 (ww3.f90; a build without WW3
+    # links ww3_dummy.f90, and a run with iwave = 11 ends normally) ---
     iwave = _num(sections, "waves", "iwave", 0)
-    if iwave is not None and isinstance(iwave, int) and iwave not in (0, 1, 2, 3, 4, 5):
+    if iwave is not None and isinstance(iwave, int) and iwave not in (0, 1, 2, 3, 4, 5, 11):
         msgs.append(
             ValidationMessage(
                 "error",
-                f"iwave={iwave} is invalid — must be 0 (off), 1-5 (coupling modes)",
+                f"iwave={iwave} is invalid — must be 0 (off), 1-5 (coupling modes) or 11 (WW3)",
                 "iwave",
             )
         )
