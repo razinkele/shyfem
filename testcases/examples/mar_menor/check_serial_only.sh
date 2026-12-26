@@ -28,7 +28,10 @@
 #      Open MPI, whose mpirun returns it), the lines "the sediment
 #      transport model (isedi > 0) is not supported with MPI" and "run on
 #      one process, or set isedi = 0" once each, no line of the wave model,
-#      no SIGFPE, SIGSEGV or "Fortran runtime" line, no "simulation end".
+#      no SIGFPE, SIGSEGV or "Fortran runtime" line, no "simulation end",
+#      and neither "Sediment model initialized" nor "parametric wave model
+#      initialized" (both are written on the first time step: a stop after
+#      it is not a start-up stop).
 #   2. NP processes, iwave = 1: the same with "the parametric wind wave
 #      model (iwave = 1) is not supported with MPI" and "run on one
 #      process, or set iwave = 0", and no line of the sediment model.
@@ -70,6 +73,8 @@ SEDMSG="the sediment transport model (isedi > 0) is not supported with MPI"
 SEDADV="run on one process, or set isedi = 0"
 WAVMSG="the parametric wind wave model (iwave = 1) is not supported with MPI"
 WAVADV="run on one process, or set iwave = 0"
+SEDINI="Sediment model initialized"
+WAVINI="parametric wave model initialized"
 SED='s/^\$extra[[:space:]]*$/$sedtr\n        isedi = ISEDI\n        sedgrs = 0.1 0.2\n$end\n\n&/'
 WAV='s/^\$extra[[:space:]]*$/$waves\n        iwave = IWAVE\n$end\n\n&/'
 
@@ -100,7 +105,7 @@ ended() { [ "$1" = 0 ] && grep -q "simulation end" "$2"; }
 count() { grep -cF -- "$2" "$1"; }
 # stopcheck ROW LOG EXIT SED(0/1) WAV(0/1): a start-up stop with exit code
 # 33, the sediment lines SED times and the wave lines WAV times each, no
-# signal or runtime-error line, no "simulation end"
+# signal or runtime-error line, no "simulation end", no model initialized
 stopcheck() {
   local row="$1" log="$2" r="$3" ns="$4" nw="$5" ok=1 n s
   [ "$r" = 33 ] || { ok=0; echo "  exit code $r (expected 33)"; }
@@ -109,6 +114,9 @@ stopcheck() {
   done
   for s in "$WAVMSG" "$WAVADV"; do
     n=$(count "$log" "$s"); [ "$n" = "$nw" ] || { ok=0; echo "  '$s' seen $n times (expected $nw)"; }
+  done
+  for s in "$SEDINI" "$WAVINI"; do
+    n=$(count "$log" "$s"); [ "$n" = 0 ] || { ok=0; echo "  '$s' seen $n times (expected 0: no time step)"; }
   done
   n=$(grep -c 'SIGFPE\|SIGSEGV\|Fortran runtime' "$log")
   [ "$n" = 0 ] || { ok=0; echo "  $n SIGFPE/SIGSEGV/Fortran runtime lines"; }
@@ -146,10 +154,10 @@ if mkstr "$R" 1 1; then
   if ended "$r" "$SCR/$R.log"; then
     echo "  ended"
     nomsg 4 "$SCR/$R.log"
-    [ "$(count "$SCR/$R.log" "Sediment model initialized")" = 1 ] \
-      || fail "row 4: the log does not say 'Sediment model initialized' once"
-    [ "$(count "$SCR/$R.log" "parametric wave model initialized")" = 1 ] \
-      || fail "row 4: the log does not say 'parametric wave model initialized' once"
+    [ "$(count "$SCR/$R.log" "$SEDINI")" = 1 ] \
+      || fail "row 4: the log does not say '$SEDINI' once"
+    [ "$(count "$SCR/$R.log" "$WAVINI")" = 1 ] \
+      || fail "row 4: the log does not say '$WAVINI' once"
   else tail -3 "$SCR/$R.log"; fail "row 4: the serial run did not end (exit $r)"; fi
 fi
 
