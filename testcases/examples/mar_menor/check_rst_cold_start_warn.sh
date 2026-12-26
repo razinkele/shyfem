@@ -42,11 +42,14 @@
 #            "(the depth is not restored)" once, not "(... is restored)"
 #            (flgrst is read in single precision, so a value of more
 #            than 8 digits, ids 9 and 10, is not exact; 11111101 is)
-#   both_npN icemod = 1 and the $sedtr section, on NP processes (default
-#            2; NP 1 leaves it out): r has the four lines from 1 to NP
-#            times each (every process writes the table and the
-#            warnings), and the log has "shympi initialized: ID NP" once
-#            from each rank 0 to NP-1
+#   ice_npN  icemod = 1, on NP processes (default 2; NP 1 leaves it
+#            out): r has the two ice lines from 1 to NP times each
+#            (every process writes the table and the warnings) and no
+#            sediment line, and the log has "shympi initialized: ID NP"
+#            once from each rank 0 to NP-1.  (Until the sediment
+#            transport model was refused on several processes, this row
+#            had the $sedtr section too; such a run now stops at start-up,
+#            which check_serial_only.sh tests.)
 # Every run ends (exit code 0, "simulation end"), and every r says "A
 # restart has been performed".
 # With AQUABC_BIN_DIR, the bin folder of a build with ECOLOGICAL=AQUABC
@@ -195,7 +198,7 @@ mkpair ctrl no no
 mkpair ice yes no
 mkpair sedi no yes
 mkpair sedi_nodepth no yes 11111101
-[ "$NP" -gt 1 ] && mkpair "both_np$NP" yes yes
+[ "$NP" -gt 1 ] && mkpair "ice_np$NP" yes no
 [ "$rc" = 0 ] || verdict
 
 #--- runs
@@ -244,10 +247,10 @@ pair ice 1 & p2=$!
 pair sedi 1 & p3=$!
 pair sedi_nodepth 1 & p5=$!
 p4=""
-if [ "$NP" -gt 1 ]; then pair "both_np$NP" "$NP" & p4=$!; fi
+if [ "$NP" -gt 1 ]; then pair "ice_np$NP" "$NP" & p4=$!; fi
 wait $p1 $p2 $p3 $p4 $p5
-for d in ctrl ice sedi sedi_nodepth $([ "$NP" -gt 1 ] && echo "both_np$NP"); do
-  np=1; [ "$d" = "both_np$NP" ] && np="$NP"
+for d in ctrl ice sedi sedi_nodepth $([ "$NP" -gt 1 ] && echo "ice_np$NP"); do
+  np=1; [ "$d" = "ice_np$NP" ] && np="$NP"
   ended "$d" w "$np" && ended "$d" r "$np" || continue
   n0=$nf
   case "$d" in
@@ -261,8 +264,8 @@ for d in ctrl ice sedi sedi_nodepth $([ "$NP" -gt 1 ] && echo "both_np$NP"); do
           count "$d" r "$ANY" 1 1; count "$d" r "Sediment model initialized" 1 1
           n="$(grep -cE '^ +2 +F +T +F +depth' "$P/$d/r.log")"
           [ "$n" = 1 ] || fail "$d: r's table does not have id 2 (depth) as F T F ($P/$d/r.log)" ;;
-    *)    for s in "$ICE1" "$ICE2" "$SED1" "$SED2"; do count "$d" r "$s" 1 "$NP"; done
-          count "$d" r "$ANY" 2 $(( 2 * NP )) ;;
+    *)    for s in "$ICE1" "$ICE2"; do count "$d" r "$s" 1 "$NP"; done
+          count "$d" r "$SED1" 0 0; count "$d" r "$ANY" 1 "$NP" ;;
   esac
   if [ "$nf" = "$n0" ]; then
     echo "  $d: w and r ended, r: $(grep -cF "$ANY" "$P/$d/r.log") 'the restart file holds no' lines, as required"

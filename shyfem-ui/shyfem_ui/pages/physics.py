@@ -2837,7 +2837,7 @@ def physics_server(
                         "Wave coupling mode",
                         choices={
                             "0": "0 - Off",
-                            "1": "1 - Constant file",
+                            "1": "1 - Parametric wave model (one process only)",
                             "2": "2 - WWMIII rad + SHYFEM wind",
                             "3": "3 - WWMIII vort + SHYFEM wind",
                             "4": "4 - WWMIII rad + WWM wind",

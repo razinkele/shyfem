@@ -114,7 +114,9 @@
 #      says when the ice model, the sediment transport or the ecological
 #      model start from their initial values (the file holds no state of
 #      theirs) and goes on; the sediment warning says whether the depth is
-#      restored; serial and on NP processes; the AQUABC rows SKIP without
+#      restored; serial and on NP processes (the sediment rows serial
+#      only: the sediment model stops on several processes, check 28);
+#      the AQUABC rows SKIP without
 #      AQUABC_BIN_DIR; PASS line "COLD START WARNING CHECK: PASS"
 #  18. check_debug_compare.sh (serial only, no NP): check_shympi_debug,
 #      which compares two debug files of shyfem -debout, compares every
@@ -191,11 +193,16 @@
 #      the others wrote the hydro record or ended with SIGFPE; #531: the
 #      averages of a hydro file wrote no average); PASS line "SHYELAB
 #      COMPUTED CHECK: PASS"
-#   Checks 6 to 27 are separate scripts in this folder; each counts as
+#  28. check_serial_only.sh NP: the sediment transport model (isedi > 0)
+#      and the parametric wind wave model (iwave = 1) stop a run on NP
+#      processes at start-up with exit code 33 and one message each (their
+#      results depended on the partition), and run serially and with
+#      mpirun -np 1; PASS line "SERIAL ONLY CHECK: PASS"
+#   Checks 6 to 28 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_2d, shyelab_computed; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_2d, shyelab_computed, serial_only; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
@@ -442,6 +449,9 @@ echo "=== 26. shyelab -2d: fem, gis and nc (also -reg) write the vertical averag
 sub_check 26 shyelab_2d "SHYELAB 2D CHECK: PASS" check_shyelab_2d.sh
 echo "=== 27. shyelab -averdir (the most frequent direction class), -sumvar only as shy, -sumvar and -influencemap of a hydro file refused, time averages of a hydro file only as shy"
 sub_check 27 shyelab_computed "SHYELAB COMPUTED CHECK: PASS" check_shyelab_computed.sh
+
+echo "=== 28. the sediment transport model and the parametric wind waves stop a run on $NP processes at start-up, and run on one process"
+sub_check 28 serial_only "SERIAL ONLY CHECK: PASS" check_serial_only.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"

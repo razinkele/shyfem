@@ -1985,7 +1985,8 @@
 !		\begin{description}
 !		\item[0] No wind wave model called 
 !		\item[1] The parametric wind wave model is called 
-!		(see file subwave.f)
+!		(see file waves\_admin.f90). Not supported on several MPI
+!		processes: the run stops at start-up.
 !		\item[$>$1] The spectral wind wave model WWMIII is called
 !		\item[2] ... wind from SHYFEM, radiation stress formulation
 !		\item[3] ... wind from SHYFEM, vortex force formulation 

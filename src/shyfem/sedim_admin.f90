@@ -545,6 +545,8 @@
 ! 		\item[0] Do nothing (default)
 ! 		\item[1] Compute sediment transport
 ! 		\end{description}
+!		Not supported on several MPI processes: the run stops at
+!		start-up.
 
         call addpar('isedi',0.)
 

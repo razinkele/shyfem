@@ -193,6 +193,8 @@
 ! 25.12.2026    arb	check_partition_quality reads pqual as a real, prints
 !			its explanation once and stops every process with exit
 !			code 33 through shympi_exit (the check now gets the index)
+! 26.12.2026    arb	serial_only_check after semi_lagrange_check (sediment
+!			transport, parametric waves: one process only)
 !
 !*****************************************************************
 !
@@ -377,6 +379,7 @@
 	call adjust_depth	!adjusts hm3v
 	call init_vertical	!makes nlv,hlv,hldv,ilhv,ilhkv, adjusts hm3v
 	call semi_lagrange_check	!itlin = 1: serial 2D Cartesian runs only
+	call serial_only_check		!isedi > 0, iwave = 1: one process only
 
 !-----------------------------------------------------------
 ! allocates arrays
