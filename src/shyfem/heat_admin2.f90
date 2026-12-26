@@ -105,6 +105,7 @@
 ! 28.11.2026    arb     heatmfsbulk gets the wind speed uw (metws) (#364)
 ! 07.12.2026    arb     qflux3d: a wrong iheat, itdrag or isolp stops every process
 !                       (exit 33, #388)
+! 26.12.2026    arb     ice_water_exchange: rho*cp of heat_const, as heat2t
 !
 ! notes :
 !
@@ -790,6 +791,12 @@
 ! (attention: formula 8 is wrong, needs velocity difference squared)
 
 ! qice is heat flux [W/m**2] from water to ice (positive)
+!
+! rho*cp of the water is the model's (heat_const: rhow = 1026, cpw = 3985),
+! the pair heat2t divides the flux by; the paper's fresh water values
+! (1000 * 4179.6) made the flux 2.2% larger than its temperature change
+
+	use heat_const, only : rhow, cpw
 
 	implicit none
 
@@ -800,17 +807,15 @@
 
 	real ustar
 
-	real, parameter :: rhow = 1000.	!density of water
-	real, parameter :: cw = 4179.6	!specific heat of water
 	real, parameter :: ch = 1.1E-3	!heat transfer coefficient
 	real, parameter :: cdw = 0.0055	!ice ocean drag coefficient
 
 	ustar = sqrt(cdw)*uv
-	qice = rhow*cw*ch*ustar*(tw-ti)
+	qice = rhow*cpw*ch*ustar*(tw-ti)
 
 	if( abs(qice) > 100000. ) then
 	  write(6,*) tw,ti,uv,qice
-	  write(6,*) rhow,cw,ch,cdw
+	  write(6,*) rhow,cpw,ch,cdw
 	  write(6,*) ustar,tw-ti,sqrt(cdw)
 	  stop 'error stop ice_water_exchange: qice'
 	end if
