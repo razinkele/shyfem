@@ -132,7 +132,12 @@
 #      is_bnd_file and is_xy_file read the first line list-directed into
 #      a character variable, which keeps only its first number: neither
 #      format was recognised and shyelab stopped with "cannot determine
-#      file format" (exit 7).
+#      file format" (exit 7).  And a .bnd file whose first line is 300
+#      characters long (its flag after column 256, the buffer of the
+#      two tests) is refused: exit 7, "cannot determine file format".
+#      With the first fix of #527 the tests judged the first 256
+#      characters, two numbers, and took the .bnd file for an .xy file,
+#      which joins its separate lines into one.
 # Not checked: an -areas line around no node; in row 9 the pattern
 # lines of the list (what.dim.txt, what.dim.point); a call that
 # elaborates no record (it prints its lists and writes no file: #423).
@@ -515,6 +520,19 @@ else
       echo "  .$e: the files of the .grd, byte for byte: $want"
     fi
   done
+fi
+printf '%s%284s\n' '698000. 4169500.' 1 > "$SCR/long.bnd"
+tail -n +2 "$SCR/east.bnd" >> "$SCR/long.bnd"
+d="$SCR/along"
+if mkdir "$d"; then
+  ( cd "$d" && shyelab -averbas -areas "$SCR/long.bnd" "$HERE/$RUN.ts.shy" > shyelab.log 2>&1 ); r=$?
+  if [ "$r" = 7 ] && grep -q "cannot determine file format" "$d/shyelab.log"; then
+    echo "  .bnd with a first line of $(head -1 "$SCR/long.bnd" | wc -L) characters: refused (exit 7, cannot determine file format)"
+  else
+    fail "row 11: a .bnd with a first line of 300 characters gave exit $r, not 7 with \"cannot determine file format\" (log in $d)"
+  fi
+else
+  fail "row 11: cannot make $d"
 fi
 
 if [ "$rc" = 0 ]; then

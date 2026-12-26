@@ -79,6 +79,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `write_grd_with_flags` (`shyelab -areas`, the file `flags.grd`) read `xgv(nkn+1)` and `ygv(nkn+1)` in its element loop and did not use the values; the two lines are removed.
 - **`shyelab -areas` and `shyplot`'s `bndlin` now read line files in the `.bnd` and `.xy` formats (#527).** Only `.grd` files worked: a `.bnd` or `.xy` file stopped the tool with "cannot determine file format" (exit 7).
   - `is_bnd_file` and `is_xy_file` read the first line list-directed into a character variable, which keeps only its first number, so neither format was ever recognised. They now read the whole line.
+  - A first line of 256 characters or more, longer than the tests' buffer, is not judged on its first part: such a file stops with "cannot determine file format" as before. Judged on its first 256 characters, a `.bnd` file whose flag stands after them would be taken for an `.xy` file, which joins its separate lines into one.
   - The same polygon as `.grd`, `.bnd` and `.xy` now gives the same files of `shyelab -averbas -areas`, byte for byte (row 11 of `check_averbas.sh`, check 13 of the MPI gate).
 
 ### Fixed — MPI

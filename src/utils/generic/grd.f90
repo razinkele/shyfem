@@ -2241,10 +2241,13 @@
 
 	open(newunit=iu,iostat=ios,file=file,status='old',form='formatted')
 	if( ios /= 0 ) return
-	read(iu,'(a)',iostat=ios) line	!the whole line: * stops at a blank
+	! the whole line ('*' stops at a blank); non-advancing, so a line
+	! that does not fit (256 characters or more) ends with ios = 0, not
+	! with end of record, and is not judged on its first part
+	read(iu,'(a)',advance='no',iostat=ios) line
 	close(iu)
 
-	if( ios /= 0 ) return
+	if( .not. is_iostat_eor(ios) ) return
 	ianz = iscanf(line,f,4)
 	if( ianz /= 3 ) return
 	if( nint(f(3)) /= 0 .and. nint(f(3)) /= 1 ) return
@@ -2271,10 +2274,13 @@
 
 	open(newunit=iu,iostat=ios,file=file,status='old',form='formatted')
 	if( ios /= 0 ) return
-	read(iu,'(a)',iostat=ios) line	!the whole line: * stops at a blank
+	! the whole line ('*' stops at a blank); non-advancing, so a line
+	! that does not fit (256 characters or more) ends with ios = 0, not
+	! with end of record, and is not judged on its first part
+	read(iu,'(a)',advance='no',iostat=ios) line
 	close(iu)
 
-	if( ios /= 0 ) return
+	if( .not. is_iostat_eor(ios) ) return
 	ianz = iscanf(line,f,4)
 	if( ianz /= 2 ) return
 
