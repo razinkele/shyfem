@@ -224,6 +224,7 @@ io_flx.o: ../../../lib/mod/mod_unf_check.mod
 io_shy.o: ../../../lib/mod/mod_unf_check.mod
 line_util.o: ../../../lib/mod/basin.mod
 lnku.o: ../../../lib/mod/basin.mod ../../../lib/mod/mod_geom.mod
+pkonst.o: ../../../lib/mod/mod_physical_constants.mod
 quad_tree.o: ../../../lib/mod/basin.mod ../../../lib/mod/stack.mod
 regular.o: ../../../lib/mod/basin.mod
 shyaver.o: ../../../lib/mod/basin.mod
