@@ -611,7 +611,7 @@
 
 	  if( btrans ) then
 	    call shy_time_aver(bforce,avermode,iv,nread,ifreq,istep,nndim &
-     &			,idims,threshold,cv3,boutput,bverb)
+     &			,idims(:,iv),threshold,cv3,boutput,bverb)
 	  end if
 
 	  if( b2d ) then
@@ -709,7 +709,7 @@
 	      !call shyelab_increase_nwrite	!done in *_output
 	      if( bverb ) write(6,*) 'final aver: ',ip,iv,naccum
 	      call shy_time_aver(bforce,-avermode,iv,ip,0,istep,nndim &
-     &			,idims,threshold,cv3,boutput,bverb)
+     &			,idims(:,iv),threshold,cv3,boutput,bverb)
 	      n = idims(1,iv)
 	      m = idims(2,iv)
 	      belem = ( bhydro .and. iv > 1 )

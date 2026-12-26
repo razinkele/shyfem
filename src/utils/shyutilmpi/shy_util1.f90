@@ -165,11 +165,14 @@
 
 	subroutine shyutil_init_dir(nlv,nn,nvar,istep)
 
+	use mod_error_stop, only: error_stop
+
 	integer nlv,nn,nvar,istep
 	integer ierr
 
         allocate(dir(nlv,nn,idir,0:nvar,istep),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('shyutil_init_dir' &
+     &				,'allocation failed')
 
 	dir = 0.
 
