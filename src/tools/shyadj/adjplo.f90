@@ -51,6 +51,7 @@
 !  12.10.2015	ggu	changed VERS_7_3_3
 !  18.12.2018	ggu	changed VERS_7_5_52
 !  21.05.2019	ggu	changed VERS_7_5_62
+!  26.12.2026	arb	dummy arrays get their size or (*), not (1) (bounds check)
 ! 
 ! ***********************************************************
 
@@ -113,7 +114,7 @@
 	implicit none
 
 	integer n,k,k1,k2
-	real xgv(1),ygv(1)
+	real xgv(*),ygv(*)
 	real x(3),y(3)
 	real col
 
@@ -145,9 +146,9 @@
 
 	integer igr
 	integer nkn,nel
-	integer nen3v(3,1)
-	integer ngrade(1)
-	real xgv(1),ygv(1)
+	integer nen3v(3,nel)
+	integer ngrade(nkn)
+	real xgv(nkn),ygv(nkn)
 
 	integer k,n
 

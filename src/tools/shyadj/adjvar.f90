@@ -49,6 +49,7 @@
 !  19.10.2015	ggu	changed VERS_7_3_6
 !  18.12.2018	ggu	changed VERS_7_5_52
 !  21.05.2019	ggu	changed VERS_7_5_62
+!  26.12.2026	arb	dummy arrays get their size or (*), not (1) (bounds check)
 ! 
 ! **************************************************************
 
@@ -138,8 +139,8 @@
 	implicit none
 
 	integer nkn
-	integer ianv(1)
-        integer nbound(1)
+	integer ianv(nkn)
+        integer nbound(nkn)
 
         integer k
 

@@ -30,6 +30,8 @@
 ! 14.02.2019	ggu	changed VERS_7_5_56
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 21.05.2019	ggu	changed VERS_7_5_62
+! 26.12.2026	arb	counting call gets zero-size arrays, not unallocated ones
+! 26.12.2026	arb	write_grd_with_flags: no read of xgv(nkn+1) (unused)
 
 !***************************************************************
 !
@@ -57,6 +59,8 @@
 	real, allocatable :: xx(:),yy(:)
 	integer, allocatable :: ifl(:)
 	integer, allocatable :: ikf(:),ief(:)
+	real :: xcount(0),ycount(0)	!for the counting call (np = 0)
+	integer :: icount(0)
 
         ieflag = 1
         ikflag = 1
@@ -64,7 +68,7 @@
 	if( .not. barea ) return
 
 	np = 0
-        call read_all_lines(areafile,np,xx,yy,ifl)
+        call read_all_lines(areafile,np,xcount,ycount,icount)
         if( np <= 0 ) goto 99
         allocate(xx(np),yy(np),ifl(np),stat=ierr)
         if( ierr /= 0 ) call error_stop('handle_area','allocation failed')
@@ -165,8 +169,6 @@
 	end do
 
 	do ie=1,nel
-	  x = xgv(k)
-	  y = ygv(k)
 	  write(iu,2000) 2,ie,ief(ie),3,(nen3v(ii,ie),ii=1,3)
 	end do
 

@@ -112,6 +112,7 @@
 !  21.05.2019	ggu	changed VERS_7_5_62
 !  13.02.2020	ggu	rounding routines into new file subround.f
 !  10.11.2021    ggu     avoid warning for stack size
+!  26.12.2026    arb     counting call gets zero-size arrays, not unallocated ones
 ! 
 !  notes :
 ! 
@@ -654,6 +655,8 @@
 	integer, save :: npoints = 0
 	real, save, allocatable :: xx(:), yy(:)
 	integer, save, allocatable :: ifl(:)
+	real :: xcount(0),ycount(0)	!for the counting call (npoints = 0)
+	integer :: icount(0)
 
 	logical is_grd_file
 
@@ -663,7 +666,7 @@
 	if( bndlin .eq. " " ) return
 
 	if( npoints == 0 ) then
-	  call read_all_lines(bndlin,npoints,xx,yy,ifl)
+	  call read_all_lines(bndlin,npoints,xcount,ycount,icount)
 	  if( npoints <= 0 ) goto 99
 	  allocate(xx(npoints),yy(npoints),ifl(npoints),stat=ierr)
 	  if( ierr /= 0 ) stop 'error stop: allocation failed'

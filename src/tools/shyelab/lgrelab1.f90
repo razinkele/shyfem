@@ -36,6 +36,7 @@
 ! 23.03.2022	ggu	bug fixes
 ! 03.05.2022    ggu     use new option -nlgtype
 ! 28.04.2023    ggu     update function calls for belem
+! 26.12.2026    arb     ivars allocated (zero size) for shyelab_final_output
 
 !**************************************************************
 
@@ -440,6 +441,11 @@
 	  write(6,*)
 	end if
 
+	if( .not. allocated(ivars) ) then	!no -lgdens: no output variables
+	  nvar = 0
+	  allocate(ivars(0),stat=ierr)
+	  if( ierr /= 0 ) call tool_error_stop('lgrelab','allocation failed')
+	end if
         call shyelab_final_output(id,idout,nvar,ivars)
 
 !--------------------------------------------------------------

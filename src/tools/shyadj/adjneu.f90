@@ -33,6 +33,7 @@
 !  30.07.2015	ggu	changed VERS_7_1_83
 !  18.12.2018	ggu	changed VERS_7_5_52
 !  21.05.2019	ggu	changed VERS_7_5_62
+!  26.12.2026	arb	dummy arrays get their size or (*), not (1) (bounds check)
 ! 
 !  description :
 ! 
@@ -293,7 +294,7 @@
 	implicit none
 
 	integer ie,k1,k2,k3
-	integer nen3v(3,1)
+	integer nen3v(3,*)
 
 	nen3v(1,ie) = k1
 	nen3v(2,ie) = k2
@@ -310,7 +311,7 @@
 	implicit none
 
 	integer n
-	integer iarray(1)
+	integer iarray(n)
 	integer kold,knew
 	integer i
 
