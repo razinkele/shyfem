@@ -218,6 +218,7 @@ fem_util.o: ../../../lib/mod/basin.mod
 find.o: ../../../lib/mod/basin.mod ../../../lib/mod/evgeom.mod \
 		../../../lib/mod/mod_geom.mod 
 grdutil.o: ../../../lib/mod/basin.mod ../../../lib/mod/grd.mod
+heat_const.o: ../../../lib/mod/pkonst.mod
 io_ext.o: ../../../lib/mod/mod_unf_check.mod
 io_flx.o: ../../../lib/mod/mod_unf_check.mod
 io_shy.o: ../../../lib/mod/mod_unf_check.mod

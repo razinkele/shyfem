@@ -29,6 +29,7 @@
 ! 23.12.2014	ggu	changed VERS_7_0_11
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 09.11.2023	ggu	converted to module
+! 26.12.2026	arb	dgrav: grav in double precision (the STR value)
 
 !--------------------------------------------------------------------------
 
@@ -37,6 +38,10 @@
 	implicit none
 
 	real, save :: grav,fcor,dcor,dirn,rowass,roluft
+
+	! grav in double precision (the STR value as read: 9.81d0 by
+	! default), for the modules that compute in double precision
+	double precision, save :: dgrav
 
 	end module pkonst
 

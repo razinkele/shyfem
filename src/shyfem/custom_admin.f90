@@ -2009,8 +2009,8 @@
 	use mod_hydro
 	use levels, only : nlvdi,nlv
 	use basin
-	use mod_physical_constants, only : pi => pi_sp, &
-     &			grav => grav_sp
+	use mod_physical_constants, only : pi => pi_sp
+	use pkonst, only : grav
 
 	implicit none
 
@@ -4692,7 +4692,7 @@
         use basin
         use mod_meteo
         use mod_hydro
-        use mod_physical_constants, only : grav => grav_sp
+        use pkonst, only : grav
 
         implicit none
         real, parameter :: rho_w  = 1025.  ! kg/m^3

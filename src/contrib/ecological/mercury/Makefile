@@ -129,6 +129,7 @@ strip:
 # DO NOT DELETE THIS LINE -- make depend depends on it.
 
 ../../../../lib/mod/mercury.mod: mercury.o
+merc_water4sed.o: ../../../../lib/mod/pkonst.mod
 mercury.o: ../../../../lib/mod/basin.mod \
 		../../../../lib/mod/femtime.mod \
 		../../../../lib/mod/levels.mod \

@@ -51,8 +51,8 @@
 
 ! computes turbulent diffusion coefficients through gotm
 
-	use mod_physical_constants, only : g => grav_sp, &
-     &			karman => vonkarman_sp
+	use pkonst, only : g => grav
+	use mod_physical_constants, only : karman => vonkarman_sp
 
 	implicit none
 
@@ -203,8 +203,8 @@
 
 ! computes turbulent diffusion coefficients with Munk-Anderson theory
 
-	use mod_physical_constants, only : g => grav_sp, &
-     &			karman => vonkarman_sp
+	use pkonst, only : g => grav
+	use mod_physical_constants, only : karman => vonkarman_sp
 
 	implicit none
 
@@ -323,8 +323,8 @@
 ! For lmax <= 2 the original Dirichlet path (walls from taus, taub,
 ! eps before k, split on the sign of the net source) is kept unchanged.
 
-	use mod_physical_constants, only : g => grav_sp, &
-     &			karman => vonkarman_sp
+	use pkonst, only : g => grav
+	use mod_physical_constants, only : karman => vonkarman_sp
 
 	implicit none
 

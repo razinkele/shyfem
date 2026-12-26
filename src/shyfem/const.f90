@@ -90,6 +90,7 @@
 ! 03.12.2024    lrp     ww3 restored
 ! 26.11.2026    arb     cstfile and handle_basin_read errors stop every
 !			process (exit 33, #333)
+! 26.12.2026    arb     dgrav (pkonst): grav in double precision
 !
 ! notes :
 !
@@ -111,7 +112,7 @@
 	use pkonst
 	use mkonst
 	use befor_after
-	use mod_physical_constants, only: pi_sp, grav_sp
+	use mod_physical_constants, only: pi_sp, grav_sp, grav_dp
 
 	implicit none
 
@@ -139,6 +140,7 @@
 ! these parameters are set one more time in cstset (from STR file)
 
 	grav=grav_sp
+	dgrav=grav_dp
 	fcor=0.
 	dcor=0.
 	dirn=0.
@@ -187,6 +189,7 @@
 ! parameters read from STR file
 
 	grav=getpar('grav')
+	dgrav=dgetpar('grav')
 	rowass=getpar('rowass')
 	roluft=getpar('roluft')
 

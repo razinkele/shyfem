@@ -38,7 +38,7 @@
 	use mod_physical_constants, only: pi => pi_sp
 	use mod_physical_constants, only: deg2rad => deg2rad_sp
 	use mod_physical_constants, only: rad2deg => rad2deg_sp
-	use mod_physical_constants, only: grav => grav_sp
+	use pkonst, only: grav		!the STR value (heat_coare)
 
 	implicit none
 

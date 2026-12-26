@@ -809,10 +809,14 @@
 ! |rowass|	Average density of sea water. (Default 1025 \densityunit)
 ! |roluft|	Average density of air. (Default 1.225 \densityunit)
 ! |grav|	Gravitational acceleration. (Default 9.81 \accelunit)
+!		Every module uses it: the hydrodynamics, both turbulence
+!		closures (GOTM and k-epsilon), the parametric waves, the
+!		COARE heat flux, the Charnock drag, the sediment transport
+!		and the mercury sediment.
 
         call addpar('rowass',1025.)
         call addpar('roluft',1.225)
-        call addpar('grav',9.81)
+        call daddpar('grav',9.81d0)
 
 !c------------------------------------------------------------------------
 !c wind - description in file submeteo2.f

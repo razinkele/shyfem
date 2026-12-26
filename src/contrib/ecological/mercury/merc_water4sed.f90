@@ -46,6 +46,7 @@
      &                          C,Dssink,Dpsink,Vds,Vdp, &
      &                          ds_gm2s, dp_gm2s)
 
+       use pkonst, only : grav
 
        implicit none
 
@@ -129,7 +130,7 @@
         podens  = 1.25       ! POM particle density     [g/cm3]
         spd = sdens*10.**3.  ! silt particle density    [kg/m3] 
         ppd = podens*10.**3. ! POM particle density     [kg/m3] 
-        g  = 9.81            ! acceleration gravity   [m sec-2]    
+        g  = grav            ! acceleration gravity   [m sec-2] (STR)
 ! _______________________________________________________________
 !       Input critical shear for deposition and erosion
 ! _______________________________________________________________

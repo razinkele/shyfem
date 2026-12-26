@@ -3,7 +3,7 @@
 
 !	parametric wave model
 
-	use mod_physical_constants, only : g => grav_sp
+	use pkonst, only : g => grav
 
 	implicit none
 
