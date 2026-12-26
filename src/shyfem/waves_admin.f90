@@ -72,6 +72,7 @@
 ! 30.03.2022	ggu	bug: in write_wwm nlev was not set before call
 ! 09.05.2023    lrp     introduce top layer index variable
 ! 25.01.2024    ggu     in parwaves() introduced OMP parallelization
+! 26.12.2026    arb     intersect: a repeatable offset off a node (#536)
 !
 !**************************************************************
 ! DOCS  START   S_wave
@@ -1713,6 +1714,10 @@
 	double precision a(3),b(3),c(3)
         integer iint,i,ii,iii
         integer ienew
+	integer nhit		!node hits in this call
+	! R2 low-discrepancy sequence: 1/g and 1/g**2, g = plastic number
+	double precision, parameter :: r2a = 0.7548776662466927d0
+	double precision, parameter :: r2b = 0.5698402909980532d0
 
         integer segsegint	!intersection function
 
@@ -1723,6 +1728,7 @@
         ien = 0
 	xn = 0.
 	yn = 0.
+	nhit = 0
         call getexy_cart(iie,x0,y0)
 	if( bdebug ) then
 	  write(156,*) '.............'
@@ -1753,8 +1759,14 @@
 
             if(iint.gt.0.and.ienew.ne.ieold)then	!intersection
               if(iint.eq.3)then	 		!intersection with node
-	        call random_number(rx)
-	        call random_number(ry)
+		! move the point off the node by up to 5 m in x and y;
+		! the offset is the term iie+nhit of the R2 sequence, so
+		! runs repeat (random_number gave each run, and each
+		! OpenMP thread, other offsets: #536); no saved state,
+		! as the fetch of each element is an OpenMP task
+		nhit = nhit + 1
+		rx = real(modulo(0.5d0 + (iie+nhit)*r2a, 1.d0))
+		ry = real(modulo(0.5d0 + (iie+nhit)*r2b, 1.d0))
                 x = x + 10.*(rx-0.5)
                 y = y + 10.*(ry-0.5)
 	        if( bdebug ) then
