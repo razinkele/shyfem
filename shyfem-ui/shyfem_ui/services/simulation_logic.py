@@ -837,7 +837,9 @@ $para
         ilin = 1
         iwtype = 3              dragco = 2.5e-3
         ireib = 5               czdef = 2.5e-3
+$end
 
+$waves
         iwave = 2
         dtwave = 300
 $end

@@ -207,7 +207,10 @@ PHYSICS_PANELS = {
     "waves": {
         "label": "Wave Coupling",
         "icon": "bi-soundwave",
-        "params": {"iwave": "para", "dtwave": "para", "itdrag": "para"},
+        # iwave and dtwave belong to $waves (def_para.f90 nlsinh_waves): the
+        # core stops on them in $para ("nls_insert_variable: wrong section");
+        # itdrag is a $para key
+        "params": {"iwave": "waves", "dtwave": "waves", "itdrag": "para"},
     },
     "assimilation": {
         "label": "Data Assimilation",
@@ -1600,7 +1603,7 @@ def physics_server(
             ),
             ("Lagrangian", "lagrg" in sf.sections, None),
             ("Ice", sf.get_param("para", "icemod", 0) == 1, None),
-            ("Waves", (sf.get_param("para", "iwave", 0) or 0) > 0, None),
+            ("Waves", (sf.get_param("waves", "iwave", 0) or 0) > 0, None),
             ("Assimilation", any(_ASSIMIL_NAME.match(n) for n in sf.get_section_names()), None),
             ("Tracers", (sf.get_param("para", "iconz", 0) or 0) > 0, None),
             ("Wind", (sf.get_param("para", "iwtype", 0) or 0) > 1, None),
@@ -2848,12 +2851,10 @@ def physics_server(
                 ),
                 ui.column(
                     4,
-                    ui.input_numeric(
+                    ui.input_text(
                         "dtwave",
                         "Coupling time step (s)",
-                        value=float(_shown(params, "dtwave", 0)),
-                        min=0,
-                        step=1.0,
+                        value=format_param_display(_shown(params, "dtwave", "0")),
                     ),
                 ),
                 ui.column(

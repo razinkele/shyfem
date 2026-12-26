@@ -50,6 +50,12 @@ def _normalize_sections(sections: dict) -> tuple[dict, set]:
     return params, present
 
 
+# The keys of $waves (def_para.f90 nlsinh_waves). The core stops on any of
+# them in $para ("nls_insert_variable: wrong section"); the Physics page
+# filed iwave and dtwave in $para until 2026-12.
+WAVES_KEYS = ("iwave", "dtwave", "idtwav", "itmwav")
+
+
 def _num(sections: dict, section: str, param: str, default: Any = None) -> Any:
     """_get restricted to numeric results.
 
@@ -259,8 +265,20 @@ def validate_str(sections: dict) -> list[ValidationMessage]:
             )
         )
 
+    # --- $waves keys in $para: the core stops on them there ---
+    for key in WAVES_KEYS:
+        if key in para:
+            msgs.append(
+                ValidationMessage(
+                    "error",
+                    f"{key} is in $para — SHYFEM reads it only in $waves and stops on "
+                    "it in $para; move it to a $waves section in the STR editor",
+                    key,
+                )
+            )
+
     # --- Dependency: iwave valid range (waves_admin.f90:1227-1229) ---
-    iwave = _num(sections, "para", "iwave", 0)
+    iwave = _num(sections, "waves", "iwave", 0)
     if iwave is not None and isinstance(iwave, int) and iwave not in (0, 1, 2, 3, 4, 5):
         msgs.append(
             ValidationMessage(

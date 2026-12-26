@@ -470,9 +470,12 @@ class TestCommonParams:
             assert param in COMMON_PARAMS["para"], f"Missing {param}"
 
     def test_common_params_has_wave_and_mercury(self):
-        """Wave coupling and mercury params are defined in $para."""
-        for param in ("iwave", "dtwave", "imerc"):
-            assert param in COMMON_PARAMS["para"], f"Missing {param}"
+        """imerc is a $para param; the wave params are $waves params only
+        (the core stops on iwave or dtwave in $para: wrong section)."""
+        assert "imerc" in COMMON_PARAMS["para"]
+        for param in ("iwave", "dtwave", "idtwav", "itmwav"):
+            assert param in COMMON_PARAMS["waves"], f"Missing {param}"
+            assert param not in COMMON_PARAMS["para"], f"{param} listed in $para"
 
     def test_ireib_description_has_all_models(self):
         """ireib description lists all 11 friction models (0-10)."""

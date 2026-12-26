@@ -362,3 +362,84 @@ def test_lgrseed_field_shows_the_stored_value_and_an_untouched_save_keeps_it(sto
 
 def test_lgrseed_field_shows_the_default_when_absent():
     assert _lgrseed_rendered_value(_LGRSEED.replace("        lgrseed = 42\n", "")) == "1"
+
+
+# The core reads iwave and dtwave only in $waves (and stops on them in $para:
+# "nls_insert_variable: wrong section"); itdrag is a $para key. dtwave can be
+# a time string. Until 2026-12 the Wave Coupling panel filed all three in $para.
+_WAVES = """$title
+        waves test
+        waves_1
+        grid
+$end
+$para
+        itanf = 0       itend = 3600    idt = 60
+        itdrag = 0
+$end
+$waves
+        itmwav = '2009-01-01'   idtwav = 0      !no wave output
+        iwave = 1
+        dtwave = '5m'
+$end
+"""
+
+
+def test_wave_panel_shows_the_waves_section():
+    params = build_panel_params(StrParser.parse(_WAVES), "waves")
+    assert params["iwave"] == 1
+    assert params["dtwave"] == "5m"
+    assert params["itdrag"] == 0
+
+
+def test_untouched_save_of_a_waves_section_writes_nothing():
+    working, errors = _save(_WAVES)
+    assert errors == []
+    assert StrParser.generate(working) == _WAVES
+
+
+def test_a_wave_edit_is_written_to_waves_not_para():
+    working, errors = _save(_WAVES, {"iwave": "2", "dtwave": "300"})
+    assert errors == []
+    assert working.get_param("waves", "iwave") == 2
+    assert working.get_param("waves", "dtwave") == 300
+    assert working.get_param("para", "iwave") is None
+    assert working.get_param("para", "dtwave") is None
+    assert validate_str(working.sections) == []
+
+
+def test_a_wave_edit_without_a_waves_section_adds_one():
+    text = _WAVES.split("$waves")[0]
+    working, errors = _save(text, {"iwave": "1"})
+    assert errors == []
+    assert working.get_param("waves", "iwave") == 1
+    assert "iwave" not in working.sections["para"].parameters
+    out = StrParser.generate(working)
+    assert out.startswith(text)
+    assert StrParser.parse(out).get_param("waves", "iwave") == 1
+
+
+def test_a_file_with_iwave_in_para_cannot_be_saved_or_run():
+    """The page's save and the Run page refuse what validate_str calls an error."""
+    text = _WAVES.split("$waves")[0].replace("itdrag = 0", "itdrag = 0\n        iwave = 1")
+    working, errors = _save(text)
+    assert errors == []
+    messages = [m.message for m in validate_str(working.sections) if m.level == "error"]
+    assert messages == [
+        "iwave is in $para — SHYFEM reads it only in $waves and stops on it in $para; "
+        "move it to a $waves section in the STR editor"
+    ]
+
+
+@pytest.mark.parametrize("key", ["iwave", "dtwave", "idtwav", "itmwav"])
+def test_editor_validate_button_rejects_a_waves_key_in_para(key):
+    from shyfem_ui.components.str_editor import validate_str_content
+
+    messages = validate_str_content(
+        f"$para\n        itanf = 0  itend = 10  idt = 1\n        {key} = 1\n$end\n"
+    )
+    assert f"$para: {key} belongs in $waves — SHYFEM stops on it in $para " in messages[0]
+    assert not any("unknown parameter" in m for m in messages), messages
+    ok = validate_str_content(
+        f"$para\n        itanf = 0  itend = 10  idt = 1\n$end\n$waves\n        {key} = 1\n$end\n"
+    )
+    assert not any(key in m for m in ok), ok

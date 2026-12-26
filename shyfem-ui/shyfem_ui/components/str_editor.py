@@ -17,6 +17,7 @@ from shyfem_ui.services.parser_str import (
     format_param_display,
     parse_param_display,
 )
+from shyfem_ui.services.str_validator import WAVES_KEYS
 
 logger = logging.getLogger(__name__)
 
@@ -837,10 +838,18 @@ def validate_str_content(
                     f"Warning: $para hzmin ({hzmin}) should be less than hzoff ({hzoff})"
                 )
 
+        # $waves keys: the core stops on them in $para (wrong section)
+        for key in WAVES_KEYS:
+            if key in params:
+                errors.append(
+                    f"$para: {key} belongs in $waves — SHYFEM stops on it in $para "
+                    "(parameter is in wrong section)"
+                )
+
         # Value range checks from COMMON_PARAMS
         known_para = COMMON_PARAMS.get("para", {})
         for param_name, value in params.items():
-            if param_name.startswith("_"):
+            if param_name.startswith("_") or param_name in WAVES_KEYS:
                 continue
             info = known_para.get(param_name)
             if info:
