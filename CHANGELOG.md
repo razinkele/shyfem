@@ -81,6 +81,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `is_bnd_file` and `is_xy_file` read the first line list-directed into a character variable, which keeps only its first number, so neither format was ever recognised. They now read the whole line.
   - A first line of 256 characters or more, longer than the tests' buffer, is not judged on its first part: such a file stops with "cannot determine file format" as before. Judged on its first 256 characters, a `.bnd` file whose flag stands after them would be taken for an `.xy` file, which joins its separate lines into one.
   - The same polygon as `.grd`, `.bnd` and `.xy` now gives the same files of `shyelab -averbas -areas`, byte for byte (row 11 of `check_averbas.sh`, check 13 of the MPI gate).
+- **`shyelab -2d` writes the vertical average in fem, gis and nc format, also with `-reg` (#445).** `-2d` averages each record to one value per node and passes it on as a record of one layer; the writers took it for a record of all the layers of the basin. They now write what `shyelab -2d -out` followed by `shyelab -outformat fem|gis|nc [-reg …] out.shy` writes.
+  - fem and gis read the record as `nlv` layers: only node 1 had its own value, the others had values of other nodes (exit 0).
+  - `-reg` interpolated it as `nlv` layers and wrote the fill of the layers below past the end of the array: wrong values and an overwritten heap, with exit 0.
+  - nc packed `nlv` layers into the file's one layer: a segmentation fault (exit 139), on some files after "NetCDF: Start+count exceeds dimension bound". The level coordinate of the file is now 10000, the whole column, as in a shy file of one layer; it was the depth of layer 1.
+  - A hydro file of more than one layer is averaged only into a shy file: `-2d` with `-outformat fem`, `gis` or `nc` now ends with exit 7 ("2d hydro output format") and writes nothing; fem and gis wrote the 3D hydro record unchanged (exit 0) and nc crashed. `shyelab -2d -out`, then `-outformat fem|gis|nc out.shy`, writes the average.
+  - Check 26 of the MPI gate (`check_shyelab_2d.sh`) compares each format with that reference: fem and gis byte for byte, nc as `ncdump` prints it (only on a NetCDF build).
 
 ### Fixed — MPI
 

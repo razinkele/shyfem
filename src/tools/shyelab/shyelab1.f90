@@ -389,6 +389,19 @@
 
 	boutput = boutput .or. btrans
 
+	! -2d of a hydro file of more than one layer is averaged only into
+	! a shy file: the other formats are written from the 3D hydro
+	! record (fem and gis wrote all layers, nc crashed)
+	if( b2d .and. ftype == 1 .and. nlv > 1 ) then
+	  if( outformat /= 'shy' .and. outformat /= 'native' ) then
+	    write(6,*) '-2d of a hydro file of more than one layer' &
+     &			,' is written only as shy, not as: ',trim(outformat)
+	    write(6,*) 'use -2d -out, then -outformat ',trim(outformat) &
+     &			,' out.shy'
+	    call tool_error_stop('shyelab1','2d hydro output format')
+	  end if
+	end if
+
 	ftype_out = ftype
 	if( bsumvar ) then
 	  call shyelab_init_output(id,idout,ftype,1,(/10/))

@@ -63,6 +63,7 @@
 
         integer, save :: iwrite_nc = 0
         integer, save :: lmaxreg = 0
+        integer, save :: nlvnc = 0	!layers of the file (1 with -2d)
         real, save :: ncflag = -999.	!_FillValue of the variables
 
         integer, save, allocatable :: var_ids(:)
@@ -101,12 +102,14 @@
 
 	logical has_direction_ivar
 	logical is_2d
+	real, allocatable :: hlvnc(:)	!level depths written in the file
 
 	call dts_get_date(date0,time0)
 	call compute_iztype(iztype)
 
         ncnlv = nlv
 	if ( b2d ) ncnlv = 1
+	nlvnc = ncnlv
 	bugrid = .false.
 
 	!write(6,*) 'ivars: ',ivars
@@ -169,12 +172,22 @@
         call nc_end_define(ncid)
 	!write(6,*) 'end of define...'
 
+	! -2d of a file of more than one layer: the one level is the
+	! whole column, 10000 as in a shy file of one layer
+	allocate(hlvnc(ncnlv),stat=ierr)
+	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ncnlv < nlv ) then
+	  hlvnc = 10000.
+	else
+	  hlvnc = hlv(1:ncnlv)
+	end if
+
         if( breg ) then
           call nc_write_coords_reg(ncid,nxreg,nyreg,ncnlv &
-     &					,xlon,ylat,hcoord,hlv)
+     &					,xlon,ylat,hcoord,hlvnc)
         else
           call nc_write_coords_fem(ncid,nkn,nel,ncnlv,xgv,ygv &
-     &					,hkv,nen3v,hlv)
+     &					,hkv,nen3v,hlvnc)
         end if
 	!write(6,*) 'end of nc_output_init...'
 
@@ -233,9 +246,10 @@
 	else
 	  if( nkn /= np ) stop 'error stop nc_output_record: nkn'
 	  if( var_dim == 3 ) then
-            call nc_compact_3d(nlv,nlv,nkn,sv,var3d)
-	    call nc_fill_no_data(nlv,nkn,lmaxrec,var3d)
-            call nc_write_data_3d(ncid,var_id,iwrite,nlv,nkn,var3d)
+	    ! the file and var3d have nlvnc layers: 1 with -2d
+            call nc_compact_3d(nlv,nlvnc,nkn,sv,var3d)
+	    call nc_fill_no_data(nlvnc,nkn,lmaxrec,var3d)
+            call nc_write_data_3d(ncid,var_id,iwrite,nlvnc,nkn,var3d)
 	  else
 	    allocate(val2d(np),stat=ierr)
 	    if( ierr /= 0 ) stop 'error stop: allocation failed'
