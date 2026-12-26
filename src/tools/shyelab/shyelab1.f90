@@ -356,6 +356,10 @@
 
 	if( btrans ) then
 	  call shyutil_init_accum(avermode,nlvdi,nndim,nvar,istep)
+	  ! -averdir counts the records of each direction class in dir
+	  if( avermode == 8 ) then
+	    call shyutil_init_dir(nlvdi,nndim,nvar,istep)
+	  end if
 	else
 	  call shyutil_init_accum(avermode,1,1,1,1)
 	end if
@@ -399,6 +403,47 @@
 	    write(6,*) 'use -2d -out, then -outformat ',trim(outformat) &
      &			,' out.shy'
 	    call tool_error_stop('shyelab1','2d hydro output format')
+	  end if
+	end if
+
+	! -sumvar and -influencemap work on the variables of a file of
+	! concentrations: of a hydro file they wrote its hydro record (fem,
+	! gis, nc) or a shy file of one variable that shyelab cannot read
+	if( ftype == 1 .and. ( bsumvar .or. binfluencemap ) ) then
+	  if( bsumvar ) then
+	    write(6,*) '-sumvar sums the variables of a file of' &
+     &			,' concentrations, not of a hydro file'
+	    call tool_error_stop('shyelab1','sumvar of a hydro file')
+	  else
+	    write(6,*) '-influencemap maps the variables of a file of' &
+     &			,' concentrations, not of a hydro file'
+	    call tool_error_stop('shyelab1','influencemap of a hydro file')
+	  end if
+	end if
+
+	! the sum of -sumvar is written only as shy: the other formats
+	! called the writers of a hydro record (nc failed, fem and gis
+	! ended with a floating point exception)
+	if( bsumvar ) then
+	  if( outformat /= 'shy' .and. outformat /= 'native' ) then
+	    write(6,*) '-sumvar is written only as shy, not as: ' &
+     &			,trim(outformat)
+	    write(6,*) 'use -sumvar -out, then -outformat ' &
+     &			,trim(outformat),' out.shy'
+	    call tool_error_stop('shyelab1','sumvar output format')
+	  end if
+	end if
+
+	! -averdir of a hydro file is written only as shy: the other
+	! formats write the hydro record, not the classes (an empty file,
+	! or with -freq the record at the end of each period)
+	if( avermode == 8 .and. ftype == 1 ) then
+	  if( outformat /= 'shy' .and. outformat /= 'native' ) then
+	    write(6,*) '-averdir of a hydro file is written only as shy,' &
+     &			,' not as: ',trim(outformat)
+	    write(6,*) 'use -averdir -out, then -outformat ' &
+     &			,trim(outformat),' out.shy'
+	    call tool_error_stop('shyelab1','averdir hydro output format')
 	  end if
 	end if
 
@@ -592,7 +637,7 @@
 
 	  if( btrans ) then
 	    call shy_time_aver(bforce,avermode,iv,nread,ifreq,istep,nndim &
-     &			,idims,threshold,cv3,boutput,bverb)
+     &			,idims(:,iv),threshold,cv3,boutput,bverb)
 	  end if
 
 	  if( b2d ) then
@@ -690,7 +735,7 @@
 	      !call shyelab_increase_nwrite	!done in *_output
 	      if( bverb ) write(6,*) 'final aver: ',ip,iv,naccum
 	      call shy_time_aver(bforce,-avermode,iv,ip,0,istep,nndim &
-     &			,idims,threshold,cv3,boutput,bverb)
+     &			,idims(:,iv),threshold,cv3,boutput,bverb)
 	      n = idims(1,iv)
 	      m = idims(2,iv)
 	      belem = ( bhydro .and. iv > 1 )
