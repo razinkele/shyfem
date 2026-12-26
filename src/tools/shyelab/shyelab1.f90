@@ -447,6 +447,21 @@
 	  end if
 	end if
 
+	! the other time averages of a hydro file (-aver, -sum, -min, -max,
+	! -std, -rms, -threshold) are written only as shy too: the hydro
+	! writers of the other formats take the record as read, and the
+	! averages after the last record are never written (nc had only
+	! fill values, fem was empty, gis had no record; #531)
+	if( btrans .and. avermode /= 8 .and. ftype == 1 ) then
+	  if( outformat /= 'shy' .and. outformat /= 'native' ) then
+	    write(6,*) 'a time average of a hydro file is written only' &
+     &			,' as shy, not as: ',trim(outformat)
+	    write(6,*) 'use the same options with -out, then' &
+     &			,' -outformat ',trim(outformat),' out.shy'
+	    call tool_error_stop('shyelab1','hydro average output format')
+	  end if
+	end if
+
 	ftype_out = ftype
 	if( bsumvar ) then
 	  call shyelab_init_output(id,idout,ftype,1,(/10/))
