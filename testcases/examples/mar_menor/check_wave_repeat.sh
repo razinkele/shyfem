@@ -33,8 +33,9 @@
 #   2. the same with four OpenMP threads (nomp = 4, OMP_NUM_THREADS = 4):
 #      the fetch walks run as concurrent tasks.  Skipped (a line "SKIP
 #      row 2: ...") when the log says the build cannot run in OpenMP
-#      parallel mode or does not say it used four threads (the build
-#      compiles with -fopenmp also with OMP=false, so it runs as a rule).
+#      parallel mode, or the first run ends without saying it used four
+#      threads (the build compiles with -fopenmp also with OMP=false, so
+#      the row runs as a rule); a first run that does not end fails.
 #
 # Needs shyfem and shyelab on PATH and `make init` done.
 # Exit code 0 (WAVE REPEAT CHECK: PASS) or 1 (WAVE REPEAT CHECK: FAIL).
@@ -139,9 +140,12 @@ fi
 C="${TAG}_c"; D="${TAG}_d"
 echo "=== 2. one process, four OpenMP threads, iwave = 1: two runs give the same files"
 if mkstr "$C" 4 && mkstr "$D" 4; then
-  run "$C" 4
+  # a probe run: does this build use four threads?  (pair runs it again)
+  run "$C" 4; r=$?
   if grep -q "the program cannot run in OMP parallel mode" "$SCR/$C.log"; then
     echo "SKIP row 2: this build cannot run in OpenMP parallel mode"
+  elif ! ended "$r" "$SCR/$C.log"; then
+    tail -3 "$SCR/$C.log"; fail "row 2: the probe run $C did not end (exit $r)"
   elif ! grep -q "for simulation used OMP threads: *4\$" "$SCR/$C.log"; then
     echo "SKIP row 2: the run did not use four OpenMP threads ($(grep -o 'used OMP threads: *[0-9]*' "$SCR/$C.log" | head -1))"
   else
