@@ -41,7 +41,10 @@
 #      exit 7, "error stop shyelab1: sumvar of a hydro file";
 #      -influencemap with -out, -outformat fem, gis, nc and -reg 1000
 #      -outformat nc with exit 7, "error stop shyelab1: influencemap of
-#      a hydro file"; none writes a file
+#      a hydro file"; -averdir with -outformat fem, gis, nc and -freq 1
+#      -outformat fem with exit 7, "error stop shyelab1: averdir hydro
+#      output format"; none writes a file; -averdir -out exits 0 and
+#      writes out.shy
 #   5. -influencemap -outformat fem of the T/S file (a file of
 #      concentrations) exits 0 and writes out.fem
 # Every shyelab run has a limit of 50 MB per file and no core dump.
@@ -141,7 +144,8 @@ res=$(ls "$TMP/adgis" | grep '^extract_' | head -1)
 if [ "$r" != 0 ] || [ -z "$res" ]; then
   fail "shyelab -averdir -outformat gis dir.shy: exit $r, gis file ${res:-missing}"
 else
-  # prints: records, cells compared, cells that differ, cells skipped
+  # prints: records, cells compared, cells that differ, cells skipped,
+  # and the nodes and layers missing or extra and the values not finite
   cmp=$(python3 -I - "$TMP/allgis" "$TMP/adgis/$res" <<'PY'
 import math
 import os
@@ -167,8 +171,18 @@ names = sorted(n for n in os.listdir(folder) if n.startswith("extract_"))
 records = [read(os.path.join(folder, n)) for n in names]
 got = read(result)
 ncell = ndiff = nskip = 0
+# the map has the nodes and layers of the records, and only finite values
+nbad = len(set(got) ^ set(records[0]))
+nbad += sum(1 for node, vals in got.items()
+            if node in records[0] and len(vals) != len(records[0][node]))
+nbad += sum(1 for vals in got.values() for v in vals if not math.isfinite(v))
+nbad += sum(1 for rec in records[1:] if set(rec) != set(records[0]))
 for node, vals in got.items():
+    if node not in records[0] or len(vals) != len(records[0][node]):
+        continue
     for l, v in enumerate(vals):
+        if not math.isfinite(v):
+            continue
         counts = [0] * (IDIR + 1)
         near = False
         for rec in records:
@@ -191,14 +205,14 @@ for node, vals in got.items():
         ncell += 1
         if abs(imax * ADIR - v) > 1e-3:
             ndiff += 1
-print(len(records), ncell, ndiff, nskip)
+print(len(records), ncell, ndiff, nskip, nbad)
 PY
 )
   set -- $cmp
-  if [ "$#" = 4 ] && [ "$1" = 12 ] && [ "$2" -gt 10000 ] && [ "$3" = 0 ]; then
+  if [ "$#" = 5 ] && [ "$1" = 12 ] && [ "$2" -gt 10000 ] && [ "$3" = 0 ] && [ "$5" = 0 ]; then
     echo "ok   -averdir: $2 cells of the 12 records recomputed, none differs ($4 near a class boundary, not compared)"
   else
-    fail "-averdir against the records (records, cells, differ, skipped): ${cmp:-no result}"
+    fail "-averdir against the records (records, cells, differ, skipped, nodes or layers missing or extra and values not finite): ${cmp:-no result}"
   fi
 fi
 
@@ -220,7 +234,7 @@ for fmt in fem gis nc; do
   refused "error stop shyelab1: sumvar output format" "$TS" -sumvar -outformat "$fmt"
 done
 
-echo "=== 4. -sumvar and -influencemap of the hydro file: refused"
+echo "=== 4. the hydro file: -sumvar and -influencemap refused, -averdir only as shy"
 refused "error stop shyelab1: sumvar of a hydro file" "$HY" -sumvar -out
 refused "error stop shyelab1: sumvar of a hydro file" "$HY" -sumvar -outformat nc
 refused "error stop shyelab1: influencemap of a hydro file" "$HY" -influencemap -out
@@ -228,6 +242,11 @@ for fmt in fem gis nc; do
   refused "error stop shyelab1: influencemap of a hydro file" "$HY" -influencemap -outformat "$fmt"
 done
 refused "error stop shyelab1: influencemap of a hydro file" "$HY" -influencemap -reg 1000 -outformat nc
+for fmt in fem gis nc; do
+  refused "error stop shyelab1: averdir hydro output format" "$HY" -averdir -outformat "$fmt"
+done
+refused "error stop shyelab1: averdir hydro output format" "$HY" -averdir -freq 1 -outformat fem
+runs out.shy "$HY" -averdir -out
 
 echo "=== 5. -influencemap of a file of concentrations"
 runs out.fem "$TS" -influencemap -outformat fem

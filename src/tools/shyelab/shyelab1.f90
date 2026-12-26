@@ -421,6 +421,19 @@
 	  end if
 	end if
 
+	! -averdir of a hydro file is written only as shy: the other
+	! formats write the hydro record, not the classes (an empty file,
+	! or with -freq the record at the end of each period)
+	if( avermode == 8 .and. ftype == 1 ) then
+	  if( outformat /= 'shy' .and. outformat /= 'native' ) then
+	    write(6,*) '-averdir of a hydro file is written only as shy,' &
+     &			,' not as: ',trim(outformat)
+	    write(6,*) 'use -averdir -out, then -outformat ' &
+     &			,trim(outformat),' out.shy'
+	    call tool_error_stop('shyelab1','averdir hydro output format')
+	  end if
+	end if
+
 	ftype_out = ftype
 	if( bsumvar ) then
 	  call shyelab_init_output(id,idout,ftype,1,(/10/))
