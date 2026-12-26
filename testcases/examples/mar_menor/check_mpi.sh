@@ -198,11 +198,16 @@
 #      processes at start-up with exit code 33 and one message each (their
 #      results depended on the partition), and run serially and with
 #      mpirun -np 1; PASS line "SERIAL ONLY CHECK: PASS"
-#   Checks 6 to 28 are separate scripts in this folder; each counts as
+#  29. check_wave_repeat.sh: two runs of the parametric wind wave model
+#      (iwave = 1) give the same output files byte for byte, with one
+#      OpenMP thread and with four (#536: a node hit of the fetch walk
+#      moved the point by random_number, whose seed differs in each run);
+#      PASS line "WAVE REPEAT CHECK: PASS"
+#   Checks 6 to 29 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_2d, shyelab_computed, serial_only; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_2d, shyelab_computed, serial_only, wave_repeat; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
@@ -452,6 +457,9 @@ sub_check 27 shyelab_computed "SHYELAB COMPUTED CHECK: PASS" check_shyelab_compu
 
 echo "=== 28. the sediment transport model and the parametric wind waves stop a run on $NP processes at start-up, and run on one process"
 sub_check 28 serial_only "SERIAL ONLY CHECK: PASS" check_serial_only.sh "$NP"
+
+echo "=== 29. the parametric wind waves: two runs give the same files (one and four OpenMP threads)"
+sub_check 29 wave_repeat "WAVE REPEAT CHECK: PASS" check_wave_repeat.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
