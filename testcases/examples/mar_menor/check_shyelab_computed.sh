@@ -47,6 +47,16 @@
 #      writes out.shy
 #   5. -influencemap -outformat fem of the T/S file (a file of
 #      concentrations) exits 0 and writes out.fem
+#   6. the other time averages of the hydro file: -aver, -sum, -min,
+#      -max, -std, -rms and -threshold 0.01 with -outformat nc, -aver
+#      with fem, gis and off, and -aver -freq 3 -outformat nc end with
+#      exit 7, "error stop shyelab1: hydro average output format", and
+#      write no file (#531: nc had only fill values, fem was empty, gis
+#      had no record); with -reg 1000 the message says to give -reg to
+#      the second step; -aver -out of it exits 0, and -outformat fem of
+#      that out.shy too, also with -reg 1000 (the route the message
+#      names); -aver -outformat fem of the T/S file exits 0 (a file of
+#      concentrations)
 # Every shyelab run has a limit of 50 MB per file and no core dump.
 #
 # Requires the mar_menor basin (make init) and python3.
@@ -250,4 +260,19 @@ runs out.shy "$HY" -averdir -out
 
 echo "=== 5. -influencemap of a file of concentrations"
 runs out.fem "$TS" -influencemap -outformat fem
+
+echo "=== 6. the other time averages of the hydro file: only shy (#531)"
+for mode in -aver -sum -min -max -std -rms "-threshold 0.01"; do
+  refused "error stop shyelab1: hydro average output format" "$HY" $mode -outformat nc
+done
+for fmt in fem gis off; do
+  refused "error stop shyelab1: hydro average output format" "$HY" -aver -outformat "$fmt"
+done
+refused "error stop shyelab1: hydro average output format" "$HY" -aver -freq 3 -outformat nc
+refused "with -reg: give -reg to the second step" "$HY" -aver -reg 1000 -outformat nc
+runs out.shy "$HY" -aver -out
+avershy="$TMP/r$n/out.shy"
+runs out.fem "$avershy" -outformat fem
+runs out.fem "$avershy" -reg 1000 -outformat fem
+runs out.fem "$TS" -aver -outformat fem
 verdict

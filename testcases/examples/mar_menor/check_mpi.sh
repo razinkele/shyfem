@@ -186,9 +186,11 @@
 #      from the gis files of the records), in shy, fem, gis and nc (nc
 #      only with NetCDF), and refuses a value that is not a direction;
 #      -sumvar is refused (exit 7) but for shy, and -sumvar and
-#      -influencemap of a hydro file in every format (#449: -averdir
-#      segfaulted, the others wrote the hydro record or ended with
-#      SIGFPE); PASS line "SHYELAB COMPUTED CHECK: PASS"
+#      -influencemap of a hydro file in every format, and every time
+#      average of a hydro file but for shy (#449: -averdir segfaulted,
+#      the others wrote the hydro record or ended with SIGFPE; #531: the
+#      averages of a hydro file wrote no average); PASS line "SHYELAB
+#      COMPUTED CHECK: PASS"
 #   Checks 6 to 27 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
@@ -438,7 +440,7 @@ sub_check 25 lgr_connect "LGR CONNECT CHECK: PASS" check_lgr_connect.sh
 
 echo "=== 26. shyelab -2d: fem, gis and nc (also -reg) write the vertical average; a 3D hydro file is refused but for shy"
 sub_check 26 shyelab_2d "SHYELAB 2D CHECK: PASS" check_shyelab_2d.sh
-echo "=== 27. shyelab -averdir (the most frequent direction class), -sumvar only as shy, -sumvar and -influencemap of a hydro file refused"
+echo "=== 27. shyelab -averdir (the most frequent direction class), -sumvar only as shy, -sumvar and -influencemap of a hydro file refused, time averages of a hydro file only as shy"
 sub_check 27 shyelab_computed "SHYELAB COMPUTED CHECK: PASS" check_shyelab_computed.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
