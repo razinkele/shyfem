@@ -458,6 +458,9 @@
      &			,' as shy, not as: ',trim(outformat)
 	    write(6,*) 'use the same options with -out, then' &
      &			,' -outformat ',trim(outformat),' out.shy'
+	    if( regstring /= ' ' ) write(6,*) 'with -reg: give -reg' &
+     &			,' to the second' &
+     &			,' step, not to -out (a shy file is not regular)'
 	    call tool_error_stop('shyelab1','hydro average output format')
 	  end if
 	end if

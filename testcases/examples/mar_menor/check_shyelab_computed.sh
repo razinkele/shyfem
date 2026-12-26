@@ -52,9 +52,11 @@
 #      with fem, gis and off, and -aver -freq 3 -outformat nc end with
 #      exit 7, "error stop shyelab1: hydro average output format", and
 #      write no file (#531: nc had only fill values, fem was empty, gis
-#      had no record); -aver -out of it exits 0, and -outformat fem of
-#      that out.shy too (the route the message names); -aver -outformat
-#      fem of the T/S file exits 0 (a file of concentrations)
+#      had no record); with -reg 1000 the message says to give -reg to
+#      the second step; -aver -out of it exits 0, and -outformat fem of
+#      that out.shy too, also with -reg 1000 (the route the message
+#      names); -aver -outformat fem of the T/S file exits 0 (a file of
+#      concentrations)
 # Every shyelab run has a limit of 50 MB per file and no core dump.
 #
 # Requires the mar_menor basin (make init) and python3.
@@ -267,8 +269,10 @@ for fmt in fem gis off; do
   refused "error stop shyelab1: hydro average output format" "$HY" -aver -outformat "$fmt"
 done
 refused "error stop shyelab1: hydro average output format" "$HY" -aver -freq 3 -outformat nc
+refused "with -reg: give -reg to the second step" "$HY" -aver -reg 1000 -outformat nc
 runs out.shy "$HY" -aver -out
 avershy="$TMP/r$n/out.shy"
 runs out.fem "$avershy" -outformat fem
+runs out.fem "$avershy" -reg 1000 -outformat fem
 runs out.fem "$TS" -aver -outformat fem
 verdict
