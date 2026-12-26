@@ -110,6 +110,10 @@
         ncnlv = nlv
 	if ( b2d ) ncnlv = 1
 	nlvnc = ncnlv
+	! -2d of a file of more than one layer: the one level (10000) is the
+	! whole column, a depth also for sigma and hybrid layers, as in a
+	! shy file of one layer
+	if( ncnlv < nlv ) iztype = 1
 	bugrid = .false.
 
 	!write(6,*) 'ivars: ',ivars

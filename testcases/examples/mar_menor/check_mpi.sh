@@ -175,9 +175,10 @@
 #      nc as ncdump prints it; the nc rows SKIP without NetCDF), and -2d
 #      of its hydro file refuses fem, gis and nc with exit 7; lgrelab
 #      -lgdens -lg2d -outformat nc of a 19-layer run (mm_lgr_c.str) has
-#      the values of its shy output (#445: fem and gis read the one value
-#      per node as nlv layers, -reg wrote past its array, nc crashed);
-#      PASS line "SHYELAB 2D CHECK: PASS"
+#      the values of its shy output; nc of a run of 10 sigma layers is
+#      that of its one-layer file too, the level a depth (#445: fem and
+#      gis read the one value per node as nlv layers, -reg wrote past its
+#      array, nc crashed); PASS line "SHYELAB 2D CHECK: PASS"
 #   Checks 6 to 26 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,

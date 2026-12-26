@@ -36,6 +36,11 @@
 #      particle density, the age and the level of lgrelab -lgdens -lg2d
 #      (shy) converted by shyelab -outformat nc (before, it ended with a
 #      segmentation fault; nc only, SKIP without NetCDF)
+#   5. sigma layers: the run of row 1 with 10 sigma layers, on the basin
+#      with one depth per node (shybas -unique); -2d -outformat nc of its
+#      T/S file is the same as -2d -out converted to nc, the level a
+#      depth (10000), not a sigma coordinate (nc only, SKIP without
+#      NetCDF)
 #
 # Requires the mar_menor basin (make init).
 # Usage:  ./check_shyelab_2d.sh      (SHYFEM_BIN=<bin dir> for another build)
@@ -88,13 +93,13 @@ outputs() { ( cd "$TMP/$1" && ls | grep -v '^log$' ); }
 elab ref "$TS" -2d -out || { fail "shyelab -2d -out on the T/S file"; tail -3 "$TMP/ref/log"; verdict; }
 [ -s "$TMP/ref/out.shy" ] || { fail "shyelab -2d -out wrote no out.shy"; verdict; }
 
-# same_files LABEL REFDIR GOTDIR: every file of REFDIR is in GOTDIR, byte
-# for byte, and GOTDIR has no other
+# same_files LABEL REFDIR GOTDIR: every file of REFDIR is in GOTDIR, not
+# empty and byte for byte the same, and GOTDIR has no other
 same_files() {
   local label="$1" a="$2" b="$3" n=0 m=0 x
   for x in $(outputs "$a"); do
     n=$((n + 1))
-    cmp -s "$TMP/$a/$x" "$TMP/$b/$x" || m=$((m + 1))
+    [ -s "$TMP/$a/$x" ] && [ -s "$TMP/$b/$x" ] && cmp -s "$TMP/$a/$x" "$TMP/$b/$x" || m=$((m + 1))
   done
   if [ "$n" -gt 0 ] && [ "$m" = 0 ] && [ "$(outputs "$a")" = "$(outputs "$b")" ]; then
     echo "ok   $label: $n files, the same"
@@ -194,6 +199,44 @@ else
       echo "ok   lgrelab -lgdens -lg2d -outformat nc: the same as its shy output in nc ($(wc -l < "$TMP/lg-ref/dump") lines of ncdump)"
     else
       fail "lgrelab -lgdens -lg2d -outformat nc: $nd lines of ncdump differ from its shy output in nc"
+    fi
+  fi
+fi
+
+echo "=== 5. sigma layers: -2d -outformat nc of the T/S file of a 10 sigma layer run: its shy route in nc, level a depth (SKIP without NetCDF)"
+if [ -z "$NC" ]; then
+  echo "SKIP row 5: this build has no NetCDF"
+else
+  mkdir "$TMP/sig" && cd "$TMP/sig" || exit 1
+  cp -r "$HERE/GRID" "$HERE/INPUT" . || exit 1
+  # sigma layers need one depth per node: the basin with unique depths
+  ( cd GRID && timeout 120 shybas -unique MM_coarse_smooth.bas > shybas.log 2>&1 < /dev/null \
+      && mv basunique.grd MM_sig.grd && timeout 120 shypre MM_sig.grd > shypre.log 2>&1 < /dev/null )
+  [ -s GRID/MM_sig.bas ] || { fail "cannot make the basin with depths on nodes (shybas -unique, shypre)"; verdict; }
+  sed -e "s#GRID/MM_coarse_smooth#GRID/MM_sig#" -e "s/mm_hyd_41/mm_hyd_sig/" \
+      -e "s/^\([[:space:]]*\)1 2 3 4 5 6 7 8 9 10 12 15 20 30 40 50 60 70 80[[:space:]]*$/\1-0.1 -0.2 -0.3 -0.4 -0.5 -0.6 -0.7 -0.8 -0.9 -1.0/" \
+      "$TMP/run/mm_hyd_41.str" > mm_hyd_sig.str
+  grep -q "GRID/MM_sig" mm_hyd_sig.str && grep -q -e "-0.1 -0.2 -0.3" mm_hyd_sig.str \
+    || { fail "a sed expression did not apply to mm_hyd_sig.str"; verdict; }
+  timeout 600 shyfem mm_hyd_sig.str > run.log 2>&1 < /dev/null; r=$?
+  if [ "$r" != 0 ] || ! grep -q "simulation end" run.log || ! grep -q -E "nlv,nsigma,hsigma: +10 +10 " run.log \
+     || [ ! -s mm_hyd_sig.ts.shy ]; then
+    fail "shyfem mm_hyd_sig.str did not complete with 10 sigma layers (exit $r)"; tail -3 run.log; verdict
+  fi
+  elab sig-shy "$TMP/sig/mm_hyd_sig.ts.shy" -2d -out; ra=$?
+  elab sig-ref "$TMP/sig-shy/out.shy" -outformat nc; rr=$?
+  elab sig-nc "$TMP/sig/mm_hyd_sig.ts.shy" -2d -outformat nc; rb=$?
+  if [ "$ra" != 0 ] || [ "$rr" != 0 ] || [ "$rb" != 0 ]; then
+    fail "sigma -2d -outformat nc: exit $rb (-2d -out: $ra, its conversion: $rr)"
+  else
+    ncdump "$TMP/sig-ref/out.nc" 2>&1 | grep -v '^[[:space:]]*:history = ' > "$TMP/sig-ref/dump"
+    ncdump "$TMP/sig-nc/out.nc" 2>&1 | grep -v '^[[:space:]]*:history = ' > "$TMP/sig-nc/dump"
+    nd=$(diff "$TMP/sig-ref/dump" "$TMP/sig-nc/dump" | grep -c '^[<>]')
+    if [ "$nd" = 0 ] && [ "$(wc -l < "$TMP/sig-ref/dump")" -gt 1000 ] \
+       && grep -q 'level:standard_name = "depth"' "$TMP/sig-nc/dump"; then
+      echo "ok   sigma -2d -outformat nc: the same as the shy route ($(wc -l < "$TMP/sig-ref/dump") lines of ncdump), level a depth"
+    else
+      fail "sigma -2d -outformat nc: $nd lines of ncdump differ from the shy route ($(grep 'level:standard_name' "$TMP/sig-nc/dump"))"
     fi
   fi
 fi
