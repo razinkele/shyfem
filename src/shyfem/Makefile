@@ -615,7 +615,8 @@ custom_admin.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/mod_ts.mod \
 		../../lib/mod/mod_waves.mod ../../lib/mod/para.mod \
 		../../lib/mod/pkonst.mod ../../lib/mod/shympi.mod 
-def_para.o: ../../lib/mod/para.mod
+def_para.o: ../../lib/mod/mod_physical_constants.mod \
+		../../lib/mod/para.mod 
 diffusion_admin.o: ../../lib/mod/basin.mod \
 		../../lib/mod/evgeom.mod ../../lib/mod/levels.mod \
 		../../lib/mod/mod_depth.mod \
