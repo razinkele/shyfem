@@ -356,6 +356,10 @@
 
 	if( btrans ) then
 	  call shyutil_init_accum(avermode,nlvdi,nndim,nvar,istep)
+	  ! -averdir counts the records of each direction class in dir
+	  if( avermode == 8 ) then
+	    call shyutil_init_dir(nlvdi,nndim,nvar,istep)
+	  end if
 	else
 	  call shyutil_init_accum(avermode,1,1,1,1)
 	end if
@@ -388,6 +392,34 @@
 	!--------------------------------------------------------------
 
 	boutput = boutput .or. btrans
+
+	! -sumvar and -influencemap work on the variables of a file of
+	! concentrations: of a hydro file they wrote its hydro record (fem,
+	! gis, nc) or a shy file of one variable that shyelab cannot read
+	if( ftype == 1 .and. ( bsumvar .or. binfluencemap ) ) then
+	  if( bsumvar ) then
+	    write(6,*) '-sumvar sums the variables of a file of' &
+     &			,' concentrations, not of a hydro file'
+	    call tool_error_stop('shyelab1','sumvar of a hydro file')
+	  else
+	    write(6,*) '-influencemap maps the variables of a file of' &
+     &			,' concentrations, not of a hydro file'
+	    call tool_error_stop('shyelab1','influencemap of a hydro file')
+	  end if
+	end if
+
+	! the sum of -sumvar is written only as shy: the other formats
+	! called the writers of a hydro record (nc failed, fem and gis
+	! ended with a floating point exception)
+	if( bsumvar ) then
+	  if( outformat /= 'shy' .and. outformat /= 'native' ) then
+	    write(6,*) '-sumvar is written only as shy, not as: ' &
+     &			,trim(outformat)
+	    write(6,*) 'use -sumvar -out, then -outformat ' &
+     &			,trim(outformat),' out.shy'
+	    call tool_error_stop('shyelab1','sumvar output format')
+	  end if
+	end if
 
 	ftype_out = ftype
 	if( bsumvar ) then

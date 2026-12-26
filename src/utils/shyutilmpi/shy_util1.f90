@@ -795,6 +795,7 @@
 	subroutine shy_accum_dir(nlvddi,lmax,nn,iv,ip,cv3)
 
 	use shyutil
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -809,7 +810,12 @@
 	  do l=1,lmax
 	    id = nint( cv3(l,k)/adir )
 	    if( id == 0 ) id = idir
-	    if( id < 0 .or. id > idir ) stop 'error stop: direction'
+	    if( id < 0 .or. id > idir ) then	!before: stop, exit 0
+	      write(6,*) 'value: ',cv3(l,k),'  layer: ',l &
+     &				,'  node (internal): ',k
+	      write(6,*) '-averdir takes directions in degrees, 0 to 360'
+	      call error_stop('shy_accum_dir','value is not a direction')
+	    end if
 	    dir(l,k,id,iv,ip) = dir(l,k,id,iv,ip) + 1.
 	  end do
 	end do

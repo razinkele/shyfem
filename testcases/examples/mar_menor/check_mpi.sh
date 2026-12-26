@@ -168,11 +168,21 @@
 #      basin received in one element per station, and idtcnn = 0 ended
 #      with a floating-point exception); PASS line
 #      "LGR CONNECT CHECK: PASS"
-#   Checks 6 to 25 are separate scripts in this folder; each counts as
+#  26. check_shyelab_computed.sh (serial only, no NP): on a 2 hour run of
+#      mm_hyd_41.str (19 layers, 12 records), shyelab -averdir of the
+#      current direction writes in each layer of each node the most
+#      frequent 22.5 degree class of the records (recomputed in python
+#      from the gis files of the records), in shy, fem, gis and nc (nc
+#      only with NetCDF), and refuses a value that is not a direction;
+#      -sumvar is refused (exit 7) but for shy, and -sumvar and
+#      -influencemap of a hydro file in every format (#449: -averdir
+#      segfaulted, the others wrote the hydro record or ended with
+#      SIGFPE); PASS line "SHYELAB COMPUTED CHECK: PASS"
+#   Checks 6 to 26 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_computed; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
@@ -414,6 +424,9 @@ sub_check 24 shybas_part "SHYBAS PART CHECK: PASS" check_shybas_part.sh
 
 echo "=== 25. Lagrangian connectivity on one process: runs end on a cartesian and a geographic basin, stations receive in the right elements, idtcnn = 0 refused"
 sub_check 25 lgr_connect "LGR CONNECT CHECK: PASS" check_lgr_connect.sh
+
+echo "=== 26. shyelab -averdir (the most frequent direction class), -sumvar only as shy, -sumvar and -influencemap of a hydro file refused"
+sub_check 26 shyelab_computed "SHYELAB COMPUTED CHECK: PASS" check_shyelab_computed.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
