@@ -263,6 +263,7 @@
 	subroutine nlsinh_general
 
 	use para
+	use mod_physical_constants, only : grav_dp
 
 	implicit none
 
@@ -816,7 +817,7 @@
 
         call addpar('rowass',1025.)
         call addpar('roluft',1.225)
-        call daddpar('grav',9.81d0)
+        call daddpar('grav',grav_dp)	!9.81d0: dgetpar gives grav_dp
 
 !c------------------------------------------------------------------------
 !c wind - description in file submeteo2.f

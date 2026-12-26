@@ -35,13 +35,20 @@
 
 	module pkonst
 
+	use mod_physical_constants, only : grav_sp, grav_dp
+
 	implicit none
 
-	real, save :: grav,fcor,dcor,dirn,rowass,roluft
+	private :: grav_sp, grav_dp	!not exported with pkonst
+
+	! grav is the STR value (cstinit sets the default, cstcheck the
+	! value read); the initial values serve code run before cstinit
+	real, save :: grav = grav_sp
+	real, save :: fcor,dcor,dirn,rowass,roluft
 
 	! grav in double precision (the STR value as read: 9.81d0 by
 	! default), for the modules that compute in double precision
-	double precision, save :: dgrav
+	double precision, save :: dgrav = grav_dp
 
 	end module pkonst
 
