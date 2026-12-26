@@ -168,18 +168,29 @@
 #      basin received in one element per station, and idtcnn = 0 ended
 #      with a floating-point exception); PASS line
 #      "LGR CONNECT CHECK: PASS"
-#   Checks 6 to 25 are separate scripts in this folder; each counts as
+#  26. check_shyelab_2d.sh (serial only, no NP): shyelab -2d of the T/S
+#      file of a 2 hour run of mm_hyd_41.str (19 layers) writes in fem,
+#      gis and nc, with and without -reg 1000, what shyelab writes from
+#      the one-layer file of shyelab -2d -out (fem and gis byte for byte,
+#      nc as ncdump prints it; the nc rows SKIP without NetCDF), and -2d
+#      of its hydro file refuses fem, gis and nc with exit 7; lgrelab
+#      -lgdens -lg2d -outformat nc of a 19-layer run (mm_lgr_c.str) has
+#      the values of its shy output; nc of a run of 10 sigma layers is
+#      that of its one-layer file too, the level a depth (#445: fem and
+#      gis read the one value per node as nlv layers, -reg wrote past its
+#      array, nc crashed); PASS line "SHYELAB 2D CHECK: PASS"
+#   Checks 6 to 26 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_2d; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
 #   the UI runs too; check 18: check_shympi_debug; check 24: shybas; check 25: shyfem and shypre), python3 (with numpy for
 #   checks 19 and 20, with netCDF4 only
 #   for the optional variable-by-variable report of check 6), git (check 7
-#   finds the d5 partitions through the checkout), ncdump (check 16, only
+#   finds the d5 partitions through the checkout), ncdump (checks 16 and 26, only
 #   with a NetCDF build); they work in scratch
 #   folders and find their inputs relative to their own folder.
 # The runs of checks 1 to 3 on NP > 1 processes must also show NP
@@ -414,6 +425,9 @@ sub_check 24 shybas_part "SHYBAS PART CHECK: PASS" check_shybas_part.sh
 
 echo "=== 25. Lagrangian connectivity on one process: runs end on a cartesian and a geographic basin, stations receive in the right elements, idtcnn = 0 refused"
 sub_check 25 lgr_connect "LGR CONNECT CHECK: PASS" check_lgr_connect.sh
+
+echo "=== 26. shyelab -2d: fem, gis and nc (also -reg) write the vertical average; a 3D hydro file is refused but for shy"
+sub_check 26 shyelab_2d "SHYELAB 2D CHECK: PASS" check_shyelab_2d.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
