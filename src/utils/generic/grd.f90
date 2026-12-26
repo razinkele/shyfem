@@ -122,6 +122,7 @@
 ! 07.11.2024	ggu	in write_grd_file_with_detail() also write zoom window
 ! 08.03.2025	ggu	in grd_init() make sure that lines are allocated
 ! 26.11.2026	arb	errors exit 7 through mod_error_stop (#336)
+! 26.12.2026	arb	is_bnd_file, is_xy_file read the whole first line (#527)
 !
 ! notes :
 !
@@ -2240,7 +2241,7 @@
 
 	open(newunit=iu,iostat=ios,file=file,status='old',form='formatted')
 	if( ios /= 0 ) return
-	read(iu,*,iostat=ios) line
+	read(iu,'(a)',iostat=ios) line	!the whole line: * stops at a blank
 	close(iu)
 
 	if( ios /= 0 ) return
@@ -2270,7 +2271,7 @@
 
 	open(newunit=iu,iostat=ios,file=file,status='old',form='formatted')
 	if( ios /= 0 ) return
-	read(iu,*,iostat=ios) line
+	read(iu,'(a)',iostat=ios) line	!the whole line: * stops at a blank
 	close(iu)
 
 	if( ios /= 0 ) return
