@@ -898,7 +898,8 @@ COMMON_PARAMS: dict[str, dict[str, ParamInfo]] = {
             "int",
             0,
             "",
-            "0=off, 1=constant file, 2=WWMIII rad+SHYFEM wind, 3=WWMIII vort+SHYFEM wind, "
+            "0=off, 1=parametric wave model (one process only: a run on several MPI "
+            "processes stops at start-up), 2=WWMIII rad+SHYFEM wind, 3=WWMIII vort+SHYFEM wind, "
             "4=WWMIII rad+WWM wind, 5=WWMIII vort+WWM wind",
         ),
         "dtwave": _p("Wave-current coupling time step", "float", 0.0, "s", ">0 when iwave>0"),
@@ -990,7 +991,13 @@ COMMON_PARAMS: dict[str, dict[str, ParamInfo]] = {
         "ztilt": _p("Tilt for water level gradient", "float", 0.0, "m", ""),
     },
     "sedtr": {
-        "isedi": _p("Enable full sediment transport", "int", 0, "", "0=off, 1=on"),
+        "isedi": _p(
+            "Enable full sediment transport",
+            "int",
+            0,
+            "",
+            "0=off, 1=on (one process only: a run on several MPI processes stops at start-up)",
+        ),
         "sedgrs": _p("Grain sizes (space-separated, fine to coarse)", "string", "", "mm", ""),
         "percin": _p("Initial grain size fractions (must sum to 1.0)", "string", "", "", ""),
         "tauin": _p("Critical erosion stress per grain class", "string", "", "Pa", ""),

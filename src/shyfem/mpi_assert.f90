@@ -31,6 +31,8 @@
 ! 21.05.2019	ggu	changed VERS_7_5_62
 ! 01.04.2022	ggu	some more checkes
 ! 01.04.2022	ggu	in shympi_check_hydro_print() check for wprv was wrong
+! 26.12.2026	arb	serial_only_check: the sediment transport model and
+!			the parametric wind waves stop an MPI run at start-up
 
 !*****************************************************************
 !
@@ -354,3 +356,80 @@
 
 !*****************************************************************
 
+!*****************************************************************
+
+	subroutine serial_only_check
+
+! the sediment transport model (isedi > 0) and the parametric wind wave
+! model (iwave = 1) run only on one process; on more than one process the
+! run stops at start-up, before the first time step. Called by
+! shyfem_initialize on every process right after semi_lagrange_check.
+!   - sediment transport: the slope gradients (tvd_grad_2d) and the state
+!     the module keeps per node (sedim_admin.f90) have no exchange at the
+!     edges of the domains: in a Mar Menor run with tide and wind the
+!     sediment output differed between 1 and 4 processes at every ghost
+!     node, while the hydro output was byte-identical
+!   - parametric wind waves: the fetch walk (waves_admin.f90) takes a side
+!     cut by the partition for an open boundary, and the wave fields are
+!     averaged from elements to nodes without an exchange: wave height
+!     and period differed at every ghost node (at node 9 0.0068 against
+!     0.0359)
+! The simple sediment model (issedi) and the coupling with the spectral
+! wave models (iwave > 1) are not affected. For each option that is set
+! rank 0 writes "... is not supported with MPI" and one line of advice;
+! then every process stops through shympi_abort_internal (exit code 33).
+! All processes read the same STR file, so they decide alike. A run on
+! one process (also mpirun -np 1) is not affected.
+
+	use shympi, only : shympi_is_parallel, shympi_is_master		&
+     &			,shympi_barrier
+	use para, only : dgetpar
+
+	implicit none
+
+	integer nbad
+	integer itspar
+
+	if( .not. shympi_is_parallel() ) return
+
+	nbad = 0
+	if( itspar('isedi') > 0 ) then
+	  if( nint(dgetpar('isedi')) > 0 ) then
+	    call serial_only_unsupported('the sediment transport model'	&
+     &		//' (isedi > 0)','run on one process, or set isedi = 0')
+	  end if
+	end if
+	if( nint(dgetpar('iwave')) == 1 ) then
+	  call serial_only_unsupported('the parametric wind wave model'	&
+     &		//' (iwave = 1)','run on one process, or set iwave = 0')
+	end if
+
+	if( nbad == 0 ) return
+
+	if( shympi_is_master() ) flush(6)
+	call shympi_barrier		!rank 0 has written
+	call shympi_abort_internal('error stop serial_only_check:'		&
+     &		//' a model option needs a run on one process')
+
+	contains
+
+	subroutine serial_only_unsupported(what,advice)
+
+! counts the option and lets rank 0 name it
+
+	implicit none
+
+	character(len=*), intent(in) :: what
+	character(len=*), intent(in) :: advice
+
+	nbad = nbad + 1
+	if( shympi_is_master() ) then
+	  write(6,'(a)') ' '//what//' is not supported with MPI'
+	  write(6,'(a)') ' '//advice
+	end if
+
+	end subroutine serial_only_unsupported
+
+	end subroutine serial_only_check
+
+!*****************************************************************

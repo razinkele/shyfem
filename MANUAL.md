@@ -1212,6 +1212,8 @@ $end
 
 Additional sediment parameters can be specified in an external file (`sedcon`). See the parameter reference for the full list of constants (erosion rates, flocculation, consolidation, etc.).
 
+The sediment transport model runs only on one process. On more than one MPI process a run with `isedi` above 0 stops at start-up with `the sediment transport model (isedi > 0) is not supported with MPI` and `run on one process, or set isedi = 0` (exit code 33): its results depended on the partition. The simple sediment model (`issedi`) is not affected.
+
 ### 7.14 Wave Coupling
 
 ```
@@ -1221,6 +1223,8 @@ $waves
     idtwav = '1h'     ! Wave output interval
 $end
 ```
+
+The parametric wind wave model (`iwave = 1`) runs only on one process. On more than one MPI process such a run stops at start-up with `the parametric wind wave model (iwave = 1) is not supported with MPI` and `run on one process, or set iwave = 0` (exit code 33): the fetch, and with it wave height and period, depended on the partition. The coupling with the spectral models (`iwave` above 1) is not affected.
 
 ### 7.15 Ecological Models
 
