@@ -2589,7 +2589,7 @@ def physics_server(
                     4,
                     ui.input_text(
                         "idtsed",
-                        "Sediment output interval",
+                        "Full sediment transport output interval",
                         value=format_param_display(_shown(params, "idtsed", "0")),
                     ),
                 ),

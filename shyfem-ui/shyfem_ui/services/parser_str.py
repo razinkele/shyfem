@@ -998,7 +998,7 @@ COMMON_PARAMS: dict[str, dict[str, ParamInfo]] = {
         "sedref": _p("Initial reference sediment concentration", "float", 0.0, "kg/m3", ">=0"),
         "sedhpar": _p("Sediment horizontal diffusion", "float", 0.0, "m2/s", ">=0"),
         "adjtime": _p("Morphology equilibration time", "float", -1.0, "s", "-1=off"),
-        "idtsed": _p("Sediment output interval", "int", 0, "s", ""),
+        "idtsed": _p("Full sediment transport output interval", "int", 0, "s", ""),
         "itmsed": _p("Full sediment transport and output start time", "int", -1, "s", ""),
     },
     "lagrg": {
