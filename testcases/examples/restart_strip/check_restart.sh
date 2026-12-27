@@ -51,7 +51,14 @@
 #             conz_aver, RST-6). Read with iconz = 0, with iconz = 1 and
 #             flgrst = 111 (tracers not wanted), with iconz = 2, and
 #             strip_rst.rst (no tracers) with iconz = 1: each restarts and
-#             runs to the end
+#             runs to the end. Files of two records joined with cat, whose
+#             tracers change from one record to the next, so that the
+#             tracer arrays are sized again: 1 then 2 tracers read with
+#             iconz = 2, and 2 then none read with iconz = 1, restart and
+#             run to the end (both ended in that runtime error); rst2shy
+#             of the 1-then-2 file exits 7 with "another number of
+#             tracers" (it ended in that runtime error too, and without
+#             it wrote the second record's tracers wrong)
 #
 # The overrun only faults reliably in a bounds-checked build:
 #   PATH=/usr/bin:$PATH make fem BOUNDS=true
@@ -237,6 +244,14 @@ mkstr strip_warm.str strip_trsame strip_tr2.rst "iconz = 2"
 expect tracers_2_read_2 0 "A restart has been performed" shyfem strip_trsame.str
 mkstr strip_warm.str strip_trnone strip_rst.rst "iconz = 1"
 expect tracers_0_read_1 0 "A restart has been performed" shyfem strip_trnone.str
+mkstr strip_rst.str strip_tr1w none "iconz = 1"
+expect tracers_write_1 0 "" shyfem strip_tr1w.str
+cat strip_tr1w.rst strip_tr2.rst > strip_tr12.rst && cat strip_tr2.rst strip_rst.rst > strip_tr20.rst
+mkstr strip_warm.str strip_trcat12 strip_tr12.rst "iconz = 2"
+expect tracers_1_then_2_read_2 0 "A restart has been performed" shyfem strip_trcat12.str
+mkstr strip_warm.str strip_trcat20 strip_tr20.rst "iconz = 1"
+expect tracers_2_then_0_read_1 0 "A restart has been performed" shyfem strip_trcat20.str
+expect tracers_1_then_2_rst2shy 7 "another number of tracers" rst2shy strip_tr12.rst strip.bas
 
 [ "$rc" -eq 0 ] || { echo "FAIL: the restart reader cases above"; exit 1; }
 echo "PASS: restart written, skipped, converted and re-read on an nkn > nel mesh"

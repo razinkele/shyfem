@@ -33,6 +33,8 @@
 ! 18.11.2020	ggu	bug fix for 3D simulations
 ! 22.07.2026	arb	ported to razinkele/shyfem (rst_get_vertical signature)
 ! 26.11.2026	arb	reads version 20 files (btool_rst, #303 #304)
+! 28.12.2026	arb	a record with another number of tracers than the
+!			first stops the conversion (exit 7)
 
 !******************************************************************
 
@@ -179,6 +181,14 @@
 	  call rst_read_record(iunit,atime,iflag,ierr)
 	  if( ierr .ne. 0 ) exit
 	  nread = nread + 1
+	  !the tracer output has the first record's number of tracers: a
+	  !record with another number would be written wrong (RST-6)
+	  if( bconz .and. iconz_rst /= ic ) then
+	    write(6,*) 'tracers in record ',nread,': ',iconz_rst &
+     &			,' in the first record: ',ic
+	    call tool_error_stop('rst2shy' &
+     &			,'records with another number of tracers')
+	  end if
 	  call dts_format_abs_time(atime,aline)
 	  write(6,1011) nread,atime,aline
 	  atime_end = atime

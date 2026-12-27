@@ -1009,13 +1009,6 @@
 	  ierr = 1
 	  return
 	end if
-	if( nvers < 3 .or. nvers > nvmax ) then	!a newer layout is unknown (RST-7)
-	  write(6,*) 'rst_skip_record: unsupported restart file version ' &
-     &		,nvers,' (this build reads versions 3 to ',nvmax,')'
-	  ierr = 1
-	  return
-	end if
-
         ierr = 0
 
 	nvers_rst = nvers
@@ -1044,6 +1037,12 @@
 	  write(6,*) 'idfile,idfrst: ',idfile,idfrst
 	  write(6,*) 'rst_skip_record: error in idfrst... no restart format'
 	  ierr = 7
+	  return
+	end if
+	if( nvers > nvmax ) then	!a newer layout is unknown (RST-7)
+	  write(6,*) 'rst_skip_record: unsupported restart file version ' &
+     &		,nvers,' (this build reads versions up to ',nvmax,')'
+	  ierr = 1
 	  return
 	end if
 
@@ -1366,10 +1365,9 @@
           call shympi_abort_internal( &
      &		'restart: truncated/failed read of header')
         end if
-        if( nvers .lt. 3 .or. nvers .gt. nvmax ) then	!> nvmax: RST-7
+        if( nvers .lt. 3 ) then
           write(6,*) 'error reading restart file...'
-          write(6,*) 'nvers: ',nvers,' (this build reads versions 3 to ' &
-     &		,nvmax,')'
+          write(6,*) 'nvers: ',nvers
           flush(6)
           call shympi_abort_internal( &
      &		'restart: unsupported restart file version')
@@ -1408,6 +1406,14 @@
      &                // 'no restart format'
 	  ierr = 7
 	  return
+	end if
+	if( nvers > nvmax ) then	!a newer layout is unknown (RST-7)
+	  write(6,*) 'error reading restart file...'
+	  write(6,*) 'nvers: ',nvers,' (this build reads versions up to ' &
+     &		,nvmax,')'
+	  flush(6)
+	  call shympi_abort_internal( &
+     &		'restart: unsupported restart file version')
 	end if
 
           read(iunit,iostat=ios) nknaux,nelaux,nlvaux
