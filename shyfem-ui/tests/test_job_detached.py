@@ -1339,3 +1339,24 @@ async def test_an_end_recorded_at_load_but_not_read_back_ends_and_is_emailed(
     assert queue.active_job_count == 0
     assert _row(job_id)["status"] == JobStatus.COMPLETED
     notifier.notify_job_success.assert_called_once()
+
+
+def test_an_unusable_state_folder_is_not_named_in_the_error(db, tmp_path, monkeypatch, runner):
+    """The server's job state folder cannot be made: the error gives the
+    reason, not the folder (the user cannot see it)."""
+    import shyfem_ui.config as cfg
+
+    blocker = tmp_path / "blocker"
+    blocker.write_text("")
+    state = blocker / "job_state"
+    monkeypatch.setenv("SHYFEM_UI_JOB_STATE_DIR", str(state))
+    monkeypatch.setattr(cfg, "_config", None)
+    work = tmp_path / "work"
+    _row_for("svc3-state", work)
+
+    rc = _run_supervisor(runner, monkeypatch, "svc3-state", work, "exit 0")
+
+    assert rc == 1
+    message = _row("svc3-state")["error_message"]
+    assert message.startswith("Job runner failed: "), message
+    assert str(blocker) not in message

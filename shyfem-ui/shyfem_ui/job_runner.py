@@ -37,7 +37,6 @@ from shyfem_ui.services.job_detached import (
     JobFiles,
     finalize_job_row,
     read_tail,
-    state_dir,
     timed_out_text,
     write_json_atomic,
 )
@@ -238,22 +237,25 @@ def _finalize(spec: dict, files: JobFiles, return_code: int | None, timed_out: b
 def _failure_text(exc: BaseException) -> str:
     """The job's error for a supervisor failure.
 
-    An OSError on one of the job's own records names a file in the server's
-    job state folder, which the user cannot see or act on: the user is told
-    the reason, the log has the name. Any other error is shown as it is, so
-    a missing tool or working folder is still named.
+    An OSError on the server's job state folder, or on one of the job's
+    records in it, names a path the user cannot see or act on: the user is
+    told the reason, the log has the name. Any other error is shown as it
+    is, so a missing tool or working folder is still named.
     """
     if isinstance(exc, OSError) and exc.strerror:
         try:
-            records = state_dir().resolve()
+            from shyfem_ui.config import get_config
+
+            # Not state_dir(): it creates the folder, which may be what failed.
+            records = Path(get_config().job_state_dir).resolve()
         except Exception:
             records = None
         names = [
-            n for n in (exc.filename, exc.filename2) if isinstance(n, (str, bytes, os.PathLike))
+            Path(os.fsdecode(n)).resolve()
+            for n in (exc.filename, exc.filename2)
+            if isinstance(n, (str, bytes, os.PathLike))
         ]
-        if records is not None and any(
-            Path(os.fsdecode(n)).resolve().parent == records for n in names
-        ):
+        if records is not None and any(n == records or records in n.parents for n in names):
             return f"Job runner failed: {exc.strerror}"
     return f"Job runner failed: {exc}"
 
