@@ -1179,6 +1179,8 @@
 
 	use mod_error_stop, only : error_stop
 
+	implicit none
+
 	integer, intent(in) :: ifirst	!first argument after the options
 	integer, intent(in) :: nc	!number of arguments
 
@@ -1192,10 +1194,8 @@
 	  if( arg(1:1) /= '-' ) cycle
 	  name = arg(2:)
 	  if( name == ' ' ) cycle
+	  !as before the file names: a "no" form only if it is registered
 	  bknown = clo_has_option(name)
-	  if( .not. bknown .and. name(1:2) == 'no' ) then
-	    bknown = clo_is_flag(name(3:))
-	  end if
 	  if( .not. bknown ) cycle
 	  write(6,*) '*** option after the file names: ',trim(arg)
 	  write(6,*) '    (options go before the file names)'

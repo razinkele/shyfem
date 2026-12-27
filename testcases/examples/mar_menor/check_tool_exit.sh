@@ -878,7 +878,9 @@ row 7 "option after the file names: -varid" shyplot mm_lgr.hydro.shy -varid 1
 row 7 "option after the file names: -np" shyparts GRID/MM_coarse.grd -np 2
 row 7 "option after the file names: -noopti" shypre GRID/MM_geo.grd -noopti
 row 7 "option after the file names: -quiet" shyfem mm_lgr.str -quiet
+ROW_TIMEOUT=600    # a full mm_lgr.str run, as the first one above
 row 0 "" shyfem mm_lgr.str -skip_petscrc
+ROW_TIMEOUT=300
 
 echo "$n rows, $nfail failed"
 verdict $rc
