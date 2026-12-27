@@ -1047,3 +1047,82 @@ def test_a_failed_end_record_is_left_for_a_worker_not_called_a_runner_failure(
     assert _row("svc3-row")["status"] == JobStatus.RUNNING  # no 'Job runner failed'
     files = JobFiles.for_stdout(work / "svc3-row.stdout")
     assert read_json(files.exit)["return_code"] == 0
+
+
+_TERMINAL = {JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED}
+
+
+def _no_row_writes(monkeypatch, tmp_path) -> list:
+    """Neither the supervisor nor this worker can write the job's end: the
+    supervisor (started after this) gets a database it cannot open, and this
+    worker's end writes raise. Returns the worker's attempts."""
+    from sqlalchemy.exc import OperationalError
+
+    import shyfem_ui.services.job_local as jl
+
+    monkeypatch.setenv("SHYFEM_UI_DATABASE_URL", f"sqlite:///{tmp_path / 'gone' / 'x.db'}")
+    attempts = []
+
+    def full(job_id, status, **kwargs):
+        attempts.append(status)
+        raise OperationalError("UPDATE jobs", {}, Exception("database or disk is full"))
+
+    monkeypatch.setattr(jl, "finalize_job_row", full)
+    return attempts
+
+
+def _events(queue: LocalJobQueue) -> list:
+    seen = []
+    queue.add_event_callback("t", lambda e: e.kind == "status" and seen.append(e.status))
+    return seen
+
+
+@pytest.mark.asyncio
+async def test_an_end_nobody_could_record_is_not_put_back_to_running(
+    db, shyfem_dir, tmp_path, monkeypatch, groups
+):
+    """SVC-2: the run ended, but neither the supervisor nor the worker could
+    write the end. The worker read the row back (still RUNNING) and put
+    RUNNING on a job it had just seen end: no task, no end event, counted
+    active until the worker restarted."""
+    _tool(shyfem_dir, "echo ok\nexit 0\n")
+    queue = _queue(shyfem_dir)
+    events = _events(queue)
+    attempts = _no_row_writes(monkeypatch, tmp_path)
+
+    job_id = await queue.submit(_spec(tmp_path / "work"))
+    await _until(lambda: job_id not in queue._tasks and attempts)
+
+    assert attempts == [JobStatus.COMPLETED], "the worker's end write did not fail"
+    assert _row(job_id)["status"] in ACTIVE_STATUSES  # nobody recorded it
+    job = queue._jobs[job_id]
+    assert job.status == JobStatus.COMPLETED
+    assert queue.active_job_count == 0
+    assert [s for s in events if s in _TERMINAL] == [JobStatus.COMPLETED]
+
+
+@pytest.mark.asyncio
+async def test_a_cancel_nobody_could_record_still_reports_the_cancel(
+    db, shyfem_dir, tmp_path, monkeypatch, groups
+):
+    """SVC-2: the user's cancel stopped the tool, but its end could not be
+    written; cancel() answered False ("Failed to cancel") and the job stayed
+    RUNNING in memory."""
+    pid_file = tmp_path / "tool.pid"
+    _tool(shyfem_dir, f"echo $$ > {pid_file}\nsleep 30\n")
+    queue = _queue(shyfem_dir)
+    events = _events(queue)
+    attempts = _no_row_writes(monkeypatch, tmp_path)
+
+    job_id = await queue.submit(_spec(tmp_path / "work"))
+    tool = await _until(lambda: _read_pid(pid_file))
+    groups.append(tool)
+
+    assert await queue.cancel(job_id) is True
+    assert attempts and set(attempts) == {JobStatus.CANCELLED}
+    await _until(lambda: not _alive(tool), timeout=10)
+    job = queue._jobs[job_id]
+    assert job.status == JobStatus.CANCELLED
+    assert job_id not in queue._tasks
+    assert queue.active_job_count == 0
+    assert [s for s in events if s in _TERMINAL] == [JobStatus.CANCELLED]

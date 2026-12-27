@@ -482,13 +482,29 @@ class LocalJobQueue(JobQueue):
             return True  # the run itself is fine; the end is recorded by CAS
 
     def _adopt_row(self, job: JobInfo) -> None:
-        """Copy the DB row's terminal fields onto the in-memory job."""
+        """Copy the DB row's terminal fields onto the in-memory job.
+
+        Only an end someone recorded is taken. A row still active means
+        nobody could write the end (this worker's write failed, and the
+        supervisor's too, or it has not yet): the job's own end, which this
+        worker has just seen, stays, and is what the pages are told. Copying
+        the row put RUNNING back on an ended job, with no task to end it
+        again (SVC-2). The row is ended by the supervisor, or from its exit
+        record when the next worker loads the history.
+        """
         try:
             stored = load_job_info(job.id)
         except Exception:
             logger.warning("Could not read back the end of job %s", job.id, exc_info=True)
             return
         if stored is None:
+            return
+        if stored.status in ACTIVE_STATUSES:
+            logger.warning(
+                "The end of job %s is not recorded yet; keeping %s",
+                job.id,
+                job.status.value,
+            )
             return
         for name in ("status", "return_code", "error_message", "output_files", "completed_at"):
             setattr(job, name, getattr(stored, name))
@@ -841,12 +857,16 @@ class LocalJobQueue(JobQueue):
         self._user_cancelled.discard(job_id)
 
         if not recorded:
-            # It ended on its own just before the cancel landed.
+            # It ended on its own just before the cancel landed (or nobody
+            # could record the cancel: then CANCELLED stays, see _adopt_row).
             await asyncio.to_thread(self._adopt_row, job)
         # The one terminal event of this job (its task's end skipped its own),
         # with the status that stands: CANCELLED, or what it ended as.
         self._emit(job, prior)
-        return recorded
+        # The answer is whether the job ended cancelled, not whether the
+        # record was written: a tool stopped by this cancel, whose end could
+        # not be written, was answered "Failed to cancel".
+        return job.status == JobStatus.CANCELLED
 
     async def get_status(self, job_id: str) -> JobInfo | None:
         """Get current status of a job (a snapshot; see :func:`_snapshot`)."""
