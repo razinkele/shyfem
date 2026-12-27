@@ -92,44 +92,68 @@ def run(spec: dict) -> int:
             # and its ranks) can be signalled without touching this process.
             start_new_session=True,
         )
-    # For a later worker's liveness check and for the record. Nothing is
-    # killed on the strength of this file.
-    write_json_atomic(
-        files.pid,
-        {"runner_pid": os.getpid(), "pgid": child.pid, "started_at": time.time()},
-    )
+    # From here on this process is the only one that can stop the tool: if
+    # anything fails before the tool has ended, its group is killed before
+    # the failure is raised (and recorded by main()). A tool left running
+    # with no supervisor has no watcher, no timeout and no cancel (SVC-3).
+    try:
+        # For a later worker's liveness check and for the record. Nothing is
+        # killed on the strength of this file. Without it a worker cannot
+        # tell this supervisor is alive, so the run does not go on without it.
+        write_json_atomic(
+            files.pid,
+            {"runner_pid": os.getpid(), "pgid": child.pid, "started_at": time.time()},
+        )
+        timed_out = _wait(child, timeout)
+    except BaseException:
+        _kill_group(child.pid)
+        child.wait()
+        raise
 
-    timed_out = False
+    return_code = child.returncode
+    try:
+        write_json_atomic(
+            files.exit,
+            {
+                "return_code": return_code,
+                "timed_out": timed_out,
+                "cancelled": _cancel_requested,
+                "finished_at": time.time(),
+            },
+        )
+    except OSError:
+        # The record is for a worker that finds the row still active later;
+        # the row itself is written below, with the real result.
+        logger.warning("Could not write the exit record", exc_info=True)
+    if not _cancel_requested:  # a cancel is recorded by the worker that asked
+        try:
+            _finalize(spec, files, return_code, timed_out)
+        except Exception:
+            # The tool ran; only recording its end failed. A watching worker,
+            # or the next one from the exit record, ends the row: it is not
+            # "the job could not be run".
+            logger.exception("Could not record the end of the job")
+    return return_code
+
+
+def _wait(child: subprocess.Popen, timeout: float | None) -> bool:
+    """Wait for the tool, killing its group on a cancel or at the time limit.
+    Returns True if the time limit stopped it."""
     started = time.monotonic()
     while True:
         try:
             child.wait(timeout=POLL_SECONDS)
-            break
+            return False
         except subprocess.TimeoutExpired:
             pass
         if _cancel_requested:
             _kill_group(child.pid)
             child.wait()
-            break
+            return False
         if timeout and time.monotonic() - started > timeout:
-            timed_out = True
             _kill_group(child.pid)
             child.wait()
-            break
-
-    return_code = child.returncode
-    write_json_atomic(
-        files.exit,
-        {
-            "return_code": return_code,
-            "timed_out": timed_out,
-            "cancelled": _cancel_requested,
-            "finished_at": time.time(),
-        },
-    )
-    if not _cancel_requested:  # a cancel is recorded by the worker that asked
-        _finalize(spec, files, return_code, timed_out)
-    return return_code
+            return True
 
 
 def result_fields(spec: dict, files: JobFiles, return_code: int | None, timed_out: bool) -> dict:
@@ -205,6 +229,15 @@ def _finalize(spec: dict, files: JobFiles, return_code: int | None, timed_out: b
         logger.warning("Could not send the completion email for job %s", job_id, exc_info=True)
 
 
+def _failure_text(exc: BaseException) -> str:
+    """The job's error for a supervisor failure. An OSError names the file it
+    concerns, often a server-only record (the state folder); the user is told
+    the reason, the log has the rest."""
+    if isinstance(exc, OSError) and exc.strerror:
+        return f"Job runner failed: {exc.strerror}"
+    return f"Job runner failed: {exc}"
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(
@@ -228,9 +261,7 @@ def main(argv: list[str]) -> int:
     except Exception as exc:
         logger.exception("The job could not be run")
         try:
-            finalize_job_row(
-                spec["job_id"], JobStatus.FAILED, error_message=f"Job runner failed: {exc}"
-            )
+            finalize_job_row(spec["job_id"], JobStatus.FAILED, error_message=_failure_text(exc))
         except Exception:
             logger.exception("Could not record the failure")
         return 1
