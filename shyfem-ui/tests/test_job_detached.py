@@ -1126,3 +1126,95 @@ async def test_a_cancel_nobody_could_record_still_reports_the_cancel(
     assert job_id not in queue._tasks
     assert queue.active_job_count == 0
     assert [s for s in events if s in _TERMINAL] == [JobStatus.CANCELLED]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_orphan_commit_still_watches_the_running_job(
+    db, shyfem_dir, tmp_path, monkeypatch, groups
+):
+    """SVC-4: the first history load corrects a phantom row and commits the
+    correction. When that commit failed, the list of jobs to watch was
+    dropped: a job still running under its supervisor got no watcher, and
+    the worker showed it RUNNING for good after it ended."""
+    from sqlalchemy.orm import Session
+
+    pid_file = tmp_path / "tool.pid"
+    _tool(shyfem_dir, f"echo $$ > {pid_file}\nsleep 3\necho ok\nexit 0\n")
+    first = _queue(shyfem_dir)
+    job_id = await first.submit(_spec(tmp_path / "work"))
+    groups.append(await _until(lambda: _read_pid(pid_file)))
+    files = JobFiles.for_stdout(first._jobs[job_id].stdout_file)
+    await _until(lambda: read_json(files.pid))
+    await _stop_watching(first, job_id)  # that worker stops; the tool runs on
+    _row_for("phantom", tmp_path / "gone")  # left active by an older process
+
+    fired = []
+    real_commit = Session.commit
+
+    def commit(self):
+        if not fired:
+            fired.append(True)
+            raise OSError(28, "No space left on device")
+        return real_commit(self)
+
+    monkeypatch.setattr(Session, "commit", commit)
+    second = LocalJobQueue(shyfem_dir=shyfem_dir, max_workers=2)
+    await second._ensure_history_loaded()
+
+    assert fired, "the history load's commit did not fail"
+    assert job_id in second._tasks, "the running job got no watcher"
+    job = await _until(lambda: (j := second._jobs[job_id]) and not j.is_active and j)
+    assert job.status == JobStatus.COMPLETED
+    assert second.active_job_count == 0
+    assert _row("phantom")["status"] in ACTIVE_STATUSES  # its correction waits
+
+
+@pytest.mark.asyncio
+async def test_an_end_found_at_load_that_cannot_be_recorded_still_ends_in_memory(
+    db, tmp_path, monkeypatch
+):
+    """SVC-4 (the same load): a job that ended while no worker watched is
+    recorded from its exit record. When that write failed, the load stopped
+    and the job stayed active in memory, with no task to end it."""
+    from sqlalchemy.exc import OperationalError
+
+    import shyfem_ui.services.job_local as jl
+
+    job_id, _ = _active_row_with_exit(tmp_path, {"return_code": 0, "timed_out": False})
+    attempts = []
+
+    def full(job_id_, status, **kwargs):
+        attempts.append(status)
+        raise OperationalError("UPDATE jobs", {}, Exception("database or disk is full"))
+
+    monkeypatch.setattr(jl, "finalize_job_row", full)
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2)
+    job = await queue.get_status(job_id)
+
+    assert attempts == [JobStatus.COMPLETED], "the end write did not fail"
+    assert job.status == JobStatus.COMPLETED
+    assert job.return_code == 0
+    assert queue.active_job_count == 0
+    assert _row(job_id)["status"] in ACTIVE_STATUSES  # the next load records it
+
+
+@pytest.mark.asyncio
+async def test_an_end_the_supervisor_recorded_during_the_load_is_read_back(db, tmp_path):
+    """The load lost the race for the end to the supervisor and kept the row
+    as it had read it, RUNNING, with no task to end it."""
+    from shyfem_ui.services.job_detached import finalize_job_row
+
+    job_id, _ = _active_row_with_exit(tmp_path, {"return_code": 0, "timed_out": False})
+    real_reconcile = LocalJobQueue._reconcile_active_row
+
+    def reconcile_then_supervisor_wins(self, row):
+        outcome = real_reconcile(self, row)
+        assert finalize_job_row(row.job_uuid, JobStatus.COMPLETED, return_code=0)
+        return outcome
+
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2)
+    queue._reconcile_active_row = reconcile_then_supervisor_wins.__get__(queue)
+    job = await queue.get_status(job_id)
+
+    assert job.status == JobStatus.COMPLETED
+    assert queue.active_job_count == 0

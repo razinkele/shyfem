@@ -206,22 +206,41 @@ class LocalJobQueue(JobQueue):
             reconciled = 0
             finished: list[str] = []
             reattach: list[str] = []
-            with db_session() as db:
-                rows = (
-                    db.query(Job).order_by(Job.created_at.desc()).limit(self.MAX_STORED_JOBS).all()
+            read = False
+            try:
+                with db_session() as db:
+                    rows = (
+                        db.query(Job)
+                        .order_by(Job.created_at.desc())
+                        .limit(self.MAX_STORED_JOBS)
+                        .all()
+                    )
+                    for row in rows:
+                        if row.status not in ACTIVE_STATUSES:
+                            continue
+                        outcome, ending = self._reconcile_active_row(row)
+                        if outcome == "running":
+                            reattach.append(row.job_uuid)
+                        elif outcome == "finished":
+                            finished.append((row.job_uuid, ending))
+                        else:
+                            reconciled += 1
+                    for row in reversed(rows):  # oldest first so OrderedDict order is correct
+                        loaded.append(self._db_row_to_job_info(row))
+                    read = True
+            except Exception:
+                if not read:
+                    raise
+                # Everything was read; only the commit of the phantom rows'
+                # corrections failed (a full disk). They stay active in the
+                # DB until the next load corrects them; the jobs to watch and
+                # the ends to record must not be lost with them (SVC-4).
+                logger.warning(
+                    "Could not record the correction of %d phantom job row(s)",
+                    reconciled,
+                    exc_info=True,
                 )
-                for row in rows:
-                    if row.status not in ACTIVE_STATUSES:
-                        continue
-                    outcome, ending = self._reconcile_active_row(row)
-                    if outcome == "running":
-                        reattach.append(row.job_uuid)
-                    elif outcome == "finished":
-                        finished.append((row.job_uuid, ending))
-                    else:
-                        reconciled += 1
-                for row in reversed(rows):  # oldest first so OrderedDict order is correct
-                    loaded.append(self._db_row_to_job_info(row))
+                reconciled = 0
             self._reattach_ids = reattach
             if reconciled:
                 logger.warning(
@@ -232,20 +251,45 @@ class LocalJobQueue(JobQueue):
                     "Watching %d job(s) still running from a previous worker", len(reattach)
                 )
             for job_id, (status, fields) in finished:
-                # It ended while no worker watched. Its supervisor may still
-                # be recording the end (it writes the exit record first), so
-                # record it through the same guard and email only on a win.
-                if not finalize_job_row(job_id, status, **fields):
-                    continue
-                fresh = load_job_info(job_id)
-                if fresh is None:
-                    continue
-                loaded = [fresh if info.id == job_id else info for info in loaded]
-                self._send_completion_notification(fresh)
+                loaded = self._record_found_end(loaded, job_id, status, fields)
         except Exception:
             # DB may not be initialised yet at import time — that's fine
             logger.warning("Could not load job history from DB", exc_info=True)
         return loaded
+
+    def _record_found_end(
+        self, loaded: list[JobInfo], job_id: str, status: JobStatus, fields: dict
+    ) -> list[JobInfo]:
+        """Record the end of a job that ended while no worker watched, and
+        return ``loaded`` with the job as it now stands.
+
+        Its supervisor may still be recording the end (it writes the exit
+        record first), so the end goes through the same guard and is emailed
+        only on a win. Whatever happens, the job must not stay active in
+        memory, where no task would ever end it: an end someone else recorded
+        is read back, and one nobody could record is kept from the exit
+        record until the next load records it.
+        """
+        try:
+            won = finalize_job_row(job_id, status, **fields)
+        except Exception:
+            logger.warning("Could not record the end of job %s", job_id, exc_info=True)
+            won = False
+        try:
+            fresh = load_job_info(job_id)
+        except Exception:
+            logger.warning("Could not read back the end of job %s", job_id, exc_info=True)
+            fresh = None
+        if fresh is None or fresh.status in ACTIVE_STATUSES:
+            fresh = next((info for info in loaded if info.id == job_id), None)
+            if fresh is None:
+                return loaded
+            fresh.status = status
+            for name, value in fields.items():
+                setattr(fresh, name, value)
+        if won:
+            self._send_completion_notification(fresh)
+        return [fresh if info.id == job_id else info for info in loaded]
 
     def _reconcile_active_row(self, row) -> tuple[str, tuple | None]:
         """Decide what an active row left by an earlier process really is.
