@@ -248,14 +248,17 @@ def _failure_text(exc: BaseException) -> str:
 
             # Not state_dir(): it creates the folder, which may be what failed.
             records = Path(get_config().job_state_dir).resolve()
+            names = [
+                Path(os.fsdecode(n)).resolve()
+                for n in (exc.filename, exc.filename2)
+                if isinstance(n, (str, bytes, os.PathLike))
+            ]
+            private = any(n == records or records in n.parents for n in names)
         except Exception:
-            records = None
-        names = [
-            Path(os.fsdecode(n)).resolve()
-            for n in (exc.filename, exc.filename2)
-            if isinstance(n, (str, bytes, os.PathLike))
-        ]
-        if records is not None and any(n == records or records in n.parents for n in names):
+            # The path cannot be judged (a symlink loop, say): give the reason
+            # only. Raising here would leave the failure unrecorded.
+            private = True
+        if private:
             return f"Job runner failed: {exc.strerror}"
     return f"Job runner failed: {exc}"
 

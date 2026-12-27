@@ -900,14 +900,21 @@ class LocalJobQueue(JobQueue):
                 pass
         self._user_cancelled.discard(job_id)
 
-        if not recorded:
+        if recorded:
+            # The row holds the cancel. A tool that ended on its own while it
+            # was written had its task put that end on the job in memory (the
+            # task's own write then loses and reads the cancel back): the
+            # cancel is what stands.
+            job.status = JobStatus.CANCELLED
+            job.error_message = "Job was cancelled"
+        else:
             # It ended on its own just before the cancel landed (or nobody
             # could record the cancel: then CANCELLED stays, see _adopt_row).
             await asyncio.to_thread(self._adopt_row, job)
         # The one terminal event of this job (its task's end skipped its own),
         # with the status that stands: CANCELLED, or what it ended as.
         self._emit(job, prior)
-        # The answer is whether the job ended cancelled, not whether the
+        # The answer is whether the job ended cancelled, not only whether the
         # record was written: a tool stopped by this cancel, whose end could
         # not be written, was answered "Failed to cancel".
         return job.status == JobStatus.CANCELLED
@@ -1032,6 +1039,14 @@ class LocalJobQueue(JobQueue):
             elif job.created_at < cutoff and not job.is_active:
                 to_remove.append(job_id)
 
+        # A job can be ended in memory while its row is still active: nobody
+        # could write its end, and a later load records it from the exit
+        # record. Removing its records and row now would lose that end, so
+        # such a job stays; when the rows cannot be read, nothing is removed.
+        if to_remove:
+            unrecorded = await asyncio.to_thread(self._ids_with_active_rows, to_remove)
+            to_remove = [] if unrecorded is None else [j for j in to_remove if j not in unrecorded]
+
         for job_id in to_remove:
             job = self._jobs.pop(job_id, None)
             if job:
@@ -1111,6 +1126,25 @@ class LocalJobQueue(JobQueue):
         except Exception:
             logger.error("DB cleanup of old job rows failed", exc_info=True)
             return 0
+
+    @staticmethod
+    def _ids_with_active_rows(job_uuids: list[str]) -> set[str] | None:
+        """Those of ``job_uuids`` whose row is still active; None when the
+        rows cannot be read."""
+        try:
+            from shyfem_ui.db.base import db_session
+            from shyfem_ui.models.project import Job
+
+            with db_session() as db:
+                return {
+                    uuid
+                    for (uuid,) in db.query(Job.job_uuid).filter(
+                        Job.job_uuid.in_(job_uuids), Job.status.in_(ACTIVE_STATUSES)
+                    )
+                }
+        except Exception:
+            logger.error("Could not read which old jobs are still active", exc_info=True)
+            return None
 
     def _delete_job_rows(self, job_uuids: list[str]) -> None:
         """Delete persisted Job rows by uuid. Best-effort — a DB failure must
