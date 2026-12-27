@@ -271,3 +271,165 @@ def test_a_failure_before_the_write_raises_it_and_leaves_nothing(tmp_path):
     assert path.read_text() == "old\n"
     assert _leftovers(tmp_path, {"user.str"}) == []
     assert len(os.listdir("/proc/self/fd")) == fds
+
+
+# --- CodeRabbit's review of the first version (PR #540) --------------------
+
+_USER_OBJ, _USER, _GROUP_OBJ, _MASK, _OTHER = 0x01, 0x02, 0x04, 0x10, 0x20
+_NOBODY = 65534
+
+
+def _acl(*entries: tuple[int, int, int]) -> bytes:
+    """A POSIX ACL as the kernel stores it in its extended attribute."""
+    import struct
+
+    return struct.pack("<I", 2) + b"".join(struct.pack("<HHI", *e) for e in entries)
+
+
+# rw- for the owner, nothing for nobody, r-- for the group and the others
+_DENY_NOBODY = _acl(
+    (_USER_OBJ, 6, 0xFFFFFFFF),
+    (_USER, 0, _NOBODY),
+    (_GROUP_OBJ, 4, 0xFFFFFFFF),
+    (_MASK, 4, 0xFFFFFFFF),
+    (_OTHER, 4, 0xFFFFFFFF),
+)
+
+
+def _set_acl_or_skip(path: Path, name: str, value: bytes) -> None:
+    if not hasattr(os, "setxattr"):
+        pytest.skip("no extended attributes on this platform")
+    try:
+        os.setxattr(path, name, value)
+    except OSError as e:
+        if e.errno in (errno.ENOTSUP, errno.EOPNOTSUPP):
+            pytest.skip("no POSIX ACLs on this file system")
+        raise
+
+
+def _access_acl(path: Path) -> bytes | None:
+    try:
+        return os.getxattr(path, "system.posix_acl_access")
+    except OSError as e:
+        if e.errno == errno.ENODATA:
+            return None
+        raise
+
+
+class TestReplacingAFileKeepsItsProtection:
+    def test_the_copy_is_private_until_it_has_the_old_mode(self, tmp_path, monkeypatch):
+        """Created with the umask mode (0644), the copy of a 0600 file could be
+        opened by another account before its mode was copied."""
+        path = tmp_path / "user.str"
+        path.write_text("old\n")
+        os.chmod(path, 0o600)
+        modes = []
+        real_open = os.open
+
+        def spy(name, flags, mode=0o777, *args, **kwargs):
+            fd = real_open(name, flags, mode, *args, **kwargs)
+            if Path(name).name.startswith(safe_write._TMP_PREFIX):
+                modes.append(stat.S_IMODE(os.fstat(fd).st_mode))
+            return fd
+
+        monkeypatch.setattr(safe_write.os, "open", spy)
+        write_text_atomic(path, "new\n")
+
+        assert modes == [0o600]
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        assert path.read_text() == "new\n"
+
+    def test_the_access_acl_is_kept(self, tmp_path):
+        path = tmp_path / "user.str"
+        path.write_text("old\n")
+        _set_acl_or_skip(path, "system.posix_acl_access", _DENY_NOBODY)
+
+        write_text_atomic(path, "new\n")
+
+        assert path.read_text() == "new\n"
+        assert _access_acl(path) == _DENY_NOBODY
+
+    def test_a_folder_default_acl_is_not_added_to_a_file_without_one(self, tmp_path):
+        """The copy inherits the folder's default ACL; the old file had none,
+        and write_text in place added none."""
+        folder = tmp_path / "f"
+        folder.mkdir()
+        path = folder / "user.str"
+        path.write_text("old\n")  # made before the default ACL: it has none
+        _set_acl_or_skip(folder, "system.posix_acl_default", _DENY_NOBODY)
+        assert _access_acl(path) is None
+
+        write_text_atomic(path, "new\n")
+
+        assert _access_acl(path) is None
+
+    def test_a_new_file_gets_the_folder_default_acl_as_with_write_text(self, tmp_path):
+        folder = tmp_path / "f"
+        folder.mkdir()
+        _set_acl_or_skip(folder, "system.posix_acl_default", _DENY_NOBODY)
+        (folder / "ref.str").write_text("x\n")
+
+        write_text_atomic(folder / "new.str", "x\n")
+
+        assert _access_acl(folder / "new.str") == _access_acl(folder / "ref.str")
+        assert _access_acl(folder / "new.str") is not None
+
+    def test_an_acl_that_cannot_be_copied_refuses_the_save(self, tmp_path, monkeypatch):
+        path = tmp_path / "user.str"
+        path.write_text("old\n")
+        _set_acl_or_skip(path, "system.posix_acl_access", _DENY_NOBODY)
+
+        def refuse(*args, **kwargs):
+            raise PermissionError(errno.EPERM, "Operation not permitted")
+
+        monkeypatch.setattr(safe_write.os, "setxattr", refuse)
+        with pytest.raises(PermissionError):
+            write_text_atomic(path, "new\n")
+
+        assert path.read_text() == "old\n"
+        assert _access_acl(path) == _DENY_NOBODY
+        assert _leftovers(tmp_path, {"user.str"}) == []
+
+
+class TestTargetsThatAreNotFiles:
+    def test_a_fifo_is_refused_and_stays(self, tmp_path):
+        """write_text would write into the FIFO; a rename would put a regular
+        file in its place."""
+        path = tmp_path / "user.str"
+        os.mkfifo(path)
+
+        with pytest.raises(OSError) as err:
+            write_text_atomic(path, "new\n")
+
+        assert err.value.errno == errno.EINVAL
+        assert stat.S_ISFIFO(os.lstat(path).st_mode)
+        assert _leftovers(tmp_path, {"user.str"}) == []
+
+    def test_a_folder_raises_what_write_text_raises(self, tmp_path):
+        (tmp_path / "user.str").mkdir()
+
+        with pytest.raises(IsADirectoryError):
+            write_text_atomic(tmp_path / "user.str", "new\n")
+
+        assert _leftovers(tmp_path, {"user.str"}) == []
+
+
+def test_a_failed_folder_sync_after_the_rename_does_not_fail_the_save(tmp_path, monkeypatch):
+    """The new text is in place once renamed: syncing the folder is best effort."""
+    path = tmp_path / "user.str"
+    path.write_text("old\n")
+    real_fsync = os.fsync
+    synced = []
+
+    def fsync(fd):
+        if stat.S_ISDIR(os.fstat(fd).st_mode):
+            synced.append("folder")
+            raise OSError(errno.EIO, "Input/output error")
+        return real_fsync(fd)
+
+    monkeypatch.setattr(safe_write.os, "fsync", fsync)
+    write_text_atomic(path, "new\n")
+
+    assert synced == ["folder"]
+    assert path.read_text() == "new\n"
+    assert _leftovers(tmp_path, {"user.str"}) == []
