@@ -17,7 +17,7 @@ from shyfem_ui.services.parser_str import (
     format_param_display,
     parse_param_display,
 )
-from shyfem_ui.services.str_validator import WAVES_KEYS
+from shyfem_ui.services.str_validator import WAVES_KEYS, iwave_error
 
 logger = logging.getLogger(__name__)
 
@@ -860,6 +860,13 @@ def validate_str_content(
                 # Unknown parameter — soft warning
                 if not any(param_name.startswith(p) for p in ("itm", "idt")):
                     warnings.append(f"Warning: $para unknown parameter '{param_name}'")
+
+    # --- $waves: the iwave modes Run accepts (shared with validate_str) ---
+
+    if "waves" in parsed.sections:
+        message = iwave_error(parsed.sections["waves"].parameters.get("iwave"))
+        if message:
+            errors.append(f"$waves: {message}")
 
     # --- $name file existence checks ---
 

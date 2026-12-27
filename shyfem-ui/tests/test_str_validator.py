@@ -142,6 +142,13 @@ class TestRangeValidation:
         msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": 2}})
         assert [m for m in msgs if m.level == "error"] == []
 
+    @pytest.mark.parametrize("iwave", [1, 11])
+    def test_itdrag_3_needs_wwmiii(self, iwave):
+        """iwave = 1 stops the model (waves_admin.f90:191); WW3 (11) never reads
+        itdrag, so the wave-dependent drag would silently not happen."""
+        msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": iwave}})
+        assert any("itdrag=3" in m.message for m in msgs if m.level == "error")
+
     def test_itdrag_3_with_iwave_only_in_para_is_refused(self):
         """iwave in $para is not read as the wave mode (the core stops on it there)."""
         msgs = validate_str({"para": {**self._VALID, "itdrag": 3, "iwave": 2}})

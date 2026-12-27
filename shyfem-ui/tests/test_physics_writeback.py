@@ -455,3 +455,43 @@ def test_the_real_setup_with_waves_shows_them_and_saves_unchanged():
     assert errors == []
     assert StrParser.generate(working) == CURONIAN_STR
     assert [m for m in validate_str(working.sections) if m.level == "error"] == []
+
+
+@pytest.mark.parametrize(
+    "iwave, refused", [(6, True), (12, True), (0, False), (2, False), (11, False)]
+)
+def test_editor_validate_and_run_agree_on_the_iwave_mode(iwave, refused):
+    """The editor's "valid" must predict what Save and Run accept."""
+    from shyfem_ui.components.str_editor import validate_str_content
+
+    text = f"$para\n        itanf = 0  itend = 10  idt = 1\n$end\n$waves\n        iwave = {iwave}\n$end\n"
+    editor = [m for m in validate_str_content(text) if "iwave" in m]
+    run = [m for m in validate_str(StrParser.parse(text).sections) if m.param == "iwave"]
+    assert bool(editor) is refused and bool(run) is refused, (editor, run)
+
+
+@pytest.mark.parametrize(
+    "value, above, on",
+    [
+        (2, 0, True),
+        (0, 0, False),
+        ("oops", 0, False),
+        ("'1'", 0, False),
+        (True, 0, False),
+        (2, 1, True),
+        (1, 1, False),
+        (0.5, 0, True),
+        (None, 0, False),
+    ],
+)
+def test_a_badge_check_takes_text_as_off(value, above, on):
+    """A text value ($waves iwave = 'oops') raised TypeError in `> 0` and no
+    module badge rendered."""
+    assert physics._positive(value, above) is on
+
+
+def test_every_numeric_badge_check_is_guarded():
+    src = inspect.getsource(physics)
+    badges = src[src.index("def module_badges") : src.index("for label, active, detail in checks")]
+    assert "or 0) >" not in badges and ", 0) >" not in badges
+    assert '_positive(sf.get_param("waves", "iwave", 0))' in badges

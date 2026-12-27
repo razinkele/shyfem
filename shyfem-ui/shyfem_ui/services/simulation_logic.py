@@ -839,6 +839,9 @@ $para
         ireib = 5               czdef = 2.5e-3
 $end
 
+iwave = 2 couples with WWMIII, which must run alongside (pipe files);
+without it the run stops at start-up. iwave = 0 runs without waves.
+
 $waves
         iwave = 2
         dtwave = 300

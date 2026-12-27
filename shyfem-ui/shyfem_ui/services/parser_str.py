@@ -1065,7 +1065,7 @@ COMMON_PARAMS: dict[str, dict[str, ParamInfo]] = {
             "string",
             "0",
             "s",
-            "used with iwave > 1 (WWMIII) only",
+            "used with iwave > 1 (WWMIII, WW3)",
         ),
         "idtwav": _p("Wave output interval", "string", "0", "s", ""),
         "itmwav": _p("Wave output start time", "string", "-1", "", "date or seconds"),

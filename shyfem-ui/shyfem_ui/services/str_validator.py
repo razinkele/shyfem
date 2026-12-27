@@ -55,6 +55,22 @@ def _normalize_sections(sections: dict) -> tuple[dict, set]:
 # filed iwave and dtwave in $para until 2026-12.
 WAVES_KEYS = ("iwave", "dtwave", "idtwav", "itmwav")
 
+# The iwave modes the model has (def_para.f90 nlsinh_waves): 0 off,
+# 1 parametric, 2-5 WWMIII, 11 WW3 (ww3.f90; a build without WW3 links
+# ww3_dummy.f90, and a run with iwave = 11 ends normally)
+IWAVE_MODES = (0, 1, 2, 3, 4, 5, 11)
+
+
+def iwave_error(value: Any) -> str | None:
+    """The message for a $waves iwave the model has no mode for, else None.
+
+    Shared by validate_str (Save, Run) and the STR editor's Validate, so the
+    editor's "valid" predicts what Run accepts.
+    """
+    if isinstance(value, int) and not isinstance(value, bool) and value not in IWAVE_MODES:
+        return f"iwave={value} is invalid — must be 0 (off), 1-5 (coupling modes) or 11 (WW3)"
+    return None
+
 
 def _num(sections: dict, section: str, param: str, default: Any = None) -> Any:
     """_get restricted to numeric results.
@@ -277,26 +293,21 @@ def validate_str(sections: dict) -> list[ValidationMessage]:
                 )
             )
 
-    # --- Dependency: iwave valid range (def_para.f90 nlsinh_waves):
-    # 0 off, 1 parametric, 2-5 WWMIII, 11 WW3 (ww3.f90; a build without WW3
-    # links ww3_dummy.f90, and a run with iwave = 11 ends normally) ---
+    # --- Dependency: iwave valid range (IWAVE_MODES) ---
     iwave = _num(sections, "waves", "iwave", 0)
-    if iwave is not None and isinstance(iwave, int) and iwave not in (0, 1, 2, 3, 4, 5, 11):
-        msgs.append(
-            ValidationMessage(
-                "error",
-                f"iwave={iwave} is invalid — must be 0 (off), 1-5 (coupling modes) or 11 (WW3)",
-                "iwave",
-            )
-        )
+    message = iwave_error(iwave)
+    if message:
+        msgs.append(ValidationMessage("error", message, "iwave"))
 
-    # --- Dependency: itdrag=3 requires iwave>=2 (waves_admin.f90:190-193) ---
+    # --- Dependency: itdrag=3 needs WWMIII, iwave 2-5 (waves_admin.f90:190-193
+    # stops below 2; WW3, iwave = 11, never reads itdrag, so the drag stays the
+    # plain wind drag) ---
     itdrag = _get(sections, "para", "itdrag", 0)
-    if itdrag == 3 and (iwave is None or iwave < 2):
+    if itdrag == 3 and not (isinstance(iwave, int) and 2 <= iwave <= 5):
         msgs.append(
             ValidationMessage(
                 "error",
-                "itdrag=3 (wave-coupled drag) requires iwave>=2 (WWMIII coupling)",
+                "itdrag=3 (wave-coupled drag) requires iwave 2-5 (WWMIII coupling)",
                 "itdrag",
             )
         )
