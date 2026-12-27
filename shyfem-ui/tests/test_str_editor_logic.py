@@ -451,7 +451,7 @@ class TestInlineSaveIsWriteConfined:
     def test_the_path_is_write_confined_before_the_write(self):
         body = self._body()
         assert "for_write=True" in body, "the save must confine the path for writing"
-        assert body.index("confine_path(") < body.index(".write_text(")
+        assert body.index("confine_path(") < body.index("write_text_atomic(")
 
     def test_a_refused_path_writes_nothing(self):
         import ast
@@ -475,5 +475,5 @@ class TestInlineSaveIsWriteConfined:
 
     def test_the_refusal_shows_no_host_path(self):
         body = self._body()
-        tail = body[body.index("confine_path(") : body.index(".write_text(")]
+        tail = body[body.index("confine_path(") : body.index("write_text_atomic(")]
         assert "str(e)" not in tail, "confine_path's message names host paths"
