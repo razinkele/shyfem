@@ -1079,9 +1079,10 @@ class LocalJobQueue(JobQueue):
 
     @staticmethod
     def _job_file_paths(stdout_file: str | None, stderr_file: str | None) -> list[Path]:
-        """Every file a job leaves in its working directory: its two logs and,
-        for a detached job, the launch, pid and exit records and the supervisor's
-        own log (J-01)."""
+        """Every file a job leaves: its two logs, in its working directory, and,
+        for a detached job, in the server's job state folder, the launch, pid
+        and exit records, the cancel mark (SVC-7) and the supervisor's own log
+        (J-01)."""
         paths = [Path(p) for p in (stdout_file, stderr_file) if p]
         if stdout_file:
             files = JobFiles.for_stdout(stdout_file)

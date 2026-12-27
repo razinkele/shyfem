@@ -36,8 +36,11 @@ from pathlib import Path
 
 from sqlalchemy.exc import SQLAlchemyError
 
+# A worker still running the code from before an update imports this module
+# lazily (``result_fields``, from its history load) while its own, older
+# ``job_detached`` and ``job_queue`` stay in memory: this module must import
+# from them only names they have always had (pinned by a test).
 from shyfem_ui.services.job_detached import (
-    SUPERVISOR_STOPPED_ERROR,
     JobFiles,
     finalize_job_row,
     read_tail,
@@ -47,6 +50,12 @@ from shyfem_ui.services.job_detached import (
 from shyfem_ui.services.job_queue import JobStatus
 
 logger = logging.getLogger("shyfem_ui.job_runner")
+
+# error_message of a job whose supervisor was stopped by a SIGTERM that was not
+# a user's cancel (SVC-7): a host shutdown, or a kill from outside the app.
+SUPERVISOR_STOPPED_ERROR = (
+    "stopped: a signal from outside the app (a host shutdown, or an administrator) ended the job"
+)
 
 POLL_SECONDS = 0.5
 KILL_GRACE_SECONDS = 1.5
@@ -118,8 +127,14 @@ def run(spec: dict) -> int:
 
     return_code = child.returncode
     # A worker writes the mark before it signals a cancel; a SIGTERM without
-    # it came from outside the app.
-    cancelled = _stop_requested and files.cancel.exists()
+    # it came from outside the app. The row of a user's cancel is written
+    # before the signal, so a mark that cannot be checked costs only this
+    # record's word for it.
+    try:
+        cancelled = _stop_requested and files.cancel.exists()
+    except OSError:
+        logger.warning("Could not check the cancel mark", exc_info=True)
+        cancelled = False
     signalled = _stop_requested and not cancelled
     try:
         write_json_atomic(
@@ -142,8 +157,8 @@ def run(spec: dict) -> int:
 
 
 def _wait(child: subprocess.Popen, timeout: float | None) -> bool:
-    """Wait for the tool, killing its group on a cancel or at the time limit.
-    Returns True if the time limit stopped it."""
+    """Wait for the tool, killing its group on a SIGTERM (a user's cancel or
+    any other) or at the time limit. Returns True if the time limit stopped it."""
     started = time.monotonic()
     while True:
         try:

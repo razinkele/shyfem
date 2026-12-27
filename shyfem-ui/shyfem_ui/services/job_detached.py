@@ -20,7 +20,8 @@ id, never in a directory a user can write:
 
 - ``<job_id>.job``  launch record: command, cwd, tool, output snapshot
 - ``<job_id>.pid``  supervisor pid and the tool's process-group id
-- ``<job_id>.exit`` exit record: return code and whether it timed out
+- ``<job_id>.exit`` exit record: return code, whether it timed out, and
+  whether a SIGTERM stopped it as a user's cancel or from outside the app
 - ``<job_id>.cancel`` a user's cancel, written by the worker before it signals
   the supervisor: a SIGTERM with no mark is not a cancel (SVC-7)
 
@@ -45,13 +46,6 @@ from shyfem_ui.services.job_queue import JobStatus
 logger = logging.getLogger(__name__)
 
 ACTIVE_STATUSES = (JobStatus.PENDING, JobStatus.QUEUED, JobStatus.RUNNING)
-
-
-# error_message of a job whose supervisor was stopped by a signal that was
-# not a user's cancel (SVC-7): a host shutdown, or a kill from outside the app.
-SUPERVISOR_STOPPED_ERROR = (
-    "stopped: a signal from outside the app (a host shutdown, or an administrator) ended the job"
-)
 
 
 @dataclass(frozen=True)

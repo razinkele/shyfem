@@ -677,8 +677,8 @@ class ShyfemWrapper:
         ``working_dir`` is where output files are looked for; it comes from
         the job, never from the files in that directory.
         """
+        from shyfem_ui.job_runner import SUPERVISOR_STOPPED_ERROR
         from shyfem_ui.services.job_detached import (
-            SUPERVISOR_STOPPED_ERROR,
             JobFiles,
             read_json,
             read_tail,

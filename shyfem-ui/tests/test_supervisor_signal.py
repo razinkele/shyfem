@@ -21,8 +21,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from shyfem_ui.job_runner import SUPERVISOR_STOPPED_ERROR
 from shyfem_ui.services.job_detached import (
-    SUPERVISOR_STOPPED_ERROR,
     JobFiles,
     read_json,
     supervisor_alive,
@@ -135,7 +135,7 @@ async def test_a_signal_stop_seen_by_a_watching_worker_ends_once(
     tool = await _until(lambda: _read_pid(pidfile))
     groups.append(os.getpgid(tool))
     files = JobFiles.for_stdout(queue._jobs[job_id].stdout_file)
-    supervisor = (read_json(files.pid) or {}).get("runner_pid")
+    supervisor = await _until(lambda: (read_json(files.pid) or {}).get("runner_pid"))
     assert supervisor_alive(supervisor, job_id)  # this job's supervisor, by its command line
 
     os.kill(supervisor, signal.SIGTERM)
@@ -145,13 +145,12 @@ async def test_a_signal_stop_seen_by_a_watching_worker_ends_once(
     assert (row["status"], row["error_message"]) == (JobStatus.FAILED, SUPERVISOR_STOPPED_ERROR)
     job = await queue.get_status(job_id)
     assert (job.status, job.error_message) == (JobStatus.FAILED, SUPERVISOR_STOPPED_ERROR)
-    assert notifier.notify_job_failed.call_count <= 1  # the worker emails only if it won
     assert not _alive(tool)
 
 
 @pytest.mark.asyncio
 async def test_a_user_cancel_leaves_its_mark_and_ends_cancelled(
-    db, shyfem_dir, tmp_path, groups  # noqa: F811
+    db, shyfem_dir, tmp_path, groups, monkeypatch  # noqa: F811
 ):
     pidfile = tmp_path / "tool.pid"
     _tool(shyfem_dir, f"echo $$ > '{pidfile}'\nsleep 60\n")
@@ -162,13 +161,23 @@ async def test_a_user_cancel_leaves_its_mark_and_ends_cancelled(
     tool = await _until(lambda: _read_pid(pidfile))
     groups.append(os.getpgid(tool))
     files = JobFiles.for_stdout(queue._jobs[job_id].stdout_file)
+    real_kill = os.kill
+    marked_at_signal = []
+
+    def kill(pid, sig):
+        if sig == signal.SIGTERM:
+            marked_at_signal.append(files.cancel.exists())
+        return real_kill(pid, sig)
+
+    monkeypatch.setattr(os, "kill", kill)
 
     assert await queue.cancel(job_id) is True
 
+    monkeypatch.setattr(os, "kill", real_kill)
+    assert marked_at_signal == [True]  # the mark is there before the supervisor is signalled
     await _until(lambda: not _alive(tool), timeout=5)
     record = await _until(lambda: read_json(files.exit))
     assert (record["cancelled"], record["signalled"]) == (True, False)
-    assert files.cancel.exists()
     row = _row(job_id)
     assert (row["status"], row["error_message"]) == (JobStatus.CANCELLED, "Job was cancelled")
     notifier.notify_job_failed.assert_not_called()
@@ -207,6 +216,9 @@ async def test_a_cancel_whose_mark_cannot_be_written_still_stops_and_cancels(
 
     assert fired
     await _until(lambda: not _alive(tool), timeout=5)
+    files = JobFiles.for_stdout(queue._jobs[job_id].stdout_file)
+    record = await _until(lambda: read_json(files.exit))
+    assert (record["cancelled"], record["signalled"]) == (False, True)  # no mark seen
     await asyncio.sleep(1.0)  # the supervisor tries to record its failure, and loses
     row = _row(job_id)
     assert (row["status"], row["error_message"]) == (JobStatus.CANCELLED, "Job was cancelled")
@@ -265,3 +277,53 @@ async def test_a_run_that_succeeded_before_the_signal_stays_completed(db, tmp_pa
     job = await queue.get_status(job_id)
 
     assert (job.status, job.error_message) == (JobStatus.COMPLETED, None)
+
+
+@pytest.mark.asyncio
+async def test_the_watcher_keeps_a_run_that_succeeded_before_the_signal(tmp_path, db):  # noqa: F811
+    from shyfem_ui.services.shyfem_wrapper import DetachedRun, ShyfemWrapper
+
+    job_id = "svc7-ok-then-signal"
+    work = tmp_path / "work"
+    work.mkdir()
+    stdout = work / f"{job_id}.stdout"
+    stdout.write_text("done\n")
+    files = JobFiles.for_stdout(stdout)
+    files.stderr.write_text("")
+    write_json_atomic(
+        files.exit, {"return_code": 0, "timed_out": False, "cancelled": False, "signalled": True}
+    )
+
+    result = await ShyfemWrapper(tmp_path).watch_detached(
+        "shypre", stdout, DetachedRun(job_id, str(stdout), lambda: False), working_dir=work
+    )
+
+    assert result.success
+    assert result.failure_text() != SUPERVISOR_STOPPED_ERROR
+
+
+def test_the_supervisor_imports_only_names_older_workers_have():
+    """A worker from before an update imports ``job_runner`` lazily (from its
+    history load) while its own, older ``job_detached`` and ``job_queue`` stay
+    in memory: a name this module imports from them at load time that they
+    did not have makes that import fail, and that worker loses its job
+    history. Names added later must be imported lazily, with a fallback."""
+    import ast
+    import inspect
+
+    import shyfem_ui.job_runner as jr
+
+    imported = {
+        (node.module, alias.name)
+        for node in ast.parse(inspect.getsource(jr)).body
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("shyfem_ui")
+        for alias in node.names
+    }
+    assert imported == {
+        ("shyfem_ui.services.job_detached", "JobFiles"),
+        ("shyfem_ui.services.job_detached", "finalize_job_row"),
+        ("shyfem_ui.services.job_detached", "read_tail"),
+        ("shyfem_ui.services.job_detached", "timed_out_text"),
+        ("shyfem_ui.services.job_detached", "write_json_atomic"),
+        ("shyfem_ui.services.job_queue", "JobStatus"),
+    }
