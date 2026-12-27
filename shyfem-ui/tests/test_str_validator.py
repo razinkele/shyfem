@@ -142,7 +142,20 @@ class TestRangeValidation:
         msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": 2}})
         assert [m for m in msgs if m.level == "error"] == []
 
-    @pytest.mark.parametrize("iwave", [1, 11])
+    @pytest.mark.parametrize("iwave", [2, 2.0, 5.0, 3.4])
+    def test_itdrag_3_takes_a_wwmiii_mode_as_the_model_reads_it(self, iwave):
+        """The model reads nint(iwave): 2.0 is mode 2, 3.4 is mode 3."""
+        msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": iwave}})
+        assert [m for m in msgs if m.level == "error"] == []
+
+    @pytest.mark.parametrize(
+        "iwave, refused", [(6.0, True), (11.0, False), (2.0, False), (10.6, False)]
+    )
+    def test_an_iwave_written_as_a_real_is_judged_by_its_mode(self, iwave, refused):
+        msgs = validate_str({"para": self._VALID, "waves": {"iwave": iwave}})
+        assert any(m.param == "iwave" for m in msgs if m.level == "error") is refused
+
+    @pytest.mark.parametrize("iwave", [1, 11, 11.0])
     def test_itdrag_3_needs_wwmiii(self, iwave):
         """iwave = 1 stops the model (waves_admin.f90:191); WW3 (11) never reads
         itdrag, so the wave-dependent drag would silently not happen."""

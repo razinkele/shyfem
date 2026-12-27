@@ -61,13 +61,26 @@ WAVES_KEYS = ("iwave", "dtwave", "idtwav", "itmwav")
 IWAVE_MODES = (0, 1, 2, 3, 4, 5, 11)
 
 
+def iwave_mode(value: Any) -> int | None:
+    """The mode the model reads from *value*: ``nint(getpar('iwave'))``, so
+    ``2.0`` is mode 2. None for text (or a non-finite number)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, int):
+        return value
+    if not math.isfinite(value):
+        return None
+    return int(math.copysign(math.floor(abs(value) + 0.5), value))
+
+
 def iwave_error(value: Any) -> str | None:
     """The message for a $waves iwave the model has no mode for, else None.
 
     Shared by validate_str (Save, Run) and the STR editor's Validate, so the
     editor's "valid" predicts what Run accepts.
     """
-    if isinstance(value, int) and not isinstance(value, bool) and value not in IWAVE_MODES:
+    mode = iwave_mode(value)
+    if mode is not None and mode not in IWAVE_MODES:
         return f"iwave={value} is invalid — must be 0 (off), 1-5 (coupling modes) or 11 (WW3)"
     return None
 
@@ -303,7 +316,8 @@ def validate_str(sections: dict) -> list[ValidationMessage]:
     # stops below 2; WW3, iwave = 11, never reads itdrag, so the drag stays the
     # plain wind drag) ---
     itdrag = _get(sections, "para", "itdrag", 0)
-    if itdrag == 3 and not (isinstance(iwave, int) and 2 <= iwave <= 5):
+    mode = iwave_mode(iwave)
+    if itdrag == 3 and not (mode is not None and 2 <= mode <= 5):
         msgs.append(
             ValidationMessage(
                 "error",
