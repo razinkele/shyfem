@@ -24,6 +24,12 @@ logger = logging.getLogger(__name__)
 # A workflow in one of these states has an asyncio driver task in THIS process
 # (WorkflowEngine._run_workflow). After a restart no such task exists.
 _ACTIVE_STATUSES = (WorkflowStatus.PENDING, WorkflowStatus.RUNNING)
+
+# The end recorded for a workflow whose server process stopped under it (SVC-5).
+SERVER_STOPPED_ERROR = (
+    "The server stopped during step '{step}'; the later steps were not started. "
+    "See the job list for that step's own job."
+)
 # Only these are pruned by retention. PAUSED is deliberately excluded: nothing
 # sets it today and it has no job analogue, so it is never deleted (nor
 # reconciled) rather than guessing what "paused" should mean.
@@ -648,7 +654,15 @@ class WorkflowEngine:
         return wf_id
 
     async def cancel_workflow(self, workflow_id: str) -> bool:
-        """Cancel a running workflow."""
+        """Cancel a running workflow: record it, stop its step job, stop its driver.
+
+        CANCELLED is committed before anything is awaited. The driver takes a
+        cancel of its task for a user's only when the row says CANCELLED
+        (``_cancelled_by_user``), so a server stop that lands while the step
+        job is being cancelled must already find it written (SVC-5). The
+        driver is stopped even when the job's cancel raises; the error then
+        goes on to the caller.
+        """
         session = self._get_session()
         try:
             row = session.query(Workflow).filter(Workflow.id == int(workflow_id)).first()
@@ -657,11 +671,8 @@ class WorkflowEngine:
             wf = _row_to_instance(row)
             if not wf.is_active:
                 return False
-
-            # Cancel current job
             step = wf.current_step
-            if step and step.name in wf.step_job_ids and self._queue is not None:
-                await self._queue.cancel(wf.step_job_ids[step.name])
+            step_job = wf.step_job_ids.get(step.name) if step else None
 
             row.status = WorkflowStatus.CANCELLED
             row.completed_at = utcnow()
@@ -670,10 +681,13 @@ class WorkflowEngine:
         finally:
             session.close()
 
-        # Cancel polling task
-        task = self._polling_tasks.pop(workflow_id, None)
-        if task:
-            task.cancel()
+        try:
+            if step_job and self._queue is not None:
+                await self._queue.cancel(step_job)
+        finally:
+            task = self._polling_tasks.pop(workflow_id, None)
+            if task:
+                task.cancel()
 
         return True
 
@@ -893,11 +907,10 @@ class WorkflowEngine:
 
             except asyncio.CancelledError:
                 if not self._cancelled_by_user(workflow_id):
-                    # The worker is stopping: its event loop cancels every
-                    # task. The step job goes on without this driver, so the
-                    # row stays RUNNING, with nothing written, for a later
-                    # server start's reconciliation. CANCELLED would say a
-                    # user stopped it, and that reconciliation skips it (SVC-5).
+                    # The server process is stopping: its event loop cancels
+                    # every task. Nobody cancelled the workflow, and no
+                    # driver is left for its later steps (SVC-5).
+                    self._record_stop(wf, workflow_id, step.name)
                     raise
                 wf.status = WorkflowStatus.CANCELLED
                 break
@@ -912,6 +925,31 @@ class WorkflowEngine:
 
         wf.completed_at = utcnow()
         self._save_instance(wf)
+        self._polling_tasks.pop(workflow_id, None)
+
+    def _record_stop(self, wf: WorkflowInstance, workflow_id: str, step_name: str) -> None:
+        """Record a workflow whose server stopped under it: FAILED, at once.
+
+        Recorded now rather than left RUNNING for a later server start: a
+        RUNNING row with no driver refuses deleting its owner, removing its
+        project record and relocating its project, and the Run page shows it
+        running, until a start after its step job has ended. The step job is
+        left to the job queue. A row CANCELLED meanwhile stays CANCELLED
+        (``_save_instance``). If the write fails, the row stays RUNNING and a
+        later start records it (``reconcile_orphaned_workflows``).
+        """
+        wf.status = WorkflowStatus.FAILED
+        wf.error_message = SERVER_STOPPED_ERROR.format(step=step_name)
+        wf.completed_at = utcnow()
+        try:
+            self._save_instance(wf)
+        except Exception:
+            logger.warning(
+                "Could not record workflow %s as stopped with the server; "
+                "a later server start records it",
+                workflow_id,
+                exc_info=True,
+            )
         self._polling_tasks.pop(workflow_id, None)
 
     def _cancelled_by_user(self, workflow_id: str) -> bool:
