@@ -253,3 +253,15 @@ async def test_a_watched_supervisor_stopped_by_a_signal_reports_the_stop(
     assert (record["cancelled"], record["signalled"]) == (False, True)
     row = await _until(lambda: (r := _row(job_id)) and r["status"] != JobStatus.RUNNING and r)
     assert (row["status"], row["error_message"]) == (JobStatus.FAILED, SUPERVISOR_STOPPED_ERROR)
+
+
+@pytest.mark.asyncio
+async def test_a_run_that_succeeded_before_the_signal_stays_completed(db, tmp_path):  # noqa: F811
+    job_id, _ = _active_row_with_exit(
+        tmp_path, {"return_code": 0, "timed_out": False, "cancelled": False, "signalled": True}
+    )
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2, notification_service=MagicMock())
+
+    job = await queue.get_status(job_id)
+
+    assert (job.status, job.error_message) == (JobStatus.COMPLETED, None)
