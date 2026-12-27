@@ -1012,6 +1012,8 @@ $end
         iturb = 3
         iheat = 2
         ibarcl = 3
+$end
+$waves
         iwave = 1
 $end
 """

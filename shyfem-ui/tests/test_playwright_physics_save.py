@@ -92,6 +92,8 @@ _E = (
 _ARRAY = _A.replace("sim_a", "sim_arr").replace(
     "ilin = 0", "ilin = 0\n        ibeach = 3\n        beachrate = 0.3, 0.25, 0.1"
 )
+# the core reads iwave and dtwave only in $waves (dtwave as a time string too)
+_W = _A.replace("sim_a", "sim_w") + "$waves\n        iwave = 1\n        dtwave = '5m'\n$end\n"
 
 
 @pytest.mark.e2e
@@ -107,6 +109,7 @@ class TestPhysicsSave:
         (wd / "scalar.str").write_text(_SCALAR)
         (wd / "array.str").write_text(_ARRAY)
         (wd / "e.str").write_text(_E)
+        (wd / "w.str").write_text(_W)
         set_active_project(
             pw_page,
             {
@@ -238,6 +241,21 @@ class TestPhysicsSave:
         assert pw_page.locator("select#physics-ilin").input_value() == "0"
         assert self._save(pw_page, project, "a.str"), "save did not write"
         assert (project / "a.str").read_text() == _A
+
+    def test_the_wave_panel_reads_and_writes_the_waves_section(self, pw_page, project):
+        """iwave and dtwave live in $waves; the panel used to file them in $para,
+        where the core stops on them ("wrong section")."""
+        self._load(pw_page, project, "w.str")
+        expect(pw_page.locator("#physics-module_badges")).to_contain_text("Waves")
+        self._set_open(pw_page, "Wave Coupling", True)
+        expect(pw_page.locator("select#physics-iwave")).to_have_value("1")
+        expect(pw_page.locator("#physics-dtwave")).to_have_value("5m")
+        assert self._save(pw_page, project, "w.str"), "untouched save did not write"
+        assert (project / "w.str").read_text() == _W
+        pw_page.locator("select#physics-iwave").select_option("2")
+        pw_page.wait_for_timeout(500)
+        assert self._save(pw_page, project, "w.str"), "save did not write"
+        assert (project / "w.str").read_text() == _W.replace("iwave = 1", "iwave = 2")
 
     def test_a_panel_rendered_for_another_file_does_not_leak_into_the_next(self, pw_page, project):
         self._load(pw_page, project, "a.str")

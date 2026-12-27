@@ -892,17 +892,6 @@ COMMON_PARAMS: dict[str, dict[str, ParamInfo]] = {
         "issedi": _p("Sediment module", "int", 0, "", "0/1"),
         "rtide": _p("Tidal forcing", "int", 0, "", "0/1"),
         "icemod": _p("Ice model", "int", 0, "", "0/1"),
-        # --- Waves ---
-        "iwave": _p(
-            "Wave coupling mode",
-            "int",
-            0,
-            "",
-            "0=off, 1=parametric wave model (one process only: a run on several MPI "
-            "processes stops at start-up), 2=WWMIII rad+SHYFEM wind, 3=WWMIII vort+SHYFEM wind, "
-            "4=WWMIII rad+WWM wind, 5=WWMIII vort+WWM wind",
-        ),
-        "dtwave": _p("Wave-current coupling time step", "float", 0.0, "s", ">0 when iwave>0"),
         # --- Mercury ---
         "imerc": _p("Mercury contamination model", "int", 0, "", "0=off, 1=on"),
         # --- Restart ---
@@ -1058,5 +1047,27 @@ COMMON_PARAMS: dict[str, dict[str, ParamInfo]] = {
         "aqpar": _p("Implicit parameter", "float", 0.5, "", "[0,1]"),
         "islope": _p("Poisson grid type", "int", 0, "", ""),
         "ivwadv": _p("Vertical advection of vertical momentum", "int", 0, "", "0=off, 1=on"),
+    },
+    # $waves (def_para.f90 nlsinh_waves): the core stops on these keys in
+    # any other section ("nls_insert_variable: wrong section")
+    "waves": {
+        "iwave": _p(
+            "Wave coupling mode",
+            "int",
+            0,
+            "",
+            "0=off, 1=parametric wave model (one process only: a run on several MPI "
+            "processes stops at start-up), 2=WWMIII rad+SHYFEM wind, 3=WWMIII vort+SHYFEM wind, "
+            "4=WWMIII rad+WWM wind, 5=WWMIII vort+WWM wind, 11=WW3 (a build with WW3)",
+        ),
+        "dtwave": _p(
+            "Wave-current coupling time step",
+            "string",
+            "0",
+            "s",
+            "used with iwave > 1 (WWMIII, WW3)",
+        ),
+        "idtwav": _p("Wave output interval", "string", "0", "s", ""),
+        "itmwav": _p("Wave output start time", "string", "-1", "", "date or seconds"),
     },
 }

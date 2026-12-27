@@ -207,7 +207,10 @@ PHYSICS_PANELS = {
     "waves": {
         "label": "Wave Coupling",
         "icon": "bi-soundwave",
-        "params": {"iwave": "para", "dtwave": "para", "itdrag": "para"},
+        # iwave and dtwave belong to $waves (def_para.f90 nlsinh_waves): the
+        # core stops on them in $para ("nls_insert_variable: wrong section");
+        # itdrag is a $para key
+        "params": {"iwave": "waves", "dtwave": "waves", "itdrag": "para"},
     },
     "assimilation": {
         "label": "Data Assimilation",
@@ -321,6 +324,12 @@ def _select(input_id: str, label: str, *, choices, selected: str, **kwargs) -> u
         else:
             choices[selected] = f"{selected} (from file)"
     return ui.input_select(input_id, label, choices=choices, selected=selected, **kwargs)
+
+
+def _positive(value: object, above: float = 0) -> bool:
+    """value > above for a number; False for text, which a STR may hold:
+    one bad value must not stop every module badge from rendering."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and value > above
 
 
 def _shown(params: dict, key: str, fallback: object) -> object:
@@ -1587,25 +1596,25 @@ def physics_server(
         badges = []
         checks = [
             ("Hydro", sf.get_param("para", "ilin", 1) == 0, "Nonlinear"),
-            ("3D", sf.get_param("para", "dzreg", 0) > 0 or "levels" in sf.sections, None),
-            ("Baroclinic", (sf.get_param("para", "ibarcl", 0) or 0) > 0, None),
-            ("Turbulence", (sf.get_param("para", "iturb", 0) or 0) > 0, None),
-            ("Heat", (sf.get_param("para", "iheat", 0) or 0) > 0, None),
-            ("Ecology", (sf.get_param("para", "ibio", 0) or 0) > 0, None),
+            ("3D", _positive(sf.get_param("para", "dzreg", 0)) or "levels" in sf.sections, None),
+            ("Baroclinic", _positive(sf.get_param("para", "ibarcl", 0)), None),
+            ("Turbulence", _positive(sf.get_param("para", "iturb", 0)), None),
+            ("Heat", _positive(sf.get_param("para", "iheat", 0)), None),
+            ("Ecology", _positive(sf.get_param("para", "ibio", 0)), None),
             (
                 "Sediment",
-                (sf.get_param("para", "issedi", 0) or 0) > 0
+                _positive(sf.get_param("para", "issedi", 0))
                 or sf.get_param("sedtr", "isedi", 0) == 1,
                 None,
             ),
             ("Lagrangian", "lagrg" in sf.sections, None),
             ("Ice", sf.get_param("para", "icemod", 0) == 1, None),
-            ("Waves", (sf.get_param("para", "iwave", 0) or 0) > 0, None),
+            ("Waves", _positive(sf.get_param("waves", "iwave", 0)), None),
             ("Assimilation", any(_ASSIMIL_NAME.match(n) for n in sf.get_section_names()), None),
-            ("Tracers", (sf.get_param("para", "iconz", 0) or 0) > 0, None),
-            ("Wind", (sf.get_param("para", "iwtype", 0) or 0) > 1, None),
+            ("Tracers", _positive(sf.get_param("para", "iconz", 0)), None),
+            ("Wind", _positive(sf.get_param("para", "iwtype", 0), 1), None),
             ("WRT", "wrt" in sf.sections, None),
-            ("Non-hydro", (sf.get_param("nonhyd", "inohyd", 0) or 0) > 0, None),
+            ("Non-hydro", _positive(sf.get_param("nonhyd", "inohyd", 0)), None),
         ]
         for label, active, detail in checks:
             if active:
@@ -2848,12 +2857,10 @@ def physics_server(
                 ),
                 ui.column(
                     4,
-                    ui.input_numeric(
+                    ui.input_text(
                         "dtwave",
                         "Coupling time step (s)",
-                        value=float(_shown(params, "dtwave", 0)),
-                        min=0,
-                        step=1.0,
+                        value=format_param_display(_shown(params, "dtwave", "0")),
                     ),
                 ),
                 ui.column(

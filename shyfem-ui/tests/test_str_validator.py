@@ -124,19 +124,82 @@ class TestRangeValidation:
         assert any("ibarcl" in m.message for m in errors)
 
     def test_iwave_invalid_value(self):
-        msgs = validate_str({"para": {**self._VALID, "iwave": 8}})
+        msgs = validate_str({"para": self._VALID, "waves": {"iwave": 8}})
         errors = [m for m in msgs if m.level == "error"]
-        assert any("iwave" in m.message for m in errors)
+        assert any("iwave=8 is invalid" in m.message for m in errors)
+
+    def test_iwave_11_ww3_is_valid(self):
+        """def_para.f90 lists iwave = 11 (WW3); a run with it ends normally."""
+        msgs = validate_str({"para": self._VALID, "waves": {"iwave": 11}})
+        assert [m for m in msgs if m.level == "error"] == []
 
     def test_itdrag_3_without_waves(self):
-        msgs = validate_str({"para": {**self._VALID, "itdrag": 3, "iwave": 0}})
+        msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": 0}})
         errors = [m for m in msgs if m.level == "error"]
         assert any("itdrag" in m.message for m in errors)
 
     def test_itdrag_3_with_waves_ok(self):
+        msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": 2}})
+        assert [m for m in msgs if m.level == "error"] == []
+
+    @pytest.mark.parametrize("iwave", [2, 2.0, 5.0, 3.4])
+    def test_itdrag_3_takes_a_wwmiii_mode_as_the_model_reads_it(self, iwave):
+        """The model reads nint(iwave): 2.0 is mode 2, 3.4 is mode 3."""
+        msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": iwave}})
+        assert [m for m in msgs if m.level == "error"] == []
+
+    @pytest.mark.parametrize(
+        "iwave, refused",
+        [
+            (6.0, True),
+            (11.0, False),
+            (2.0, False),
+            (10.6, False),
+            (10.4999999, False),
+            (10.4, True),
+            (1e39, True),
+        ],
+    )
+    def test_an_iwave_written_as_a_real_is_judged_by_its_mode(self, iwave, refused):
+        msgs = validate_str({"para": self._VALID, "waves": {"iwave": iwave}})
+        assert any(m.param == "iwave" for m in msgs if m.level == "error") is refused
+
+    @pytest.mark.parametrize("iwave", [0, 1, 1.0, "two"])
+    def test_itdrag_3_below_wwmiii_is_refused(self, iwave):
+        """iwave below 2 stops the model (waves_admin.f90:191)."""
+        msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": iwave}})
+        assert any("itdrag=3" in m.message for m in msgs if m.level == "error")
+
+    @pytest.mark.parametrize("iwave", [11, 11.0])
+    def test_itdrag_3_with_ww3_is_a_warning(self, iwave):
+        """WW3 never reads itdrag: the model runs, with a drag nothing updates."""
+        msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": iwave}})
+        assert not [m for m in msgs if m.level == "error"]
+        assert any("itdrag=3" in m.message for m in msgs if m.level == "warning")
+
+    def test_itdrag_3_with_iwave_only_in_para_is_refused(self):
+        """iwave in $para is not read as the wave mode (the core stops on it there)."""
         msgs = validate_str({"para": {**self._VALID, "itdrag": 3, "iwave": 2}})
-        errors = [m for m in msgs if m.level == "error" and "itdrag" in m.message]
-        assert len(errors) == 0
+        errors = [m.message for m in msgs if m.level == "error"]
+        assert any("itdrag=3" in e for e in errors)
+        assert any(e.startswith("iwave is in $para") for e in errors)
+
+    @pytest.mark.parametrize("key", ["iwave", "dtwave", "idtwav", "itmwav"])
+    def test_a_waves_key_in_para_is_an_error(self, key):
+        """The core stops on these keys in $para ("nls_insert_variable: wrong section")."""
+        msgs = validate_str({"para": {**self._VALID, key: 1}})
+        errors = [m for m in msgs if m.level == "error" and m.param == key]
+        assert len(errors) == 1
+        assert "$waves" in errors[0].message
+
+    def test_waves_keys_in_waves_are_not_errors(self):
+        msgs = validate_str(
+            {
+                "para": self._VALID,
+                "waves": {"iwave": 1, "dtwave": "5m", "idtwav": 0, "itmwav": "2009-01-01"},
+            }
+        )
+        assert [m for m in msgs if m.level == "error"] == []
 
     @pytest.mark.parametrize("seed", [1, 0, -2147483647, 2147483647, 42])
     def test_lgrseed_in_range_is_accepted(self, seed):

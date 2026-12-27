@@ -209,11 +209,18 @@ class TestOfflineTracerTemplate:
 
 
 class TestWaveCoupledTemplate:
-    """Wave-coupled template has iwave."""
+    """Wave-coupled template has iwave, in $waves (the core stops on it in $para)."""
 
     def test_has_iwave(self):
         content = generate_template("wave_coupled")
         assert "iwave" in content
+
+    def test_wave_keys_are_in_waves_section(self):
+        parsed = StrParser.parse(generate_template("wave_coupled"))
+        assert parsed.get_param("waves", "iwave") == 2
+        assert parsed.get_param("waves", "dtwave") == 300
+        assert parsed.get_param("para", "iwave") is None
+        assert parsed.get_param("para", "dtwave") is None
 
 
 class TestIceModelTemplate:

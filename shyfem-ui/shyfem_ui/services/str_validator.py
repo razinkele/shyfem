@@ -6,6 +6,7 @@ errors (missing required params) and warnings (likely misconfigurations).
 
 import math
 import re
+import struct
 from dataclasses import dataclass
 from typing import Any
 
@@ -48,6 +49,48 @@ def _normalize_sections(sections: dict) -> tuple[dict, set]:
             if sec:
                 present.add(name)
     return params, present
+
+
+# The keys of $waves (def_para.f90 nlsinh_waves). The core stops on any of
+# them in $para ("nls_insert_variable: wrong section"); the Physics page
+# filed iwave and dtwave in $para until 2026-12.
+WAVES_KEYS = ("iwave", "dtwave", "idtwav", "itmwav")
+
+# The iwave modes the model has (def_para.f90 nlsinh_waves): 0 off,
+# 1 parametric, 2-5 WWMIII, 11 WW3 (ww3.f90; a build without WW3 links
+# ww3_dummy.f90, and a run with iwave = 11 ends normally)
+IWAVE_MODES = (0, 1, 2, 3, 4, 5, 11)
+
+
+def iwave_mode(value: Any) -> int | None:
+    """The mode the model reads from *value*: ``nint(getpar('iwave'))``, so
+    ``2.0`` is mode 2. ``getpar`` returns a default (4-byte) real, so the value
+    is rounded to single precision first (10.4999999 is 10.5 there, mode 11).
+    None for text (or a number a 4-byte real cannot hold)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, int):
+        return value
+    try:
+        value = struct.unpack("f", struct.pack("f", value))[0]
+    except OverflowError:
+        return None
+    if not math.isfinite(value):
+        return None
+    return int(math.copysign(math.floor(abs(value) + 0.5), value))
+
+
+def iwave_error(value: Any) -> str | None:
+    """The message for a $waves iwave the model has no mode for, else None.
+
+    Shared by validate_str (Save, Run) and the STR editor's Validate, so the
+    editor's "valid" predicts what Run accepts.
+    """
+    mode = iwave_mode(value)
+    number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if number and mode not in IWAVE_MODES:  # mode None: too large for a real
+        return f"iwave={value} is invalid — must be 0 (off), 1-5 (coupling modes) or 11 (WW3)"
+    return None
 
 
 def _num(sections: dict, section: str, param: str, default: Any = None) -> Any:
@@ -259,24 +302,45 @@ def validate_str(sections: dict) -> list[ValidationMessage]:
             )
         )
 
-    # --- Dependency: iwave valid range (waves_admin.f90:1227-1229) ---
-    iwave = _num(sections, "para", "iwave", 0)
-    if iwave is not None and isinstance(iwave, int) and iwave not in (0, 1, 2, 3, 4, 5):
+    # --- $waves keys in $para: the core stops on them there ---
+    for key in WAVES_KEYS:
+        if key in para:
+            msgs.append(
+                ValidationMessage(
+                    "error",
+                    f"{key} is in $para — SHYFEM reads it only in $waves and stops on "
+                    "it in $para; move it to a $waves section in the STR editor",
+                    key,
+                )
+            )
+
+    # --- Dependency: iwave valid range (IWAVE_MODES) ---
+    iwave = _num(sections, "waves", "iwave", 0)
+    message = iwave_error(iwave)
+    if message:
+        msgs.append(ValidationMessage("error", message, "iwave"))
+
+    # --- Dependency: itdrag=3 takes the drag from WWMIII, iwave 2-5. The
+    # model stops below 2 (waves_admin.f90:190-193): an error. Above 5 it runs:
+    # WW3 (iwave = 11) never reads itdrag, and the wind stress then uses the
+    # drag array nothing updates (meteo_forcing.f90 computes cd only for
+    # itdrag 1, 2, 5), so the drag stays as it started: a warning ---
+    itdrag = _get(sections, "para", "itdrag", 0)
+    mode = iwave_mode(iwave)
+    if itdrag == 3 and (mode is None or mode < 2):
         msgs.append(
             ValidationMessage(
                 "error",
-                f"iwave={iwave} is invalid — must be 0 (off), 1-5 (coupling modes)",
-                "iwave",
+                "itdrag=3 (wave-coupled drag) requires iwave 2-5 (WWMIII coupling)",
+                "itdrag",
             )
         )
-
-    # --- Dependency: itdrag=3 requires iwave>=2 (waves_admin.f90:190-193) ---
-    itdrag = _get(sections, "para", "itdrag", 0)
-    if itdrag == 3 and (iwave is None or iwave < 2):
+    elif itdrag == 3 and mode > 5:
         msgs.append(
             ValidationMessage(
-                "error",
-                "itdrag=3 (wave-coupled drag) requires iwave>=2 (WWMIII coupling)",
+                "warning",
+                f"itdrag=3 takes the wind drag from WWMIII (iwave 2-5); with iwave={iwave} "
+                "nothing sets it, so the drag stays as it started",
                 "itdrag",
             )
         )
