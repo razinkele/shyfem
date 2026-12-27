@@ -6,3 +6,7 @@
 # MPI partition files: mar_menor/check_mpi.sh step 4 runs
 # `mpirun -np N shyfem strip_rst.str` here, which writes partition.<N>.*
 partition.*
+# STR files that check_restart.sh writes
+strip_*.str
+!strip_rst.str
+!strip_warm.str

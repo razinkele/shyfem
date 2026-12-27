@@ -48,6 +48,7 @@
 ! 13.10.2021	ggu	restart for mpi - compatibility with older versions
 ! 28.04.2023	ggu	update function calls for belem
 ! 16.04.2025	ggu	contau eliminated, added wsettlv
+! 28.12.2026	arb	mod_conz_init frees only the arrays allocated
 !
 !******************************************************************
 
@@ -112,13 +113,12 @@
           end if
         end if
 
-        if( nkn_conz > 0 ) then
-          deallocate(conzv)
-          deallocate(cnv)
-          deallocate(conz_aver)
-          deallocate(conz_min)
-          deallocate(conz_max)
-        end if
+        !conz_aver, conz_min and conz_max exist only with baccum (RST-6)
+        if( allocated(conzv) ) deallocate(conzv)
+        if( allocated(cnv) ) deallocate(cnv)
+        if( allocated(conz_aver) ) deallocate(conz_aver)
+        if( allocated(conz_min) ) deallocate(conz_min)
+        if( allocated(conz_max) ) deallocate(conz_max)
 
         ncs_conz = ncs
         nkn_conz = nkn

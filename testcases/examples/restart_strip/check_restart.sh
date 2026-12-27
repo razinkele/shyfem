@@ -29,6 +29,30 @@
 #           7 with "rst_init: missing files" (it exited 0 before #327)
 #   warm  : a second run restarts from the file
 #
+# The restart reader (RST-4, RST-6 to RST-9 of the 2026-12-15 review).
+# These cases run on to the end and the gate fails after them if any did:
+#   flgrst  : flgrst = 1000000001 (ids 1 and 10) wants hydro (id 1) and
+#             not depth (id 2); read in single precision it became
+#             1000000000 and hydro was not wanted (RST-4)
+#   v21     : strip_rst.rst with its version set to 21 (bytes 8-11, in the
+#             first header record): rstinf and rst2shy exit 7 and shyfem
+#             stops with exit 33, all saying "unsupported restart file
+#             version"; all read it as version 20 (RST-7)
+#   checkval: rstinf -checkval exits 7; it checked nothing, exit 0 (RST-8)
+#   ityrst2 : a file with records at 00:30 and 01:00 read with ityrst = 2
+#             for 00:45: the log names 01:00, the record read, as the time
+#             used (it named 00:45, RST-9), and the run ends as one that
+#             asks for 01:00: rstinf of their restart files finds no
+#             difference. Asked for 01:30, past the last record, the log
+#             names 01:00, the last record (it named 01:30)
+#   tracers : a run with iconz = 2 writes strip_tr2.rst. Read with iconz
+#             = 1 it stops with exit 33 and "another number of tracers"
+#             (it ended in a Fortran runtime error, a deallocate of
+#             conz_aver, RST-6). Read with iconz = 0, with iconz = 1 and
+#             flgrst = 111 (tracers not wanted), with iconz = 2, and
+#             strip_rst.rst (no tracers) with iconz = 1: each restarts and
+#             runs to the end
+#
 # The overrun only faults reliably in a bounds-checked build:
 #   PATH=/usr/bin:$PATH make fem BOUNDS=true
 #------------------------------------------------------------------------
@@ -111,4 +135,108 @@ echo "ok   rst2shy without a basin file exits $rc"
 step warm    warm.log    shyfem strip_warm.str
 grep -q "A restart has been performed" warm.log \
   || { echo "FAIL warm: no restart performed"; exit 1; }
+
+rc=0
+NOCORE=""
+command -v prlimit > /dev/null && NOCORE="prlimit --core=1:1"
+# expect NAME WANT PATTERN CMD...: CMD exits WANT, its output holds the
+# fixed string PATTERN ("" for none), and no Fortran runtime error
+expect() {
+  local name=$1 want=$2 pat=$3 st why=""; shift 3
+  timeout 300 $NOCORE "$@" > "$name.log" 2>&1; st=$?
+  [ "$st" -eq "$want" ] || why="exit $st, want $want"
+  if [ -z "$why" ] && [ -n "$pat" ] && ! grep -qF -- "$pat" "$name.log"; then
+    why="no \"$pat\""
+  fi
+  if [ -z "$why" ] && grep -q "Fortran runtime error" "$name.log"; then
+    why="$(grep -m1 "Fortran runtime error" "$name.log")"
+  fi
+  if [ -z "$why" ]; then
+    echo "ok   $name: exit $st${pat:+, \"$pat\"}"
+  else
+    echo "FAIL $name: $why (see $name.log)"
+    grep -m1 -E "Fortran runtime error|error stop|unsupported" "$name.log" | sed 's/^ */       /'
+    rc=1
+  fi
+}
+# check NAME OK TEXT: prints ok or FAIL NAME: TEXT, as OK is 0 or not
+check() { if [ "$2" -eq 0 ]; then echo "ok   $1: $3"; else echo "FAIL $1: $3"; rc=1; fi; }
+# mkstr BASE NAME RST [PARAM...]: BASE as NAME.str, with the run name NAME,
+# the restart file RST and each PARAM added at the top of $para
+mkstr() {
+  local base=$1 name=$2 rst=$3 add; shift 3
+  add="$(IFS=';'; echo "$*")"
+  sed -e "3s/.*/        $name/" -e "s/'strip_rst.rst'/'$rst'/" "$base" \
+    | awk -v add="$add" '{ print }
+        $0 == "$para" && add != "" { n = split(add, a, ";"); for (i = 1; i <= n; i++) print "        " a[i] }' \
+    > "$name.str"
+}
+# wanted LOG ID: the restart table of LOG says whether id ID is wanted (T/F)
+wanted() { awk -v id="$2" '/id bwant bavail buse/ { t = 1; next } t && $1 == id { print $2; exit }' "$1"; }
+
+rm -f strip_flg.* strip_v21.* strip_rv21.* strip_rst3.* strip_r45.* strip_r60.* strip_r90.* strip_tr*.*
+
+# RST-4
+mkstr strip_warm.str strip_flg strip_rst.rst "flgrst = 1000000001"
+expect flgrst 0 "A restart has been performed" shyfem strip_flg.str
+w="$(wanted flgrst.log 1) $(wanted flgrst.log 2) $(wanted flgrst.log 10)"
+[ "$w" = "T F T" ]; check flgrst_ids $? "ids 1, 2, 10 wanted: $w (want T F T)"
+
+# RST-7
+cp strip_rst.rst strip_v21.rst
+if [ "$(od -An -tu4 -N4 strip_rst.rst | tr -d ' ')" = 12 ] \
+   && [ "$(od -An -tu4 -j8 -N4 strip_rst.rst | tr -d ' ')" = 20 ]; then
+  printf '\025\000\000\000' | dd of=strip_v21.rst bs=1 seek=8 count=4 conv=notrunc 2> /dev/null
+  v="$(od -An -tu4 -j8 -N4 strip_v21.rst | tr -d ' ')"
+  [ "$v" = 21 ]; check v21_file $? "strip_v21.rst has version $v (want 21)"
+  expect v21_rstinf 7 "unsupported restart file version" rstinf strip_v21.rst
+  expect v21_rst2shy 7 "unsupported restart file version" rst2shy strip_v21.rst strip.bas
+  mkstr strip_warm.str strip_rv21 strip_v21.rst
+  expect v21_shyfem 33 "unsupported restart file version" shyfem strip_rv21.str
+else
+  check v21_file 1 "strip_rst.rst does not start with a 12-byte header record of version 20"
+fi
+
+# RST-8
+expect checkval 7 "-checkval is not implemented" rstinf -checkval strip_rst.rst
+
+# RST-9
+mkstr strip_rst.str strip_rst3 none
+sed -i "s/idtrst = -1/idtrst = '1800s'/" strip_rst3.str
+expect ityrst2_write 0 "" shyfem strip_rst3.str
+timeout 300 rstinf strip_rst3.rst > strip_rst3.inf.log 2>&1
+# the record lines of rstinf: record number, time, date
+nrecat() { awk -v d="$1" '$1 ~ /^[0-9]+$/ && $NF == d { n++ } END { print n + 0 }' strip_rst3.inf.log; }
+n30=$(nrecat 2009-01-01::00:30:00); n45=$(nrecat 2009-01-01::00:45:00); n60=$(nrecat 2009-01-01::01:00:00)
+[ "$n30 $n45 $n60" = "1 0 1" ]; check ityrst2_records $? "records at 00:30, 00:45, 01:00: $n30 $n45 $n60 (want 1 0 1)"
+for t in 45:00 60:00 90:00; do
+  r=strip_r${t%:00}; at="2009-01-01::00:$t"
+  [ $t = 60:00 ] && at="2009-01-01::01:00:00"; [ $t = 90:00 ] && at="2009-01-01::01:30:00"
+  mkstr strip_warm.str $r strip_rst3.rst "ityrst = 2" "idtrst = -1"
+  sed -i "s/itrst = -1/itrst = '$at'/" $r.str
+  expect ityrst2_$r 0 "A restart has been performed" shyfem $r.str
+done
+grep -qE "used restart time = +2009-01-01::01:00:00" ityrst2_strip_r45.log
+check ityrst2_used $? "asked for 00:45: the log gives $(grep -m1 'used restart time' ityrst2_strip_r45.log | sed 's/.*= *//') as the time used (want 2009-01-01::01:00:00)"
+grep -qE "used restart time = +2009-01-01::01:00:00" ityrst2_strip_r90.log
+check ityrst2_used_eof $? "asked for 01:30: the log gives $(grep -m1 'used restart time' ityrst2_strip_r90.log | sed 's/.*= *//') as the time used (want 2009-01-01::01:00:00)"
+expect ityrst2_same 0 "" rstinf strip_r45.rst strip_r60.rst
+grep -qE "Differences found: +0$" ityrst2_same.log
+check ityrst2_same_records $? "the restart files of the runs asking for 00:45 and 01:00 do not differ"
+
+# RST-6
+mkstr strip_rst.str strip_tr2 none "iconz = 2"
+expect tracers_write 0 "" shyfem strip_tr2.str
+mkstr strip_warm.str strip_tr1 strip_tr2.rst "iconz = 1"
+expect tracers_2_read_1 33 "another number of tracers" shyfem strip_tr1.str
+mkstr strip_warm.str strip_tr0 strip_tr2.rst
+expect tracers_2_read_0 0 "A restart has been performed" shyfem strip_tr0.str
+mkstr strip_warm.str strip_trflg strip_tr2.rst "iconz = 1" "flgrst = 111"
+expect tracers_2_unwanted_1 0 "A restart has been performed" shyfem strip_trflg.str
+mkstr strip_warm.str strip_trsame strip_tr2.rst "iconz = 2"
+expect tracers_2_read_2 0 "A restart has been performed" shyfem strip_trsame.str
+mkstr strip_warm.str strip_trnone strip_rst.rst "iconz = 1"
+expect tracers_0_read_1 0 "A restart has been performed" shyfem strip_trnone.str
+
+[ "$rc" -eq 0 ] || { echo "FAIL: the restart reader cases above"; exit 1; }
 echo "PASS: restart written, skipped, converted and re-read on an nkn > nel mesh"

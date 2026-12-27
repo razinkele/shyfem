@@ -54,6 +54,8 @@
 ! 26.11.2026    arb     the itdrag line names the heat flag rule (#323)
 ! 26.11.2026    arb     the diff mode exits 1 when it finds differences,
 !                       also in the number of records (#332)
+! 28.12.2026    arb     -checkval, which checked nothing, stops with an
+!                       error
 !
 ! exit status: 0 for the list, the usage and help, and a diff that finds
 ! no difference; 1 for a diff that finds differences in the records or
@@ -771,6 +773,7 @@
 
         use clo
         use mod_rstinf
+        use mod_error_stop, only : error_stop
 
         implicit none
 
@@ -780,7 +783,8 @@
 
         call clo_add_info('returns info on records of restart file')
 
-        call clo_add_option('checkval',.false.,'check NaNs in file')
+        call clo_add_option('checkval',.false. &
+     &		,'not implemented: stops with an error')
         call clo_add_option('quiet',.false.,'be quiet')
         call clo_add_option('verbose',.false.,'be verbose')
 
@@ -791,6 +795,10 @@
         call clo_get_option('checkval',bcheckval)
         call clo_get_option('quiet',bquiet)
         call clo_get_option('verbose',bverbose)
+
+	!it checked nothing and ended with exit 0 (RST-8)
+	if( bcheckval ) call error_stop('rstinf' &
+     &		,'-checkval is not implemented: it checks no value')
  
         end
 
