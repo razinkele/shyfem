@@ -126,16 +126,12 @@ def run(spec: dict) -> int:
         raise
 
     return_code = child.returncode
-    # A worker writes the mark before it signals a cancel; a SIGTERM without
-    # it came from outside the app. The row of a user's cancel is written
-    # before the signal, so a mark that cannot be checked costs only this
-    # record's word for it.
-    try:
-        cancelled = _stop_requested and files.cancel.exists()
-    except OSError:
-        logger.warning("Could not check the cancel mark", exc_info=True)
-        cancelled = False
-    signalled = _stop_requested and not cancelled
+    # One read of the flag, which the handler can set at any moment, for the
+    # record and the row alike. A worker writes the mark before it signals a
+    # cancel; a SIGTERM without it came from outside the app.
+    stop = _stop_requested
+    cancelled = stop and _cancel_marked(files)
+    signalled = stop and not cancelled
     try:
         write_json_atomic(
             files.exit,
@@ -151,9 +147,25 @@ def run(spec: dict) -> int:
         # The record is for a worker that finds the row still active later;
         # the row itself is written below, with the real result.
         logger.warning("Could not write the exit record", exc_info=True)
+    if not stop and _stop_requested:
+        # A SIGTERM after that read, as the tool ended on its own: it stopped
+        # nothing. A user's cancel is still the worker's to record; any
+        # other leaves the tool's own result.
+        cancelled = _cancel_marked(files)
     if not cancelled:  # a cancel is recorded by the worker that asked
         _finalize(spec, files, return_code, timed_out, signalled)
     return return_code
+
+
+def _cancel_marked(files: JobFiles) -> bool:
+    """Whether the worker left a user's cancel mark (SVC-7). The row of a
+    user's cancel is written before the signal, so a mark that cannot be
+    checked costs only the exit record's word for it."""
+    try:
+        return files.cancel.exists()
+    except OSError:
+        logger.warning("Could not check the cancel mark", exc_info=True)
+        return False
 
 
 def _wait(child: subprocess.Popen, timeout: float | None) -> bool:

@@ -102,6 +102,82 @@ def test_a_signal_after_a_cancel_mark_is_still_a_cancel(
     assert emails == []
 
 
+def _signal_as_the_exit_record_is_written(jr, monkeypatch, files, mark: bool) -> None:
+    """A SIGTERM (after a worker's mark, if ``mark``) that arrives once the
+    tool has ended on its own, as the supervisor writes its exit record."""
+    real = jr.write_json_atomic
+
+    def write(path, data):
+        if Path(path) == files.exit:
+            if mark:
+                real(files.cancel, {"requested_at": 0})
+            jr._on_sigterm(signal.SIGTERM, None)
+        return real(path, data)
+
+    monkeypatch.setattr(jr, "write_json_atomic", write)
+
+
+def test_a_cancel_as_the_tool_ends_is_left_to_the_worker(
+    db, tmp_path, monkeypatch, runner, emails  # noqa: F811
+):
+    """The row is still RUNNING (the worker's CANCELLED write failed): the
+    supervisor must not end it with the tool's result, as before SVC-7."""
+    job_id = "svc7-late-cancel"
+    work = tmp_path / "work"
+    _row_for(job_id, work)
+    files = JobFiles.for_stdout(work / f"{job_id}.stdout")
+    _signal_as_the_exit_record_is_written(runner, monkeypatch, files, mark=True)
+
+    _run_supervisor(runner, monkeypatch, job_id, work, "exit 0\n")
+
+    record = read_json(files.exit)
+    assert (record["cancelled"], record["signalled"]) == (False, False)  # it stopped nothing
+    assert _row(job_id)["status"] == JobStatus.RUNNING
+    assert emails == []
+
+
+def test_a_signal_as_the_tool_ends_leaves_the_tools_own_result(
+    db, tmp_path, monkeypatch, runner, emails  # noqa: F811
+):
+    job_id = "svc7-late-signal"
+    work = tmp_path / "work"
+    _row_for(job_id, work)
+    files = JobFiles.for_stdout(work / f"{job_id}.stdout")
+    _signal_as_the_exit_record_is_written(runner, monkeypatch, files, mark=False)
+
+    _run_supervisor(runner, monkeypatch, job_id, work, "echo its-own-error >&2\nexit 3\n")
+
+    record = read_json(files.exit)
+    assert (record["cancelled"], record["signalled"]) == (False, False)
+    row = _row(job_id)
+    assert row["status"] == JobStatus.FAILED
+    assert "its-own-error" in row["error_message"]
+    assert [(j.id, j.status) for j in emails] == [(job_id, JobStatus.FAILED)]
+
+
+def test_the_exit_record_comes_from_one_read_of_the_flag():
+    """The signal handler can set the flag between two reads; ``cancelled``
+    and ``signalled`` in the exit record must come from the same one."""
+    import ast
+    import inspect
+
+    import shyfem_ui.job_runner as jr
+
+    body = ast.parse(inspect.getsource(jr.run)).body[0].body
+    record = next(
+        i
+        for i, stmt in enumerate(body)
+        if "files.exit" in ast.unparse(stmt) and "write_json_atomic" in ast.unparse(stmt)
+    )
+    reads = [
+        node
+        for stmt in body[:record]
+        for node in ast.walk(stmt)
+        if isinstance(node, ast.Name) and node.id == "_stop_requested"
+    ]
+    assert len(reads) == 1
+
+
 @pytest.mark.asyncio
 async def test_the_next_worker_records_a_signal_stop_the_same_way(db, tmp_path):  # noqa: F811
     """The supervisor wrote its exit record but not the row's end."""
