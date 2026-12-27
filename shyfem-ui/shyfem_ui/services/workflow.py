@@ -892,6 +892,13 @@ class WorkflowEngine:
                         break
 
             except asyncio.CancelledError:
+                if not self._cancelled_by_user(workflow_id):
+                    # The worker is stopping: its event loop cancels every
+                    # task. The step job goes on without this driver, so the
+                    # row stays RUNNING, with nothing written, for a later
+                    # server start's reconciliation. CANCELLED would say a
+                    # user stopped it, and that reconciliation skips it (SVC-5).
+                    raise
                 wf.status = WorkflowStatus.CANCELLED
                 break
             except Exception as e:
@@ -906,6 +913,28 @@ class WorkflowEngine:
         wf.completed_at = utcnow()
         self._save_instance(wf)
         self._polling_tasks.pop(workflow_id, None)
+
+    def _cancelled_by_user(self, workflow_id: str) -> bool:
+        """Whether the workflow's row is CANCELLED.
+
+        ``cancel_workflow`` commits CANCELLED before it cancels the driver
+        task, so a cancel that finds the row so is a user's; any other is a
+        stopping worker's. A row that cannot be read counts as a stop.
+        """
+        try:
+            session = self._get_session()
+            try:
+                row = session.query(Workflow).filter(Workflow.id == int(workflow_id)).first()
+                return row is not None and row.status == WorkflowStatus.CANCELLED
+            finally:
+                session.close()
+        except Exception:
+            logger.warning(
+                "Could not read workflow %s at its driver's cancel; taken as a stop",
+                workflow_id,
+                exc_info=True,
+            )
+            return False
 
     async def _submit_step(self, spec: JobSpec) -> str:
         """Submit a step job; if this driver is cancelled meanwhile, stop it.
