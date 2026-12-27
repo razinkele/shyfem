@@ -155,12 +155,18 @@ class TestRangeValidation:
         msgs = validate_str({"para": self._VALID, "waves": {"iwave": iwave}})
         assert any(m.param == "iwave" for m in msgs if m.level == "error") is refused
 
-    @pytest.mark.parametrize("iwave", [1, 11, 11.0])
-    def test_itdrag_3_needs_wwmiii(self, iwave):
-        """iwave = 1 stops the model (waves_admin.f90:191); WW3 (11) never reads
-        itdrag, so the wave-dependent drag would silently not happen."""
+    @pytest.mark.parametrize("iwave", [0, 1, 1.0, "two"])
+    def test_itdrag_3_below_wwmiii_is_refused(self, iwave):
+        """iwave below 2 stops the model (waves_admin.f90:191)."""
         msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": iwave}})
         assert any("itdrag=3" in m.message for m in msgs if m.level == "error")
+
+    @pytest.mark.parametrize("iwave", [11, 11.0])
+    def test_itdrag_3_with_ww3_is_a_warning(self, iwave):
+        """WW3 never reads itdrag: the model runs, with a drag nothing updates."""
+        msgs = validate_str({"para": {**self._VALID, "itdrag": 3}, "waves": {"iwave": iwave}})
+        assert not [m for m in msgs if m.level == "error"]
+        assert any("itdrag=3" in m.message for m in msgs if m.level == "warning")
 
     def test_itdrag_3_with_iwave_only_in_para_is_refused(self):
         """iwave in $para is not read as the wave mode (the core stops on it there)."""

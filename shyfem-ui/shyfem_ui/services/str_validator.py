@@ -312,16 +312,27 @@ def validate_str(sections: dict) -> list[ValidationMessage]:
     if message:
         msgs.append(ValidationMessage("error", message, "iwave"))
 
-    # --- Dependency: itdrag=3 needs WWMIII, iwave 2-5 (waves_admin.f90:190-193
-    # stops below 2; WW3, iwave = 11, never reads itdrag, so the drag stays the
-    # plain wind drag) ---
+    # --- Dependency: itdrag=3 takes the drag from WWMIII, iwave 2-5. The
+    # model stops below 2 (waves_admin.f90:190-193): an error. Above 5 it runs:
+    # WW3 (iwave = 11) never reads itdrag, and the wind stress then uses the
+    # drag array nothing updates (meteo_forcing.f90 computes cd only for
+    # itdrag 1, 2, 5), so the drag stays as it started: a warning ---
     itdrag = _get(sections, "para", "itdrag", 0)
     mode = iwave_mode(iwave)
-    if itdrag == 3 and not (mode is not None and 2 <= mode <= 5):
+    if itdrag == 3 and (mode is None or mode < 2):
         msgs.append(
             ValidationMessage(
                 "error",
                 "itdrag=3 (wave-coupled drag) requires iwave 2-5 (WWMIII coupling)",
+                "itdrag",
+            )
+        )
+    elif itdrag == 3 and mode > 5:
+        msgs.append(
+            ValidationMessage(
+                "warning",
+                f"itdrag=3 takes the wind drag from WWMIII (iwave 2-5); with iwave={iwave} "
+                "nothing sets it, so the drag stays as it started",
                 "itdrag",
             )
         )
