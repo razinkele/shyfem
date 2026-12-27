@@ -8,9 +8,12 @@ state.
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import date
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 def format_size(size: int) -> str:
@@ -326,6 +329,29 @@ def name_outputs(files: list[str], input_path: str | Path, operation: str) -> li
     return named
 
 
+def drop_failed_outputs(files: list[str]) -> list[str]:
+    """Remove a failed run's ``out.*`` files; return its other files.
+
+    ``files`` are the files the run wrote (new, or changed while it ran).
+    shyelab on a .shy that ends in a cut record writes part of ``out.shy``,
+    then stops: a partial result. Renamed, it replaced the earlier result
+    of the same operation (SVC-10); left under shyelab's name, a later run
+    in the folder would take it for its own. Removal is best effort: a file
+    that cannot be removed stays, unrenamed and unlisted.
+    """
+    kept = []
+    for f in files:
+        p = Path(f)
+        if p.stem != "out":
+            kept.append(f)
+            continue
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("Could not remove the partial output %s", p, exc_info=True)
+    return kept
+
+
 # shyelab's series outputs: <var>.0d.0 (Basin Average) and <var>.2d.<n>
 # (Extract Time Series, one per node); <var>.3d.<n> are profiles (V-07)
 _SERIES_RE = re.compile(r"\.(?:0d|2d)\.\d+$")
@@ -358,7 +384,14 @@ async def run_shyelab_and_name(wrapper, path, output_path, options, operation):
     ends, which Shiny 1.9 cancels at its current ``await``; the wrapper's
     cancel path then kills the subprocess half-way) awaits this through
     ``asyncio.shield`` so the unit runs to completion either way.
+
+    Only a run that succeeded is renamed. A failed run's ``out.*`` files
+    are removed and left out of ``output_files`` (:func:`drop_failed_outputs`);
+    its other files, which shyelab writes under their own names, stay listed.
     """
     result = await wrapper.run_shyelab(path, output_path, options)
-    result.output_files = name_outputs(result.output_files, path, operation)
+    if result.success:
+        result.output_files = name_outputs(result.output_files, path, operation)
+    else:
+        result.output_files = drop_failed_outputs(result.output_files)
     return result
