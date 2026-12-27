@@ -1042,10 +1042,12 @@ class LocalJobQueue(JobQueue):
         # A job can be ended in memory while its row is still active: nobody
         # could write its end, and a later load records it from the exit
         # record. Removing its records and row now would lose that end, so
-        # such a job stays; when the rows cannot be read, nothing is removed.
+        # such a job stays. When the rows cannot be read, the eviction goes
+        # on as before: a database failure must not stop it.
         if to_remove:
             unrecorded = await asyncio.to_thread(self._ids_with_active_rows, to_remove)
-            to_remove = [] if unrecorded is None else [j for j in to_remove if j not in unrecorded]
+            if unrecorded:
+                to_remove = [j for j in to_remove if j not in unrecorded]
 
         for job_id in to_remove:
             job = self._jobs.pop(job_id, None)
