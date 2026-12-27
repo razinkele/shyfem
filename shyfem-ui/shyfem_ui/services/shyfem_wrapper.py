@@ -619,7 +619,7 @@ class ShyfemWrapper:
             "before_snapshot": before_snapshot,
             "extra_dirs": [str(d) for d in extra_dirs or []],
         }
-        for stale in (files.pid, files.exit):
+        for stale in (files.pid, files.exit, files.cancel):
             stale.unlink(missing_ok=True)
         # A copy for a later worker. Only the output snapshot and
         # ``extra_dirs`` are read back from it, and ``extra_dirs`` only after
@@ -678,6 +678,7 @@ class ShyfemWrapper:
         the job, never from the files in that directory.
         """
         from shyfem_ui.services.job_detached import (
+            SUPERVISOR_STOPPED_ERROR,
             JobFiles,
             read_json,
             read_tail,
@@ -774,10 +775,14 @@ class ShyfemWrapper:
             if failure:
                 stderr = f"{stderr}\n{failure}".lstrip("\n")
             stderr = stderr[-1000:]
+        ok = exit_ok(spec.get("tool_name") or tool_name, return_code) and not timed_out
+        ok = ok and failure is None
+        if exit_record.get("signalled") and not ok and not timed_out:
+            # Stopped by a SIGTERM that was no user's cancel: the text the
+            # supervisor records for it (result_fields, SVC-7).
+            reason = SUPERVISOR_STOPPED_ERROR
         return CommandResult(
-            success=exit_ok(spec.get("tool_name") or tool_name, return_code)
-            and not timed_out
-            and failure is None,
+            success=ok,
             return_code=return_code if return_code is not None else -1,
             stdout="",
             stderr=stderr,
@@ -803,6 +808,7 @@ class ShyfemWrapper:
         only if that process's command line is this job's supervisor, so an
         edited pid file cannot aim the signal at any other process.
         """
+        from shyfem_ui.services import job_detached
         from shyfem_ui.services.job_detached import read_json, supervisor_alive
 
         if runner is not None:
@@ -813,6 +819,16 @@ class ShyfemWrapper:
                 pid = None
         if not pid:
             return
+        # The mark tells the supervisor this SIGTERM is a user's cancel; any
+        # other SIGTERM ends the job as a failure (SVC-7). If it cannot be
+        # written the tool is stopped all the same: the cancel is already in
+        # the row, which the supervisor's own end then loses to.
+        try:
+            job_detached.write_json_atomic(
+                files.cancel, {"requested_at": datetime.now().isoformat()}
+            )
+        except OSError:
+            logger.warning("Could not write the cancel mark of job %s", job_id, exc_info=True)
         try:
             os.kill(pid, signal.SIGTERM)
         except ProcessLookupError:

@@ -21,6 +21,8 @@ id, never in a directory a user can write:
 - ``<job_id>.job``  launch record: command, cwd, tool, output snapshot
 - ``<job_id>.pid``  supervisor pid and the tool's process-group id
 - ``<job_id>.exit`` exit record: return code and whether it timed out
+- ``<job_id>.cancel`` a user's cancel, written by the worker before it signals
+  the supervisor: a SIGTERM with no mark is not a cancel (SVC-7)
 
 Exactly one writer ends a job: :func:`finalize_job_row` changes a row only
 while it is still active, so the supervisor, a watching worker and a user's
@@ -45,6 +47,13 @@ logger = logging.getLogger(__name__)
 ACTIVE_STATUSES = (JobStatus.PENDING, JobStatus.QUEUED, JobStatus.RUNNING)
 
 
+# error_message of a job whose supervisor was stopped by a signal that was
+# not a user's cancel (SVC-7): a host shutdown, or a kill from outside the app.
+SUPERVISOR_STOPPED_ERROR = (
+    "stopped: a signal from outside the app (a host shutdown, or an administrator) ended the job"
+)
+
+
 @dataclass(frozen=True)
 class JobFiles:
     """The files of one detached job, all derived from its stdout path."""
@@ -54,6 +63,8 @@ class JobFiles:
     spec: Path
     pid: Path
     exit: Path
+    #: Written by a worker before it signals a user's cancel (SVC-7).
+    cancel: Path
     #: The supervisor's own stderr. Never the job's ``stderr``: whatever the
     #: supervisor prints after the tool exits (a warning while it records
     #: the end) would land after the tool's fatal line there.
@@ -71,11 +82,20 @@ class JobFiles:
             spec=state.with_suffix(".job"),
             pid=state.with_suffix(".pid"),
             exit=state.with_suffix(".exit"),
+            cancel=state.with_suffix(".cancel"),
             runner_log=state.with_suffix(".runner.log"),
         )
 
     def all(self) -> tuple[Path, ...]:
-        return (self.stdout, self.stderr, self.spec, self.pid, self.exit, self.runner_log)
+        return (
+            self.stdout,
+            self.stderr,
+            self.spec,
+            self.pid,
+            self.exit,
+            self.cancel,
+            self.runner_log,
+        )
 
 
 def state_dir() -> Path:

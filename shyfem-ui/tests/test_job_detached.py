@@ -932,7 +932,7 @@ def runner(monkeypatch, groups):
 
     import shyfem_ui.job_runner as jr
 
-    monkeypatch.setattr(jr, "_cancel_requested", False)
+    monkeypatch.setattr(jr, "_stop_requested", False)
     handler = signal.getsignal(signal.SIGTERM)
     real_popen = subprocess.Popen
 

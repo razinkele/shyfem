@@ -327,6 +327,7 @@ class LocalJobQueue(JobQueue):
                     files,
                     exit_record.get("return_code"),
                     bool(exit_record.get("timed_out")),
+                    bool(exit_record.get("signalled")),
                 )
                 if exit_record.get("cancelled"):
                     # Stopped by a cancel whose own record never landed.
@@ -1084,7 +1085,7 @@ class LocalJobQueue(JobQueue):
         paths = [Path(p) for p in (stdout_file, stderr_file) if p]
         if stdout_file:
             files = JobFiles.for_stdout(stdout_file)
-            paths += [files.spec, files.pid, files.exit, files.runner_log]
+            paths += [files.spec, files.pid, files.exit, files.cancel, files.runner_log]
         return paths
 
     def _delete_old_db_rows(
