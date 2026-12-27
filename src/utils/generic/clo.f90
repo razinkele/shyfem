@@ -59,6 +59,8 @@
 ! 26.11.2026	arb	a lone "-" and a too long value say what is wrong (#336)
 ! 18.12.2026	arb	a value or file name longer than the variable that
 !			receives it is refused, not cut
+! 28.12.2026	arb	one of the program's own options after the file
+!			names is refused, not ignored (TOOL-3)
 !
 ! notes :
 !
@@ -1056,7 +1058,8 @@
 	subroutine clo_parse_options(opt_nexpect)
 
 ! an unknown option or an option without its value writes the usage and
-! exits 7 (#332); too few files writes the usage and exits 0 (clo_usage)
+! exits 7 (#332); too few files writes the usage and exits 0 (clo_usage);
+! one of the program's own options after the file names exits 7 (TOOL-3)
 
 	use mod_error_stop, only : error_stop
 
@@ -1156,9 +1159,52 @@
 	  last_option = i
 	end do
 
+	call clo_check_late_options(i,nc)
+
 	if( nc-i+1 < nexpect ) call clo_usage
 
 	end subroutine clo_parse_options
+
+!**************************************************************
+
+	subroutine clo_check_late_options(ifirst,nc)
+
+! options are read only before the first file name: one of the
+! program's own options after it was taken for a file name and ignored,
+! with exit 0 ("shyelab file -split" did nothing, TOOL-3). Such an
+! option now ends the program with exit 7. Any other argument starting
+! with "-" is left alone: a file name, a negative number, or an option
+! for a library that reads the same command line (PETSc reads
+! -skip_petscrc and -help after the STR file of shyfem)
+
+	use mod_error_stop, only : error_stop
+
+	integer, intent(in) :: ifirst	!first argument after the options
+	integer, intent(in) :: nc	!number of arguments
+
+	integer j
+	logical bknown
+	character*256 arg,name
+
+	do j=ifirst,nc
+	  arg = ' '
+	  call get_command_argument(j,arg)
+	  if( arg(1:1) /= '-' ) cycle
+	  name = arg(2:)
+	  if( name == ' ' ) cycle
+	  bknown = clo_has_option(name)
+	  if( .not. bknown .and. name(1:2) == 'no' ) then
+	    bknown = clo_is_flag(name(3:))
+	  end if
+	  if( .not. bknown ) cycle
+	  write(6,*) '*** option after the file names: ',trim(arg)
+	  write(6,*) '    (options go before the file names)'
+	  call clo_write_usage
+	  call error_stop('clo_parse_options' &
+     &			,'option after the file names: '//trim(arg))
+	end do
+
+	end subroutine clo_check_late_options
 
 !**************************************************************
 
