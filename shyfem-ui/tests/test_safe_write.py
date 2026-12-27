@@ -339,6 +339,26 @@ class TestReplacingAFileKeepsItsProtection:
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
         assert path.read_text() == "new\n"
 
+    def test_the_copy_opens_up_only_when_its_text_is_complete(self, tmp_path, monkeypatch):
+        """An account that may read the old file must not read the copy while
+        it is written either: the old mode comes after the last byte."""
+        path = tmp_path / "user.str"
+        path.write_text("old\n")
+        os.chmod(path, 0o644)
+        text = "new text\n" * 500
+        sizes = []
+        real_fchmod = os.fchmod
+
+        def spy(fd, mode):
+            sizes.append(os.fstat(fd).st_size)
+            return real_fchmod(fd, mode)
+
+        monkeypatch.setattr(safe_write.os, "fchmod", spy)
+        write_text_atomic(path, text)
+
+        assert sizes == [len(text.encode())]
+        assert stat.S_IMODE(path.stat().st_mode) == 0o644
+
     def test_the_access_acl_is_kept(self, tmp_path):
         path = tmp_path / "user.str"
         path.write_text("old\n")

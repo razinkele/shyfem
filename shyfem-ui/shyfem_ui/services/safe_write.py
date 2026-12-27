@@ -50,7 +50,9 @@ def write_text_atomic(path: Path | str, text: str, *, encoding: str | None = Non
     would, except that the file is never cut short: the text is written to a
     temporary file in the same folder, flushed to the disk, and then renamed
     over ``path``. If anything fails, the old file is as it was and the
-    temporary file is removed; the error is raised.
+    temporary file is removed; the error is raised. The folder is synced after
+    the rename only as far as it can be: a crash just after a save may bring
+    the old file back, whole.
 
     As with ``write_text``: the encoding (None is the locale's) and the newline
     handling are the same; a symbolic link is followed, so the file it points
@@ -106,12 +108,6 @@ def write_text_atomic(path: Path | str, text: str, *, encoding: str | None = Non
 
     try:
         try:
-            if old is not None:
-                if os.fstat(fd).st_gid != old.st_gid:
-                    with contextlib.suppress(OSError):  # not a group of the process
-                        os.fchown(fd, -1, old.st_gid)
-                _copy_access_acl(target, fd)
-                os.fchmod(fd, stat.S_IMODE(old.st_mode))
             # closefd=False: the fd is closed once, below, whatever fails. With
             # closefd=True, io.open closes it when the text layer cannot be
             # built (a bad encoding), and a second close could hit an fd that
@@ -119,6 +115,16 @@ def write_text_atomic(path: Path | str, text: str, *, encoding: str | None = Non
             with open(fd, "w", encoding=encoding, closefd=False) as fh:
                 fh.write(text)
                 fh.flush()
+                if old is not None:
+                    # Only now, with the text complete, does the copy get the
+                    # old file's group, ACL and mode: until then (0600) no
+                    # other account can open it, not even one that may read
+                    # the old file.
+                    if os.fstat(fd).st_gid != old.st_gid:
+                        with contextlib.suppress(OSError):  # not a group of the process
+                            os.fchown(fd, -1, old.st_gid)
+                    _copy_access_acl(target, fd)
+                    os.fchmod(fd, stat.S_IMODE(old.st_mode))
                 # A full disk can show only here (delayed allocation): before
                 # the rename, so the old file is kept then too.
                 os.fsync(fd)
@@ -130,7 +136,10 @@ def write_text_atomic(path: Path | str, text: str, *, encoding: str | None = Non
             os.unlink(tmp)
         raise
     # The rename reaches the disk with the folder. Best effort: the new text is
-    # in place by now, so nothing here may report the save as failed.
+    # in place by now, so nothing here may report the save as failed. The save
+    # promises a whole file, old or new, not that it survives a crash: after
+    # one right here the old file may be back (whole); write_text synced
+    # nothing at all.
     with contextlib.suppress(OSError):
         dir_fd = os.open(target.parent, os.O_RDONLY)
         try:
