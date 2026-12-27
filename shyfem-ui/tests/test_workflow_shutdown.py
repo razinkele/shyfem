@@ -30,6 +30,7 @@ from shyfem_ui.services.job_local import LocalJobQueue
 from shyfem_ui.services.job_queue import JobInfo, JobStatus
 from shyfem_ui.services.workflow import (
     SERVER_STOPPED_ERROR,
+    StepJobNotStopped,
     WorkflowEngine,
     WorkflowStatus,
     WorkflowStep,
@@ -113,10 +114,15 @@ def session_factory():
     session.close()
 
 
-def _held_queue(cancel_delay: float = 0.0, cancel_error: Exception | None = None):
+def _held_queue(
+    cancel_delay: float = 0.0,
+    cancel_error: Exception | None = None,
+    ends_during_cancel: bool = False,
+):
     """A queue whose step jobs stay RUNNING until cancelled. Its ``cancel``
     marks ``queue.cancelling``, waits ``cancel_delay``, then raises
-    ``cancel_error`` or cancels the job."""
+    ``cancel_error`` or cancels the job. With ``ends_during_cancel`` the job
+    completes as the cancel starts, so the cancel finds it ended."""
     jobs: dict[str, JobInfo] = {}
 
     class Queue:
@@ -140,10 +146,14 @@ def _held_queue(cancel_delay: float = 0.0, cancel_error: Exception | None = None
 
         async def cancel(self, job_id):
             self.cancelling = True
+            if ends_during_cancel:
+                jobs[job_id].status = JobStatus.COMPLETED
+                jobs[job_id].return_code = 0
             await asyncio.sleep(cancel_delay)
             if cancel_error is not None:
                 raise cancel_error
-            jobs[job_id].status = JobStatus.CANCELLED
+            if jobs[job_id].is_active:
+                jobs[job_id].status = JobStatus.CANCELLED
             return True
 
     queue = Queue()
@@ -250,11 +260,64 @@ async def test_a_failed_job_cancel_still_ends_the_workflow_and_its_driver(
     queue = _held_queue(cancel_error=RuntimeError("queue unreachable"))
     engine, wf_id, task, _q = await _started(session_factory, tmp_path, queue)
 
-    with pytest.raises(RuntimeError, match="queue unreachable"):
-        await engine.cancel_workflow(wf_id)  # the page shows "Cancel failed: ..."
+    with pytest.raises(StepJobNotStopped) as raised:
+        await engine.cancel_workflow(wf_id)
     await asyncio.wait([task], timeout=5)
 
+    # What the Run page shows: the workflow is cancelled, the job is not.
+    assert str(raised.value) == (
+        "The workflow was cancelled, but its running step's job could not be "
+        "stopped (queue unreachable). Cancel that job from the job list."
+    )
+    assert isinstance(raised.value.__cause__, RuntimeError)
     assert task.done()
     assert engine.get_workflow(wf_id).status == WorkflowStatus.CANCELLED
     assert queue.jobs["job-1"].status == JobStatus.RUNNING  # the job's cancel failed
-    assert "job-2" not in queue.jobs
+
+
+def test_the_run_page_shows_why_a_cancel_left_the_job_running():
+    import inspect
+
+    from shyfem_ui.pages import run
+
+    src = inspect.getsource(run)
+    assert "except StepJobNotStopped as e:" in src
+    assert "ui.notification_show(str(e)" in src
+
+
+@pytest.mark.asyncio
+async def test_a_user_cancel_whose_row_the_driver_cannot_read_has_no_stop_message(
+    session_factory, tmp_path, two_steps, monkeypatch
+):
+    engine, wf_id, task, _queue = await _started(session_factory, tmp_path)
+    monkeypatch.setattr(engine, "_cancelled_by_user", lambda _wf_id: False)  # the read failed
+
+    assert await engine.cancel_workflow(wf_id)
+    await asyncio.wait([task], timeout=5)
+
+    wf = engine.get_workflow(wf_id)
+    assert (wf.status, wf.error_message) == (WorkflowStatus.CANCELLED, None)
+
+
+@pytest.mark.asyncio
+async def test_a_step_that_ends_during_cancel_workflow_starts_no_next_step(
+    session_factory, tmp_path, two_steps, monkeypatch
+):
+    """The step's job completes while Cancel Workflow waits for its cancel:
+    the driver sees it end, and must not start the next step."""
+    orig_wait = WorkflowEngine._wait_for_job
+
+    async def fast_wait(self, job_id, poll_interval=2.0):
+        return await orig_wait(self, job_id, poll_interval=0.01)
+
+    monkeypatch.setattr(WorkflowEngine, "_wait_for_job", fast_wait)
+    queue = _held_queue(cancel_delay=0.5, ends_during_cancel=True)
+    engine, wf_id, task, _q = await _started(session_factory, tmp_path, queue)
+
+    assert await engine.cancel_workflow(wf_id)
+    await asyncio.wait([task], timeout=5)
+
+    wf = engine.get_workflow(wf_id)
+    assert wf.status == WorkflowStatus.CANCELLED
+    assert wf.step_results["one"]["status"] == "completed"
+    assert list(queue.jobs) == ["job-1"]

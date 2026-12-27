@@ -27,9 +27,23 @@ _ACTIVE_STATUSES = (WorkflowStatus.PENDING, WorkflowStatus.RUNNING)
 
 # The end recorded for a workflow whose server process stopped under it (SVC-5).
 SERVER_STOPPED_ERROR = (
-    "The server stopped during step '{step}'; the later steps were not started. "
-    "See the job list for that step's own job."
+    "The server stopped during step '{step}', and the workflow ended there. "
+    "See the job list for that step's job."
 )
+
+
+class StepJobNotStopped(Exception):
+    """Cancel Workflow recorded the workflow as cancelled and stopped its
+    driver, but the running step's job could not be stopped. The message is
+    the one the Run page shows; the queue's error is ``__cause__``."""
+
+    def __init__(self, cause: BaseException):
+        super().__init__(
+            "The workflow was cancelled, but its running step's job could not be "
+            f"stopped ({cause}). Cancel that job from the job list."
+        )
+
+
 # Only these are pruned by retention. PAUSED is deliberately excluded: nothing
 # sets it today and it has no job analogue, so it is never deleted (nor
 # reconciled) rather than guessing what "paused" should mean.
@@ -660,8 +674,8 @@ class WorkflowEngine:
         cancel of its task for a user's only when the row says CANCELLED
         (``_cancelled_by_user``), so a server stop that lands while the step
         job is being cancelled must already find it written (SVC-5). The
-        driver is stopped even when the job's cancel raises; the error then
-        goes on to the caller.
+        driver is stopped even when the job's cancel raises, which raises
+        :class:`StepJobNotStopped`.
         """
         session = self._get_session()
         try:
@@ -683,7 +697,10 @@ class WorkflowEngine:
 
         try:
             if step_job and self._queue is not None:
-                await self._queue.cancel(step_job)
+                try:
+                    await self._queue.cancel(step_job)
+                except Exception as e:
+                    raise StepJobNotStopped(e) from e
         finally:
             task = self._polling_tasks.pop(workflow_id, None)
             if task:
@@ -943,6 +960,11 @@ class WorkflowEngine:
         wf.completed_at = utcnow()
         try:
             self._save_instance(wf)
+            if wf.status == WorkflowStatus.CANCELLED:
+                # The save found the row cancelled meanwhile (a user's cancel
+                # whose row this driver could not read): no stop to tell.
+                wf.error_message = None
+                self._save_instance(wf)
         except Exception:
             logger.warning(
                 "Could not record workflow %s as stopped with the server; "
