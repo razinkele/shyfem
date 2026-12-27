@@ -149,7 +149,16 @@ class TestRangeValidation:
         assert [m for m in msgs if m.level == "error"] == []
 
     @pytest.mark.parametrize(
-        "iwave, refused", [(6.0, True), (11.0, False), (2.0, False), (10.6, False)]
+        "iwave, refused",
+        [
+            (6.0, True),
+            (11.0, False),
+            (2.0, False),
+            (10.6, False),
+            (10.4999999, False),
+            (10.4, True),
+            (1e39, True),
+        ],
     )
     def test_an_iwave_written_as_a_real_is_judged_by_its_mode(self, iwave, refused):
         msgs = validate_str({"para": self._VALID, "waves": {"iwave": iwave}})

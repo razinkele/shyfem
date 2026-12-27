@@ -6,6 +6,7 @@ errors (missing required params) and warnings (likely misconfigurations).
 
 import math
 import re
+import struct
 from dataclasses import dataclass
 from typing import Any
 
@@ -63,11 +64,17 @@ IWAVE_MODES = (0, 1, 2, 3, 4, 5, 11)
 
 def iwave_mode(value: Any) -> int | None:
     """The mode the model reads from *value*: ``nint(getpar('iwave'))``, so
-    ``2.0`` is mode 2. None for text (or a non-finite number)."""
+    ``2.0`` is mode 2. ``getpar`` returns a default (4-byte) real, so the value
+    is rounded to single precision first (10.4999999 is 10.5 there, mode 11).
+    None for text (or a number a 4-byte real cannot hold)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     if isinstance(value, int):
         return value
+    try:
+        value = struct.unpack("f", struct.pack("f", value))[0]
+    except OverflowError:
+        return None
     if not math.isfinite(value):
         return None
     return int(math.copysign(math.floor(abs(value) + 0.5), value))
@@ -80,7 +87,8 @@ def iwave_error(value: Any) -> str | None:
     editor's "valid" predicts what Run accepts.
     """
     mode = iwave_mode(value)
-    if mode is not None and mode not in IWAVE_MODES:
+    number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if number and mode not in IWAVE_MODES:  # mode None: too large for a real
         return f"iwave={value} is invalid — must be 0 (off), 1-5 (coupling modes) or 11 (WW3)"
     return None
 
