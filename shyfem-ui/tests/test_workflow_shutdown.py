@@ -266,8 +266,8 @@ async def test_a_failed_job_cancel_still_ends_the_workflow_and_its_driver(
 
     # What the Run page shows: the workflow is cancelled, the job is not.
     assert str(raised.value) == (
-        "The workflow was cancelled, but its running step's job could not be "
-        "stopped (queue unreachable). Cancel that job from the job list."
+        "The workflow was cancelled, but stopping its running step's job failed "
+        "(queue unreachable); the job may still be running. Cancel it from the job list."
     )
     assert isinstance(raised.value.__cause__, RuntimeError)
     assert task.done()
@@ -275,14 +275,33 @@ async def test_a_failed_job_cancel_still_ends_the_workflow_and_its_driver(
     assert queue.jobs["job-1"].status == JobStatus.RUNNING  # the job's cancel failed
 
 
+def test_an_error_with_no_text_is_named_by_its_type():
+    assert "failed (TimeoutError);" in str(StepJobNotStopped(TimeoutError()))
+
+
 def test_the_run_page_shows_why_a_cancel_left_the_job_running():
+    """The page's Cancel Workflow handler shows StepJobNotStopped's own text,
+    and catches it before its generic "Cancel failed" handler."""
+    import ast
     import inspect
 
     from shyfem_ui.pages import run
 
-    src = inspect.getsource(run)
-    assert "except StepJobNotStopped as e:" in src
-    assert "ui.notification_show(str(e)" in src
+    tree = ast.parse(inspect.getsource(run))
+    handler = next(
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.AsyncFunctionDef) and n.name == "_cancel_workflow"
+    )
+    tries = [
+        n
+        for n in ast.walk(handler)
+        if isinstance(n, ast.Try) and any("cancel_workflow" in ast.unparse(b) for b in n.body)
+    ]
+    assert len(tries) == 1
+    caught = [ast.unparse(h.type) for h in tries[0].handlers]
+    assert caught[:2] == ["StepJobNotStopped", "Exception"]
+    assert "ui.notification_show(str(e)" in ast.unparse(tries[0].handlers[0])
 
 
 @pytest.mark.asyncio

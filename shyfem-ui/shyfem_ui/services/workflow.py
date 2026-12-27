@@ -33,14 +33,15 @@ SERVER_STOPPED_ERROR = (
 
 
 class StepJobNotStopped(Exception):
-    """Cancel Workflow recorded the workflow as cancelled and stopped its
-    driver, but the running step's job could not be stopped. The message is
-    the one the Run page shows; the queue's error is ``__cause__``."""
+    """Cancel Workflow recorded the workflow as cancelled, but cancelling its
+    running step's job raised. The message is the one the Run page shows; the
+    queue's error is ``__cause__``."""
 
     def __init__(self, cause: BaseException):
         super().__init__(
-            "The workflow was cancelled, but its running step's job could not be "
-            f"stopped ({cause}). Cancel that job from the job list."
+            "The workflow was cancelled, but stopping its running step's job failed "
+            f"({str(cause) or type(cause).__name__}); the job may still be running. "
+            "Cancel it from the job list."
         )
 
 
@@ -960,11 +961,6 @@ class WorkflowEngine:
         wf.completed_at = utcnow()
         try:
             self._save_instance(wf)
-            if wf.status == WorkflowStatus.CANCELLED:
-                # The save found the row cancelled meanwhile (a user's cancel
-                # whose row this driver could not read): no stop to tell.
-                wf.error_message = None
-                self._save_instance(wf)
         except Exception:
             logger.warning(
                 "Could not record workflow %s as stopped with the server; "
@@ -972,6 +968,19 @@ class WorkflowEngine:
                 workflow_id,
                 exc_info=True,
             )
+        else:
+            if wf.status == WorkflowStatus.CANCELLED:
+                # The save found the row cancelled meanwhile (a user's cancel
+                # whose row this driver could not read): no stop to tell.
+                wf.error_message = None
+                try:
+                    self._save_instance(wf)
+                except Exception:
+                    logger.warning(
+                        "Could not clear the stop message of cancelled workflow %s",
+                        workflow_id,
+                        exc_info=True,
+                    )
         self._polling_tasks.pop(workflow_id, None)
 
     def _cancelled_by_user(self, workflow_id: str) -> bool:

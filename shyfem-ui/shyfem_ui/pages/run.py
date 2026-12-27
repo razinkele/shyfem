@@ -1854,9 +1854,8 @@ def run_server(
             active_workflow_id.set(wf_id)
         except StepJobNotStopped as e:
             # Cancelled, with no Cancel left on the panel: say where the step's
-            # still-running job can be stopped.
+            # job can be stopped. The panel redraws on the driver's last save.
             ui.notification_show(str(e), type="error", duration=10)
-            active_workflow_id.set(wf_id)
         except Exception as e:
             ui.notification_show(f"Cancel failed: {e}", type="error", duration=6)
 
