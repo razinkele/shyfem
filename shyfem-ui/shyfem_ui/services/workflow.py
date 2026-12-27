@@ -24,6 +24,27 @@ logger = logging.getLogger(__name__)
 # A workflow in one of these states has an asyncio driver task in THIS process
 # (WorkflowEngine._run_workflow). After a restart no such task exists.
 _ACTIVE_STATUSES = (WorkflowStatus.PENDING, WorkflowStatus.RUNNING)
+
+# The end recorded for a workflow whose server process stopped under it (SVC-5).
+SERVER_STOPPED_ERROR = (
+    "The server stopped during step '{step}', and the workflow ended there. "
+    "See the job list for that step's job."
+)
+
+
+class StepJobNotStopped(Exception):
+    """Cancel Workflow recorded the workflow as cancelled, but cancelling its
+    running step's job raised. The message is the one the Run page shows; the
+    queue's error is ``__cause__``."""
+
+    def __init__(self, cause: BaseException):
+        super().__init__(
+            "The workflow was cancelled, but stopping its running step's job failed "
+            f"({str(cause) or type(cause).__name__}); the job may still be running. "
+            "Cancel it from the job list."
+        )
+
+
 # Only these are pruned by retention. PAUSED is deliberately excluded: nothing
 # sets it today and it has no job analogue, so it is never deleted (nor
 # reconciled) rather than guessing what "paused" should mean.
@@ -648,7 +669,15 @@ class WorkflowEngine:
         return wf_id
 
     async def cancel_workflow(self, workflow_id: str) -> bool:
-        """Cancel a running workflow."""
+        """Cancel a running workflow: record it, stop its step job, stop its driver.
+
+        CANCELLED is committed before anything is awaited. The driver takes a
+        cancel of its task for a user's only when the row says CANCELLED
+        (``_cancelled_by_user``), so a server stop that lands while the step
+        job is being cancelled must already find it written (SVC-5). The
+        driver is stopped even when the job's cancel raises, which raises
+        :class:`StepJobNotStopped`.
+        """
         session = self._get_session()
         try:
             row = session.query(Workflow).filter(Workflow.id == int(workflow_id)).first()
@@ -657,11 +686,8 @@ class WorkflowEngine:
             wf = _row_to_instance(row)
             if not wf.is_active:
                 return False
-
-            # Cancel current job
             step = wf.current_step
-            if step and step.name in wf.step_job_ids and self._queue is not None:
-                await self._queue.cancel(wf.step_job_ids[step.name])
+            step_job = wf.step_job_ids.get(step.name) if step else None
 
             row.status = WorkflowStatus.CANCELLED
             row.completed_at = utcnow()
@@ -670,10 +696,16 @@ class WorkflowEngine:
         finally:
             session.close()
 
-        # Cancel polling task
-        task = self._polling_tasks.pop(workflow_id, None)
-        if task:
-            task.cancel()
+        try:
+            if step_job and self._queue is not None:
+                try:
+                    await self._queue.cancel(step_job)
+                except Exception as e:
+                    raise StepJobNotStopped(e) from e
+        finally:
+            task = self._polling_tasks.pop(workflow_id, None)
+            if task:
+                task.cancel()
 
         return True
 
@@ -731,8 +763,13 @@ class WorkflowEngine:
             except Exception:
                 logger.warning("Workflow status callback error", exc_info=True)
 
-    def _save_instance(self, wf: WorkflowInstance) -> None:
-        """Persist a WorkflowInstance back to DB, then tell the subscribers."""
+    def _save_instance(self, wf: WorkflowInstance, *, stop: bool = False) -> None:
+        """Persist a WorkflowInstance back to DB, then tell the subscribers.
+
+        ``stop``: this save records a server stop (``_record_stop``); if it
+        finds the row cancelled meanwhile, the stop message is dropped in
+        the same commit, since the workflow ended by a user's cancel.
+        """
         session = self._get_session()
         try:
             pk = int(wf.id)
@@ -749,6 +786,8 @@ class WorkflowEngine:
                 # and let the driver see it, never overwrite it with
                 # RUNNING / FAILED / COMPLETED.
                 wf.status = WorkflowStatus.CANCELLED
+                if stop:
+                    wf.error_message = None
             row.status = wf.status
             row.steps = _pack_steps(wf)
             row.updated_at = utcnow()
@@ -892,6 +931,12 @@ class WorkflowEngine:
                         break
 
             except asyncio.CancelledError:
+                if not self._cancelled_by_user(workflow_id):
+                    # The server process is stopping: its event loop cancels
+                    # every task. Nobody cancelled the workflow, and no
+                    # driver is left for its later steps (SVC-5).
+                    self._record_stop(wf, workflow_id, step.name)
+                    raise
                 wf.status = WorkflowStatus.CANCELLED
                 break
             except Exception as e:
@@ -906,6 +951,55 @@ class WorkflowEngine:
         wf.completed_at = utcnow()
         self._save_instance(wf)
         self._polling_tasks.pop(workflow_id, None)
+
+    def _record_stop(self, wf: WorkflowInstance, workflow_id: str, step_name: str) -> None:
+        """Record a workflow whose server stopped under it: FAILED, at once.
+
+        Recorded now rather than left RUNNING for a later server start: a
+        RUNNING row with no driver refuses deleting its owner, removing its
+        project record and relocating its project, and the Run page shows it
+        running, until a start after its step job has ended. The step job is
+        left to the job queue. A row CANCELLED meanwhile (a user's cancel
+        whose row this driver could not read) stays CANCELLED, without the
+        stop message, in the same commit (``_save_instance``). If the write
+        fails, the row stays RUNNING and a later start records it
+        (``reconcile_orphaned_workflows``).
+        """
+        wf.status = WorkflowStatus.FAILED
+        wf.error_message = SERVER_STOPPED_ERROR.format(step=step_name)
+        wf.completed_at = utcnow()
+        try:
+            self._save_instance(wf, stop=True)
+        except Exception:
+            logger.warning(
+                "Could not record workflow %s as stopped with the server; "
+                "a later server start records it",
+                workflow_id,
+                exc_info=True,
+            )
+        self._polling_tasks.pop(workflow_id, None)
+
+    def _cancelled_by_user(self, workflow_id: str) -> bool:
+        """Whether the workflow's row is CANCELLED.
+
+        ``cancel_workflow`` commits CANCELLED before it cancels the driver
+        task, so a cancel that finds the row so is a user's; any other is a
+        stopping worker's. A row that cannot be read counts as a stop.
+        """
+        try:
+            session = self._get_session()
+            try:
+                row = session.query(Workflow).filter(Workflow.id == int(workflow_id)).first()
+                return row is not None and row.status == WorkflowStatus.CANCELLED
+            finally:
+                session.close()
+        except Exception:
+            logger.warning(
+                "Could not read workflow %s at its driver's cancel; taken as a stop",
+                workflow_id,
+                exc_info=True,
+            )
+            return False
 
     async def _submit_step(self, spec: JobSpec) -> str:
         """Submit a step job; if this driver is cancelled meanwhile, stop it.
