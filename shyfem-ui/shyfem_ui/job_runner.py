@@ -31,10 +31,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from shyfem_ui.services.job_detached import (
     JobFiles,
     finalize_job_row,
     read_tail,
+    state_dir,
     timed_out_text,
     write_json_atomic,
 )
@@ -126,13 +129,7 @@ def run(spec: dict) -> int:
         # the row itself is written below, with the real result.
         logger.warning("Could not write the exit record", exc_info=True)
     if not _cancel_requested:  # a cancel is recorded by the worker that asked
-        try:
-            _finalize(spec, files, return_code, timed_out)
-        except Exception:
-            # The tool ran; only recording its end failed. A watching worker,
-            # or the next one from the exit record, ends the row: it is not
-            # "the job could not be run".
-            logger.exception("Could not record the end of the job")
+        _finalize(spec, files, return_code, timed_out)
     return return_code
 
 
@@ -215,7 +212,16 @@ def _finalize(spec: dict, files: JobFiles, return_code: int | None, timed_out: b
     job_id = spec["job_id"]
     fields = result_fields(spec, files, return_code, timed_out)
     status = fields.pop("status")
-    if not finalize_job_row(job_id, status, **fields):
+    try:
+        won = finalize_job_row(job_id, status, **fields)
+    except SQLAlchemyError:
+        # The tool ran; only the database write of its end failed (locked,
+        # full). A watching worker, or the next one from the exit record,
+        # ends the row: it is not "the job could not be run". Any other
+        # error here is a fault of this process, recorded by main().
+        logger.exception("Could not record the end of the job")
+        return
+    if not won:
         return  # a cancel, or a watching worker, ended it first
     try:
         from shyfem_ui.config import get_config
@@ -230,11 +236,25 @@ def _finalize(spec: dict, files: JobFiles, return_code: int | None, timed_out: b
 
 
 def _failure_text(exc: BaseException) -> str:
-    """The job's error for a supervisor failure. An OSError names the file it
-    concerns, often a server-only record (the state folder); the user is told
-    the reason, the log has the rest."""
+    """The job's error for a supervisor failure.
+
+    An OSError on one of the job's own records names a file in the server's
+    job state folder, which the user cannot see or act on: the user is told
+    the reason, the log has the name. Any other error is shown as it is, so
+    a missing tool or working folder is still named.
+    """
     if isinstance(exc, OSError) and exc.strerror:
-        return f"Job runner failed: {exc.strerror}"
+        try:
+            records = state_dir().resolve()
+        except Exception:
+            records = None
+        names = [
+            n for n in (exc.filename, exc.filename2) if isinstance(n, (str, bytes, os.PathLike))
+        ]
+        if records is not None and any(
+            Path(os.fsdecode(n)).resolve().parent == records for n in names
+        ):
+            return f"Job runner failed: {exc.strerror}"
     return f"Job runner failed: {exc}"
 
 
