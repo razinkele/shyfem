@@ -1000,7 +1000,7 @@ def test_a_failed_pid_record_stops_the_tool_before_the_supervisor_ends(
     row = _row("svc3-pid")
     assert row["status"] == JobStatus.FAILED
     assert "No space left on device" in row["error_message"]
-    assert str(tmp_path) not in row["error_message"]  # a server path stays in the log
+    assert fired[0] not in row["error_message"]  # a server path stays in the log
 
 
 def test_a_failed_exit_record_still_records_the_real_end(db, tmp_path, monkeypatch, runner):
@@ -1188,10 +1188,12 @@ async def test_an_end_found_at_load_that_cannot_be_recorded_still_ends_in_memory
         raise OperationalError("UPDATE jobs", {}, Exception("database or disk is full"))
 
     monkeypatch.setattr(jl, "finalize_job_row", full)
-    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2)
+    notifier = MagicMock()
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2, notification_service=notifier)
     job = await queue.get_status(job_id)
 
     assert attempts == [JobStatus.COMPLETED], "the end write did not fail"
+    notifier.notify_job_success.assert_not_called()  # the load that records it emails
     assert job.status == JobStatus.COMPLETED
     assert job.return_code == 0
     assert queue.active_job_count == 0
