@@ -1448,10 +1448,15 @@ def test_a_path_that_cannot_be_judged_still_records_the_failure(db, tmp_path, mo
 
 
 @pytest.mark.asyncio
-async def test_retention_keeps_a_job_whose_end_is_not_recorded(db, tmp_path, monkeypatch):
+@pytest.mark.parametrize("rows_readable", [True, False])
+async def test_retention_keeps_a_job_whose_end_is_not_recorded(
+    db, tmp_path, monkeypatch, rows_readable
+):
     """An old job ended while nobody watched, and its end cannot be written:
     it is ended in memory only. The retention pass removed its exit record
-    and its row, so no later load could record the end."""
+    and its row, so no later load could record the end. When the rows cannot
+    be read, retention cannot tell such a job from one whose end is
+    recorded, and keeps it too."""
     from datetime import datetime, timedelta
 
     from sqlalchemy.exc import OperationalError
@@ -1476,6 +1481,8 @@ async def test_retention_keeps_a_job_whose_end_is_not_recorded(db, tmp_path, mon
     queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2)
     assert (await queue.get_status(job_id)).status == JobStatus.COMPLETED
     assert attempts, "the end write did not fail"
+    if not rows_readable:
+        monkeypatch.setattr(LocalJobQueue, "_ids_with_active_rows", staticmethod(lambda ids: None))
 
     await queue.cleanup_old_jobs(days=7)
 
