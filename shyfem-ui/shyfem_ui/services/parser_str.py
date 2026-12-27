@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from shyfem_ui.services.safe_write import write_text_atomic
+
 
 @dataclass
 class StrSection:
@@ -595,10 +597,9 @@ class StrParser:
 
     @classmethod
     def save(cls, str_file: StrFile, file_path: Path | str) -> None:
-        """Save .str file to disk."""
-        file_path = Path(file_path)
+        """Save .str file to disk; a failed write leaves the old file whole."""
         content = cls.generate(str_file)
-        file_path.write_text(content, encoding="utf-8")
+        write_text_atomic(Path(file_path), content, encoding="utf-8")
 
 
 #: SHYFEM stops on a longer STR line (nls.f90::nls_check_line_length,

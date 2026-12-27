@@ -17,6 +17,7 @@ from shyfem_ui.services.parser_str import (
     format_param_display,
     parse_param_display,
 )
+from shyfem_ui.services.safe_write import write_text_atomic
 from shyfem_ui.services.str_validator import WAVES_KEYS, iwave_error
 
 logger = logging.getLogger(__name__)
@@ -279,7 +280,10 @@ def str_editor_server(
                 validation_errors.set(errors + warnings)
                 return
 
-            path.write_text(text)
+            # Not path.write_text: that cuts the file first, so a failed
+            # write (a full disk) left it short (SVC-9). The locale encoding
+            # stays, as before.
+            write_text_atomic(path, text)
             content.set(text)
             parsed_file.set(StrParser.parse(text))
             validation_errors.set(["Saved."] + warnings if warnings else [])

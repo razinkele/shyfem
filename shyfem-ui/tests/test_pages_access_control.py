@@ -140,6 +140,7 @@ def _name_is_negated_in_test(test: ast.AST, name: str) -> bool:
 # effect, not after — mirrors _AUTH_SERVICE_MUTATIONS for the admin panel.
 _WRITE_MUTATION_CALLS = {
     "write_text",
+    "write_text_atomic",
     "write_bytes",
     "mkdir",
     "unlink",
@@ -606,7 +607,7 @@ def test_submit_job_stamps_ws_resolved_owner():
 
 def test_str_editor_inline_save_is_guarded():
     """The str_editor component's inline Save handler writes the .str to disk
-    directly (``path.write_text``). It must route through the fail-closed
+    directly (``write_text_atomic``). It must route through the fail-closed
     ``editor_denied_reason`` gate before the write, unconditionally — otherwise a
     server-mode client with no resolved identity can overwrite any file the
     worker can reach. The component lives outside pages/, so it is checked here
@@ -630,9 +631,15 @@ def test_str_editor_inline_save_is_guarded():
         f"{path}::_handle_save calls editor_denied_reason only inside a conditional "
         f"— the guard must run on every path before the disk write"
     )
+    # The order check below passes when it sees no write at all: the save's
+    # write must be one it knows (it missed write_text_atomic once).
+    assert any(_stmt_has_write_mutation(s) for s in fn.body), (
+        f"{path}::_handle_save has no write the order check recognises "
+        f"— add the write's name to _WRITE_MUTATION_CALLS"
+    )
     assert _guard_precedes_mutation(fn), (
         f"{path}::_handle_save writes to disk BEFORE the fail-closed guard returns "
-        f"— move the guard above path.write_text"
+        f"— move the guard above the write"
     )
 
 

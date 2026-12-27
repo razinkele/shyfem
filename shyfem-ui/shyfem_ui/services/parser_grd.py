@@ -17,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
+from shyfem_ui.services.safe_write import write_text_atomic
+
 logger = logging.getLogger(__name__)
 
 
@@ -572,10 +574,9 @@ class GrdParser:
 
     @classmethod
     def save(cls, grd_file: GrdFile, file_path: Path | str) -> None:
-        """Save .grd file to disk."""
-        file_path = Path(file_path)
+        """Save .grd file to disk; a failed write leaves the old file whole."""
         content = cls.generate(grd_file)
-        file_path.write_text(content, encoding="utf-8")
+        write_text_atomic(Path(file_path), content, encoding="utf-8")
 
     @classmethod
     def get_statistics(cls, grd_file: GrdFile) -> dict:
