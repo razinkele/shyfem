@@ -327,7 +327,7 @@ class ShyfemWrapper:
         A solver variant of the model (``shyfem-petsc``) writes the same files
         and prints the same time-step lines as ``shyfem``, so it is looked up
         as ``shyfem``; a PETSc run listed no outputs and its progress stayed
-        at 0 (SVC-6). Every other name is its own.
+        at 0 while it ran (SVC-6). Every other name is its own.
         """
         return "shyfem" if tool_name in cls.SOLVER_EXECUTABLES.values() else tool_name
 

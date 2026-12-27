@@ -4,8 +4,8 @@ progress stayed at 0.
 The Run page's PETSc solver runs ``bin/shyfem-petsc``, and the wrapper judged
 the run under that name. Its output extensions and its progress pattern are
 listed under "shyfem" only, so a PETSc run that wrote ``run.hydro.shy`` ended
-with no output files and a progress bar that never moved, while the same run
-with the direct solver listed the file and moved from 0 to 1.
+with no output files and its progress stayed at 0 while it ran, while the same
+run with the direct solver listed the file and moved from 0 to 1.
 """
 
 import asyncio
@@ -17,8 +17,10 @@ import pytest
 
 from shyfem_ui.job_runner import result_fields
 from shyfem_ui.services.job_detached import JobFiles, write_json_atomic
-from shyfem_ui.services.job_queue import JobStatus
+from shyfem_ui.services.job_queue import JobSpec, JobStatus
 from shyfem_ui.services.shyfem_wrapper import ShyfemWrapper
+
+from .test_job_detached import _ended_row, _queue, _tool, _until, db  # noqa: F401
 
 # Two time steps as shyfem (and shyfem-petsc) print them, and its last line.
 STEPS = (
@@ -103,6 +105,58 @@ def test_the_supervisor_lists_a_petsc_jobs_outputs(tmp_path):
 
     assert fields["status"] == JobStatus.COMPLETED, fields
     assert fields["output_files"] == [str(work / "run.hydro.shy")]
+
+
+# The model as a script for the live path: the watcher polls the job's output
+# file, so the steps are a second apart.
+DETACHED_MODEL = (
+    "printf x > run.hydro.shy\n"
+    "echo ' 2009-01-01::00:00:00   0.00 300 0 / 2   0.000 %'\n"
+    "sleep 1\n"
+    "echo ' 2009-01-01::00:05:00 300.00 300 1 / 2  50.000 %'\n"
+    "sleep 1\n"
+    "echo ' 2009-01-01::00:10:00 600.00 300 2 / 2 100.000 %'\n"
+    "echo ' simulation end:  2009-01-01::00:10:00'\n"
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("solver", sorted(ShyfemWrapper.SOLVER_EXECUTABLES))
+async def test_a_run_page_job_lists_its_outputs_and_moves_its_progress(
+    db, tmp_path, monkeypatch, solver  # noqa: F811
+):
+    """The live path: the local queue starts a supervisor for the job, and the
+    worker that launched it watches its output file (a Run page job is
+    "shyfem" with the solver in its metadata)."""
+    shyfem_dir = tmp_path / "shyfem"
+    (shyfem_dir / "bin").mkdir(parents=True)
+    _tool(shyfem_dir, DETACHED_MODEL, name=ShyfemWrapper.SOLVER_EXECUTABLES[solver])
+    work = _work(tmp_path)
+    queue = _queue(shyfem_dir)
+    seen: list[float] = []
+    make = queue._progress_callback
+    monkeypatch.setattr(
+        queue,
+        "_progress_callback",
+        lambda job: lambda p, m: (seen.append(p), make(job)(p, m)),
+    )
+
+    job_id = await queue.submit(
+        JobSpec(
+            name="run",
+            tool_name="shyfem",
+            args=["run.str"],
+            working_dir=work,
+            metadata={"solver": solver},
+        )
+    )
+    job = await _until(lambda: (j := queue._jobs[job_id]) and not j.is_active and j, timeout=30)
+    row = await _ended_row(job_id)
+
+    assert job.status == JobStatus.COMPLETED, job.error_message
+    assert job.output_files == [str(work / "run.hydro.shy")]
+    assert [Path(f).name for f in row["output_files"]] == ["run.hydro.shy"]
+    assert 0.5 in seen
 
 
 _REPO = Path(__file__).resolve().parents[2]
