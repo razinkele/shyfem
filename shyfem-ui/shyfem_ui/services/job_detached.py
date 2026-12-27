@@ -47,6 +47,17 @@ logger = logging.getLogger(__name__)
 
 ACTIVE_STATUSES = (JobStatus.PENDING, JobStatus.QUEUED, JobStatus.RUNNING)
 
+# error_message of a job whose supervisor was stopped by a SIGTERM that was not
+# a user's cancel (SVC-7): a host shutdown, or a kill from outside the app.
+# ``job_runner`` keeps its own copy (a test pins them equal). Neither module
+# imports it from the other: a worker loads ``job_runner`` lazily, from the
+# disk, while its own modules stay in memory, so after an update or a rollback
+# the two can come from different versions, and a name one of them lacks would
+# make the import fail.
+SUPERVISOR_STOPPED_ERROR = (
+    "stopped: a signal from outside the app (a host shutdown, or an administrator) ended the job"
+)
+
 
 @dataclass(frozen=True)
 class JobFiles:

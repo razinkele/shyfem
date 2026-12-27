@@ -604,6 +604,10 @@ def _active_row_with_exit(tmp_path, exit_record):
     work.mkdir()
     job_id = "21111111-2222-3333-4444-555555555555"
     files = JobFiles.for_stdout(work / f"{job_id}.stdout")
+    # The state folder is one per test session and the job id is fixed: a
+    # cancel mark another test left would make this job a cancel, as a stale
+    # mark is cleared at a real launch.
+    files.cancel.unlink(missing_ok=True)
     files.stdout.write_text("x\n")
     write_json_atomic(files.spec, {"job_id": job_id, "before_snapshot": {}})
     write_json_atomic(files.exit, exit_record)

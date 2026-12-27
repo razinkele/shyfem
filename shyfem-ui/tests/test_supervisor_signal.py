@@ -16,6 +16,8 @@ failure, with its own message, and emailed like any failure.
 import asyncio
 import os
 import signal
+import sys
+import types
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -196,12 +198,14 @@ async def test_the_next_worker_records_a_signal_stop_the_same_way(db, tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_a_signal_stop_seen_by_a_watching_worker_ends_once(
+async def test_a_signal_stop_seen_by_a_watching_worker_ends_with_the_stop(
     db, shyfem_dir, tmp_path, groups  # noqa: F811
 ):
     """The worker still watches when the supervisor is signalled: the worker
-    and the supervisor both try to end the row; one does, with the stop's
-    message, and the job in memory says the same."""
+    and the supervisor both try to end the row. The row and the job in memory
+    end FAILED with the stop's message. Which of the two ended it, and so
+    attempted the email, is not checked: the supervisor's attempt is in
+    another process."""
     pidfile = tmp_path / "tool.pid"
     _tool(shyfem_dir, f"echo $$ > '{pidfile}'\nsleep 60\n")
     notifier = MagicMock()
@@ -403,3 +407,137 @@ def test_the_supervisor_imports_only_names_older_workers_have():
         ("shyfem_ui.services.job_detached", "write_json_atomic"),
         ("shyfem_ui.services.job_queue", "JobStatus"),
     }
+
+
+def test_the_worker_and_the_supervisor_give_the_same_stop_message():
+    """Each keeps its own copy, as neither may import it from the other."""
+    import shyfem_ui.job_runner as jr
+    import shyfem_ui.services.job_detached as jd
+
+    assert jr.SUPERVISOR_STOPPED_ERROR == jd.SUPERVISOR_STOPPED_ERROR
+
+
+# The names of ``job_runner`` a worker may use: those it had before SVC-7. A
+# worker imports the module lazily, from the disk, so after a rollback it can
+# get an older one than its own code (the other way round, see
+# test_the_supervisor_imports_only_names_older_workers_have).
+OLDER_SUPERVISOR_NAMES = {"result_fields"}
+
+
+def test_the_workers_need_only_names_older_supervisors_have():
+    import ast
+
+    root = Path(__file__).resolve().parents[1] / "shyfem_ui"
+    imported, calls = set(), []
+    for path in root.rglob("*.py"):
+        if path.name == "job_runner.py":
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module == "shyfem_ui.job_runner":
+                imported |= {(path.name, a.name) for a in node.names}
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "result_fields":
+                calls.append((path.name, len(node.args), [k.arg for k in node.keywords]))
+    assert {name for _, name in imported} <= OLDER_SUPERVISOR_NAMES, imported
+    assert calls, "no worker calls result_fields: the test no longer looks at the right code"
+    # result_fields(spec, files, return_code, timed_out): no more, no keyword
+    assert all(n == 4 and not kw for _, n, kw in calls), calls
+
+
+def _older_job_runner() -> types.ModuleType:
+    """A stand-in for the ``job_runner`` of before SVC-7, as a worker can load
+    it from the disk after a rollback: no SUPERVISOR_STOPPED_ERROR, and a
+    ``result_fields`` that takes four arguments."""
+    import shyfem_ui.job_runner as jr
+
+    older = types.ModuleType("shyfem_ui.job_runner")
+
+    def result_fields(spec, files, return_code, timed_out):
+        return jr.result_fields(spec, files, return_code, timed_out)
+
+    older.result_fields = result_fields
+    return older
+
+
+@pytest.mark.asyncio
+async def test_a_worker_with_an_older_supervisor_module_records_a_signal_stop(
+    db, tmp_path, monkeypatch  # noqa: F811
+):
+    """The history load ends a row a signalled supervisor left, with the
+    stop's message, also when the job_runner on disk is older."""
+    monkeypatch.setitem(sys.modules, "shyfem_ui.job_runner", _older_job_runner())
+    job_id, _ = _active_row_with_exit(
+        tmp_path, {"return_code": -15, "timed_out": False, "cancelled": False, "signalled": True}
+    )
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2, notification_service=MagicMock())
+
+    job = await queue.get_status(job_id)
+
+    assert (job.status, job.error_message) == (JobStatus.FAILED, SUPERVISOR_STOPPED_ERROR)
+
+
+@pytest.mark.asyncio
+async def test_the_watcher_needs_no_newer_supervisor_module(
+    tmp_path, db, monkeypatch  # noqa: F811
+):
+    from shyfem_ui.services.shyfem_wrapper import DetachedRun, ShyfemWrapper
+
+    monkeypatch.setitem(sys.modules, "shyfem_ui.job_runner", _older_job_runner())
+    job_id = "svc7-older-module"
+    work = tmp_path / "work"
+    work.mkdir()
+    stdout = work / f"{job_id}.stdout"
+    stdout.write_text("")
+    files = JobFiles.for_stdout(stdout)
+    files.stderr.write_text("")
+    write_json_atomic(
+        files.exit, {"return_code": -15, "timed_out": False, "cancelled": False, "signalled": True}
+    )
+
+    result = await ShyfemWrapper(tmp_path).watch_detached(
+        "shypre", stdout, DetachedRun(job_id, str(stdout), lambda: False), working_dir=work
+    )
+
+    assert not result.success
+    assert result.failure_text() == SUPERVISOR_STOPPED_ERROR
+
+
+@pytest.mark.asyncio
+async def test_the_next_worker_honours_a_cancel_mark_the_exit_record_missed(
+    db, tmp_path  # noqa: F811
+):
+    """A cancel whose SIGTERM came after the supervisor read its stop flag:
+    the exit record has the tool's own result and the supervisor left the row
+    to the worker, which died before recording the cancel. Its mark says
+    what the worker would have recorded."""
+    job_id, files = _active_row_with_exit(
+        tmp_path, {"return_code": 0, "timed_out": False, "cancelled": False, "signalled": False}
+    )
+    write_json_atomic(files.cancel, {"requested_at": "just after the tool ended"})
+    notifier = MagicMock()
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2, notification_service=notifier)
+
+    job = await queue.get_status(job_id)
+
+    assert (job.status, job.error_message) == (JobStatus.CANCELLED, "Job was cancelled")
+    row = _row(job_id)
+    assert (row["status"], row["error_message"]) == (JobStatus.CANCELLED, "Job was cancelled")
+    notifier.notify_job_failed.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_the_next_worker_keeps_the_time_limit_of_a_signalled_run(db, tmp_path):  # noqa: F811
+    """A SIGTERM while the supervisor stopped a run at its time limit: the
+    time limit is the reason, as the supervisor records it."""
+    import shyfem_ui.job_runner as jr
+
+    job_id, files = _active_row_with_exit(
+        tmp_path, {"return_code": -9, "timed_out": True, "cancelled": False, "signalled": True}
+    )
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2, notification_service=MagicMock())
+
+    job = await queue.get_status(job_id)
+
+    assert job.status == JobStatus.FAILED
+    assert job.error_message == jr.timed_out_text(None)
+    assert job.error_message != SUPERVISOR_STOPPED_ERROR

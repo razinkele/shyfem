@@ -11,6 +11,7 @@ from pathlib import Path
 from shyfem_ui.config import get_config
 from shyfem_ui.services.job_detached import (
     ACTIVE_STATUSES,
+    SUPERVISOR_STOPPED_ERROR,
     JobFiles,
     finalize_job_row,
     read_json,
@@ -28,6 +29,16 @@ from shyfem_ui.services.job_queue import (
 from shyfem_ui.timeutil import utc_to_local, utcnow
 
 logger = logging.getLogger(__name__)
+
+
+def _cancel_marked(files: JobFiles) -> bool:
+    """Whether a worker's cancel left its mark for this job (SVC-7). A mark
+    that cannot be checked counts as none, as in the supervisor."""
+    try:
+        return files.cancel.exists()
+    except OSError:
+        logger.warning("Could not check the cancel mark", exc_info=True)
+        return False
 
 
 def write_output_line(stdout_fh, line: str) -> None:
@@ -322,15 +333,23 @@ class LocalJobQueue(JobQueue):
                     # Only named in the message, and only as a whole number.
                     "timeout": spec.get("timeout"),
                 }
-                fields = result_fields(
-                    trusted,
-                    files,
-                    exit_record.get("return_code"),
-                    bool(exit_record.get("timed_out")),
-                    bool(exit_record.get("signalled")),
-                )
-                if exit_record.get("cancelled"):
-                    # Stopped by a cancel whose own record never landed.
+                timed_out = bool(exit_record.get("timed_out"))
+                # Only the four arguments every version of ``result_fields``
+                # takes: after a rollback the module on disk can be older than
+                # this worker. A signal stop's text is applied here, as
+                # ``result_fields`` applies it with ``signalled`` (SVC-7).
+                fields = result_fields(trusted, files, exit_record.get("return_code"), timed_out)
+                if (
+                    exit_record.get("signalled")
+                    and fields["status"] == JobStatus.FAILED
+                    and not timed_out
+                ):
+                    fields["error_message"] = SUPERVISOR_STOPPED_ERROR
+                if exit_record.get("cancelled") or _cancel_marked(files):
+                    # Stopped by a cancel whose own record never landed: the
+                    # supervisor's record says so, or the worker's mark does
+                    # (a SIGTERM that came after the supervisor read its stop
+                    # flag leaves the row to the worker that asked).
                     fields["error_message"] = "Job was cancelled"
                     fields["status"] = JobStatus.CANCELLED
                 return "finished", (fields.pop("status"), fields)

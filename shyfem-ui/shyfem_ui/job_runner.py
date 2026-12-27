@@ -53,6 +53,8 @@ logger = logging.getLogger("shyfem_ui.job_runner")
 
 # error_message of a job whose supervisor was stopped by a SIGTERM that was not
 # a user's cancel (SVC-7): a host shutdown, or a kill from outside the app.
+# ``job_detached`` has the same text for the worker's side (see there why
+# neither imports it from the other; a test pins them equal).
 SUPERVISOR_STOPPED_ERROR = (
     "stopped: a signal from outside the app (a host shutdown, or an administrator) ended the job"
 )
