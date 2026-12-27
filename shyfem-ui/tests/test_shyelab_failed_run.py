@@ -42,20 +42,32 @@ def _project(tmp_path: Path) -> tuple[Path, Path, Path]:
     return work, src, target
 
 
-def test_a_failed_run_leaves_the_earlier_result_as_it_was(tmp_path):
+_ERROR_STOP = "echo ' error stop read_records: reading file'\n"
+
+
+@pytest.mark.parametrize(
+    "stop_line, exit_code",
+    [
+        (" error stop read_records: reading file", 7),
+        # A Fortran `stop 'error stop ...'` exits 0; judge_run reads the line.
+        ("STOP error stop read_records: reading file", 0),
+    ],
+    ids=["exit-7", "exit-0-STOP-error-stop"],
+)
+def test_a_failed_run_leaves_the_earlier_result_as_it_was(tmp_path, stop_line, exit_code):
+    """The run's verdict decides, not its exit code alone."""
     work, src, target = _project(tmp_path)
     untouched = work / "out.nc"  # an out file this run does not write
     untouched.write_bytes(b"not this run's")
     wrapper = _wrapper_with_shyelab(
-        tmp_path,
-        "printf partial > out.shy\necho ' error stop read_records: reading file'\nexit 7\n",
+        tmp_path, f"printf partial > out.shy\necho '{stop_line}'\nexit {exit_code}\n"
     )
 
     result = asyncio.run(
         run_shyelab_and_name(wrapper, src, work, ["-aver", "-out"], "temporal_avg")
     )
 
-    assert (result.success, result.return_code) == (False, 7)
+    assert (result.success, result.return_code) == (False, exit_code)
     assert target.read_bytes() == b"the earlier result"
     assert not (work / "out.shy").exists(), "the partial output was left behind"
     assert all(Path(f).stem != "out" for f in result.output_files)
@@ -89,6 +101,34 @@ def test_a_failed_run_keeps_its_other_files_listed(tmp_path):
 
     assert not result.success
     assert [Path(f).name for f in result.output_files] == ["temp.0d.0"]
+    assert (work / "temp.0d.0").read_bytes() == b"1"
+    assert not (work / "out.shy").exists()
+
+
+def test_a_partial_output_that_cannot_be_removed_is_logged_not_listed(
+    tmp_path, monkeypatch, caplog
+):
+    work, src, target = _project(tmp_path)
+    wrapper = _wrapper_with_shyelab(tmp_path, f"printf partial > out.shy\n{_ERROR_STOP}exit 7\n")
+    unlink = Path.unlink
+
+    def refuse_out(self, *args, **kwargs):
+        if self.name == "out.shy":
+            raise PermissionError(13, "Permission denied", str(self))
+        return unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", refuse_out)
+
+    with caplog.at_level("WARNING", logger="shyfem_ui.services.postprocess_logic"):
+        result = asyncio.run(
+            run_shyelab_and_name(wrapper, src, work, ["-aver", "-out"], "temporal_avg")
+        )
+
+    assert not result.success
+    assert result.output_files == []
+    assert (work / "out.shy").read_bytes() == b"partial"  # left under shyelab's name
+    assert target.read_bytes() == b"the earlier result"
+    assert any("Could not remove the partial output" in r.message for r in caplog.records)
 
 
 @pytest.mark.skipif(

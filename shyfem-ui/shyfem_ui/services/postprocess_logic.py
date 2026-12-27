@@ -332,12 +332,14 @@ def name_outputs(files: list[str], input_path: str | Path, operation: str) -> li
 def drop_failed_outputs(files: list[str]) -> list[str]:
     """Remove a failed run's ``out.*`` files; return its other files.
 
-    ``files`` are the files the run wrote (new, or changed while it ran).
-    shyelab on a .shy that ends in a cut record writes part of ``out.shy``,
-    then stops: a partial result. Renamed, it replaced the earlier result
-    of the same operation (SVC-10); left under shyelab's name, a later run
-    in the folder would take it for its own. Removal is best effort: a file
-    that cannot be removed stays, unrenamed and unlisted.
+    ``files`` are the run's ``output_files``: the files in its folder that
+    are new or changed since it started (a second run in the same folder
+    at the same time can add its own). shyelab on a .shy that ends in a
+    cut record writes part of ``out.shy``, then stops: a partial result.
+    Renamed, it replaced the earlier result of the same operation (SVC-10);
+    left under shyelab's name, it would be listed with the folder's .shy
+    files (Convert Selected to NetCDF selects them all). Removal is best
+    effort: a file that cannot be removed stays, unrenamed and unlisted.
     """
     kept = []
     for f in files:
