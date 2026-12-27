@@ -206,22 +206,41 @@ class LocalJobQueue(JobQueue):
             reconciled = 0
             finished: list[str] = []
             reattach: list[str] = []
-            with db_session() as db:
-                rows = (
-                    db.query(Job).order_by(Job.created_at.desc()).limit(self.MAX_STORED_JOBS).all()
+            read = False
+            try:
+                with db_session() as db:
+                    rows = (
+                        db.query(Job)
+                        .order_by(Job.created_at.desc())
+                        .limit(self.MAX_STORED_JOBS)
+                        .all()
+                    )
+                    for row in rows:
+                        if row.status not in ACTIVE_STATUSES:
+                            continue
+                        outcome, ending = self._reconcile_active_row(row)
+                        if outcome == "running":
+                            reattach.append(row.job_uuid)
+                        elif outcome == "finished":
+                            finished.append((row.job_uuid, ending))
+                        else:
+                            reconciled += 1
+                    for row in reversed(rows):  # oldest first so OrderedDict order is correct
+                        loaded.append(self._db_row_to_job_info(row))
+                    read = True
+            except Exception:
+                if not read:
+                    raise
+                # Everything was read; only the commit of the phantom rows'
+                # corrections failed (a full disk). They stay active in the
+                # DB until the next load corrects them; the jobs to watch and
+                # the ends to record must not be lost with them (SVC-4).
+                logger.warning(
+                    "Could not record the correction of %d phantom job row(s)",
+                    reconciled,
+                    exc_info=True,
                 )
-                for row in rows:
-                    if row.status not in ACTIVE_STATUSES:
-                        continue
-                    outcome, ending = self._reconcile_active_row(row)
-                    if outcome == "running":
-                        reattach.append(row.job_uuid)
-                    elif outcome == "finished":
-                        finished.append((row.job_uuid, ending))
-                    else:
-                        reconciled += 1
-                for row in reversed(rows):  # oldest first so OrderedDict order is correct
-                    loaded.append(self._db_row_to_job_info(row))
+                reconciled = 0
             self._reattach_ids = reattach
             if reconciled:
                 logger.warning(
@@ -232,20 +251,45 @@ class LocalJobQueue(JobQueue):
                     "Watching %d job(s) still running from a previous worker", len(reattach)
                 )
             for job_id, (status, fields) in finished:
-                # It ended while no worker watched. Its supervisor may still
-                # be recording the end (it writes the exit record first), so
-                # record it through the same guard and email only on a win.
-                if not finalize_job_row(job_id, status, **fields):
-                    continue
-                fresh = load_job_info(job_id)
-                if fresh is None:
-                    continue
-                loaded = [fresh if info.id == job_id else info for info in loaded]
-                self._send_completion_notification(fresh)
+                loaded = self._record_found_end(loaded, job_id, status, fields)
         except Exception:
             # DB may not be initialised yet at import time — that's fine
             logger.warning("Could not load job history from DB", exc_info=True)
         return loaded
+
+    def _record_found_end(
+        self, loaded: list[JobInfo], job_id: str, status: JobStatus, fields: dict
+    ) -> list[JobInfo]:
+        """Record the end of a job that ended while no worker watched, and
+        return ``loaded`` with the job as it now stands.
+
+        Its supervisor may still be recording the end (it writes the exit
+        record first), so the end goes through the same guard and is emailed
+        only on a win. Whatever happens, the job must not stay active in
+        memory, where no task would ever end it: an end someone else recorded
+        is read back, and one nobody could record is kept from the exit
+        record until the next load records it.
+        """
+        try:
+            won = finalize_job_row(job_id, status, **fields)
+        except Exception:
+            logger.warning("Could not record the end of job %s", job_id, exc_info=True)
+            won = False
+        try:
+            fresh = load_job_info(job_id)
+        except Exception:
+            logger.warning("Could not read back the end of job %s", job_id, exc_info=True)
+            fresh = None
+        if fresh is None or fresh.status in ACTIVE_STATUSES:
+            fresh = next((info for info in loaded if info.id == job_id), None)
+            if fresh is None:
+                return loaded
+            fresh.status = status
+            for name, value in fields.items():
+                setattr(fresh, name, value)
+        if won:
+            self._send_completion_notification(fresh)
+        return [fresh if info.id == job_id else info for info in loaded]
 
     def _reconcile_active_row(self, row) -> tuple[str, tuple | None]:
         """Decide what an active row left by an earlier process really is.
@@ -482,13 +526,29 @@ class LocalJobQueue(JobQueue):
             return True  # the run itself is fine; the end is recorded by CAS
 
     def _adopt_row(self, job: JobInfo) -> None:
-        """Copy the DB row's terminal fields onto the in-memory job."""
+        """Copy the DB row's terminal fields onto the in-memory job.
+
+        Only an end someone recorded is taken. A row still active means
+        nobody could write the end (this worker's write failed, and the
+        supervisor's too, or it has not yet): the job's own end, which this
+        worker has just seen, stays, and is what the pages are told. Copying
+        the row put RUNNING back on an ended job, with no task to end it
+        again (SVC-2). The row is ended by the supervisor, or from its exit
+        record when the next worker loads the history.
+        """
         try:
             stored = load_job_info(job.id)
         except Exception:
             logger.warning("Could not read back the end of job %s", job.id, exc_info=True)
             return
         if stored is None:
+            return
+        if stored.status in ACTIVE_STATUSES:
+            logger.warning(
+                "The end of job %s is not recorded yet; keeping %s",
+                job.id,
+                job.status.value,
+            )
             return
         for name in ("status", "return_code", "error_message", "output_files", "completed_at"):
             setattr(job, name, getattr(stored, name))
@@ -840,13 +900,24 @@ class LocalJobQueue(JobQueue):
                 pass
         self._user_cancelled.discard(job_id)
 
-        if not recorded:
-            # It ended on its own just before the cancel landed.
+        if recorded:
+            # The row holds the cancel. A tool that ended on its own while it
+            # was written had its task put that end on the job in memory (the
+            # task's own write then loses and reads the cancel back): the
+            # cancel is what stands.
+            job.status = JobStatus.CANCELLED
+            job.error_message = "Job was cancelled"
+        else:
+            # It ended on its own just before the cancel landed (or nobody
+            # could record the cancel: then CANCELLED stays, see _adopt_row).
             await asyncio.to_thread(self._adopt_row, job)
         # The one terminal event of this job (its task's end skipped its own),
         # with the status that stands: CANCELLED, or what it ended as.
         self._emit(job, prior)
-        return recorded
+        # The answer is whether the job ended cancelled, not only whether the
+        # record was written: a tool stopped by this cancel, whose end could
+        # not be written, was answered "Failed to cancel".
+        return job.status == JobStatus.CANCELLED
 
     async def get_status(self, job_id: str) -> JobInfo | None:
         """Get current status of a job (a snapshot; see :func:`_snapshot`)."""
@@ -968,6 +1039,16 @@ class LocalJobQueue(JobQueue):
             elif job.created_at < cutoff and not job.is_active:
                 to_remove.append(job_id)
 
+        # A job can be ended in memory while its row is still active: nobody
+        # could write its end, and a later load records it from the exit
+        # record. Removing its records and row now would lose that end, so
+        # such a job stays. When the rows cannot be read, the eviction goes
+        # on as before: a database failure must not stop it.
+        if to_remove:
+            unrecorded = await asyncio.to_thread(self._ids_with_active_rows, to_remove)
+            if unrecorded:
+                to_remove = [j for j in to_remove if j not in unrecorded]
+
         for job_id in to_remove:
             job = self._jobs.pop(job_id, None)
             if job:
@@ -1047,6 +1128,25 @@ class LocalJobQueue(JobQueue):
         except Exception:
             logger.error("DB cleanup of old job rows failed", exc_info=True)
             return 0
+
+    @staticmethod
+    def _ids_with_active_rows(job_uuids: list[str]) -> set[str] | None:
+        """Those of ``job_uuids`` whose row is still active; None when the
+        rows cannot be read."""
+        try:
+            from shyfem_ui.db.base import db_session
+            from shyfem_ui.models.project import Job
+
+            with db_session() as db:
+                return {
+                    uuid
+                    for (uuid,) in db.query(Job.job_uuid).filter(
+                        Job.job_uuid.in_(job_uuids), Job.status.in_(ACTIVE_STATUSES)
+                    )
+                }
+        except Exception:
+            logger.error("Could not read which old jobs are still active", exc_info=True)
+            return None
 
     def _delete_job_rows(self, job_uuids: list[str]) -> None:
         """Delete persisted Job rows by uuid. Best-effort — a DB failure must

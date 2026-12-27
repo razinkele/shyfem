@@ -898,3 +898,591 @@ async def test_new_worker_reports_a_timeout_nobody_recorded(db, tmp_path, limit,
     assert job.status == JobStatus.FAILED
     assert shown in job.error_message
     assert "None" not in job.error_message
+
+
+# --- a record the supervisor or the worker cannot write (SVC-2/3/4 of the
+# 2026-12-15 review). The failures are injected where the write happens; each
+# test checks that the injection fired. ---------------------------------------
+
+
+def _row_for(job_id: str, work: Path, status=JobStatus.RUNNING) -> None:
+    from shyfem_ui.db.base import db_session
+    from shyfem_ui.models.project import Job
+
+    work.mkdir(parents=True, exist_ok=True)
+    with db_session() as s:
+        s.add(
+            Job(
+                job_uuid=job_id,
+                name=job_id,
+                job_type="shypre",
+                command="",
+                working_dir=str(work),
+                status=status,
+            )
+        )
+
+
+@pytest.fixture
+def runner(monkeypatch, groups):
+    """``job_runner`` run in this process, as probe3 of the review did: its
+    SIGTERM handler and cancel flag are put back after the test, and every
+    tool group it starts is recorded in ``groups`` (killed after the test)."""
+    import subprocess
+
+    import shyfem_ui.job_runner as jr
+
+    monkeypatch.setattr(jr, "_cancel_requested", False)
+    handler = signal.getsignal(signal.SIGTERM)
+    real_popen = subprocess.Popen
+
+    class Popen(real_popen):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            groups.append(self.pid)  # start_new_session: pid is the group id
+
+    monkeypatch.setattr(jr.subprocess, "Popen", Popen)
+    yield jr
+    signal.signal(signal.SIGTERM, handler)
+
+
+def _run_supervisor(jr, monkeypatch, job_id: str, work: Path, script: str, cmd=None) -> int:
+    import io
+    import json
+
+    spec = {
+        "job_id": job_id,
+        "cmd": cmd or ["/bin/sh", "-c", script],
+        "cwd": str(work),
+        "stdout_file": str(work / f"{job_id}.stdout"),
+        "tool_name": "shypre",
+        "timeout": None,
+    }
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(spec)))
+    return jr.main(["job_runner", job_id])
+
+
+def _failing_write(jr, monkeypatch, suffix: str, wait_for: Path | None = None) -> list[str]:
+    """write_json_atomic raises ENOSPC for the record ending in ``suffix``,
+    after ``wait_for`` exists if given (so the tool has started its own
+    children by then)."""
+    import errno
+
+    fired: list[str] = []
+    real = jr.write_json_atomic
+
+    def write(path, data):
+        if str(path).endswith(suffix):
+            deadline = time.monotonic() + 10
+            while wait_for is not None and not wait_for.exists():
+                assert time.monotonic() < deadline, f"{wait_for} never appeared"
+                time.sleep(0.02)
+            fired.append(str(path))
+            raise OSError(errno.ENOSPC, "No space left on device", str(path))
+        return real(path, data)
+
+    monkeypatch.setattr(jr, "write_json_atomic", write)
+    return fired
+
+
+def test_a_failed_pid_record_stops_the_tool_before_the_supervisor_ends(
+    db, tmp_path, monkeypatch, runner, groups
+):
+    """SVC-3: the tool was started, then the pid record could not be written;
+    the supervisor recorded FAILED and returned while the tool ran on in its
+    own group, watched by nobody and beyond any cancel."""
+    work = tmp_path / "work"
+    _row_for("svc3-pid", work)
+    child = work / "child.pid"
+    fired = _failing_write(runner, monkeypatch, ".pid", wait_for=child)
+    marker = work / "finished"
+
+    # The tool's work runs in a child of the group leader, as mpirun's ranks
+    # do: killing the leader alone would leave it running.
+    script = f"(sleep 2; : > {marker}) & echo $! > {child}; wait"
+    rc = _run_supervisor(runner, monkeypatch, "svc3-pid", work, script)
+
+    assert fired, "the pid record write did not fail"
+    assert rc == 1
+    assert groups and not _alive(groups[0]), "the tool outlived its supervisor"
+    time.sleep(2.5)
+    assert not marker.exists(), "a member of the tool's group ran on"
+    assert not _alive(_read_pid(child))
+    row = _row("svc3-pid")
+    assert row["status"] == JobStatus.FAILED
+    assert "No space left on device" in row["error_message"]
+    assert fired[0] not in row["error_message"]  # a server path stays in the log
+
+
+def test_a_failed_exit_record_still_records_the_real_end(db, tmp_path, monkeypatch, runner):
+    """SVC-3: the tool ended well, but the exit record (for a later worker)
+    could not be written: the run was recorded 'Job runner failed'."""
+    work = tmp_path / "work"
+    _row_for("svc3-exit", work)
+    fired = _failing_write(runner, monkeypatch, ".exit")
+
+    rc = _run_supervisor(runner, monkeypatch, "svc3-exit", work, "echo done; exit 0")
+
+    assert fired, "the exit record write did not fail"
+    assert rc == 0
+    row = _row("svc3-exit")
+    assert row["status"] == JobStatus.COMPLETED, row
+    assert row["return_code"] == 0
+
+
+def test_a_failed_end_record_is_left_for_a_worker_not_called_a_runner_failure(
+    db, tmp_path, monkeypatch, runner
+):
+    """SVC-3: recording the end in the database failed once (locked, full).
+    That is not 'the job could not be run': the row stays active for a worker
+    to end from the exit record, which is on disk."""
+    from sqlalchemy.exc import OperationalError
+
+    work = tmp_path / "work"
+    _row_for("svc3-row", work)
+    calls = []
+    real = runner.finalize_job_row
+
+    def finalize(*args, **kwargs):
+        calls.append(args[1])
+        if len(calls) == 1:
+            raise OperationalError("UPDATE jobs", {}, Exception("database is locked"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "finalize_job_row", finalize)
+
+    rc = _run_supervisor(runner, monkeypatch, "svc3-row", work, "echo done; exit 0")
+
+    assert calls[:1] == [JobStatus.COMPLETED], "the end record was not attempted"
+    assert rc == 0
+    assert _row("svc3-row")["status"] == JobStatus.RUNNING  # no 'Job runner failed'
+    files = JobFiles.for_stdout(work / "svc3-row.stdout")
+    assert read_json(files.exit)["return_code"] == 0
+
+
+@pytest.mark.parametrize("where", ["result_fields", "finalize_job_row"])
+def test_a_fault_recording_the_end_is_still_a_runner_failure(
+    db, tmp_path, monkeypatch, runner, where
+):
+    """Only a database error of the end's write is left for a worker. A fault
+    of this process (reading the results, or a non-database error in the
+    write) is still recorded: a row left RUNNING with no error would be read
+    the same way by every later worker."""
+    work = tmp_path / "work"
+    _row_for("svc3-fault", work)
+    real = getattr(runner, where)
+    calls = []
+
+    def broken(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            raise RuntimeError("cannot record the results")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(runner, where, broken)
+
+    rc = _run_supervisor(runner, monkeypatch, "svc3-fault", work, "exit 0")
+
+    assert calls, "the fault was not injected"
+    assert rc == 1
+    row = _row("svc3-fault")
+    assert row["status"] == JobStatus.FAILED
+    assert row["error_message"] == "Job runner failed: cannot record the results"
+
+
+def test_a_missing_tool_is_still_named_in_the_error(db, tmp_path, monkeypatch, runner):
+    """Only the names of the job's own records (in the server's state folder)
+    are kept out of the error; a missing program is named."""
+    work = tmp_path / "work"
+    _row_for("svc3-tool", work)
+    tool = str(tmp_path / "no_such_tool")
+
+    rc = _run_supervisor(runner, monkeypatch, "svc3-tool", work, "", cmd=[tool])
+
+    assert rc == 1
+    assert tool in _row("svc3-tool")["error_message"]
+
+
+_TERMINAL = {JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED}
+
+
+def _no_row_writes(monkeypatch, tmp_path) -> list:
+    """Neither the supervisor nor this worker can write the job's end: the
+    supervisor (started after this) gets a database it cannot open, and this
+    worker's end writes raise. Returns the worker's attempts."""
+    from sqlalchemy.exc import OperationalError
+
+    import shyfem_ui.services.job_local as jl
+
+    monkeypatch.setenv("SHYFEM_UI_DATABASE_URL", f"sqlite:///{tmp_path / 'gone' / 'x.db'}")
+    attempts = []
+
+    def full(job_id, status, **kwargs):
+        attempts.append(status)
+        raise OperationalError("UPDATE jobs", {}, Exception("database or disk is full"))
+
+    monkeypatch.setattr(jl, "finalize_job_row", full)
+    return attempts
+
+
+def _events(queue: LocalJobQueue) -> list:
+    seen = []
+    queue.add_event_callback("t", lambda e: e.kind == "status" and seen.append(e.status))
+    return seen
+
+
+@pytest.mark.asyncio
+async def test_an_end_nobody_could_record_is_not_put_back_to_running(
+    db, shyfem_dir, tmp_path, monkeypatch, groups
+):
+    """SVC-2: the run ended, but neither the supervisor nor the worker could
+    write the end. The worker read the row back (still RUNNING) and put
+    RUNNING on a job it had just seen end: no task, no end event, counted
+    active until the worker restarted."""
+    _tool(shyfem_dir, "echo ok\nexit 0\n")
+    queue = _queue(shyfem_dir)
+    events = _events(queue)
+    attempts = _no_row_writes(monkeypatch, tmp_path)
+
+    job_id = await queue.submit(_spec(tmp_path / "work"))
+    # The end event follows the failed write and the read-back of the row.
+    await _until(lambda: attempts and [s for s in events if s in _TERMINAL])
+
+    assert attempts == [JobStatus.COMPLETED], "the worker's end write did not fail"
+    assert _row(job_id)["status"] in ACTIVE_STATUSES  # nobody recorded it
+    job = queue._jobs[job_id]
+    assert job.status == JobStatus.COMPLETED
+    assert queue.active_job_count == 0
+    assert [s for s in events if s in _TERMINAL] == [JobStatus.COMPLETED]
+
+
+@pytest.mark.asyncio
+async def test_a_cancel_nobody_could_record_still_reports_the_cancel(
+    db, shyfem_dir, tmp_path, monkeypatch, groups
+):
+    """SVC-2: the user's cancel stopped the tool, but its end could not be
+    written; cancel() answered False ("Failed to cancel") and the job stayed
+    RUNNING in memory."""
+    pid_file = tmp_path / "tool.pid"
+    _tool(shyfem_dir, f"echo $$ > {pid_file}\nsleep 30\n")
+    queue = _queue(shyfem_dir)
+    events = _events(queue)
+    attempts = _no_row_writes(monkeypatch, tmp_path)
+
+    job_id = await queue.submit(_spec(tmp_path / "work"))
+    tool = await _until(lambda: _read_pid(pid_file))
+    groups.append(tool)
+
+    assert await queue.cancel(job_id) is True
+    assert attempts and set(attempts) == {JobStatus.CANCELLED}
+    await _until(lambda: not _alive(tool), timeout=10)
+    job = queue._jobs[job_id]
+    assert job.status == JobStatus.CANCELLED
+    assert job_id not in queue._tasks
+    assert queue.active_job_count == 0
+    assert [s for s in events if s in _TERMINAL] == [JobStatus.CANCELLED]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_orphan_commit_still_watches_the_running_job(
+    db, shyfem_dir, tmp_path, monkeypatch, groups
+):
+    """SVC-4: the first history load corrects a phantom row and commits the
+    correction. When that commit failed, the list of jobs to watch was
+    dropped: a job still running under its supervisor got no watcher, and
+    the worker showed it RUNNING for good after it ended."""
+    from sqlalchemy.orm import Session
+
+    pid_file = tmp_path / "tool.pid"
+    _tool(shyfem_dir, f"echo $$ > {pid_file}\nsleep 3\necho ok\nexit 0\n")
+    first = _queue(shyfem_dir)
+    job_id = await first.submit(_spec(tmp_path / "work"))
+    groups.append(await _until(lambda: _read_pid(pid_file)))
+    files = JobFiles.for_stdout(first._jobs[job_id].stdout_file)
+    await _until(lambda: read_json(files.pid))
+    await _stop_watching(first, job_id)  # that worker stops; the tool runs on
+    _row_for("phantom", tmp_path / "gone")  # left active by an older process
+
+    fired = []
+    real_commit = Session.commit
+
+    def commit(self):
+        if not fired:
+            fired.append(True)
+            raise OSError(28, "No space left on device")
+        return real_commit(self)
+
+    monkeypatch.setattr(Session, "commit", commit)
+    second = LocalJobQueue(shyfem_dir=shyfem_dir, max_workers=2)
+    await second._ensure_history_loaded()
+
+    assert fired, "the history load's commit did not fail"
+    assert job_id in second._tasks, "the running job got no watcher"
+    job = await _until(lambda: (j := second._jobs[job_id]) and not j.is_active and j)
+    assert job.status == JobStatus.COMPLETED
+    assert second.active_job_count == 0
+    assert _row("phantom")["status"] in ACTIVE_STATUSES  # its correction waits
+
+
+@pytest.mark.asyncio
+async def test_an_end_found_at_load_that_cannot_be_recorded_still_ends_in_memory(
+    db, tmp_path, monkeypatch
+):
+    """SVC-4 (the same load): a job that ended while no worker watched is
+    recorded from its exit record. When that write failed, the load stopped
+    and the job stayed active in memory, with no task to end it."""
+    from sqlalchemy.exc import OperationalError
+
+    import shyfem_ui.services.job_local as jl
+
+    job_id, _ = _active_row_with_exit(tmp_path, {"return_code": 0, "timed_out": False})
+    attempts = []
+
+    def full(job_id_, status, **kwargs):
+        attempts.append(status)
+        raise OperationalError("UPDATE jobs", {}, Exception("database or disk is full"))
+
+    monkeypatch.setattr(jl, "finalize_job_row", full)
+    notifier = MagicMock()
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2, notification_service=notifier)
+    job = await queue.get_status(job_id)
+
+    assert attempts == [JobStatus.COMPLETED], "the end write did not fail"
+    notifier.notify_job_success.assert_not_called()  # the load that records it emails
+    assert job.status == JobStatus.COMPLETED
+    assert job.return_code == 0
+    assert queue.active_job_count == 0
+    assert _row(job_id)["status"] in ACTIVE_STATUSES  # the next load records it
+
+
+@pytest.mark.asyncio
+async def test_an_end_the_supervisor_recorded_during_the_load_is_read_back(db, tmp_path):
+    """The load lost the race for the end to the supervisor and kept the row
+    as it had read it, RUNNING, with no task to end it."""
+    from shyfem_ui.services.job_detached import finalize_job_row
+
+    job_id, _ = _active_row_with_exit(tmp_path, {"return_code": 0, "timed_out": False})
+    real_reconcile = LocalJobQueue._reconcile_active_row
+
+    def reconcile_then_supervisor_wins(self, row):
+        outcome = real_reconcile(self, row)
+        assert finalize_job_row(row.job_uuid, JobStatus.COMPLETED, return_code=0)
+        return outcome
+
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2)
+    queue._reconcile_active_row = reconcile_then_supervisor_wins.__get__(queue)
+    job = await queue.get_status(job_id)
+
+    assert job.status == JobStatus.COMPLETED
+    assert queue.active_job_count == 0
+
+
+@pytest.mark.asyncio
+async def test_a_failed_orphan_commit_still_records_an_end_found_at_load(db, tmp_path, monkeypatch):
+    """SVC-4: the commit of the phantom rows' correction fails, in the same
+    load that finds a job ended while no worker watched: that end is still
+    recorded and emailed; only the correction waits for the next load."""
+    from sqlalchemy.orm import Session
+
+    job_id, _ = _active_row_with_exit(tmp_path, {"return_code": 0, "timed_out": False})
+    _row_for("phantom", tmp_path / "gone")  # left active by an older process
+    fired = []
+    real_commit = Session.commit
+
+    def commit(self):
+        if not fired:
+            fired.append(True)
+            raise OSError(28, "No space left on device")
+        return real_commit(self)
+
+    monkeypatch.setattr(Session, "commit", commit)
+    notifier = MagicMock()
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2, notification_service=notifier)
+    job = await queue.get_status(job_id)
+
+    assert fired, "the history load's commit did not fail"
+    assert _row("phantom")["status"] in ACTIVE_STATUSES  # it was the correction's commit
+    assert job.status == JobStatus.COMPLETED
+    assert _row(job_id)["status"] == JobStatus.COMPLETED
+    notifier.notify_job_success.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_an_end_recorded_at_load_but_not_read_back_ends_and_is_emailed(
+    db, tmp_path, monkeypatch
+):
+    """The load writes an end it found, then cannot read the row back: the
+    job ends in memory from the exit record, and the load that wrote the end
+    sends its one email."""
+    from sqlalchemy.exc import OperationalError
+
+    import shyfem_ui.services.job_local as jl
+
+    job_id, _ = _active_row_with_exit(tmp_path, {"return_code": 0, "timed_out": False})
+    real_load = jl.load_job_info
+    fired = []
+
+    def load(jid):
+        if jid == job_id and not fired:
+            fired.append(jid)
+            raise OperationalError("SELECT jobs", {}, Exception("database is locked"))
+        return real_load(jid)
+
+    monkeypatch.setattr(jl, "load_job_info", load)
+    notifier = MagicMock()
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2, notification_service=notifier)
+    job = await queue.get_status(job_id)
+
+    assert fired, "the read-back did not fail"
+    assert job.status == JobStatus.COMPLETED
+    assert job.return_code == 0
+    assert queue.active_job_count == 0
+    assert _row(job_id)["status"] == JobStatus.COMPLETED
+    notifier.notify_job_success.assert_called_once()
+
+
+def test_an_unusable_state_folder_is_not_named_in_the_error(db, tmp_path, monkeypatch, runner):
+    """The server's job state folder cannot be made: the error gives the
+    reason, not the folder (the user cannot see it)."""
+    import shyfem_ui.config as cfg
+
+    blocker = tmp_path / "blocker"
+    blocker.write_text("")
+    state = blocker / "job_state"
+    monkeypatch.setenv("SHYFEM_UI_JOB_STATE_DIR", str(state))
+    monkeypatch.setattr(cfg, "_config", None)
+    work = tmp_path / "work"
+    _row_for("svc3-state", work)
+
+    rc = _run_supervisor(runner, monkeypatch, "svc3-state", work, "exit 0")
+
+    assert rc == 1
+    message = _row("svc3-state")["error_message"]
+    assert message.startswith("Job runner failed: "), message
+    assert str(blocker) not in message
+
+
+# --- from the CodeRabbit review of #541: regressions of the first version ---
+
+
+@pytest.mark.asyncio
+async def test_a_cancel_recorded_while_the_tool_ends_on_its_own_stands(
+    db, shyfem_dir, tmp_path, groups
+):
+    """The cancel's record wins, and meanwhile the tool ends on its own: the
+    job's task puts COMPLETED on the job in memory before cancel() resumes.
+    cancel() then answered False ("Failed to cancel job") and announced
+    COMPLETED, while the row holds the cancel. Both writes are held in their
+    threads, so the order does not depend on the machine's load."""
+    release = tmp_path / "release"
+    pid_file = tmp_path / "tool.pid"
+    _tool(shyfem_dir, f"echo $$ > {pid_file}\nwhile [ ! -e {release} ]; do sleep 0.05; done\n")
+    queue = _queue(shyfem_dir)
+    events = _events(queue)
+    finalize_row, adopt_row = queue._finalize_row, queue._adopt_row
+    cancel_returned, adopted = threading.Event(), threading.Event()
+    calls = []
+
+    def held_finalize_row(job):
+        calls.append(job.status)
+        if len(calls) == 1:  # the cancel's record
+            won = finalize_row(job)
+            release.touch()  # the tool ends on its own now
+            deadline = time.monotonic() + 30
+            while job.id in queue._tasks and time.monotonic() < deadline:
+                time.sleep(0.02)  # until its task has seen the end
+            return won
+        cancel_returned.wait(30)  # the task's own record, after cancel() returned
+        return finalize_row(job)
+
+    def adopt_and_tell(job):
+        try:
+            return adopt_row(job)
+        finally:
+            adopted.set()
+
+    queue._finalize_row = held_finalize_row
+    queue._adopt_row = adopt_and_tell
+    try:
+        job_id = await queue.submit(_spec(tmp_path / "work"))
+        groups.append(await _until(lambda: _read_pid(pid_file)))
+        cancelled = await queue.cancel(job_id)
+    finally:
+        cancel_returned.set()
+        release.touch()
+    await _until(adopted.is_set)
+
+    assert calls[:1] == [JobStatus.CANCELLED] and len(calls) == 2
+    assert cancelled is True
+    assert _row(job_id)["status"] == JobStatus.CANCELLED
+    job = queue._jobs[job_id]
+    assert (job.status, job.error_message) == (JobStatus.CANCELLED, "Job was cancelled")
+    assert [s for s in events if s in _TERMINAL] == [JobStatus.CANCELLED]
+    assert job_id not in queue._tasks and queue.active_job_count == 0
+
+
+def test_a_path_that_cannot_be_judged_still_records_the_failure(db, tmp_path, monkeypatch, runner):
+    """Judging the failing path raised (Path.resolve raises RuntimeError on a
+    symlink loop up to Python 3.12): the row was left RUNNING, with no error."""
+    work = tmp_path / "work"
+    _row_for("svc3-loop", work)
+    tool = tmp_path / "loop" / "tool"
+    real_resolve = Path.resolve
+    judged = []
+
+    def resolve(self, *args, **kwargs):
+        if "loop" in self.parts:
+            judged.append(self)
+            raise RuntimeError(f"Symlink loop from {self}")
+        return real_resolve(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+
+    rc = _run_supervisor(runner, monkeypatch, "svc3-loop", work, "", cmd=[str(tool)])
+
+    assert judged, "the path was not judged"
+    assert rc == 1
+    row = _row("svc3-loop")
+    assert row["status"] == JobStatus.FAILED
+    assert row["error_message"] == "Job runner failed: No such file or directory"
+
+
+@pytest.mark.asyncio
+async def test_retention_keeps_a_job_whose_end_is_not_recorded(db, tmp_path, monkeypatch):
+    """An old job ended while nobody watched, and its end cannot be written:
+    it is ended in memory only. The retention pass removed its exit record
+    and its row, so no later load could record the end."""
+    from datetime import datetime, timedelta
+
+    from sqlalchemy.exc import OperationalError
+
+    import shyfem_ui.services.job_local as jl
+    from shyfem_ui.db.base import db_session
+    from shyfem_ui.models.project import Job
+
+    job_id, files = _active_row_with_exit(tmp_path, {"return_code": 0, "timed_out": False})
+    with db_session() as s:
+        s.query(Job).filter(Job.job_uuid == job_id).update(
+            {Job.created_at: datetime.now() - timedelta(days=10)}
+        )
+    real = jl.finalize_job_row
+    attempts = []
+
+    def full(*args, **kwargs):
+        attempts.append(args[1])
+        raise OperationalError("UPDATE jobs", {}, Exception("database or disk is full"))
+
+    monkeypatch.setattr(jl, "finalize_job_row", full)
+    queue = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2)
+    assert (await queue.get_status(job_id)).status == JobStatus.COMPLETED
+    assert attempts, "the end write did not fail"
+
+    await queue.cleanup_old_jobs(days=7)
+
+    assert job_id in queue._jobs
+    assert files.exit.exists() and files.stdout.exists()
+    assert _row(job_id)["status"] in ACTIVE_STATUSES
+    monkeypatch.setattr(jl, "finalize_job_row", real)  # the disk has room again
+    later = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2)
+    assert (await later.get_status(job_id)).status == JobStatus.COMPLETED
+    assert _row(job_id)["status"] == JobStatus.COMPLETED
