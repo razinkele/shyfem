@@ -319,6 +319,18 @@ class ShyfemWrapper:
         "petsc": "shyfem-petsc",
     }
 
+    @classmethod
+    def _table_tool(cls, tool_name: str) -> str:
+        """The name ``tool_name`` is listed under in ``OUTPUT_EXTENSIONS`` and
+        ``PROGRESS_PATTERNS``.
+
+        A solver variant of the model (``shyfem-petsc``) writes the same files
+        and prints the same time-step lines as ``shyfem``, so it is looked up
+        as ``shyfem``; a PETSc run listed no outputs and its progress stayed
+        at 0 (SVC-6). Every other name is its own.
+        """
+        return "shyfem" if tool_name in cls.SOLVER_EXECUTABLES.values() else tool_name
+
     def check_solver_available(self, solver: str) -> bool:
         """Check if a solver variant is available."""
         exe_name = self.SOLVER_EXECUTABLES.get(solver)
@@ -875,7 +887,7 @@ class ShyfemWrapper:
 
     def _parse_progress(self, tool_name: str, line: str) -> float | None:
         """Parse progress from output line."""
-        pattern = self.PROGRESS_PATTERNS.get(tool_name)
+        pattern = self.PROGRESS_PATTERNS.get(self._table_tool(tool_name))
         if not pattern:
             return None
 
@@ -950,7 +962,7 @@ class ShyfemWrapper:
         ``_find_output_files`` can later tell apart files this run actually
         produced or modified from unrelated pre-existing files (N48).
         """
-        extensions = self.OUTPUT_EXTENSIONS.get(tool_name, [])
+        extensions = self.OUTPUT_EXTENSIONS.get(self._table_tool(tool_name), [])
         snapshot: dict[str, int] = {}
         for folder in [working_dir, *(extra_dirs or [])]:
             for ext in extensions:
@@ -980,7 +992,7 @@ class ShyfemWrapper:
         the same working directory) are never reported as this job's output
         (N48).
         """
-        extensions = self.OUTPUT_EXTENSIONS.get(tool_name, [])
+        extensions = self.OUTPUT_EXTENSIONS.get(self._table_tool(tool_name), [])
         before = before or {}
         output_files: list[str] = []
         for folder in [working_dir, *(extra_dirs or [])]:
