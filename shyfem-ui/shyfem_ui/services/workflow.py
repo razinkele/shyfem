@@ -763,8 +763,13 @@ class WorkflowEngine:
             except Exception:
                 logger.warning("Workflow status callback error", exc_info=True)
 
-    def _save_instance(self, wf: WorkflowInstance) -> None:
-        """Persist a WorkflowInstance back to DB, then tell the subscribers."""
+    def _save_instance(self, wf: WorkflowInstance, *, stop: bool = False) -> None:
+        """Persist a WorkflowInstance back to DB, then tell the subscribers.
+
+        ``stop``: this save records a server stop (``_record_stop``); if it
+        finds the row cancelled meanwhile, the stop message is dropped in
+        the same commit, since the workflow ended by a user's cancel.
+        """
         session = self._get_session()
         try:
             pk = int(wf.id)
@@ -781,6 +786,8 @@ class WorkflowEngine:
                 # and let the driver see it, never overwrite it with
                 # RUNNING / FAILED / COMPLETED.
                 wf.status = WorkflowStatus.CANCELLED
+                if stop:
+                    wf.error_message = None
             row.status = wf.status
             row.steps = _pack_steps(wf)
             row.updated_at = utcnow()
@@ -952,15 +959,17 @@ class WorkflowEngine:
         RUNNING row with no driver refuses deleting its owner, removing its
         project record and relocating its project, and the Run page shows it
         running, until a start after its step job has ended. The step job is
-        left to the job queue. A row CANCELLED meanwhile stays CANCELLED
-        (``_save_instance``). If the write fails, the row stays RUNNING and a
-        later start records it (``reconcile_orphaned_workflows``).
+        left to the job queue. A row CANCELLED meanwhile (a user's cancel
+        whose row this driver could not read) stays CANCELLED, without the
+        stop message, in the same commit (``_save_instance``). If the write
+        fails, the row stays RUNNING and a later start records it
+        (``reconcile_orphaned_workflows``).
         """
         wf.status = WorkflowStatus.FAILED
         wf.error_message = SERVER_STOPPED_ERROR.format(step=step_name)
         wf.completed_at = utcnow()
         try:
-            self._save_instance(wf)
+            self._save_instance(wf, stop=True)
         except Exception:
             logger.warning(
                 "Could not record workflow %s as stopped with the server; "
@@ -968,19 +977,6 @@ class WorkflowEngine:
                 workflow_id,
                 exc_info=True,
             )
-        else:
-            if wf.status == WorkflowStatus.CANCELLED:
-                # The save found the row cancelled meanwhile (a user's cancel
-                # whose row this driver could not read): no stop to tell.
-                wf.error_message = None
-                try:
-                    self._save_instance(wf)
-                except Exception:
-                    logger.warning(
-                        "Could not clear the stop message of cancelled workflow %s",
-                        workflow_id,
-                        exc_info=True,
-                    )
         self._polling_tasks.pop(workflow_id, None)
 
     def _cancelled_by_user(self, workflow_id: str) -> bool:

@@ -319,6 +319,34 @@ async def test_a_user_cancel_whose_row_the_driver_cannot_read_has_no_stop_messag
 
 
 @pytest.mark.asyncio
+async def test_the_stop_message_never_reaches_a_cancelled_row(
+    session_factory, tmp_path, two_steps, monkeypatch
+):
+    """As above, and no save after the stop's own succeeds: the stop message
+    is dropped in the save that keeps CANCELLED, not by a later one."""
+    engine, wf_id, task, _queue = await _started(session_factory, tmp_path)
+    monkeypatch.setattr(engine, "_cancelled_by_user", lambda _wf_id: False)  # the read failed
+    real_save = engine._save_instance
+    stop_saves = []
+
+    def save(wf, **kwargs):
+        if wf.status == WorkflowStatus.FAILED or stop_saves:
+            stop_saves.append(wf.status)
+            if len(stop_saves) > 1:
+                raise OperationalError("UPDATE", {}, Exception("database is locked"))
+        return real_save(wf, **kwargs)
+
+    monkeypatch.setattr(engine, "_save_instance", save)
+
+    assert await engine.cancel_workflow(wf_id)
+    await asyncio.wait([task], timeout=5)
+
+    wf = engine.get_workflow(wf_id)
+    assert (wf.status, wf.error_message) == (WorkflowStatus.CANCELLED, None)
+    assert stop_saves == [WorkflowStatus.FAILED]
+
+
+@pytest.mark.asyncio
 async def test_a_step_that_ends_during_cancel_workflow_starts_no_next_step(
     session_factory, tmp_path, two_steps, monkeypatch
 ):
