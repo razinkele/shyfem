@@ -28,8 +28,9 @@
 # listed apart and is not a bounds finding, but it fails the gate as well:
 # a run that did not finish has not been checked.  Prints "BOUNDS GATE:
 # PASS" or "FAIL" (also FAIL when no compile line carried the flag) and
-# exits 0 or 1; the run logs stay in the scratch folder (its path is the
-# last line).
+# exits 0 or 1.  The throwaway work tree is removed on every exit.  On
+# FAIL (or with KEEP=1) the run logs stay in the scratch folder (its path
+# is the last line); on PASS the scratch folder is removed.
 #------------------------------------------------------------------------
 set -u
 H="${1:-HEAD}"
@@ -39,6 +40,10 @@ MM="${HERE#"$W"/}"		# testcases/examples/mar_menor
 P="$(mktemp -d "${TMPDIR:-/tmp}/lgrbounds.XXXXXX")" || exit 1
 echo "bounds gate on $(git -C "$W" rev-parse --short "$H"): $P  $(date +%H:%M:%S)"
 git -C "$W" worktree add --detach "$P/wt" "$H" > "$P/wt_add.log" 2>&1 || { cat "$P/wt_add.log"; exit 1; }
+# every exit removes the work tree (the git archive, shypre and cd exits
+# below left it registered, with its build); the normal end removes it
+# first and reports it
+trap 'git -C "$W" worktree remove --force "$P/wt" > /dev/null 2>&1' EXIT
 # shellcheck disable=SC2086
 ( cd "$P/wt" && PATH=/usr/bin:$PATH nice -n 10 make fem FGNU_BOUNDS=-fcheck=bounds ${LGR_MAKE_FLAGS:-} > "$P/build.log" 2>&1 )
 brc=$?
@@ -88,5 +93,10 @@ if [ "$nflag" = 0 ]; then echo "BOUNDS GATE: FAIL (the build was not bounds-chec
 elif [ $nbad != 0 ]; then echo "BOUNDS GATE: FAIL ($nbad runs with a runtime message; $nother runs that did not end for another reason)"; rc=1
 elif [ $nother != 0 ]; then echo "BOUNDS GATE: FAIL ($nother runs did not end: not a bounds finding, but those runs were not checked)"; rc=1
 else echo "BOUNDS GATE: PASS"; rc=0; fi
-echo "$(date +%H:%M:%S)  logs in $P/mm"
+if [ "$rc" = 0 ] && [ "${KEEP:-0}" != 1 ]; then
+  cd "$W" && case "$P" in */lgrbounds.*) rm -rf "$P" ;; esac
+  echo "$(date +%H:%M:%S)  scratch folder $P removed (KEEP=1 keeps it)"
+else
+  echo "$(date +%H:%M:%S)  logs in $P/mm"
+fi
 exit "$rc"

@@ -340,11 +340,11 @@ end do
 |----------|--------|-------|-------|
 | Division-by-zero guards | 3 unguarded | All guarded (hydro, concentration, turbulence) | 1, Safety |
 | Stack overflow risk | 3 files | All fixed (allocatable/save or allocatable locals) | 1, Safety |
-| `allocate` with `stat=` | Inconsistent | 365+ checked (100%) | 2 |
+| `allocate` with `stat=` | Inconsistent | 365+ checked; 12 in src/shyfem still have no `stat=` (assimil.f90, assimil_admin.f90; counted 2026-12-28) | 2 |
 | `open` with `iostat=` | Inconsistent | All checked (100%) | 2 |
 | `open` with `newunit=` | Hardcoded units | All modernized | 2,4 |
-| `stop` → `MPI_ABORT` | 205 bare stops | All replaced | 2 |
-| GOTO statements | 87 across 14 files | 0 remaining | 4 |
+| `stop` → `MPI_ABORT` | 205 bare stops | 205 replaced; 1061 `stop` statements remain in src/shyfem (97 files), 1030 of them `stop 'error stop …'`, which exits 0 (#338; counted 2026-12-28) | 2 |
+| GOTO statements | 87 across 14 files | 87 removed; 119 numeric `go to` remain in src/shyfem (counted 2026-12-28) | 4 |
 | Physical constants | Hardcoded everywhere | `mod_physical_constants` | 4 |
 | `getpar`/`dgetpar` | External declarations | `module para` (163 callers) | 4 |
 | Save/data patterns | 246 three-line patterns | Single-line initializers | 4 |
@@ -358,12 +358,12 @@ end do
 | Metric | Status | Notes |
 |--------|--------|-------|
 | `implicit none` | 100% | All program units |
-| GOTO statements | 0 | Fully eliminated |
+| GOTO statements | 119 | Numeric `go to` in src/shyfem: matrix_inv.f90 96, assimil_admin.f90 8, rstinf.f90 7, rst2shy.f90 5, assimil.f90 3 (2026-12-28) |
 | Common blocks (core) | 0 | All in modules; 14 files in tools/obsolete retain legacy blocks |
 | Equivalence statements | 2 | Only in PostScript tools (acceptable) |
 | Fixed-format files | 61 (5.8%) | Tools/obsolete only; core is 100% free-format |
 | Intent declarations | 1,206+ | Good coverage across 50+ files |
-| Error handling | Comprehensive | All allocations, I/O operations checked |
+| Error handling | Partial | 12 allocations in src/shyfem without `stat=`; 1030 `stop 'error stop …'` lines exit 0 (#338) |
 
 ### 6.3 Residual Issues
 
@@ -719,7 +719,7 @@ Estimated 500+ files that are no longer built or referenced.
 - Dockerfile: debian:bookworm + multi-stage build
 
 ### Phase 2: Safety & Correctness (PRs #2-3, 2026-02-05)
-- `stat=` on all allocations (365+ calls)
+- `stat=` on 365+ allocations (not all: see 6.1)
 - `stop` → `MPI_ABORT` (205 occurrences)
 - `iostat=` on all open() calls
 - MPI min/max routines in mpi_buffer.f90

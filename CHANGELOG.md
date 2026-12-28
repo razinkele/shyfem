@@ -187,8 +187,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `shyparts_custom.f90` (the SDDA partitioner) calls `connect_init` and `connect_get_grades` as external routines, but they are procedures of the module `mod_connect`, and `connect_init` takes an `ierr` argument more: a clean SDDA build stops with "undefined reference to `connect_init_'". The refusal uses the `checkv` check that already stops unsupported `SOLVER` values; `make clean` and `make cleanall` still run with `PARTS=SDDA`.
   - The SDDA sources and the `PARTS=SDDA` branch of `src/utils/shympi/Makefile` stay. A `make` run inside a sub-directory does not run `checkv`, as for the other refusals.
 
+### Fixed — Gates
+
+- **The weutro gate `check_eco.sh` fails on a NaN or an Inf in the bio output, and when `shyelab` stops part way** (GATE-2 of the 2026-12-15 review). It converted each value with `+0` before testing it for NaN, and gawk reads "NaN" and "Infinity" as 0; its status was awk's, so a `shyelab -write` that died with SIGFPE on a NaN (exit 136) passed too. On copies of an `eco_2d` output with one value set to NaN (a middle record, the last record) or to +Inf (DO, the last record), the old lines passed all three; the gate now runs `shyelab -write` once, requires exit 0, and looks for NaN, Inf and `***` in the text first. `./check_eco.sh FILE.eutro.shy …` checks given files without a model run.
+- **The weutro gate `check_omp.sh` checks what it says: the 1- and 4-thread runs used 1 and 4 threads, and their bio output is bit-identical** (GATE-10). It compared the six-digit layer-1 means of the last record, and never looked at the thread count: with `nomp = 1` in the 4-thread case it passed, and it passed a pair of files with one value one unit in the last place apart in a middle record. It now reads the model's "for simulation used OMP threads" lines and compares the files with `shyelab -diff` (exit 99).
+- **`check_iheat8.sh` no longer deletes the files of another run in the same folder** (GATE-11). Its cleanup glob `ih8$$*` of process 123 also matched the files of process 1234; the tag ends with `_` now, as in `check_stress_wind.sh`.
+- **`check_lgr_bounds.sh` removes its throwaway git work tree on every exit, and its scratch folder on PASS** (GATE-12). The exits after the build (`git archive`, `shypre`, `cd`) left the work tree registered in the repository, with its bounds build. The folder and its logs stay on FAIL, or with `KEEP=1`.
+
 ### Changed — Docs
 
+- **`CODEBASE_ANALYSIS.md` gives the current counts where it said "All replaced", "0 remaining" and "100 %"** (GATE-8). In `src/shyfem` there are 1061 `stop` statements in 97 files, 1030 of them `stop 'error stop …'` (#338), 119 numeric `go to` (96 in `matrix_inv.f90`) and 12 `allocate` without `stat=`.
 - **The manual and the parameter docs say what an omitted or unused key does.** Each sentence was checked against the code, and the run-time ones by a run:
   - `date` has no default: a run without it stops at start-up (exit 33, also with a date string as `itanf`); the docs said "Default 0" and that only the time keys are compulsory.
   - `thpar`, `shpar` and `chpar` default to `dhpar`, `nad` to `nadist`, and `dlat` to the latitude stored in the basin; the docs said 0. `c_phi` defaults to 0, not 0.9996 (a copy of `c_skal`'s line).
@@ -200,6 +208,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `adjtime` defaults to -1, not 0. The sediment reset is done in the time step that ends exactly at t = `adjtime`. In a run that starts at t = 0, a run with `adjtime` omitted and one with `adjtime = 0` did no reset; one with `adjtime = 1800` (time step 300 s) reset once, in the step that ends at 1800 s.
   - `itmsed` was documented only as the start of the sediment output, but the sediment model also runs only from the first time step that ends at t ≥ `itmsed`: with `itmsed = 3600`, `adjtime = 1800` did no reset and `adjtime = 5400` reset once. The `adjtime` text now names that condition.
   - The `ibarcl` text named `salttaip`; a STR with that key stops with "no parameter with this name" (exit 7).
+
+### Removed
+
+- **`add_allocate_checks.py` and `fix_allocate.py`** (GATE-9). Nothing used them, and each rewrote source files at a fixed absolute path of one machine, whatever checkout it was run from: one-off scripts of the allocation work of February 2026.
 
 ### Changed — CI
 
