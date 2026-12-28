@@ -119,6 +119,14 @@
 #        -proj EC with a central latitude at or next to 90 on a cartesian
 #          basin: the result is not longitude and latitude. Also refused
 #          with -quiet, which ran to the end before
+#   6. TOOL-3, one of the program's own options after the file names,
+#      which was taken for a file name and ignored (exit 0): exit 7 and
+#      "option after the file names: -X" on stdout, for shyelab -split,
+#      shyplot -varid 1, shyparts -np 2, shypre -noopti (the no form of
+#      the flag opti) and shyfem -quiet; and shyfem still runs with
+#      -skip_petscrc after the STR file (exit 0), which the UI passes to
+#      shyfem-petsc there for PETSc: an option the program does not know
+#      is left alone
 #
 # Needs shyfem, extelab, flxelab, femelab, tselab, shyproj and the seven
 # tools on PATH; od, dd, python3 and (for no core dumps) prlimit.
@@ -863,6 +871,16 @@ eco_row() {   # PARAM LINKED-MSG MESSAGE
 }
 eco_row ibio "No ecological module has been linked" "error stop ecological_module: ibio"
 eco_row imerc "you will have to set MERCURY = true" "error stop mercury_init: mercury module is not linked"
+
+echo "=== an option after the file names (exit 7, TOOL-3)"
+row 7 "option after the file names: -split" shyelab mm_lgr.hydro.shy -split
+row 7 "option after the file names: -varid" shyplot mm_lgr.hydro.shy -varid 1
+row 7 "option after the file names: -np" shyparts GRID/MM_coarse.grd -np 2
+row 7 "option after the file names: -noopti" shypre GRID/MM_geo.grd -noopti
+row 7 "option after the file names: -quiet" shyfem mm_lgr.str -quiet
+ROW_TIMEOUT=600    # a full mm_lgr.str run, as the first one above
+row 0 "" shyfem mm_lgr.str -skip_petscrc
+ROW_TIMEOUT=300
 
 echo "$n rows, $nfail failed"
 verdict $rc
