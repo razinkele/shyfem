@@ -10,7 +10,12 @@
 #   2. mm_hyd_11 (tilted open boundary, serial only): stops with the
 #      "not supported with MPI" message and a non-zero exit
 #   3. mm_rst_write, then mm_rst_read: a restart written and read on NP
-#      processes ends normally
+#      processes ends normally; the write run starts without
+#      mm_rst_write.rst and leaves it, not empty, and the read run says
+#      "A restart has been performed" once from each process and never
+#      "Continuing with cold start" (it has ityrst = 1: without the file,
+#      or with an empty one, it went on from a cold start and ended
+#      normally, RST-3)
 #   4. ../restart_strip (a 6-node mesh), when NP >= 3: stops with the
 #      "use fewer MPI processes" message and a non-zero exit, with no
 #      floating-point exception
@@ -327,6 +332,10 @@ else
 fi
 
 echo "=== 3. restart written and read on $NP processes"
+# mm_rst_read has ityrst = 1: without the file it goes on from a cold
+# start and ends normally (RST-3), so a left-over file must not stand in
+# for the one the write run makes
+rm -f mm_rst_write.rst
 for sim in mm_rst_write mm_rst_read; do
   if mpi "$sim" && grep -q "simulation end" "$sim.mpi.log"; then
     if ranks_ok "$sim.mpi.log"; then echo "$sim: ended"; else fail "$(ranks_msg "$sim.mpi.log")"; fi
@@ -334,6 +343,19 @@ for sim in mm_rst_write mm_rst_read; do
     tail -5 "$sim.mpi.log"; fail "$sim did not end on $NP processes"
   fi
 done
+if [ -s mm_rst_write.rst ]; then
+  echo "mm_rst_write: wrote mm_rst_write.rst"
+else
+  fail "mm_rst_write wrote no mm_rst_write.rst (or an empty one)"
+fi
+nrst=$(grep -c "A restart has been performed" mm_rst_read.mpi.log)
+if grep -q "Continuing with cold start" mm_rst_read.mpi.log; then
+  fail "mm_rst_read went on from a cold start: it did not read mm_rst_write.rst"
+elif [ "$nrst" != "$NP" ]; then
+  fail "mm_rst_read: 'A restart has been performed' $nrst times, not once from each of $NP processes"
+else
+  echo "mm_rst_read: read the restart file on each of the $NP processes"
+fi
 
 echo "=== 4. a 6-node mesh on $NP processes must stop with a clear message"
 if [ "$NP" -lt 3 ]; then
