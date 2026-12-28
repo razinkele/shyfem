@@ -1588,10 +1588,12 @@
 !		\item[-1] release one particle in each layer
 !		\item[$<$ -1] release n = abs(|ipvert|) particles randomly
 !		\end{description}
-!		The releases other than 0 use the layers |lintop| to
+!		In a basin with more than one layer and |ilagr| 2 or 3,
+!		the releases other than 0 use the layers |lintop| to
 !		|linbot| (the regular and random ones from the top of
 !		|lintop|); an element with no layer between them releases
-!		nothing.
+!		nothing. With |ilagr| = 1 or a basin of one layer every
+!		value releases one particle in the surface layer.
 !		A value below -1 (the random release; the random depths are
 !		drawn in a 3D run with |ilagr| = 2) is not supported on
 !		several MPI processes: the run stops at start-up.
