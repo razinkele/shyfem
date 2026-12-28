@@ -64,8 +64,12 @@ cd "$WORK/GRID" && shypre MM_coarse.grd > shypre.log 2>&1 \
 cd "$WORK"
 
 # OMP_DYNAMIC=false: the runtime may not give a parallel region fewer
-# threads than asked
+# threads than asked; OMP_MAX_ACTIVE_LEVELS=1: the mercury loop is a
+# top-level parallel region (ecological_module is called outside the
+# main loop's region), and an inherited 0 would run it on one thread
+# while the model's log still gives the number set
 export OMP_NUM_THREADS="$THREADS" OMP_THREAD_LIMIT="$THREADS" OMP_DYNAMIC=false
+export OMP_MAX_ACTIVE_LEVELS=1
 export HWLOC_COMPONENTS="${HWLOC_COMPONENTS:--opencl}"
 
 rc=0
