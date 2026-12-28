@@ -245,7 +245,6 @@ Domain decomposition based on METIS graph partitioning:
 | `mpi_debug.f90` | Debug output utilities |
 | `mpi_check.f90` | Partition consistency validation |
 | `mpi_custom.f90` | Custom partitioning options |
-| `mpi_dummy.f90` | Single-processor fallback |
 | `shyparts_metis.f90` | METIS interface (weighted by vertical levels) |
 | `shyparts_custom.f90` | User-defined partitioning |
 | `shyparts_util.f90` | Partition quality checks |

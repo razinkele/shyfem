@@ -189,7 +189,7 @@ These options in `Rules.make` control optional features:
 ```makefile
 # Parallelization
 PARALLEL_OMP = false          # OpenMP (true/false)
-PARALLEL_MPI = NODE           # MPI: NONE, NODE, ELEM
+PARALLEL_MPI = NODE           # MPI: NODE only (no MPI-free build exists)
 
 # Partitioning library (required for MPI)
 PARTS = METIS                 # NONE, METIS, PARMETIS
