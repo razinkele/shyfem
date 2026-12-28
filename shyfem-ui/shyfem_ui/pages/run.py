@@ -65,6 +65,7 @@ from shyfem_ui.services.shyfem_wrapper import ShyfemWrapper
 from shyfem_ui.services.str_paths import checked_str_for_run
 from shyfem_ui.services.str_validator import validate_str
 from shyfem_ui.services.workflow import (
+    StepJobNotStopped,
     WorkflowEngine,
     WorkflowStatus,
     template_uses_input_grd,
@@ -1842,8 +1843,8 @@ def run_server(
         if not wf_id:
             return
         try:
-            # Shielded: it cancels the step's job (see _cancel_active_job,
-            # #411) and then records the workflow as cancelled.
+            # Shielded: it records the workflow as cancelled and then cancels
+            # the step's job (see _cancel_active_job, #411).
             ok = await asyncio.shield(workflow_engine.cancel_workflow(wf_id))
             if ok:
                 ui.notification_show("Workflow cancelled", type="warning", duration=4)
@@ -1851,6 +1852,10 @@ def run_server(
                 ui.notification_show("Workflow is no longer active", type="message", duration=4)
             # Nudge the panel to re-render with the final state
             active_workflow_id.set(wf_id)
+        except StepJobNotStopped as e:
+            # Cancelled, with no Cancel left on the panel: say where the step's
+            # job can be stopped. The panel redraws on the driver's last save.
+            ui.notification_show(str(e), type="error", duration=10)
         except Exception as e:
             ui.notification_show(f"Cancel failed: {e}", type="error", duration=6)
 
