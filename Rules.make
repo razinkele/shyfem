@@ -110,7 +110,8 @@ INTEL_VERSION = IFORT
 PARALLEL_OMP = false
 #PARALLEL_OMP = true
 
-#PARALLEL_MPI = NONE
+# NODE only: NONE (no MPI) does not exist any more - the NODE binary
+# runs on 1 process - and ELEM is not ready
 PARALLEL_MPI = NODE
 #PARALLEL_MPI = ELEM
 
@@ -527,6 +528,10 @@ endif
 ifeq ($(PARALLEL_MPI),ELEM)
   RULES_MAKE_PARAMETERS = RULES_MAKE_PARAMETER_ERROR
   RULES_MAKE_MESSAGE = "MPI on element partition is not yet ready"
+else ifneq ($(PARALLEL_MPI),NODE)
+  RULES_MAKE_PARAMETERS = RULES_MAKE_PARAMETER_ERROR
+  # the recipe echoes the message unquoted: no ; ( ) or quotes in it
+  RULES_MAKE_MESSAGE = "PARALLEL_MPI = $(PARALLEL_MPI) is not supported - only NODE: no MPI-free SHYFEM build exists and the NODE binary runs on 1 process"
 endif
 
 ifeq ($(WW3),true)

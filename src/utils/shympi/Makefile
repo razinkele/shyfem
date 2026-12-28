@@ -37,12 +37,13 @@ ifeq ($(PARTS),$(filter $(PARTS),METIS PARMETIS))
   LIBG_METIS = -L$(METISDIR)/lib -lmetis
 endif
 
+# NODE only: no MPI-free build exists (mpi_dummy.f90, the stand-in of
+# PARALLEL_MPI = NONE, no longer compiled with this tree and was removed)
 ifeq ($(PARALLEL_MPI),NODE)
   MOD = mpi_node.o mpi_node_internal.o
   MPI_FILE = MPI_NODE
 else
-  MOD = mpi_dummy.o
-  MPI_FILE = MPI_NONE
+  $(error PARALLEL_MPI = $(PARALLEL_MPI): only NODE is supported, no MPI-free SHYFEM build exists; the NODE binary runs on 1 process)
 endif
 
 #---- next is needed if PARALLEL_MPI or PARTS has changed -> recreate library
@@ -239,8 +240,6 @@ mpi_check.o: ../../../lib/mod/basin.mod \
 mpi_custom.o: ../../../lib/mod/basin.mod \
 		../../../lib/mod/shympi.mod 
 mpi_debug.o: ../../../lib/mod/shympi.mod
-mpi_dummy.o: ../../../lib/mod/basin.mod \
-		../../../lib/mod/levels.mod 
 mpi_general.o: ../../../lib/mod/basin.mod \
 		../../../lib/mod/shympi.mod 
 mpi_ghost.o: ../../../lib/mod/basin.mod \
