@@ -291,12 +291,16 @@ async def test_a_cancel_whose_mark_cannot_be_written_still_stops_and_cancels(
     job_id = await queue.submit(_spec(tmp_path / "work"))
     tool = await _until(lambda: _read_pid(pidfile))
     groups.append(os.getpgid(tool))
+    # Past the supervisor's look at the row, one read right after its pid
+    # record (SVC-1): a cancel before it is seen there, not as a signal.
+    files = JobFiles.for_stdout(queue._jobs[job_id].stdout_file)
+    await _until(lambda: read_json(files.pid))
+    await asyncio.sleep(0.5)
 
     assert await queue.cancel(job_id) is True
 
     assert fired
     await _until(lambda: not _alive(tool), timeout=5)
-    files = JobFiles.for_stdout(queue._jobs[job_id].stdout_file)
     record = await _until(lambda: read_json(files.exit))
     assert (record["cancelled"], record["signalled"]) == (False, True)  # no mark seen
     await asyncio.sleep(1.0)  # the supervisor tries to record its failure, and loses
@@ -541,3 +545,25 @@ async def test_the_next_worker_keeps_the_time_limit_of_a_signalled_run(db, tmp_p
     assert job.status == JobStatus.FAILED
     assert job.error_message == jr.timed_out_text(None)
     assert job.error_message != SUPERVISOR_STOPPED_ERROR
+
+
+def test_a_supervisor_stops_a_tool_whose_row_another_worker_ended(
+    runner, monkeypatch, tmp_path, db, emails  # noqa: F811
+):
+    """SVC-1: a worker that watches a job another worker queued can end its
+    row (a cancel, or the end of a job whose worker is gone) while that
+    worker launches it. The supervisor reads the row after its pid record
+    and stops the tool: it must not run on behind an ended row."""
+    import time
+
+    job_id = "svc1-ended-elsewhere"
+    work = tmp_path / "work"
+    _row_for(job_id, work, status=JobStatus.CANCELLED)
+    started = time.monotonic()
+    _run_supervisor(runner, monkeypatch, job_id, work, "sleep 30\n")
+    assert time.monotonic() - started < 10
+
+    record = read_json(JobFiles.for_stdout(work / f"{job_id}.stdout").exit)
+    assert (record["cancelled"], record["signalled"]) == (True, False)
+    assert _row(job_id)["status"] == JobStatus.CANCELLED
+    assert emails == []

@@ -171,12 +171,13 @@ def supervisor_alive(pid: int | None, job_id: str) -> bool:
 def process_start(pid: int) -> int | None:
     """The start time of process ``pid`` (clock ticks after boot), or None
     if there is no such process or it has ended: a process killed but not
-    yet reaped (state Z, then X) still has its /proc entry (#511)."""
+    yet reaped (state Z, then X; x on kernels 2.6.33 to 3.13) still has its
+    /proc entry (#511)."""
     try:
         text = Path(f"/proc/{pid}/stat").read_text()
         # the command name, in parentheses, can hold spaces and ")"
         fields = text[text.rindex(")") + 2 :].split()
-        if fields[0] in ("Z", "X"):
+        if fields[0] in ("Z", "X", "x"):
             return None
         return int(fields[19])
     except (OSError, ValueError, IndexError):

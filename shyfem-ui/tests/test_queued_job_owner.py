@@ -138,6 +138,38 @@ def _queued_row(tmp_path: Path, owner: dict | None, status=JobStatus.QUEUED) -> 
     return job_id
 
 
+@pytest.fixture
+def gates(shyfem_dir, tmp_path):
+    """The tool of the n-th job runs until ``go.<n>`` exists in the returned
+    folder, and writes its process id to ``pid.<n>`` (jobs run one at a
+    time). Every gate is opened after the test, so no tool is left behind."""
+    d = tmp_path / "gates"
+    d.mkdir()
+    _tool(
+        shyfem_dir,
+        f'd="{d}"; n=0; while [ -e "$d/started.$n" ]; do n=$((n+1)); done\n'
+        ': > "$d/started.$n"; echo $$ > "$d/pid.$n"\n'
+        'while [ ! -e "$d/go.$n" ]; do sleep 0.02; done\necho done\n',
+    )
+    yield d
+    for n in range(10):
+        (d / f"go.{n}").touch()
+
+
+def _pid(path: Path) -> int | None:
+    try:
+        return int(path.read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _running(pid: int) -> bool:
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().split(")")[-1].split()[0] not in "ZXx"
+    except OSError:
+        return False
+
+
 def _hold_first_slot(shyfem_dir: Path, tmp_path: Path) -> Path:
     """A tool that runs until the returned file exists."""
     gate = tmp_path / "go"
@@ -202,9 +234,8 @@ def test_liveness_of_an_owner(children):
 
 
 @pytest.mark.asyncio
-async def test_a_live_workers_queued_job_is_left_alone(db, shyfem_dir, tmp_path):
+async def test_a_live_workers_queued_job_is_left_alone(db, shyfem_dir, tmp_path, gates):
     owner = _owner_queue(shyfem_dir)
-    gate = _hold_first_slot(shyfem_dir, tmp_path)
     first = await owner.submit(_spec(tmp_path / "work"))
     queued = await owner.submit(_spec(tmp_path / "work"))
     await _until(lambda: owner._jobs[queued].status == JobStatus.QUEUED)
@@ -214,8 +245,11 @@ async def test_a_live_workers_queued_job_is_left_alone(db, shyfem_dir, tmp_path)
     assert jobs[queued].status == JobStatus.QUEUED
     assert _row(queued)["status"] == JobStatus.QUEUED
 
-    gate.touch()  # the owner starts the queued job; the later worker follows it
+    (gates / "go.0").touch()  # the owner starts the queued job; the later worker follows it
     await _until(lambda: _row(first)["status"] == JobStatus.COMPLETED)
+    await _until(lambda: later._jobs[queued].status == JobStatus.RUNNING)
+    assert _row(queued)["status"] == JobStatus.RUNNING
+    (gates / "go.1").touch()
     await _until(lambda: later._jobs[queued].status == JobStatus.COMPLETED)
     await _until(lambda: owner._jobs[queued].status == JobStatus.COMPLETED)
     assert _row(queued)["status"] == JobStatus.COMPLETED
@@ -339,3 +373,86 @@ async def test_the_owner_takes_an_end_another_worker_recorded(db, shyfem_dir, tm
 def test_the_owner_record_goes_with_the_job_files(tmp_path):
     files = JobFiles.for_stdout(tmp_path / "x.stdout")
     assert files.owner in files.all()
+
+
+@pytest.mark.asyncio
+async def test_a_cancel_from_another_worker_stops_a_job_its_owner_started(
+    db, shyfem_dir, tmp_path, gates
+):
+    """The owner starts the job before the watching worker looks again; a
+    cancel there must still stop the tool, not only end the row."""
+    owner = _owner_queue(shyfem_dir)
+    await owner.submit(_spec(tmp_path / "work"))
+    queued = await owner.submit(_spec(tmp_path / "work"))
+    await _until(lambda: owner._jobs[queued].status == JobStatus.QUEUED)
+    later = _next_worker(shyfem_dir)
+    later.QUEUED_POLL_SECONDS = 600  # it does not look again during the test
+    await later.list_jobs()
+
+    (gates / "go.0").touch()
+    tool = await _until(lambda: _pid(gates / "pid.1"))
+    await _until(lambda: read_json(JobFiles.for_stdout(owner._jobs[queued].stdout_file).pid))
+    assert later._jobs[queued].status == JobStatus.QUEUED  # it has not seen the start
+
+    assert await later.cancel(queued)
+    await _until(lambda: not _running(tool))
+    await _until(lambda: not owner._jobs[queued].is_active)
+    assert owner._jobs[queued].status == JobStatus.CANCELLED
+    assert _row(queued)["status"] == JobStatus.CANCELLED
+
+
+@pytest.mark.asyncio
+async def test_a_job_found_lost_as_its_supervisor_starts_is_stopped(
+    db, shyfem_dir, tmp_path, gates
+):
+    """The watching worker found no supervisor and the owner gone, and ends
+    the row; a supervisor that recorded itself meanwhile (and so read the row
+    while it was still active) is stopped, as the row says the job never
+    started."""
+    owner = _owner_queue(shyfem_dir)
+    queued = await owner.submit(_spec(tmp_path / "work"))
+    tool = await _until(lambda: _pid(gates / "pid.0"))
+    await _until(lambda: read_json(JobFiles.for_stdout(owner._jobs[queued].stdout_file).pid))
+
+    later = _next_worker(shyfem_dir)
+    later.QUEUED_POLL_SECONDS = 600
+    later._history_loaded = True  # it found the job before the start
+    later._jobs[queued] = _copy(owner._jobs[queued])
+    later._queued_state = lambda job, files: ("lost", None)  # its last look, before the start
+    later.QUEUED_POLL_SECONDS = 0.05
+    task = asyncio.create_task(later._watch_queued(queued))
+    await asyncio.wait_for(task, 15)
+
+    await _until(lambda: not _running(tool))
+    assert _row(queued) == {"status": JobStatus.FAILED, "error": QUEUED_LOST_ERROR}
+    await _until(lambda: not owner._jobs[queued].is_active)
+    assert owner._jobs[queued].status == JobStatus.FAILED
+
+
+@pytest.mark.asyncio
+async def test_a_job_launched_by_a_gone_worker_is_watched_before_it_fails(
+    db, shyfem_dir, tmp_path, children
+):
+    """A launch record without a supervisor's: its supervisor may still be
+    starting, so the row is not ended at load but by the watch."""
+    child = subprocess.Popen(["sleep", "30"])
+    children.append(child)
+    record = {"pid": child.pid, "start": _start_ticks(child.pid)}
+    child.kill()
+    child.wait()
+    job_id = _queued_row(tmp_path, record, JobStatus.RUNNING)
+    stdout = tmp_path / "work" / f"{job_id}.stdout"
+    write_json_atomic(JobFiles.for_stdout(stdout).spec, {"job_id": job_id})
+    later = _next_worker(shyfem_dir)
+    later.QUEUED_POLL_SECONDS = 0.3
+    jobs = {j.id: j for j in await later.list_jobs()}
+    assert jobs[job_id].status == JobStatus.RUNNING
+    assert _row(job_id)["status"] == JobStatus.RUNNING
+    await _until(lambda: _row(job_id)["status"] == JobStatus.FAILED)
+    assert _row(job_id)["error"] == QUEUED_LOST_ERROR
+
+
+def _copy(job):
+    import dataclasses
+
+    return dataclasses.replace(job)
