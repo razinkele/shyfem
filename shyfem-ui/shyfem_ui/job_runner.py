@@ -13,10 +13,13 @@ the optional wall-clock timeout, writes ``<job>.exit``, then ends the job's DB
 row (only if the row is still active) and, if it did, sends the completion
 email. See :mod:`shyfem_ui.services.job_detached`.
 
-SIGTERM is a cancel: the supervisor kills the tool's process group, which it
-started and knows from memory, and leaves the row to the worker that
-recorded the cancel. So the worker never needs a process-group id read from
-a file the user could edit.
+SIGTERM stops the tool: the supervisor kills the tool's process group, which
+it started and knows from memory, so the worker never needs a process-group
+id read from a file the user could edit. A SIGTERM is a user's cancel only if
+the worker left the job's cancel mark first (``<job>.cancel``, SVC-7): then
+the row is left to the worker that recorded the cancel. Any other SIGTERM (a
+host shutdown, an administrator's kill) ends the job as a failure, recorded
+and emailed here.
 """
 
 from __future__ import annotations
@@ -33,6 +36,10 @@ from pathlib import Path
 
 from sqlalchemy.exc import SQLAlchemyError
 
+# A worker still running the code from before an update imports this module
+# lazily (``result_fields``, from its history load) while its own, older
+# ``job_detached`` and ``job_queue`` stay in memory: this module must import
+# from them only names they have always had (pinned by a test).
 from shyfem_ui.services.job_detached import (
     JobFiles,
     finalize_job_row,
@@ -44,15 +51,23 @@ from shyfem_ui.services.job_queue import JobStatus
 
 logger = logging.getLogger("shyfem_ui.job_runner")
 
+# error_message of a job whose supervisor was stopped by a SIGTERM that was not
+# a user's cancel (SVC-7): a host shutdown, or a kill from outside the app.
+# ``job_detached`` has the same text for the worker's side (see there why
+# neither imports it from the other; a test pins them equal).
+SUPERVISOR_STOPPED_ERROR = (
+    "stopped: a signal from outside the app (a host shutdown, or an administrator) ended the job"
+)
+
 POLL_SECONDS = 0.5
 KILL_GRACE_SECONDS = 1.5
 
-_cancel_requested = False
+_stop_requested = False
 
 
 def _on_sigterm(signum, frame) -> None:
-    global _cancel_requested
-    _cancel_requested = True
+    global _stop_requested
+    _stop_requested = True
 
 
 def _kill_group(pgid: int) -> None:
@@ -113,13 +128,20 @@ def run(spec: dict) -> int:
         raise
 
     return_code = child.returncode
+    # One read of the flag, which the handler can set at any moment, for the
+    # record and the row alike. A worker writes the mark before it signals a
+    # cancel; a SIGTERM without it came from outside the app.
+    stop = _stop_requested
+    cancelled = stop and _cancel_marked(files)
+    signalled = stop and not cancelled
     try:
         write_json_atomic(
             files.exit,
             {
                 "return_code": return_code,
                 "timed_out": timed_out,
-                "cancelled": _cancel_requested,
+                "cancelled": cancelled,
+                "signalled": signalled,
                 "finished_at": time.time(),
             },
         )
@@ -127,14 +149,30 @@ def run(spec: dict) -> int:
         # The record is for a worker that finds the row still active later;
         # the row itself is written below, with the real result.
         logger.warning("Could not write the exit record", exc_info=True)
-    if not _cancel_requested:  # a cancel is recorded by the worker that asked
-        _finalize(spec, files, return_code, timed_out)
+    if not stop and _stop_requested:
+        # A SIGTERM after that read, as the tool ended on its own: it stopped
+        # nothing. A user's cancel is still the worker's to record; any
+        # other leaves the tool's own result.
+        cancelled = _cancel_marked(files)
+    if not cancelled:  # a cancel is recorded by the worker that asked
+        _finalize(spec, files, return_code, timed_out, signalled)
     return return_code
 
 
+def _cancel_marked(files: JobFiles) -> bool:
+    """Whether the worker left a user's cancel mark (SVC-7). The row of a
+    user's cancel is written before the signal, so a mark that cannot be
+    checked costs only the exit record's word for it."""
+    try:
+        return files.cancel.exists()
+    except OSError:
+        logger.warning("Could not check the cancel mark", exc_info=True)
+        return False
+
+
 def _wait(child: subprocess.Popen, timeout: float | None) -> bool:
-    """Wait for the tool, killing its group on a cancel or at the time limit.
-    Returns True if the time limit stopped it."""
+    """Wait for the tool, killing its group on a SIGTERM (a user's cancel or
+    any other) or at the time limit. Returns True if the time limit stopped it."""
     started = time.monotonic()
     while True:
         try:
@@ -142,7 +180,7 @@ def _wait(child: subprocess.Popen, timeout: float | None) -> bool:
             return False
         except subprocess.TimeoutExpired:
             pass
-        if _cancel_requested:
+        if _stop_requested:
             _kill_group(child.pid)
             child.wait()
             return False
@@ -152,13 +190,21 @@ def _wait(child: subprocess.Popen, timeout: float | None) -> bool:
             return True
 
 
-def result_fields(spec: dict, files: JobFiles, return_code: int | None, timed_out: bool) -> dict:
+def result_fields(
+    spec: dict,
+    files: JobFiles,
+    return_code: int | None,
+    timed_out: bool,
+    signalled: bool = False,
+) -> dict:
     """The terminal fields of a job from its exit record and files.
 
     Shared by the supervisor and by a worker that finds an exit record left
     by a supervisor which died before it could end the row. ``spec`` must
     come from a trusted source (the launch record on stdin, or the DB row):
-    its ``cwd`` is where output files are looked for.
+    its ``cwd`` is where output files are looked for. ``signalled``: a
+    SIGTERM that was no user's cancel stopped the supervisor; a run it did
+    not let succeed fails with ``SUPERVISOR_STOPPED_ERROR`` (SVC-7).
     """
     from shyfem_ui.services.shyfem_wrapper import (
         TAIL_CHARS,
@@ -189,6 +235,8 @@ def result_fields(spec: dict, files: JobFiles, return_code: int | None, timed_ou
         # stderr. An exit-0 failure: the end of stderr, then tool_failure's line.
         error = (reason or (f"{tail}\n{failure}" if failure else tail)).strip()[-1000:]
         error = error or "Unknown error"
+        if signalled:
+            error = SUPERVISOR_STOPPED_ERROR
     wrapper = ShyfemWrapper(spec.get("shyfem_dir") or ".")
     output_files = wrapper._find_output_files(
         spec["tool_name"],
@@ -206,10 +254,16 @@ def result_fields(spec: dict, files: JobFiles, return_code: int | None, timed_ou
     }
 
 
-def _finalize(spec: dict, files: JobFiles, return_code: int | None, timed_out: bool) -> None:
+def _finalize(
+    spec: dict,
+    files: JobFiles,
+    return_code: int | None,
+    timed_out: bool,
+    signalled: bool = False,
+) -> None:
     """End the row and, if this process did, send the completion email."""
     job_id = spec["job_id"]
-    fields = result_fields(spec, files, return_code, timed_out)
+    fields = result_fields(spec, files, return_code, timed_out, signalled)
     status = fields.pop("status")
     try:
         won = finalize_job_row(job_id, status, **fields)

@@ -11,6 +11,7 @@ from pathlib import Path
 from shyfem_ui.config import get_config
 from shyfem_ui.services.job_detached import (
     ACTIVE_STATUSES,
+    SUPERVISOR_STOPPED_ERROR,
     JobFiles,
     finalize_job_row,
     read_json,
@@ -28,6 +29,16 @@ from shyfem_ui.services.job_queue import (
 from shyfem_ui.timeutil import utc_to_local, utcnow
 
 logger = logging.getLogger(__name__)
+
+
+def _cancel_marked(files: JobFiles) -> bool:
+    """Whether a worker's cancel left its mark for this job (SVC-7). A mark
+    that cannot be checked counts as none, as in the supervisor."""
+    try:
+        return files.cancel.exists()
+    except OSError:
+        logger.warning("Could not check the cancel mark", exc_info=True)
+        return False
 
 
 def write_output_line(stdout_fh, line: str) -> None:
@@ -322,14 +333,23 @@ class LocalJobQueue(JobQueue):
                     # Only named in the message, and only as a whole number.
                     "timeout": spec.get("timeout"),
                 }
-                fields = result_fields(
-                    trusted,
-                    files,
-                    exit_record.get("return_code"),
-                    bool(exit_record.get("timed_out")),
-                )
-                if exit_record.get("cancelled"):
-                    # Stopped by a cancel whose own record never landed.
+                timed_out = bool(exit_record.get("timed_out"))
+                # Only the four arguments every version of ``result_fields``
+                # takes: after a rollback the module on disk can be older than
+                # this worker. A signal stop's text is applied here, as
+                # ``result_fields`` applies it with ``signalled`` (SVC-7).
+                fields = result_fields(trusted, files, exit_record.get("return_code"), timed_out)
+                if (
+                    exit_record.get("signalled")
+                    and fields["status"] == JobStatus.FAILED
+                    and not timed_out
+                ):
+                    fields["error_message"] = SUPERVISOR_STOPPED_ERROR
+                if exit_record.get("cancelled") or _cancel_marked(files):
+                    # Stopped by a cancel whose own record never landed: the
+                    # supervisor's record says so, or the worker's mark does
+                    # (a SIGTERM that came after the supervisor read its stop
+                    # flag leaves the row to the worker that asked).
                     fields["error_message"] = "Job was cancelled"
                     fields["status"] = JobStatus.CANCELLED
                 return "finished", (fields.pop("status"), fields)
@@ -1078,13 +1098,14 @@ class LocalJobQueue(JobQueue):
 
     @staticmethod
     def _job_file_paths(stdout_file: str | None, stderr_file: str | None) -> list[Path]:
-        """Every file a job leaves in its working directory: its two logs and,
-        for a detached job, the launch, pid and exit records and the supervisor's
-        own log (J-01)."""
+        """Every file a job leaves: its two logs, in its working directory, and,
+        for a detached job, in the server's job state folder, the launch, pid
+        and exit records, the cancel mark (SVC-7) and the supervisor's own log
+        (J-01)."""
         paths = [Path(p) for p in (stdout_file, stderr_file) if p]
         if stdout_file:
             files = JobFiles.for_stdout(stdout_file)
-            paths += [files.spec, files.pid, files.exit, files.runner_log]
+            paths += [files.spec, files.pid, files.exit, files.cancel, files.runner_log]
         return paths
 
     def _delete_old_db_rows(
