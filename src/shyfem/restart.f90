@@ -1386,6 +1386,7 @@
 	date = 0
 	time = 0
 	iflag = 0
+	iconz_rst = 0	!a record before version 6 has no tracers (rst2shy)
 
         if( nvers >= 9 ) then
           read(iunit,iostat=ios) date,time

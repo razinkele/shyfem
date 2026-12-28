@@ -39,7 +39,9 @@
 #             stops with exit 33, all saying "unsupported restart file
 #             version"; all read it as version 20 (RST-7). The same with
 #             the version set to 2, below the oldest known (shyfem already
-#             refused it)
+#             refused it). rst2shy of strip_rst.rst joined with the version
+#             21 file reads that record with the model's reader: it stops
+#             with exit 33 (it read it as version 20, exit 0)
 #   checkval: rstinf -checkval exits 7; it checked nothing, exit 0 (RST-8)
 #   ityrst2 : a file with records at 00:30 and 01:00 read with ityrst = 2
 #             for 00:45: the log names 01:00, the record read, as the time
@@ -62,7 +64,12 @@
 #             tracers" (it ended in that runtime error too, and without
 #             it wrote the second record's tracers wrong), and so does
 #             rst2shy of a none-then-2 file (it ended with exit 0 and no
-#             tracer output)
+#             tracer output). strip_v5.rst is a version 5 record (no tracer
+#             section) made of strip_rst.rst's Fortran records: rstinf
+#             reads it as version 5 and rst2shy refuses it alone, as a 3d
+#             file older than version 10; joined after strip_tr2.rst it
+#             makes rst2shy exit 7 with "another number of tracers" (it
+#             wrote the version 5 record with the first record's tracers)
 #
 # The overrun only faults reliably in a bounds-checked build:
 #   PATH=/usr/bin:$PATH make fem BOUNDS=true
@@ -149,7 +156,11 @@ grep -q "A restart has been performed" warm.log \
 
 rc=0
 NOCORE=""
-command -v prlimit > /dev/null && NOCORE="prlimit --core=1:1"
+# no core files from the runs that are meant to fail; a hard core limit
+# of 0 cannot be raised to 1, so the wrapper is used only where it works
+if command -v prlimit > /dev/null && prlimit --core=1:1 true > /dev/null 2>&1; then
+  NOCORE="prlimit --core=1:1"
+fi
 # expect NAME WANT PATTERN CMD...: CMD exits WANT, its output holds the
 # fixed string PATTERN ("" for none), and no Fortran runtime error
 expect() {
@@ -185,7 +196,7 @@ mkstr() {
 # wanted LOG ID: the restart table of LOG says whether id ID is wanted (T/F)
 wanted() { awk -v id="$2" '/id bwant bavail buse/ { t = 1; next } t && $1 == id { print $2; exit }' "$1"; }
 
-rm -f strip_flg.* strip_v21.* strip_rv21.* strip_v2.* strip_rv2.* strip_rst3.* strip_r45.* strip_r60.* strip_r90.* strip_tr*.*
+rm -f strip_flg.* strip_v21.* strip_v21later.* strip_rv21.* strip_v2.* strip_rv2.* strip_v5.* strip_rst3.* strip_r45.* strip_r60.* strip_r90.* strip_tr*.*
 
 # RST-4
 mkstr strip_warm.str strip_flg strip_rst.rst "flgrst = 1000000001"
@@ -266,6 +277,35 @@ mkstr strip_warm.str strip_trcat20 strip_tr20.rst "iconz = 1"
 expect tracers_2_then_0_read_1 0 "A restart has been performed" shyfem strip_trcat20.str
 expect tracers_1_then_2_rst2shy 7 "another number of tracers" rst2shy strip_tr12.rst strip.bas
 expect tracers_0_then_2_rst2shy 7 "another number of tracers" rst2shy strip_tr02.rst strip.bas
+# a version 5 record: the header (time 3600 s, no date before version 9),
+# nkn/nel/nlv, no vertical records (version 10), the five hydro arrays,
+# hm3v, ibarcl and salt/temp/rho: records 0, 3, 7-11 and 19-23 of the
+# version 20 record, whose 12-18 are the hydro arrays version 20 adds
+python3 -I - strip_rst.rst strip_v5.rst << 'MKV5'
+import struct, sys
+data = open(sys.argv[1], 'rb').read()
+recs = []; p = 0
+while p < len(data):
+    n = struct.unpack('<i', data[p:p+4])[0]
+    recs.append(data[p+4:p+4+n]); p += 8 + n
+_, nvers, nrec = struct.unpack('<3i', recs[0])
+if nvers != 20 or len(recs) < 24 or struct.unpack('<i', recs[20])[0] != 1:
+    sys.exit("not the version 20 record with ibarcl = 1 this expects")
+out = [struct.pack('<3i', 3600, 5, nrec)]
+out += [recs[i] for i in (3, 7, 8, 9, 10, 11, 19, 20, 21, 22, 23)]
+with open(sys.argv[2], 'wb') as f:
+    for b in out:
+        f.write(struct.pack('<i', len(b)) + b + struct.pack('<i', len(b)))
+MKV5
+check v5_file $? "strip_v5.rst written"
+expect v5_rstinf 0 "" rstinf strip_v5.rst
+v="$(awk '/^version nrec/ { getline; print $1, $6; exit }' v5_rstinf.log)"
+[ "$v" = "5 111" ]; check v5_version $? "rstinf gives version and iflag: $v (want 5 111)"
+expect v5_rst2shy 7 "3d file older than version 10" rst2shy strip_v5.rst strip.bas
+cat strip_tr2.rst strip_v5.rst > strip_tr2v5.rst
+expect tracers_2_then_v5_rst2shy 7 "another number of tracers" rst2shy strip_tr2v5.rst strip.bas
+cat strip_rst.rst strip_v21.rst > strip_v21later.rst
+expect v21_later_rst2shy 33 "unsupported restart file version" rst2shy strip_v21later.rst strip.bas
 
 [ "$rc" -eq 0 ] || { echo "FAIL: the restart reader cases above"; exit 1; }
 echo "PASS: restart written, skipped, converted and re-read on an nkn > nel mesh"
