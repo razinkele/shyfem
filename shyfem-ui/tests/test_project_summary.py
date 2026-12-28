@@ -63,3 +63,63 @@ def test_load_summary_caches_and_reuses_until_stale(tmp_path):
     s3 = load_summary(tmp_path)
     assert s3["built_at"] >= s2["built_at"]
     assert s3["grids"][0]["depth_max"] == 5.0
+
+
+def _count_builds(monkeypatch):
+    import shyfem_ui.services.project_summary as ps
+
+    builds = []
+    real = ps.build_summary
+
+    def counting(root):
+        builds.append(root)
+        return real(root)
+
+    monkeypatch.setattr(ps, "build_summary", counting)
+    return builds
+
+
+def _date_back(path):
+    # A project folder last changed two seconds ago, as any folder opened
+    # after its files were written: a new entry in it changes its mtime.
+    import os
+
+    old = path.stat().st_mtime_ns - 2_000_000_000
+    os.utime(path, ns=(old, old))
+
+
+def test_load_summary_reuses_its_first_build(tmp_path, monkeypatch):
+    # Writing .project_summary.json into the work dir must not make the
+    # summary it holds stale: the file was created after the scan recorded
+    # the work dir's mtime, so the second load rebuilt every new summary.
+    _grd(tmp_path)
+    _date_back(tmp_path)
+    builds = _count_builds(monkeypatch)
+    load_summary(tmp_path)
+    load_summary(tmp_path)
+    load_summary(tmp_path)
+    assert len(builds) == 1
+
+
+def test_a_file_added_to_the_work_dir_rebuilds_the_summary(tmp_path, monkeypatch):
+    # Files added or removed are noticed by the directory's mtime alone
+    # (they are not in the recorded sources): the work dir's own mtime too.
+    import time
+
+    _grd(tmp_path)
+    _date_back(tmp_path)
+    builds = _count_builds(monkeypatch)
+    s1 = load_summary(tmp_path)
+    time.sleep(0.05)  # past the file system's timestamp tick
+    (tmp_path / "second.grd").write_text(
+        "1 1 0 0.0 0.0 7.0\n1 2 0 1.0 0.0 7.0\n1 3 0 0.0 1.0 7.0\n2 4 0 3 1 2 3\n"
+    )
+    assert tmp_path.stat().st_mtime_ns != s1["_sources"]["dir:."]
+    s2 = load_summary(tmp_path)
+    assert len(builds) == 2
+    assert {g["file"] for g in s2["grids"]} == {"mesh.grd", "second.grd"}
+    time.sleep(0.05)
+    (tmp_path / "second.grd").unlink()
+    s3 = load_summary(tmp_path)
+    assert len(builds) == 3
+    assert {g["file"] for g in s3["grids"]} == {"mesh.grd"}
