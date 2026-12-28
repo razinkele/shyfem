@@ -295,6 +295,15 @@ def load_summary(work_dir: str | Path, *, allow_build: bool = True) -> dict | No
             pass
     if not allow_build:
         return None
+    # Create the file before the scan: creating it changes the work dir's
+    # mtime, which build_summary records ("dir:.") to notice files added
+    # later. Created after the scan, it made every new summary stale at once,
+    # and the next load rebuilt it. The write below overwrites in place,
+    # which leaves the directory's mtime alone.
+    try:
+        sf.touch(exist_ok=True)
+    except OSError:
+        pass
     data = build_summary(root)
     try:
         sf.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
