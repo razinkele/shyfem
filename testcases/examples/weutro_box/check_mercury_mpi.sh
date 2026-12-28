@@ -16,7 +16,8 @@
 #
 # Cases: merc_2d.str with nomp = -1 (all of OMP_NUM_THREADS), run on one
 # process and on each NP of NPS (default "2 4"), each with THREADS
-# threads (default 4: OMP_NUM_THREADS and OMP_THREAD_LIMIT).  Every run
+# threads (default 4: OMP_NUM_THREADS and OMP_THREAD_LIMIT, OMP_DYNAMIC
+# false; the model's log must say it uses them).  Every run
 # must end ("simulation end" in its log, exit 0) and its merc_2d.merc.shy
 # must be identical to the run on one process (shyelab -diff: 99).
 #
@@ -36,6 +37,8 @@ case "$BIN" in /*) ;; *) BIN="$PWD/$BIN" ;; esac
 export PATH="$BIN:/usr/bin:$PATH"
 THREADS="${THREADS:-4}"
 NPS="${*:-2 4}"
+set -- $NPS
+[ "$#" -ge 1 ] || { echo "MERCURY MPI CHECK: FAIL (no process count given)"; exit 1; }
 
 for t in shyfem shypre shyelab mpirun; do
   command -v "$t" > /dev/null || { echo "MERCURY MPI CHECK: FAIL ($t not on PATH)"; exit 1; }
@@ -60,7 +63,9 @@ cd "$WORK/GRID" && shypre MM_coarse.grd > shypre.log 2>&1 \
   || { echo "MERCURY MPI CHECK: FAIL (shypre: see $WORK/GRID/shypre.log)"; KEEP=1; trap - EXIT; exit 1; }
 cd "$WORK"
 
-export OMP_NUM_THREADS="$THREADS" OMP_THREAD_LIMIT="$THREADS"
+# OMP_DYNAMIC=false: the runtime may not give a parallel region fewer
+# threads than asked
+export OMP_NUM_THREADS="$THREADS" OMP_THREAD_LIMIT="$THREADS" OMP_DYNAMIC=false
 export HWLOC_COMPONENTS="${HWLOC_COMPONENTS:--opencl}"
 
 rc=0
@@ -78,8 +83,14 @@ runcase() {
     rc=1; return 1
   fi
   local used
+  # the model's own line (it prints the number it sets, which with
+  # OMP_THREAD_LIMIT equal to OMP_NUM_THREADS is the number used)
   used=$(grep -m1 'for simulation used OMP threads' "$d/run.log" | awk '{print $NF}')
-  echo "ok   np=$np: the run ended (exit 0), OMP threads used: ${used:-?}"
+  if [ "$used" != "$THREADS" ]; then
+    echo "FAIL np=$np: the run used ${used:-an unknown number of} OpenMP threads, not $THREADS"
+    rc=1; return 1
+  fi
+  echo "ok   np=$np: the run ended (exit 0), OMP threads used: $used"
 }
 
 runcase 1 || { echo "MERCURY MPI CHECK: FAIL (the run on one process failed)"; exit 1; }
