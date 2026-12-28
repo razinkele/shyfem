@@ -108,7 +108,8 @@ if [ -f "$f" ]; then
 fi
 
 if [ $fail -eq 0 ]; then
-  echo "PARTITION FILE: PASS ($K runs, NP=$NP)"
+  echo "  $K runs, NP=$NP: the same partition files in every run"
+  echo "PARTITION FILE: PASS"
   rm -rf "$WORK"
   exit 0
 fi

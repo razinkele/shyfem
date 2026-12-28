@@ -203,18 +203,51 @@
 #      OpenMP thread and with four (#536: a node hit of the fetch walk
 #      moved the point by random_number, whose seed differs in each run);
 #      PASS line "WAVE REPEAT CHECK: PASS"
-#   Checks 6 to 29 are separate scripts in this folder; each counts as
+#  30. check_subset_order_mpi.sh (no NP: 2, 4 and 8 processes, and 4
+#      with each of two hand-written partitions): every own node of a
+#      process gets the contributions of its elements in the serial order
+#      and with the serial element subsets (#263: each process coloured
+#      its own part of the mesh); PASS line "SUBSET ORDER TEST: PASS"
+#  31. check_wetdry_mpi.sh (no NP: 2 and 4 processes): mm_hyd_12b
+#      (wetting and drying, 10 dry elements at the start) for one day,
+#      its files byte-identical to the serial ones (#295: the dry-element
+#      counter was started only in a serial run); PASS line "WETDRY MPI
+#      CHECK: PASS"
+#  32. check_sedimt_mpi.sh NP: the older sediment routine sedimt
+#      (icust = 82): its files byte-identical to the serial ones, and its
+#      sedimt: lines of the .inf file those of the serial run, written once
+#      (#274); PASS line "SEDIMT MPI CHECK: PASS"
+#  33. check_ghost_gather_mpi.sh NP: a 2D and a 3D case; the output and
+#      restart files take every node from its owner and every element
+#      from its main process, and the ghost check (SHYFEM_GHOST_CHECK)
+#      names every array whose ghosts are put out of step on purpose
+#      (SHYFEM_GHOST_DESYNC) while no file changes (#268); PASS line
+#      "GHOST GATHER CHECK: PASS"
+#  34. check_partition_areas.sh NP: check_partition leaves the element
+#      areas of the master as they were (#290); PASS line "PARTITION
+#      AREAS: PASS"
+#  35. check_partition_file.sh (no NP: 12 runs on 4 processes, the
+#      only NP its balance window is set for): the partition files are
+#      the same in every run and the element partition is balanced
+#      (#279); PASS line "PARTITION FILE: PASS"
+#  36. check_mpi_venlag.sh NP: venlag_assim (Venice lagoon, 3D, one
+#      $assimil section) byte-identical to the serial run (#263: the
+#      element order of the scalar transport rounded a salinity to the
+#      next value); the slowest sub-check after check 15; PASS line
+#      "MPI VENLAG CHECK: PASS"
+#   Checks 6 to 36 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
-#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_2d, shyelab_computed, serial_only, wave_repeat; the wall time of each is printed, and the rows it
+#   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_2d, shyelab_computed, serial_only, wave_repeat, subset_order,
+#   wetdry, sedimt, ghost_gather, partition_areas, partition_file, venlag; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
 #   the UI runs too; check 18: check_shympi_debug; check 24: shybas; check 25: shyfem and shypre), python3 (with numpy for
 #   checks 19 and 20, with netCDF4 only
-#   for the optional variable-by-variable report of check 6), git (check 7
-#   finds the d5 partitions through the checkout), ncdump (checks 16 and 26, only
+#   for the optional variable-by-variable report of check 6), git (checks 7 and 30
+#   find the d5 partitions through the checkout), ncdump (checks 16 and 26, only
 #   with a NetCDF build); they work in scratch
 #   folders and find their inputs relative to their own folder.
 # The runs of checks 1 to 3 on NP > 1 processes must also show NP
@@ -379,7 +412,8 @@ sub_check_or_skip() {
     print_skips "$n" "$log"
     last=$(tail -n 1 "$log")
     case "$last" in
-      */mpi3d.*|*/setnod.*|*/ssedi.*)   # the sub-script's own scratch folder, directly in TMPDIR
+      */mpi3d.*|*/setnod.*|*/ssedi.*|*/subsetorder.*|*/wetdry.*|*/sedimt.*|*/ghostgather.*|*/mpivenlag.*)
+        # the sub-script's own scratch folder, directly in TMPDIR (kept on FAIL)
         if [ "${last%/*}" = "${TMPDIR:-/tmp}" ] && [ -d "$last" ]; then rm -rf "$last"; fi ;;
     esac
   elif [ "$st" = 0 ] && [ -n "$skip" ] && grep -qxF "$skip" "$log"; then
@@ -460,6 +494,27 @@ sub_check 28 serial_only "SERIAL ONLY CHECK: PASS" check_serial_only.sh "$NP"
 
 echo "=== 29. the parametric wind waves: two runs give the same files (one and four OpenMP threads)"
 sub_check 29 wave_repeat "WAVE REPEAT CHECK: PASS" check_wave_repeat.sh
+
+echo "=== 30. element order at every own node: 2, 4 and 8 processes and two hand-written partitions against serial"
+sub_check 30 subset_order "SUBSET ORDER TEST: PASS" check_subset_order_mpi.sh
+
+echo "=== 31. wetting and drying (mm_hyd_12b): 2 and 4 processes vs serial, byte for byte"
+sub_check 31 wetdry "WETDRY MPI CHECK: PASS" check_wetdry_mpi.sh
+
+echo "=== 32. the older sediment routine sedimt (icust = 82): $NP processes vs serial, files and .inf lines"
+sub_check 32 sedimt "SEDIMT MPI CHECK: PASS" check_sedimt_mpi.sh "$NP"
+
+echo "=== 33. output gathers take the owners' values; the ghost check reports ghosts out of step (2D and 3D)"
+sub_check 33 ghost_gather "GHOST GATHER CHECK: PASS" check_ghost_gather_mpi.sh "$NP"
+
+echo "=== 34. check_partition leaves the element areas of the master as they were"
+sub_check 34 partition_areas "PARTITION AREAS: PASS" check_partition_areas.sh "$NP"
+
+echo "=== 35. the partition files are the same in 12 runs on 4 processes"
+sub_check 35 partition_file "PARTITION FILE: PASS" check_partition_file.sh
+
+echo "=== 36. venlag_assim (Venice lagoon, 3D, \$assimil): $NP processes vs serial, byte for byte"
+sub_check 36 venlag "MPI VENLAG CHECK: PASS" check_mpi_venlag.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
