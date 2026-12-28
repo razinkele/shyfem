@@ -230,12 +230,17 @@
 #      only NP its balance window is set for): the partition files are
 #      the same in every run and the element partition is balanced
 #      (#279); PASS line "PARTITION FILE: PASS"
-#   Checks 6 to 35 are separate scripts in this folder; each counts as
+#  36. check_mpi_venlag.sh NP: venlag_assim (Venice lagoon, 3D, one
+#      $assimil section) byte-identical to the serial run (#263: the
+#      element order of the scalar transport rounded a salinity to the
+#      next value); the slowest sub-check after check 15; PASS line
+#      "MPI VENLAG CHECK: PASS"
+#   Checks 6 to 36 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
 #   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_2d, shyelab_computed, serial_only, wave_repeat, subset_order,
-#   wetdry, sedimt, ghost_gather, partition_areas, partition_file; the wall time of each is printed, and the rows it
+#   wetdry, sedimt, ghost_gather, partition_areas, partition_file, venlag; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
@@ -407,7 +412,7 @@ sub_check_or_skip() {
     print_skips "$n" "$log"
     last=$(tail -n 1 "$log")
     case "$last" in
-      */mpi3d.*|*/setnod.*|*/ssedi.*|*/subsetorder.*|*/wetdry.*|*/sedimt.*|*/ghostgather.*)
+      */mpi3d.*|*/setnod.*|*/ssedi.*|*/subsetorder.*|*/wetdry.*|*/sedimt.*|*/ghostgather.*|*/mpivenlag.*)
         # the sub-script's own scratch folder, directly in TMPDIR (kept on FAIL)
         if [ "${last%/*}" = "${TMPDIR:-/tmp}" ] && [ -d "$last" ]; then rm -rf "$last"; fi ;;
     esac
@@ -507,6 +512,9 @@ sub_check 34 partition_areas "PARTITION AREAS: PASS" check_partition_areas.sh "$
 
 echo "=== 35. the partition files are the same in 12 runs on 4 processes"
 sub_check 35 partition_file "PARTITION FILE: PASS" check_partition_file.sh
+
+echo "=== 36. venlag_assim (Venice lagoon, 3D, \$assimil): $NP processes vs serial, byte for byte"
+sub_check 36 venlag "MPI VENLAG CHECK: PASS" check_mpi_venlag.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"
