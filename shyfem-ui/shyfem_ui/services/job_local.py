@@ -958,14 +958,26 @@ class LocalJobQueue(JobQueue):
                     continue
                 if state != "lost":
                     break
+                ended_at = datetime.now()
+                try:
+                    won = await asyncio.to_thread(
+                        finalize_job_row,
+                        job_id,
+                        JobStatus.FAILED,
+                        error_message=QUEUED_LOST_ERROR,
+                        completed_at=ended_at,
+                    )
+                except Exception:
+                    # The job stays as it is; the next look tries again.
+                    logger.warning("Could not record the end of job %s", job_id, exc_info=True)
+                    continue
+                if not won:
+                    continue  # it ended (or went) meanwhile: the next look takes that
                 prior = job.status
                 job.status = JobStatus.FAILED
                 job.error_message = QUEUED_LOST_ERROR
-                job.completed_at = datetime.now()
-                if await asyncio.to_thread(self._finalize_row, job):
-                    await self.wrapper._stop_supervisor(files, job_id, None)
-                else:
-                    await asyncio.to_thread(self._adopt_row, job)
+                job.completed_at = ended_at
+                await self.wrapper._stop_supervisor(files, job_id, None)
                 self._emit(job, prior)
                 return
         except asyncio.CancelledError:
@@ -1264,12 +1276,19 @@ class LocalJobQueue(JobQueue):
     def _job_file_paths(stdout_file: str | None, stderr_file: str | None) -> list[Path]:
         """Every file a job leaves: its two logs, in its working directory, and,
         for a detached job, in the server's job state folder, the launch, pid
-        and exit records, the cancel mark (SVC-7) and the supervisor's own log
-        (J-01)."""
+        and exit records, the cancel mark (SVC-7), the supervisor's own log
+        (J-01) and the owner record (SVC-1)."""
         paths = [Path(p) for p in (stdout_file, stderr_file) if p]
         if stdout_file:
             files = JobFiles.for_stdout(stdout_file)
-            paths += [files.spec, files.pid, files.exit, files.cancel, files.runner_log]
+            paths += [
+                files.spec,
+                files.pid,
+                files.exit,
+                files.cancel,
+                files.runner_log,
+                files.owner,
+            ]
         return paths
 
     def _delete_old_db_rows(

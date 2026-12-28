@@ -394,6 +394,10 @@ async def test_the_owner_takes_an_end_another_worker_recorded(db, shyfem_dir, tm
 def test_the_owner_record_goes_with_the_job_files(tmp_path):
     files = JobFiles.for_stdout(tmp_path / "x.stdout")
     assert files.owner in files.all()
+    # The clean-up of old jobs removes the files of this list: every job
+    # file must be in it, or one is left behind for every job ever run.
+    listed = LocalJobQueue._job_file_paths(str(files.stdout), str(files.stderr))
+    assert set(files.all()) <= set(listed)
 
 
 @pytest.mark.asyncio
@@ -513,3 +517,36 @@ async def test_a_submit_cancelled_while_its_row_is_written_still_starts_the_job(
     (job_id,) = owner._jobs
     await _until(lambda: (_row(job_id) or {}).get("status") == JobStatus.COMPLETED)
     await _until(lambda: owner._jobs[job_id].status == JobStatus.COMPLETED)
+
+
+@pytest.mark.asyncio
+async def test_a_lost_job_whose_end_cannot_be_written_is_tried_again(
+    db, shyfem_dir, tmp_path, children, monkeypatch
+):
+    """A failed write of the end leaves the job as it was, and the next look
+    writes it: taken for an end, it left the row active with nobody watching."""
+    import shyfem_ui.services.job_local as jl
+
+    child = subprocess.Popen(["sleep", "30"])
+    children.append(child)
+    job_id = _queued_row(tmp_path, {"pid": child.pid, "start": _start_ticks(child.pid)})
+    real = jl.finalize_job_row
+    failed: list[str] = []
+
+    def flaky(jid, status, **fields):
+        if jid == job_id and not failed:
+            failed.append(jid)
+            raise RuntimeError("database is locked")
+        return real(jid, status, **fields)
+
+    monkeypatch.setattr(jl, "finalize_job_row", flaky)
+    later = _next_worker(shyfem_dir)
+    await later.list_jobs()
+    child.kill()
+    child.wait()
+
+    await _until(lambda: _row(job_id)["status"] == JobStatus.FAILED)
+    assert failed == [job_id]
+    assert _row(job_id)["error"] == QUEUED_LOST_ERROR
+    await _until(lambda: later._jobs[job_id].status == JobStatus.FAILED)
+    assert later._jobs[job_id].error_message == QUEUED_LOST_ERROR
