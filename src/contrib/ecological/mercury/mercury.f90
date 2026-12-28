@@ -41,6 +41,7 @@
 ! 22.11.2020    ggu     some more on restart
 ! 21.03.2023    ggu     cleaning code
 ! 24.11.2026    arb     no headers for station debug files (#264)
+! 28.12.2026    arb     no OpenMP over variables on several MPI processes
 !
 !********************************************************************
 !
@@ -121,6 +122,7 @@
 	use femtime
  
 	use para
+	use shympi, only: shympi_is_parallel
 	implicit none
 
 !	integer it	!time in seconds
@@ -587,7 +589,10 @@
 	dtime = it
 	call bnds_read_new(what,idmerc,dtime)
 
-!$OMP PARALLEL PRIVATE(i)
+! on several MPI processes the loop runs on this thread only: scal_adv
+! makes MPI calls (halo exchange, stability maximum, sums), which MPI
+! (MPI_THREAD_FUNNELED) allows only from the master thread
+!$OMP PARALLEL PRIVATE(i) IF(.not. shympi_is_parallel())
 !$OMP DO SCHEDULE(DYNAMIC)	
 
 	do i=1,npstate
@@ -605,7 +610,8 @@
 
 	call bnds_read_new(what2,ids4merc,dtime)   ! claurent-OGS: read boundary conditions for solids 
 
-!$OMP PARALLEL PRIVATE(i)  ! claurent-OGS: added new parallel region as the PARALLEL...
+!$OMP PARALLEL PRIVATE(i) IF(.not. shympi_is_parallel())
+! claurent-OGS: added new parallel region as the PARALLEL...
 !$OMP DO SCHEDULE(DYNAMIC) ! claurent-OGS: ...  region must be associated to only one loop		     
 	do i=1,nsolwst
 

@@ -52,6 +52,7 @@
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 21.03.2022	ggu	upgraded to da_out
 ! 22.03.2022	ggu	upgraded to new cmed
+! 28.12.2026	arb	no OpenMP over variables on several MPI processes
 !
 ! notes :
 !
@@ -82,6 +83,7 @@
 	use mkonst
 
 	use para
+	use shympi, only: shympi_is_parallel
 	implicit none
 
 	integer, parameter :: nlvdim = 1
@@ -307,7 +309,10 @@
 
 	call bnds_read_new(what,idtoxi,dtime)
 
-!$OMP PARALLEL PRIVATE(i)
+! on several MPI processes the loop runs on this thread only: scal_adv
+! makes MPI calls (halo exchange, stability maximum, sums), which MPI
+! (MPI_THREAD_FUNNELED) allows only from the master thread
+!$OMP PARALLEL PRIVATE(i) IF(.not. shympi_is_parallel())
 !$OMP DO SCHEDULE(DYNAMIC)
 
 	do is=1,nstate

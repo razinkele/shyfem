@@ -31,6 +31,11 @@ The gates and `make init` use this tree's own `bin/` (`../../../bin`); set
 `check_eco.sh` is the gate: it fails on NaN/Inf, any pelagic state < -1e-6, or DO
 out of physical range, and prints a baseline min/aver/max summary per variable.
 
+`check_mercury_mpi.sh [NP...]` (a `MERCURY=true` build and `mpirun`) runs
+`merc_2d.str` with four OpenMP threads on one process and on 2 and 4 processes
+(or the NP given), in a temporary folder, and requires every run to end and the
+mercury output of each MPI run to be identical to the run on one process.
+
 ## Baseline (pre-fix, this branch)
 Both cases complete cleanly; DO declines from 7.8→~7.65 mg/L (respiration/BOD),
 all states stay positive. NOTE: with no light (`qrad=0`) and a well-mixed closed
