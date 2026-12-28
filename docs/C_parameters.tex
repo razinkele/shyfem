@@ -1590,8 +1590,13 @@ Set the vertical distribution of particles:
 \begin{description}
 \item[0] releases one particle only in surface layer
 \item[$>$0] releases n particles regularly
-\item[$<$0] releases n particles randomly
+\item[-1] releases one particle in each layer
+\item[$<$-1] releases n = abs(|ipvert|) particles randomly
 \end{description}
+The releases other than 0 use the layers |lintop| to
+|linbot| (the regular and random ones from the top of
+|lintop|); an element with no layer between them releases
+nothing.
 }
 \par
 

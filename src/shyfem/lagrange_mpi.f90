@@ -376,8 +376,11 @@
 ! process parses itself before the first call of lagrange, so that all
 ! processes see the same value and make the same decision (no process
 ! can be left in the barrier alone):
-!   ilagr = 3     getpar('ilagr'), section $lagrg (vertical advection and
-!                 diffusion: the hand-over keeps z only in single precision)
+!   ilagr = 3     getpar('ilagr'), section $lagrg, and every other value
+!                 but 0, 1 and 2, which lagrange runs as 3 (lagr_init_common:
+!                 only 1 and 2 switch off the vertical motion); the message
+!                 gives the value (vertical advection and diffusion: the
+!                 hand-over keeps z only in single precision)
 !   lbeach > 0    getpar('lbeach'), $lagrg (beaching)
 !   artype /= -1  getpar('artype'), $lagrg (transit time of an area)
 !   ldecay > 0    getpar('ldecay'), $lagrg (decay of particles)
@@ -414,15 +417,20 @@
 
 	include 'mpif.h'
 
-	integer :: nbad, ierr, ibc
+	integer :: nbad, ierr, ibc, ilg
 	real :: pps
 	character(len=256) :: fname
+	character(len=32) :: text
 
 	if( .not. shympi_is_parallel() ) return
 
 	nbad = 0
 
-	if( nint(getpar('ilagr')) == 3 ) call lgr_mpi_unsupported('ilagr = 3')
+	ilg = nint(getpar('ilagr'))	!as lagrange reads it
+	if( ilg < 0 .or. ilg > 2 ) then	!3, or a value lagrange runs as 3
+	  write(text,'(a,i0)') 'ilagr = ',ilg
+	  call lgr_mpi_unsupported(text)
+	end if
 	if( getpar('lbeach') > 0. ) call lgr_mpi_unsupported('lbeach')
 	if( int(getpar('artype')) /= -1 ) call lgr_mpi_unsupported('artype')
 	if( getpar('ldecay') > 0. ) call lgr_mpi_unsupported('ldecay')

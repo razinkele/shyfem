@@ -34,8 +34,9 @@
 #                the case's --tol and its position floors (the table below):
 #                --max-beyond-last and --max-largest of lgr_dbg_compare.py
 #         stops  (case mm_lgr_a only) the options that are not supported on
-#                several processes: for each of the twelve rows (ilagr3,
-#                lbeach, artype, ldecay, lgrini, ised, ilarv, icnn, lgrpps,
+#                several processes: for each of the fourteen rows (ilagr3,
+#                ilagr4 and ilagrm1, ilagr = 4 and -1, values the model
+#                runs as 3, lbeach, artype, ldecay, lgrini, ised, ilarv, icnn, lgrpps,
 #                lgrtrj, rwhpar = -1 in place of the case's rwhpar = 0,
 #                ipvert = -2) a scratch copy of the STR file with that
 #                option set (made by
@@ -566,10 +567,13 @@ if [ "$MODE" = stops ]; then
   # one row: NAME, then the sed expression that sets it ("%" is no part of
   # any text below); lines are added after "ilagr = 1" of the $lagrg section
   ADD='s/^\([ \t]*\)ilagr = 1[ \t]*$/&\n\1'
-  STOPS_NAMES="ilagr3 lbeach artype ldecay lgrini ised ilarv icnn lgrpps lgrtrj rwhpar ipvert"
+  STOPS_NAMES="ilagr3 ilagr4 ilagrm1 lbeach artype ldecay lgrini ised ilarv icnn lgrpps lgrtrj rwhpar ipvert"
   stops_expr() {
     case "$1" in
       ilagr3) echo 's/^\([ \t]*\)ilagr = 1[ \t]*$/\1ilagr = 3/' ;;
+      # values the model runs as 3 (only 1 and 2 switch off the vertical motion)
+      ilagr4) echo 's/^\([ \t]*\)ilagr = 1[ \t]*$/\1ilagr = 4/' ;;
+      ilagrm1) echo 's/^\([ \t]*\)ilagr = 1[ \t]*$/\1ilagr = -1/' ;;
       # the case sets rwhpar = 0 further down in $lagrg: replace that line
       # (a line added after ilagr = 1 would be overridden by it)
       rwhpar) echo 's/^\([ \t]*\)rwhpar = 0[ \t]*$/\1rwhpar = -1/' ;;
@@ -589,6 +593,8 @@ if [ "$MODE" = stops ]; then
   stops_label() {
     case "$1" in
       ilagr3) echo "ilagr = 3" ;;
+      ilagr4) echo "ilagr = 4" ;;
+      ilagrm1) echo "ilagr = -1" ;;
       icnn)   echo "icnn" ;;
       rwhpar) echo "rwhpar < 0" ;;
       ipvert) echo "ipvert < -1" ;;

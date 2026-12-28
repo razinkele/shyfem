@@ -1525,8 +1525,9 @@
 !		\item[2] 2d lagrangian
 !		\item[3] 3d lagrangian
 !		\end{description}
-!		The value 3 is not supported on several MPI processes: the
-!		run stops at start-up.
+!		Any other value runs as 3. On several MPI processes only
+!		1 and 2 are supported: any other value but 0 stops the
+!		run at start-up.
 
 	call addpar('ilagr',0.)         !LAGR
 
@@ -1584,8 +1585,13 @@
 !		\begin{description}
 !		\item[0] releases particles only in surface layer
 !		\item[$>$ 0] release n particles regularly
-!		\item[$<$ 0] release n particles randomly
+!		\item[-1] release one particle in each layer
+!		\item[$<$ -1] release n = abs(|ipvert|) particles randomly
 !		\end{description}
+!		The releases other than 0 use the layers |lintop| to
+!		|linbot| (the regular and random ones from the top of
+!		|lintop|); an element with no layer between them releases
+!		nothing.
 !		A value below -1 (the random release; the random depths are
 !		drawn in a 3D run with |ilagr| = 2) is not supported on
 !		several MPI processes: the run stops at start-up.

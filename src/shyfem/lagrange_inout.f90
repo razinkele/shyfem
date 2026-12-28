@@ -304,7 +304,14 @@
 ! itype == 0	release one particle in surface layer
 ! itype > 0	release n particles regularly
 ! itype < 0	release n particles randomly
-! itype == -1	release particles in every layer
+! itype == -1	release one particle in every layer lintop ... linbot
+!
+! the regular and the random release (itype > 0, itype < -1) put their
+! particles between the top of layer lintop and the bottom of layer
+! linbot, as itype == -1 uses its layers; an element with no layer in
+! that range (fewer than lintop layers, or lintop > linbot) releases
+! nothing, as for itype == -1 (until 2026-12 they started at the
+! surface whatever lintop)
 !
 ! the random depth of a particle (itype < -1) is its own draw (#225),
 ! keyed on the id it receives: lgr_release_depth, right after its
@@ -319,7 +326,7 @@
 
 	logical b2d,bdebug
 	integer n,lmax,l,i
-	real h,dh,hact
+	real h,dh,hact,htop
 	integer itype	!type of vertical distribution
 	integer lb	!layer [1-lmax]
 	integer linf	!bottom layer [1-lmax]
@@ -389,15 +396,20 @@
 	! handle 3d situation
 	!-------------------------------------------------
 
+	if( lsrf > linf ) return	!no layer lintop ... linbot here
+
 	n = abs(itype)
 	call lagr_layer_thickness(ie,lmax,hl,htot,htotz)
-	h = 0.
-
-	do l=1,linf 
+	htop = 0.			!depth of the top of layer lsrf
+	do l=1,lsrf-1
+	  htop = htop + hl(l)
+	end do
+	h = 0.				!thickness of the layers lsrf ... linf
+	do l=lsrf,linf
 	  h = h + hl(l)
 	end do
 	dh = h / n
-	hact = -dh/2.
+	hact = htop - dh/2.
 
 	if( bdebug ) write(6,*) '3d release for lagrange ',n,x,y
 
@@ -449,9 +461,10 @@
 	subroutine lgr_release_depth(ip)
 
 ! random depth of particle ip at its release (ipvert < -1, see
-! insert_particle_3d): the depth below the surface is r*h, h the depth of
-! its element of release down to the bottom of layer linbot (as
-! insert_particle_3d computes it) and r the particle's draw (#225),
+! insert_particle_3d): the depth below the surface is htop + r*h, htop
+! the depth of the top of layer lintop and h the thickness of the layers
+! lintop ... linbot of its element of release (as insert_particle_3d
+! computes them) and r the particle's draw (#225),
 ! lgr_random keyed on its id, the time step and the site lgr_rnd_relz.
 ! Sets the layer and the position in the layer of init and actual.
 !
@@ -472,8 +485,8 @@
 
 	integer, intent(in) :: ip	!slot of the particle
 
-	integer ie,lmax,linf,l,lb
-	real h,hact,r,z
+	integer ie,lmax,linf,lsrf,l,lb
+	real h,hact,htop,r,z
 	real hl(nlv)
 	real htot,htotz
 
@@ -488,14 +501,21 @@
 	  linf = lmax
 	end if
 
+	lsrf = max(1,lintop)
+	if( lsrf > linf ) return	!not inserted: insert_particle_3d returns
+
 	call lagr_layer_thickness(ie,lmax,hl,htot,htotz)
+	htop = 0.
+	do l=1,lsrf-1
+	  htop = htop + hl(l)
+	end do
 	h = 0.
-	do l=1,linf
+	do l=lsrf,linf
 	  h = h + hl(l)
 	end do
 
 	r = lgr_random(lgr_ar(ip)%id,lgr_rnd_relz,0)
-	hact = r*h
+	hact = htop + r*h
 	call find_vertical_position(lmax,hl,hact,lb,z)
 
 	lgr_ar(ip)%init%l = lb

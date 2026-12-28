@@ -748,6 +748,19 @@
 #             find_elems_to_segment gave every segment of this list the
 #             element of the next one, so the particles released before that
 #             stop started in an element that does not hold their point.
+#   lintop    (LGR-3 of the 2026-12-15 review) the vertical releases put
+#             their particles in the layers lintop ... linbot: the 3D case
+#             mm_lgr_c (ilagr = 2, its 150 particles released at the start)
+#             for two hours, serially, four times: ipvert = 10 (regular)
+#             and ipvert = -10 (random) with lintop = 3, ipvert = -1 (one per
+#             layer) with lintop = 3, and ipvert = 10 with lintop = 2 and
+#             linbot = 3.  Each run must end and release particles; in its
+#             particle file every release record (inserted block) must have
+#             a layer from lintop to linbot (linbot = -1: any layer below
+#             lintop), and the regular release must use layer lintop itself
+#             (and, with linbot = 3, layer 3 too).  Before the fix the
+#             regular and random releases started at the surface whatever
+#             lintop: their files held layers 1 and 2.
 #
 # A run has ended only if its launcher exits with 0 and its log has
 # "simulation end".  Needs shyfem, mpirun (Open MPI) and python3 on PATH,
@@ -768,11 +781,11 @@ MODE="${1:-}"
 NP=4
 rc=0
 
-usage() { echo "usage: $0 stk-omp | decay | decay-rate | outside | segments | ilagr3 | vdiff-events | adv-events | vdiff-dt | walk-fold | bed-w | node-sink | node-sink-run [REF_BIN_DIR] | cross-budget | grow-fail | int-fail | events | small-export | seed | sedbeach | bnd-release | nbdymax"; exit 2; }
+usage() { echo "usage: $0 stk-omp | decay | decay-rate | outside | segments | ilagr3 | vdiff-events | adv-events | vdiff-dt | walk-fold | bed-w | node-sink | node-sink-run [REF_BIN_DIR] | cross-budget | grow-fail | int-fail | events | small-export | seed | sedbeach | bnd-release | nbdymax | lintop"; exit 2; }
 fail() { echo "  FAIL: $*"; rc=1; }
 
 case "$MODE" in
-  stk-omp|decay|decay-rate|outside|segments|ilagr3|vdiff-events|adv-events|vdiff-dt|walk-fold|bed-w|node-sink|node-sink-run|cross-budget|grow-fail|int-fail|events|small-export|seed|sedbeach|bnd-release|nbdymax) ;;
+  stk-omp|decay|decay-rate|outside|segments|ilagr3|vdiff-events|adv-events|vdiff-dt|walk-fold|bed-w|node-sink|node-sink-run|cross-budget|grow-fail|int-fail|events|small-export|seed|sedbeach|bnd-release|nbdymax|lintop) ;;
   *) usage ;;
 esac
 # the reference binary of node-sink-run (optional; no other mode reads one)
@@ -1202,6 +1215,57 @@ for t, b, _ in times:
 print("  output times %d (nel %d, nlv %d), records %d: ids 1..%d from 02:00 on, every element in 1..nel: %s"
       % (len(times), nel, nlv, nrec, np, "yes" if ok else "NO"))
 sys.exit(0 if ok and nrec > 0 else 1)
+EOF
+  done
+  finish
+fi
+
+#=============================== lintop (LGR-3) ===========================
+if [ "$MODE" = lintop ]; then
+  # name, ipvert, lintop, linbot (-1: the bottom), whether the release must
+  # use layer lintop, and layer linbot
+  for row in "lt_reg 10 3 -1 yes no" "lt_rnd -10 3 -1 no no" "lt_one -1 3 -1 yes no" "lt_band 10 2 3 yes yes"; do
+    set -- $row; name=$1; ipv=$2; top=$3; bot=$4; usetop=$5; usebot=$6
+    sed -e "s/^\(\s*\)mm_lgr_c\s*$/\1$name/" \
+        -e "s/itend = '[^']*'/itend = '2009-01-01::02:00:00'/" \
+        -e "s/^\(\s*\)ipvert = -1\s*$/\1ipvert = $ipv\n\1lintop = $top\n\1linbot = $bot/" \
+        "$W/mm_lgr_c.str" > "$W/$name.str"
+    for o in "$name" "itend = '2009-01-01::02:00:00'" "ipvert = $ipv" "lintop = $top" "linbot = $bot"; do
+      grep -qF -- "$o" "$W/$name.str" || fail "no '$o' in $name.str"
+    done
+    echo "=== mm_lgr_c serially (2 h, 3D, ilagr = 2): ipvert = $ipv, lintop = $top, linbot = $bot"
+    run "$name" "$name.log" shyfem || { fail "$name: the run did not end"; continue; }
+    PYTHONDONTWRITEBYTECODE=1 python3 - "$W" "$W/$name.lgr.shy" "$top" "$bot" "$usetop" "$usebot" <<'EOF' || fail "$name: release layers"
+import sys
+sys.path.insert(0, sys.argv[1])
+import lgr_compare as lc
+
+path, top, bot = sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+usetop, usebot = sys.argv[5] == "yes", sys.argv[6] == "yes"
+_, times = lc.read_file(path)
+lb = {}					# id -> layer of its release record
+for _t, b, _ in times:
+    for pid, p in b[-1].items():
+        lb[pid] = p["lb"]
+hist = {}
+for l in lb.values():
+    hist[l] = hist.get(l, 0) + 1
+print("  released %d particles; release layers %s"
+      % (len(lb), ", ".join("%d: %d" % (l, hist[l]) for l in sorted(hist))))
+ok = len(lb) > 0
+if not lb:
+    print("  no particle released")
+bad = sorted(l for l in hist if l < top or (bot > 0 and l > bot))
+if bad:
+    print("  layers outside %d ... %s: %s" % (top, bot if bot > 0 else "bottom", bad))
+    ok = False
+if usetop and top not in hist:
+    print("  no particle in layer lintop = %d" % top)
+    ok = False
+if usebot and bot not in hist:
+    print("  no particle in layer linbot = %d" % bot)
+    ok = False
+sys.exit(0 if ok else 1)
 EOF
   done
   finish
