@@ -74,6 +74,10 @@ class JobFiles:
     #: supervisor prints after the tool exits (a warning while it records
     #: the end) would land after the tool's fatal line there.
     runner_log: Path
+    #: The worker that queued the job (:func:`owner_record`), written before
+    #: the job's row: until the job is launched it lives only in that
+    #: worker's memory (SVC-1). The supervisor never reads it.
+    owner: Path
 
     @classmethod
     def for_stdout(cls, stdout_file: str | Path) -> JobFiles:
@@ -89,6 +93,7 @@ class JobFiles:
             exit=state.with_suffix(".exit"),
             cancel=state.with_suffix(".cancel"),
             runner_log=state.with_suffix(".runner.log"),
+            owner=state.with_suffix(".owner"),
         )
 
     def all(self) -> tuple[Path, ...]:
@@ -100,6 +105,7 @@ class JobFiles:
             self.exit,
             self.cancel,
             self.runner_log,
+            self.owner,
         )
 
 
@@ -160,6 +166,50 @@ def supervisor_alive(pid: int | None, job_id: str) -> bool:
         job_id.encode(),
         b"",  # cmdline ends with a NUL
     ]
+
+
+def process_start(pid: int) -> int | None:
+    """The start time of process ``pid`` (clock ticks after boot), or None
+    if there is no such process or it has ended: a process killed but not
+    yet reaped (state Z, then X) still has its /proc entry (#511)."""
+    try:
+        text = Path(f"/proc/{pid}/stat").read_text()
+        # the command name, in parentheses, can hold spaces and ")"
+        fields = text[text.rindex(")") + 2 :].split()
+        if fields[0] in ("Z", "X"):
+            return None
+        return int(fields[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def owner_record() -> dict[str, int | None]:
+    """This worker, as the owner record of a job it queues (SVC-1)."""
+    pid = os.getpid()
+    return {"pid": pid, "start": process_start(pid)}
+
+
+def worker_alive(record: dict[str, Any] | None) -> bool:
+    """True if the worker of an :func:`owner_record` is still running.
+
+    The pid alone is not enough, as for a supervisor: a pid is reused. The
+    record names the process's start time too, and the process must belong
+    to this server account. Workers share their command line, so it says
+    nothing here.
+    """
+    if not isinstance(record, dict):
+        return False
+    pid, start = record.get("pid"), record.get("start")
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return False
+    if not isinstance(start, int) or isinstance(start, bool):
+        return False
+    try:
+        if Path(f"/proc/{pid}").stat().st_uid != os.getuid():
+            return False
+    except OSError:
+        return False
+    return process_start(pid) == start
 
 
 def timed_out_text(timeout: Any) -> str:

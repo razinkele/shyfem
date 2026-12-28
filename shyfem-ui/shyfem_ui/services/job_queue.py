@@ -15,6 +15,9 @@ from typing import Any
 # row is reconciled to FAILED at startup. Shared by jobs (N46) and workflows
 # (L37) so both surface the same wording.
 ORPHANED_ERROR = "orphaned at server restart"
+#: The end of a job whose worker stopped while the job waited for a free slot
+#: (SVC-1): nothing of it ran.
+QUEUED_LOST_ERROR = "the server stopped before the job started: submit it again"
 
 
 class JobStatus(Enum):
