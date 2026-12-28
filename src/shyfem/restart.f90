@@ -1039,9 +1039,9 @@
 	  ierr = 7
 	  return
 	end if
-	if( nvers > nvmax ) then	!a newer layout is unknown (RST-7)
+	if( nvers < 3 .or. nvers > nvmax ) then	!as rst_read_record (RST-7)
 	  write(6,*) 'rst_skip_record: unsupported restart file version ' &
-     &		,nvers,' (this build reads versions up to ',nvmax,')'
+     &		,nvers,' (this build reads versions 3 to ',nvmax,')'
 	  ierr = 1
 	  return
 	end if

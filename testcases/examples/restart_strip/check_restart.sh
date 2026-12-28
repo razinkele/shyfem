@@ -37,7 +37,9 @@
 #   v21     : strip_rst.rst with its version set to 21 (bytes 8-11, in the
 #             first header record): rstinf and rst2shy exit 7 and shyfem
 #             stops with exit 33, all saying "unsupported restart file
-#             version"; all read it as version 20 (RST-7)
+#             version"; all read it as version 20 (RST-7). The same with
+#             the version set to 2, below the oldest known (shyfem already
+#             refused it)
 #   checkval: rstinf -checkval exits 7; it checked nothing, exit 0 (RST-8)
 #   ityrst2 : a file with records at 00:30 and 01:00 read with ityrst = 2
 #             for 00:45: the log names 01:00, the record read, as the time
@@ -58,7 +60,9 @@
 #             run to the end (both ended in that runtime error); rst2shy
 #             of the 1-then-2 file exits 7 with "another number of
 #             tracers" (it ended in that runtime error too, and without
-#             it wrote the second record's tracers wrong)
+#             it wrote the second record's tracers wrong), and so does
+#             rst2shy of a none-then-2 file (it ended with exit 0 and no
+#             tracer output)
 #
 # The overrun only faults reliably in a bounds-checked build:
 #   PATH=/usr/bin:$PATH make fem BOUNDS=true
@@ -181,7 +185,7 @@ mkstr() {
 # wanted LOG ID: the restart table of LOG says whether id ID is wanted (T/F)
 wanted() { awk -v id="$2" '/id bwant bavail buse/ { t = 1; next } t && $1 == id { print $2; exit }' "$1"; }
 
-rm -f strip_flg.* strip_v21.* strip_rv21.* strip_rst3.* strip_r45.* strip_r60.* strip_r90.* strip_tr*.*
+rm -f strip_flg.* strip_v21.* strip_rv21.* strip_v2.* strip_rv2.* strip_rst3.* strip_r45.* strip_r60.* strip_r90.* strip_tr*.*
 
 # RST-4
 mkstr strip_warm.str strip_flg strip_rst.rst "flgrst = 1000000001"
@@ -200,6 +204,14 @@ if [ "$(od -An -tu4 -N4 strip_rst.rst | tr -d ' ')" = 12 ] \
   expect v21_rst2shy 7 "unsupported restart file version" rst2shy strip_v21.rst strip.bas
   mkstr strip_warm.str strip_rv21 strip_v21.rst
   expect v21_shyfem 33 "unsupported restart file version" shyfem strip_rv21.str
+  cp strip_rst.rst strip_v2.rst
+  printf '\002\000\000\000' | dd of=strip_v2.rst bs=1 seek=8 count=4 conv=notrunc 2> /dev/null
+  v="$(od -An -tu4 -j8 -N4 strip_v2.rst | tr -d ' ')"
+  [ "$v" = 2 ]; check v2_file $? "strip_v2.rst has version $v (want 2)"
+  expect v2_rstinf 7 "unsupported restart file version" rstinf strip_v2.rst
+  expect v2_rst2shy 7 "unsupported restart file version" rst2shy strip_v2.rst strip.bas
+  mkstr strip_warm.str strip_rv2 strip_v2.rst
+  expect v2_shyfem 33 "unsupported restart file version" shyfem strip_rv2.str
 else
   check v21_file 1 "strip_rst.rst does not start with a 12-byte header record of version 20"
 fi
@@ -247,11 +259,13 @@ expect tracers_0_read_1 0 "A restart has been performed" shyfem strip_trnone.str
 mkstr strip_rst.str strip_tr1w none "iconz = 1"
 expect tracers_write_1 0 "" shyfem strip_tr1w.str
 cat strip_tr1w.rst strip_tr2.rst > strip_tr12.rst && cat strip_tr2.rst strip_rst.rst > strip_tr20.rst
+cat strip_rst.rst strip_tr2.rst > strip_tr02.rst
 mkstr strip_warm.str strip_trcat12 strip_tr12.rst "iconz = 2"
 expect tracers_1_then_2_read_2 0 "A restart has been performed" shyfem strip_trcat12.str
 mkstr strip_warm.str strip_trcat20 strip_tr20.rst "iconz = 1"
 expect tracers_2_then_0_read_1 0 "A restart has been performed" shyfem strip_trcat20.str
 expect tracers_1_then_2_rst2shy 7 "another number of tracers" rst2shy strip_tr12.rst strip.bas
+expect tracers_0_then_2_rst2shy 7 "another number of tracers" rst2shy strip_tr02.rst strip.bas
 
 [ "$rc" -eq 0 ] || { echo "FAIL: the restart reader cases above"; exit 1; }
 echo "PASS: restart written, skipped, converted and re-read on an nkn > nel mesh"

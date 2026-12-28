@@ -181,9 +181,10 @@
 	  call rst_read_record(iunit,atime,iflag,ierr)
 	  if( ierr .ne. 0 ) exit
 	  nread = nread + 1
-	  !the tracer output has the first record's number of tracers: a
-	  !record with another number would be written wrong (RST-6)
-	  if( bconz .and. iconz_rst /= ic ) then
+	  !the tracer output has the first record's number of tracers (none
+	  !when it has none): a record with another number would be written
+	  !wrong, or its tracers left out (RST-6)
+	  if( iconz_rst /= ic ) then
 	    write(6,*) 'tracers in record ',nread,': ',iconz_rst &
      &			,' in the first record: ',ic
 	    call tool_error_stop('rst2shy' &
