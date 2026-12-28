@@ -93,6 +93,7 @@
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 13.03.2019	ggu	changed VERS_7_5_61
 ! 29.03.2022	ggu	icall was not initialized
+! 28.12.2026	arb	no OpenMP over variables on several MPI processes
 !
 ! Notes :
 !
@@ -262,6 +263,7 @@
       use aquabc_II_sed_ini
 
       use para
+      use shympi, only: shympi_is_parallel
       implicit none
 
       include 'aquabc_II_aout.h' !variables and parameters for output to ASCII file
@@ -1154,7 +1156,10 @@
       tdouble = t_act
       call bnds_read_new(what,idbio,tdouble)
 
-!$OMP PARALLEL PRIVATE(i)
+! on several MPI processes the loop runs on this thread only: scal_adv
+! makes MPI calls (halo exchange, stability maximum, sums), which MPI
+! (MPI_THREAD_FUNNELED) allows only from the master thread
+!$OMP PARALLEL PRIVATE(i) IF(.not. shympi_is_parallel())
 !$OMP DO SCHEDULE(STATIC)
 
       do i=1,nstate
