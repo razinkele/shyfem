@@ -291,18 +291,20 @@ async def test_a_cancel_whose_mark_cannot_be_written_still_stops_and_cancels(
     job_id = await queue.submit(_spec(tmp_path / "work"))
     tool = await _until(lambda: _read_pid(pidfile))
     groups.append(os.getpgid(tool))
-    # Past the supervisor's look at the row, one read right after its pid
-    # record (SVC-1): a cancel before it is seen there, not as a signal.
     files = JobFiles.for_stdout(queue._jobs[job_id].stdout_file)
-    await _until(lambda: read_json(files.pid))
-    await asyncio.sleep(0.5)
 
     assert await queue.cancel(job_id) is True
 
     assert fired
     await _until(lambda: not _alive(tool), timeout=5)
     record = await _until(lambda: read_json(files.exit))
-    assert (record["cancelled"], record["signalled"]) == (False, True)  # no mark seen
+    # No mark: the SIGTERM is taken for a stop from outside the app. Unless
+    # the cancel reached the row before the supervisor read it, right after
+    # its pid record (SVC-1): then the supervisor stopped the tool itself,
+    # as a cancel. Either way the row holds the cancel. The supervisor's
+    # own no-mark path is pinned by
+    # test_a_signal_that_is_no_cancel_is_recorded_as_a_failure.
+    assert (record["cancelled"], record["signalled"]) in {(False, True), (True, False)}
     await asyncio.sleep(1.0)  # the supervisor tries to record its failure, and loses
     row = _row(job_id)
     assert (row["status"], row["error_message"]) == (JobStatus.CANCELLED, "Job was cancelled")

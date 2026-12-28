@@ -176,6 +176,9 @@ class LocalJobQueue(JobQueue):
         # Jobs another worker, still running, queued and has not started:
         # the first history load watches each until it starts or ends (SVC-1).
         self._queued_ids: list[str] = []
+        # The ended row _advance_row read when it found the row ended: the
+        # job takes that end without reading the row again (SVC-1).
+        self._ended_rows: dict[str, JobInfo] = {}
 
         # Concurrency control (semaphore created lazily)
         self._semaphore: asyncio.Semaphore | None = None
@@ -597,9 +600,11 @@ class LocalJobQueue(JobQueue):
                 )
             if changed:
                 return True
-            if load_job_info(job.id) is None:
+            stored = load_job_info(job.id)
+            if stored is None:
                 self._persist_job(job)  # its first write failed; try again
                 return True
+            self._ended_rows[job.id] = stored
             return False
         except Exception:
             logger.error("Could not record the state of job %s", job.id, exc_info=True)
@@ -630,6 +635,11 @@ class LocalJobQueue(JobQueue):
                 job.status.value,
             )
             return
+        self._take_end(job, stored)
+
+    @staticmethod
+    def _take_end(job: JobInfo, stored: JobInfo) -> None:
+        """Put the end recorded in ``stored`` (an ended row) on ``job``."""
         for name in ("status", "return_code", "error_message", "output_files", "completed_at"):
             setattr(job, name, getattr(stored, name))
         job.progress = stored.progress or job.progress
@@ -715,12 +725,18 @@ class LocalJobQueue(JobQueue):
         # Store job in memory and persist to DB (offloaded: this is a
         # synchronous DB write and must not block the event loop, F22).
         self._jobs[job_id] = job_info
-        await asyncio.to_thread(self._persist_new_job, job_info)
-        self._emit(job_info)
 
-        # Start execution task
-        self._track(job_id, asyncio.create_task(self._execute_job(job_id, spec)))
+        async def record_and_start() -> None:
+            await asyncio.to_thread(self._persist_new_job, job_info)
+            self._emit(job_info)
+            self._track(job_id, asyncio.create_task(self._execute_job(job_id, spec)))
 
+        # One unit (SVC-1): a caller cancelled while the row is written (a
+        # closed tab, which Shiny cancels at its await) still leaves a job
+        # that its task starts. Cut there, the row and the owner record were
+        # written with no task to start the job: it showed PENDING for ever,
+        # and other workers left it alone while this worker ran.
+        await asyncio.shield(record_and_start())
         return job_id
 
     def _detached(self, job: JobInfo):
@@ -825,6 +841,7 @@ class LocalJobQueue(JobQueue):
         job.status = JobStatus.QUEUED
         job.queued_at = datetime.now()
         await asyncio.to_thread(self._advance_row, job, JobStatus.QUEUED)
+        self._ended_rows.pop(job_id, None)  # the RUNNING write looks again
         self._emit(job, JobStatus.PENDING)
         if cancelled_before_start():
             return
@@ -840,12 +857,17 @@ class LocalJobQueue(JobQueue):
 
             async def run():
                 if not await asyncio.to_thread(self._advance_row, job, JobStatus.RUNNING):
+                    stored = self._ended_rows.pop(job_id, None)
                     if job_id not in self._user_cancelled:
                         # Another worker ended the row while the job waited
                         # (SVC-1): a cancel from a worker that watches it, or
                         # one that found no owner record. Nothing is launched,
-                        # and the job shows that end, not RUNNING for ever.
-                        await asyncio.to_thread(self._adopt_row, job)
+                        # and the job shows that end, not RUNNING for ever:
+                        # the end just read, as a second read could fail.
+                        if stored is not None:
+                            self._take_end(job, stored)
+                        else:
+                            await asyncio.to_thread(self._adopt_row, job)
                         self._emit(job, JobStatus.QUEUED)
                     return None  # a cancel recorded the end first; launch nothing
                 self._emit(job, JobStatus.QUEUED)
@@ -955,7 +977,7 @@ class LocalJobQueue(JobQueue):
         if state == "gone":
             return
         if state == "ended":
-            await asyncio.to_thread(self._adopt_row, job)
+            self._take_end(job, stored)  # the end just read: a second read could fail
             self._emit(job, prior)
             return
         job.status = stored.status
