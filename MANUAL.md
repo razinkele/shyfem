@@ -1559,7 +1559,7 @@ Every option in the table below stops the run at start-up on more than one proce
 
 | Option | Section | Stops when | Meaning |
 |---|---|---|---|
-| `ilagr` | `$lagrg` | `= 3` | vertical advection and diffusion |
+| `ilagr` | `$lagrg` | `= 3`, or any value but 0, 1 and 2 (the model runs it as 3) | vertical advection and diffusion |
 | `lbeach` | `$lagrg` | `> 0` | beaching on the shore |
 | `artype` | `$lagrg` | `/= -1` | transit time out of an area |
 | `ldecay` | `$lagrg` | `> 0` | decay of particles |
