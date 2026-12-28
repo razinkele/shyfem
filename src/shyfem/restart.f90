@@ -127,6 +127,10 @@
 !			values; ieco = 0 for a model that writes no records
 !			(AQUABC), and such a file's ecology is not
 !			available
+! 28.12.2026    arb     flgrst read in double precision (ids 9 and 10);
+!			a version above nvmax refused in both header
+!			reads; with ityrst = 2 the time of the record used
+!			is returned and logged, not the time asked for
 !
 ! notes :
 !
@@ -218,7 +222,9 @@
 
 	call convert_date_d('itrst',ditrst)
         ityrst = nint(dgetpar('ityrst'))
-	iflag_want_rst = nint(getpar('flgrst'))
+	!in double precision: ids 9 and 10 are the 9th and 10th digits, past
+	!the 7 a real holds, and they knocked out lower ids (RST-4)
+	iflag_want_rst = nint(dgetpar('flgrst'))
         call getfnm('restrt',name)
         if(name.eq.' ') return
 
@@ -508,12 +514,17 @@
           end if
         end if
 
-        !either EOF with irec>0, or read past desired time
+        !either EOF with irec>0, or read past desired time. The record in
+        !memory is used (ityrst = 2): the last one at EOF (rst_read_record
+        !leaves atime as it was), else the first after the time asked for.
+        !Its time is returned in atrst, which held the time asked for and
+        !was logged as the time used (RST-9)
         write(6,*) 'reading restart file... '
-        call dts_format_abs_time(atime,aline)
-        write(6,*) 'last record read at time = ',atime,aline
         call dts_format_abs_time(atrst,aline)
         write(6,*) 'no record found for time = ',atrst,aline
+        call dts_format_abs_time(atime,aline)
+        write(6,*) 'record read last, at time = ',atime,aline
+        atrst = atime
         ierr = 97
         return
         end
@@ -998,7 +1009,6 @@
 	  ierr = 1
 	  return
 	end if
-
         ierr = 0
 
 	nvers_rst = nvers
@@ -1027,6 +1037,12 @@
 	  write(6,*) 'idfile,idfrst: ',idfile,idfrst
 	  write(6,*) 'rst_skip_record: error in idfrst... no restart format'
 	  ierr = 7
+	  return
+	end if
+	if( nvers < 3 .or. nvers > nvmax ) then	!as rst_read_record (RST-7)
+	  write(6,*) 'rst_skip_record: unsupported restart file version ' &
+     &		,nvers,' (this build reads versions 3 to ',nvmax,')'
+	  ierr = 1
 	  return
 	end if
 
@@ -1370,6 +1386,7 @@
 	date = 0
 	time = 0
 	iflag = 0
+	iconz_rst = 0	!a record before version 6 has no tracers (rst2shy)
 
         if( nvers >= 9 ) then
           read(iunit,iostat=ios) date,time
@@ -1390,6 +1407,14 @@
      &                // 'no restart format'
 	  ierr = 7
 	  return
+	end if
+	if( nvers > nvmax ) then	!a newer layout is unknown (RST-7)
+	  write(6,*) 'error reading restart file...'
+	  write(6,*) 'nvers: ',nvers,' (this build reads versions up to ' &
+     &		,nvmax,')'
+	  flush(6)
+	  call shympi_abort_internal( &
+     &		'restart: unsupported restart file version')
 	end if
 
           read(iunit,iostat=ios) nknaux,nelaux,nlvaux

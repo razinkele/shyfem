@@ -92,6 +92,8 @@
 ! 02.04.2023    ggu     only master writes to iuinfo
 ! 19.04.2023    ggu     init tracer file output only once, syncronize
 ! 16.04.2025    ggu     variable sinking (wsettlv) introduced
+! 28.12.2026    arb     a restart whose tracers were read with another
+!			number of them than iconz is refused
 !
 !*********************************************************************
 
@@ -105,6 +107,7 @@
 	use basin, only : nkn,nel,ngr,mbw
 	use para
 	use shympi
+	use mod_restart, only : iconz_rst
 
 	implicit none
 
@@ -128,6 +131,17 @@
           iconz=nint(getpar('iconz'))
           if( iconz <= 0 ) iconz = -1
           if( iconz < 0 ) return
+
+	  !a restart read the file's tracers (read_restart_conz): with
+	  !another number of them they are not this run's (RST-6)
+	  if( has_restart(4) .and. iconz_rst /= iconz ) then
+	    write(6,*) 'tracers in the restart file: ',iconz_rst
+	    write(6,*) 'tracers of this run (iconz): ',iconz
+	    write(6,*) 'leave the tracers out of the restart (flgrst)' &
+     &			,' or run with the file''s iconz'
+	    call shympi_abort_internal('tracer_init: the restart file' &
+     &			//' has another number of tracers')
+	  end if
 
           call mod_conz_init(iconz,nkn,nlvdi)
 
