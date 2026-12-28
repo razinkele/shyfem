@@ -81,7 +81,7 @@ done
 [ -f GRID/MM_coarse_smooth.bas ] || { echo "IHEAT8 CHECK FAIL: GRID/MM_coarse_smooth.bas is missing: run 'make init'"; exit 1; }
 
 SCR="$(mktemp -d "${TMPDIR:-/tmp}/iheat8.XXXXXX")" || exit 1
-TAG="ih8$$"
+TAG="ih8$$_"			# the _ ends the PID: the cleanup glob of PID 123 misses PID 1234
 cleanup() {
   local f
   for f in "$HERE/${TAG}"*; do [ -e "$f" ] && rm -f "$f"; done
