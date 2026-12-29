@@ -240,6 +240,10 @@
 #      element order of the scalar transport rounded a salinity to the
 #      next value); the slowest sub-check after check 15; PASS line
 #      "MPI VENLAG CHECK: PASS"
+#  37. check_nc2fem_exit.sh (serial only, no NP): nc2fem and ts2nc end with
+#      exit 7 and a message on an option or a file they cannot use; PASS
+#      line "NC2FEM EXIT: PASS".  A build without NetCDF has no nc2fem: the
+#      script prints "NC2FEM EXIT: SKIP", which counts as passed
 #   Checks 6 to 36 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
@@ -537,6 +541,9 @@ sub_check 35 partition_file "PARTITION FILE: PASS" check_partition_file.sh
 
 echo "=== 36. venlag_assim (Venice lagoon, 3D, \$assimil): $NP processes vs serial, byte for byte"
 sub_check 36 venlag "MPI VENLAG CHECK: PASS" check_mpi_venlag.sh "$NP"
+
+echo "=== 37. nc2fem and ts2nc on input they cannot use: exit 7 and the message (SKIP without NetCDF)"
+sub_check_or_skip 37 nc2fem_exit "NC2FEM EXIT: PASS" "NC2FEM EXIT: SKIP" check_nc2fem_exit.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"

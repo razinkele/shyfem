@@ -121,6 +121,7 @@
         subroutine handle_nc_time(ncid,n,atime)
 
 	use nc_time
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -140,7 +141,7 @@
 	  atime = t
 	else
 	  write(6,*) 'time_type: ',time_type
-	  stop 'error stop handle_nc_time: cannot handle'
+	  call error_stop('handle_nc_time','cannot handle')
 	end if
 
 	call correct_nc_time(ncid,t,atime)
@@ -152,6 +153,7 @@
 	subroutine parse_time_units(bverb,atext,itype,datetime0,fact)
 
 	use iso8601
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -195,7 +197,7 @@
 	  fact = 1.
 	else
 	  write(6,*) 'atext: ',trim(atext)
-	  stop 'error stop parse_time_units: cannot parse'
+	  call error_stop('parse_time_units','cannot parse')
 	end if
 
 	!write(6,*) itype,off,fact
@@ -207,7 +209,7 @@
 	  call string2date(string,datetime0,ierr)
 	  if( ierr /= 0 ) then
 	    write(6,*) 'error parsing time reference: ',trim(atext)
-	    stop 'error stop parse_time_units: parsing time'
+	    call error_stop('parse_time_units','parsing time')
 	  end if
 	end if
 
@@ -369,6 +371,7 @@
         subroutine create_date_string(ncid,it,datetime)
 
 	use iso8601
+	use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -388,7 +391,7 @@
 
         if( ierr /= 0 ) then
           write(6,*) 'error converting date string: ',trim(line)
-          stop 'error stop write_variables: date string'
+          call error_stop('write_variables','date string')
         end if
 
         end

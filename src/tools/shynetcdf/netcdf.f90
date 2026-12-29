@@ -1045,6 +1045,7 @@
 !*****************************************************************
 
         subroutine make_vertical_coordinate(iztype,what,text)
+        use mod_error_stop, only: error_stop
 
 ! defines definition for vertical coordinate
 
@@ -1064,7 +1065,7 @@
           text = 'ocean_sigma_z_coordinate'
         else
           write(6,*) 'iztype = ',iztype
-          stop 'error stop make_vertical_coordinate: unknown iztype'
+          call error_stop('make_vertical_coordinate','unknown iztype')
         end if
 
         end
@@ -1227,6 +1228,7 @@
 	subroutine nc_get_time_rec(ncid,irec,t)
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1255,7 +1257,7 @@
 
 	call nc_get_var_id(ncid,time,time_id)
 	if( time_id .eq. 0 ) then
-	  stop 'error stop nc_get_time_rec: cannot find time variable'
+	  call error_stop('nc_get_time_rec','cannot find time variable')
 	end if
 
 	retval = nf_inq_vartype(ncid,time_id,xtype)
@@ -1292,7 +1294,7 @@
 	else
 	  write(6,*) 'unknown type for variable time'
 	  write(6,*) 'xtype = ',xtype
-	  stop 'error stop nc_get_time_rec: cannot read time'
+	  call error_stop('nc_get_time_rec','cannot read time')
 	end if
 
 	end
@@ -1302,6 +1304,7 @@
 	subroutine handle_time_string(ncid,irec,t)
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1332,26 +1335,26 @@
 
 	call nc_get_var_id(ncid,time,time_id)
 	if( time_id .eq. 0 ) then
-	  stop 'error stop handle_time_string: cannot find time variable'
+	  call error_stop('handle_time_string','cannot find time variable')
 	end if
 
 	retval = nf_inq_vartype(ncid,time_id,xtype)
 	call nc_handle_err(retval,'get_time_rec')
 	if( xtype /= NF_CHAR ) then
 	  write(6,*) 'can only handle strings for time: ',xtype
-	  stop 'error stop handle_time_string: only time strings'
+	  call error_stop('handle_time_string','only time strings')
 	end if
 
 	retval =  NF_INQ_VARNDIMS(ncid,time_id,ndims)
 	call nc_handle_err(retval,'get_time_rec')
 	if( ndims /= 2 ) then
 	  write(6,*) 'can only handle time strings with 2 dimensions:', ndims
-	  stop 'error stop handle_time_string: ndims /= 2'
+	  call error_stop('handle_time_string','ndims /= 2')
 	end if
 
 	if( icall == 0 ) then
 	  allocate(dimids(ndims),dimlens(ndims),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('handle_time_string','allocation failed')
 	  retval = NF_INQ_VAR(ncid,time_id,name,xtype,ndims,dimids,natts)
 	  call nc_handle_err(retval,'get_time_rec')
 	  do i=1,ndims
@@ -1362,7 +1365,7 @@
 	  clen = dimlens(1)
 	  crecs = dimlens(2)
 	  allocate(character(LEN=clen) ::  ctimes(crecs),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('handle_time_string','allocation failed')
 
 	  retval = nf_get_var_text(ncid,time_id,ctimes)
 	  call nc_handle_err(retval,'get_time_rec')
@@ -1413,7 +1416,7 @@
 	call dts_string2time(string,atime,ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'cannot parse string: ',string
-	  stop 'error stop handle_time_string: cannot parse string'
+	  call error_stop('handle_time_string','cannot parse string')
 	end if
 
 	t = atime
@@ -1474,6 +1477,7 @@
 	subroutine nc_var_info(ncid,var_id,bverb)
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1496,7 +1500,7 @@
 	  retval = nf_inq_var(ncid,var_id,name,type,ndims,dimids,natts)
 	  if( bverb ) write(6,*) ncid,var_id,type,ndims,natts,trim(name)
 	  call nc_handle_err(retval,'get_var_info')
-	  if( ndims .gt. 10 ) stop 'error stop nc_var_info: ndims'
+	  if( ndims .gt. 10 ) call error_stop('nc_var_info','ndims')
 	  call nc_get_var_description(ncid,var_id,description)
 	  write(6,1010) var_id,natts,ndims,'   ' &
      &			,trim(name),' / ',trim(description)
@@ -1657,6 +1661,7 @@
 ! of failing later mid-read (upstream 19.06.2025 ggu)
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1685,7 +1690,7 @@
 	  write(6,*) 'please convert this file to netcdf-3 with ncks:'
 	  write(6,*) '   ncks -3 nc4-file.nc nc3-file.nc'
 	  write(6,*) 'you might have to install the nco package'
-	  stop 'error stop nc_check_file_format: string format unsupported'
+	  call error_stop('nc_check_file_format','string format unsupported')
 	end if
 
 	end
@@ -1731,6 +1736,7 @@
 	subroutine nc_check_var_type(ncid,var_id,type)
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1752,14 +1758,14 @@
 	  if( xtype .ne. NF_DOUBLE ) goto 99
 	else
 	  write(6,*) 'type: ',type
-	  stop 'error stop nc_check_type: cannot check type'
+	  call error_stop('nc_check_type','cannot check type')
 	end if
 
 	return
    99	continue
 	write(6,*) 'type: ',type
 	write(6,*) 'xtype: ',xtype
-	stop 'error stop nc_check_type: type mismatch'
+	call error_stop('nc_check_type','type mismatch')
 	end
 
 !*****************************************************************
@@ -1785,6 +1791,7 @@
 ! in this routine is a gfortran bug !!!FIXME
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1812,7 +1819,7 @@
 	if( ll > cmax ) then
 	  write(6,*) 'll = ',ll,'  cmax = ',cmax
 	  write(6,*) 'variable is too short to receive string'
-	  stop 'error stop nc_get_var_attr: ll > cmax'
+	  call error_stop('nc_get_var_attr','ll > cmax')
 	end if
 
 	cl = ll + 1
@@ -1826,7 +1833,7 @@
 	  write(6,*) 'sl,cl: ',sl,cl
 	  write(6,*) 'compiler cannot allocate variable string length'
 	  write(6,*) 'please use constant string variable'
-	  stop 'error stop nc_get_var_attr: len(aux)<cl'
+	  call error_stop('nc_get_var_attr','len(aux)<cl')
 	end if
 
 	if( debug ) then
@@ -1882,6 +1889,7 @@
 	subroutine nc_get_var_attrib(ncid,var_id,aname,atext,avalue)
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1909,12 +1917,12 @@
 	  write(6,*) 'please convert this file to netcdf-3 with ncks:'
 	  write(6,*) '   ncks -3 nc4-file.nc nc3-file.nc'
 	  write(6,*) 'you might have to install the nco package'
-	  stop 'error stop nc_get_var_attrib: string format unsupported'
+	  call error_stop('nc_get_var_attrib','string format unsupported')
 	end if
 
 	if( xtype .eq. NF_CHAR ) then
 	  allocate(character(len=len) :: saux,stat=ierr)	!NEMUNAS_FIX_NEW
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('nc_get_var_attrib','allocation failed')
 	  !if( len > 1000 ) goto 99			!NEMUNAS_FIX_OLD
 	  retval = nf_get_att_text(ncid,var_id,aname,saux)
 	  if( len == 1 .and. ichar(saux(1:1)) == 0 ) saux=' '	!FIX
@@ -1925,7 +1933,7 @@
 	    write(6,*) '*** only returning first of array'
 	    write(6,*) '   name,len: ',trim(aname),len
 	    allocate(daux(len),stat=ierr)
-	    if( ierr /= 0 ) stop 'error stop: allocation failed'
+	    if( ierr /= 0 ) call error_stop('nc_get_var_attrib','allocation failed')
 	    retval = nf_get_att_double(ncid,var_id,aname,daux)
 	    avalue = daux(1)
 	  else
@@ -1938,7 +1946,7 @@
 	return
    99	continue
 	write(6,*) 'len = ',len,'  max possible is 1000'
-	stop 'error stop nc_get_var_attrib: len > 1000'
+	call error_stop('nc_get_var_attrib','len > 1000')
 	end
 
 !*****************************************************************
@@ -1987,6 +1995,7 @@
 ! reads time record trec of variable name
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -2030,7 +2039,7 @@
 	if( ndims > ndimens+1 ) goto 95
 	allocate(icount(ndims),istart(ndims),dimids(ndims),dimn(ndims) &
      &		,stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('nc_get_var_data','allocation failed')
 
 	retval = nf_inq_vardimid(ncid,var_id,dimids)
 	call nc_handle_err(retval,'get_var_data')
@@ -2070,13 +2079,13 @@
 	  do i=1,ndims
 	    write(6,*) i,dims(i),'  ',trim(dimn(i))
 	  end do
-	  stop 'error stop nc_get_var_data: ndimens'
+	  call error_stop('nc_get_var_data','ndimens')
 	end if
 
 	if( nlength .gt. ndim ) then
 	  write(6,*) 'size of data to be read: ',nlength
 	  write(6,*) 'dimension of data array: ',ndim
-	  stop 'error stop nc_get_var_data: ndim'
+	  call error_stop('nc_get_var_data','ndim')
 	end if
 
 	retval = nf_inq_vartype(ncid,var_id,xtype)
@@ -2090,23 +2099,23 @@
 	  call nc_handle_err(retval,'get_var_data')
 	else if( xtype .eq. NF_DOUBLE ) then
 	  allocate(ddata(nlength),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('nc_get_var_data','allocation failed')
 	  retval = nf_get_vara_double(ncid,var_id,istart,icount,ddata)
 	  call nc_handle_err(retval,'get_var_data')
 	  data = ddata
 	  deallocate(ddata)
 	else
 	  write(6,*) 'cannot handle data type...',xtype
-	  stop 'error stop nc_get_var_data: data type'
+	  call error_stop('nc_get_var_data','data type')
 	end if
 
 	return
    95	continue
 	write(6,*) 'dimensions to small: ',ndims,ndimens+1
-	stop 'error stop nc_get_var_data: ndimens'
+	call error_stop('nc_get_var_data','ndimens')
    99	continue
 	write(6,*) 'time variable is not last: ',itime,ndims
-	stop 'error stop nc_get_var_data: itime'
+	call error_stop('nc_get_var_data','itime')
 	end
 
 !*****************************************************************
@@ -2329,6 +2338,7 @@
 ! checks if variable is 3d
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -2346,7 +2356,7 @@
         retval = nf_inq_varndims(ncid,var_id,ndims)
         call nc_handle_err(retval,'has_vertical_dimension')
 	allocate(dim_ids(ndims),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('nc_has_vertical_dimension','allocation failed')
 
 	call nc_get_var_ndims(ncid,var_id,ndims,dim_ids)
 
@@ -2364,6 +2374,7 @@
 ! checks if variable name has time dimension
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -2380,7 +2391,7 @@
         retval = nf_inq_varndims(ncid,var_id,ndims)
         call nc_handle_err(retval,'has_time_dimension')
         allocate(dim_ids(ndims),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('nc_has_time_dimension','allocation failed')
 
 	call nc_get_var_ndims(ncid,var_id,ndims,dim_ids)
 
@@ -2904,6 +2915,7 @@
 ! user defined global comments
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -2927,7 +2939,7 @@
 
 	if( ios /= 0 ) then
 	  write(6,*) 'no such file: ',trim(myfile)
-	  stop 'error stop nc_user_defined_global: no such file'
+	  call error_stop('nc_user_defined_global','no such file')
 	end if
 
 	do
@@ -2955,7 +2967,7 @@
    99	continue
 	write(6,*) 'cannot parse string: ',trim(string)
 	write(6,*) 'expecting key: text'
-	stop 'error stop nc_user_defined_global: cannot parse'
+	call error_stop('nc_user_defined_global','cannot parse')
 	end
 
 !*****************************************************************
@@ -3239,6 +3251,7 @@
 	subroutine nc_init_variable(ncid,breg,dim,ivar,idir,flag,ntrac,var_id)
 
 	use netcdf_params
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -3601,7 +3614,7 @@
 	  cmax = 0.
 	else if( ivar .eq. 0 ) then	! no variable description
 	  write(6,*) 'unknown variable: ',ivar
-	  stop 'error stop nc_init_variable'
+	  call error_stop('nc_init_variable','unknown variable')
 	else
 	  write(6,*) 'this variable has no CL description: ',ivar
 	  call make_unknown_variable_name(ivar,string)
@@ -3646,7 +3659,7 @@
 	return
    99	continue
 	write(6,*) 'cannot parse directional flag: ',ivar,idir
-	stop 'error stop nc_init_variable: internal error (1)'
+	call error_stop('nc_init_variable','internal error (1)')
 	end
 
 !*****************************************************************

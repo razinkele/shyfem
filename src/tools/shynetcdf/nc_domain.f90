@@ -140,6 +140,7 @@
         subroutine check_regular_coords(nx,ny,x,y                       &
      &                  ,bx_invert,by_invert                            &
      &                  ,bregular,regpar)
+        use mod_error_stop, only: error_stop
 
 ! sets regpar and bregular
 !
@@ -199,14 +200,14 @@
 
 	if( dxmin == 0 ) then
 	  write(6,*) 'x coords spacing is zero ',dxmin
-	  stop 'error stop check_regular_coords: dx==0'
+	  call error_stop('check_regular_coords','dx==0')
         else if( dxmin < 0 ) then
 	  call ncnames_get_dim_coord_info('x',dim_size,dim_name,coord_name)
 	  write(6,*) 'x coords spacing is negative ',dxmin
 	  write(6,*) 'use the following command to invert coords:'
 	  write(6,*) 'ncpdq -a "-'//trim(coord_name)//'" in.nc out.nc'
 	  !write(6,*) '(this assumes that your x-coord is named lon)'
-	  stop 'error stop check_regular_coords: dx<=0'
+	  call error_stop('check_regular_coords','dx<=0')
           bx_invert = .true.
           dxx = -dxx
 	else if( dxmax-dxmin < eps ) then
@@ -236,14 +237,14 @@
 
 	if( dymin == 0 ) then
 	  write(6,*) 'y coords spacing is zero ',dymin
-	  stop 'error stop check_regular_coords: dy==0'
+	  call error_stop('check_regular_coords','dy==0')
         else if( dymin < 0 ) then
 	  call ncnames_get_dim_coord_info('y',dim_size,dim_name,coord_name)
 	  write(6,*) 'y coords spacing is negative ',dymin
 	  write(6,*) 'use the following command to invert coords:'
 	  write(6,*) 'ncpdq -a "-'//trim(coord_name)//'" in.nc out.nc'
 	  !write(6,*) '(this assumes that your y-coord is named lat)'
-	  stop 'error stop check_regular_coords: dy<=0'
+	  call error_stop('check_regular_coords','dy<=0')
           by_invert = .true.
           dyy = -dyy
 	else if( dymax-dymin < eps ) then
@@ -356,6 +357,7 @@
 
         subroutine handle_domain(bverb,dstring                          &
      &                          ,bregular,regpar_data,regpar)
+	use mod_error_stop, only: error_stop
 
 ! uses bregular and regpar_data as input
 ! computes regpar which is the regular output domain
@@ -392,7 +394,7 @@
 	if( n == max ) then
 	  write(6,*) 'too many values in domain string'
 	  write(6,*) trim(dstring)
-	  stop 'error stop handle_domain: too many values'
+	  call error_stop('handle_domain','too many values')
 	end if
 
 	if( bregular ) then
@@ -467,6 +469,7 @@
 !*****************************************************************
 
 	subroutine handle_regular_domain(n,f,regpar_data,regpar)
+	use mod_error_stop, only: error_stop
 
 ! recompute domain from regular grid
 !
@@ -503,7 +506,7 @@
 	  write(6,*) 'coordinates are regular'
 	  write(6,*) 'to specify new domain we need 4 values:'
 	  write(6,*) 'x0,y0,x1,y1'
-	  stop 'error stop handle_domain: need 4 values'
+	  call error_stop('handle_domain','need 4 values')
 	end if
 	xx0 = f(1)
 	yy0 = f(2)
@@ -538,6 +541,7 @@
 !*****************************************************************
 
 	subroutine handle_irregular_domain(n,f,regpar_data,regpar)
+	use mod_error_stop, only: error_stop
 
 ! make regular grid from an irregular one
 !
@@ -581,7 +585,7 @@
 	  write(6,*) 'total number given: ',n
 	  write(6,*) 'possible values are: 1,2,6'
 	  write(6,*) 'format of domain: dx[,dy[,x0,y0,x1,y0]]'
-	  stop 'error stop handle_irregular_domain: numbers given'
+	  call error_stop('handle_irregular_domain','numbers given')
 	end if
 	
 	xt = x1 - x0
@@ -596,7 +600,7 @@
 	  write(6,*) dx,dy
 	  write(6,*) x0,y0,x1,y1
 	  write(6,*) xt,yt,xtt,ytt
-	  stop 'error stop handle_irregular_domain: internal error (1)'
+	  call error_stop('handle_irregular_domain','internal error (1)')
 	end if
 
 	x00 = x0 - 0.5*(xtt-xt)
@@ -610,7 +614,7 @@
 	  write(6,*) x0,y0,x1,y1
 	  write(6,*) x00,y00,x11,y11
 	  write(6,*) xt,yt,xtt,ytt
-	  stop 'error stop handle_irregular_domain: internal error (2)'
+	  call error_stop('handle_irregular_domain','internal error (2)')
 	end if
 
 	call set_regpar(regpar,nxx,nyy,dx,dy,x00,y00,x11,y11,flag)
@@ -715,6 +719,7 @@
 	subroutine prepare_interpol(nx,ny,xx,yy,regpar)
 
 	use nc_interpol
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -735,7 +740,7 @@
 	do_interpolation = .true.
 
 	allocate(fm(4,ip,jp),stat=ierr)
-	if (ierr /= 0) stop 'error stop: allocation failed'
+	if (ierr /= 0) call error_stop('prepare_interpol','allocation failed')
 
 	call av2fm(fm,ip,jp)			!computes interpolation matrix
 
@@ -746,6 +751,7 @@
 	subroutine handle_interpol_2d(nx,ny,val,nxnew,nynew,valnew)
 
 	use nc_interpol
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -766,7 +772,7 @@
 	  if( nxx /= nxnew .or. nyy /= nynew ) then
 	    write(6,*) 'nx,nxnew: ',nx,nxnew
 	    write(6,*) 'ny,nynew: ',ny,nynew
-	    stop 'error stop handle_interpol_2d: wrong final dimensions'
+	    call error_stop('handle_interpol_2d','wrong final dimensions')
 	  end if
 	end if
 
@@ -775,6 +781,7 @@
 !*****************************************************************
 
 	subroutine insert_interpol_2d(nx,ny,val,ndim,valaux,flag)
+	use mod_error_stop, only: error_stop
 
 ! inserts values val in data structure
 
@@ -823,7 +830,7 @@
 
 	return
    99	continue
-	stop 'error stop insert_interpol_2d: internal errror ndim'
+	call error_stop('insert_interpol_2d','internal errror ndim')
 	end
 
 !*****************************************************************
@@ -831,6 +838,7 @@
 	subroutine do_interpol_2d(nx,ny,val,nxnew,nynew,valnew)
 
 	use nc_interpol
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -846,7 +854,7 @@
 	flag = nc_flag
 	ndim = nx*ny + (nx-1)*(ny-1)
 	allocate(valaux(ndim),stat=ierr)
-	if (ierr /= 0) stop 'error stop: allocation failed'
+	if (ierr /= 0) call error_stop('do_interpol_2d','allocation failed')
 
 	call insert_interpol_2d(nx,ny,val,ndim,valaux,flag)
 	call fm2am2d(valaux,nxnew,nynew,fm,valnew)
@@ -856,6 +864,7 @@
 !*****************************************************************
 
 	subroutine do_interpol_3d(nx,ny,nz,val,nxnew,nynew,valnew)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -871,9 +880,9 @@
 	real, allocatable :: val2dnew(:,:)
 
 	allocate(val2d(nx,ny),stat=ierr)
-	if (ierr /= 0) stop 'error stop: allocation failed'
+	if (ierr /= 0) call error_stop('do_interpol_3d','allocation failed')
 	allocate(val2dnew(nxnew,nynew),stat=ierr)
-	if (ierr /= 0) stop 'error stop: allocation failed'
+	if (ierr /= 0) call error_stop('do_interpol_3d','allocation failed')
 
 	do iz=1,nz
 	  val2d(:,:) = val(:,:,iz)
@@ -888,6 +897,7 @@
 	subroutine prepare_single(sfile,ns,nx,ny,xx,yy,regpar)
 
 	use nc_interpol
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -906,7 +916,7 @@
 	ndim = 0
 	call read_single_points(sfile,ndim,ns,xsingle,ysingle)
 	allocate(xsingle(ns),ysingle(ns),stat=ierr)
-	if (ierr /= 0) stop 'error stop: allocation failed'
+	if (ierr /= 0) call error_stop('prepare_single','allocation failed')
 	ndim = ns
 	call read_single_points(sfile,ndim,ns,xsingle,ysingle)
 	nsingle = ns
@@ -924,7 +934,7 @@
 	ip = ns
 	jp = 1
 	allocate(fm(4,ip,jp),stat=ierr)
-	if (ierr /= 0) stop 'error stop: allocation failed'
+	if (ierr /= 0) call error_stop('prepare_single','allocation failed')
 	call av2fm_single(fm,ns,xsingle,ysingle)
 
 	end
@@ -932,6 +942,7 @@
 !*****************************************************************
 
 	subroutine read_single_points(sfile,ndim,ns,xs,ys)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -951,7 +962,7 @@
      &			,iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(sfile)
-	  stop 'error stop: cannot open file'
+	  call error_stop('read_single_points','cannot open file')
 	end if
 
 	do
@@ -970,10 +981,10 @@
 	return
    98	continue
 	write(6,*) 'ndim = ',ndim
-	stop 'error stop read_single_points: ndim'
+	call error_stop('read_single_points','ndim')
    99	continue
 	write(6,*) 'line = ',ns
-	stop 'error stop read_single_points: read error'
+	call error_stop('read_single_points','read error')
 	end
 
 !*****************************************************************
@@ -981,6 +992,7 @@
 	subroutine get_single_points(ndim,ns,xs,ys)
 
 	use nc_interpol
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1003,7 +1015,7 @@
 	return
    98	continue
 	write(6,*) 'ndim,ns = ',ndim,ns
-	stop 'error stop get_single_points: ndim'
+	call error_stop('get_single_points','ndim')
 	end
 
 !*****************************************************************

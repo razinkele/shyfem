@@ -57,6 +57,7 @@
 	use levels
 	use basin
 	use simul
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -111,7 +112,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: datats.dat'
-	  stop 'error stop: cannot open file'
+	  call error_stop('ts2nc','cannot open file')
 	end if
 
 	maxrec = 0		!max number of records to be written
@@ -193,6 +194,7 @@
 ! ******************************************************************
 
 	subroutine get_date_and_time(date0,time0)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -202,7 +204,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: date0'
-	  stop 'error stop: cannot open file'
+	  call error_stop('get_date_and_time','cannot open file')
 	end if
 	read(iu,*) date0
 	close(iu)
@@ -210,7 +212,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: time0'
-	  stop 'error stop: cannot open file'
+	  call error_stop('get_date_and_time','cannot open file')
 	end if
 	read(iu,*) time0
 	close(iu)

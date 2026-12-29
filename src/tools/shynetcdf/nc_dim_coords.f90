@@ -96,6 +96,7 @@
 !================================================================
 
         subroutine ncnames_init_alloc
+        use mod_error_stop, only: error_stop
 
         integer ierr
         type(entry), allocatable :: paux(:)
@@ -103,10 +104,10 @@
         if( ndim == 0 ) then
           ndim = 10
           allocate(pentry(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('ncnames_init_alloc','allocation failed')
         else
           allocate(paux(2*ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('ncnames_init_alloc','allocation failed')
           paux(1:ndim) = pentry(1:ndim)
           call move_alloc(paux,pentry)
           ndim = ndim*2
@@ -117,6 +118,7 @@
 !******************************************************************
 
         subroutine ncnames_init_new_id(id)
+        use mod_error_stop, only: error_stop
 
         integer id
 
@@ -124,7 +126,7 @@
         if( idlast > ndim ) then
           call ncnames_init_alloc
         end if
-	if( idlast > ndim ) stop 'error stop: internal error (3)'
+	if( idlast > ndim ) call error_stop('ncnames_init_new_id','internal error (3)')
         id = idlast
 
         call ncnames_init_id(id)
@@ -134,11 +136,12 @@
 !******************************************************************
 
         subroutine ncnames_init_id(id)
+        use mod_error_stop, only: error_stop
 
         integer id
 
         if( id < 1 .or. id > idlast ) then
-          stop 'error stop ncnames_init_id: ndim'
+          call error_stop('ncnames_init_id','ndim')
         end if
 
         pentry(id)%what = ' '
@@ -249,6 +252,7 @@
 !*****************************************************************
 
 	subroutine ncnames_get(what,descrp,short)
+	use mod_error_stop, only: error_stop
 
 ! looks for item with description descrp and returns short if found
 !
@@ -283,7 +287,7 @@
 	    end if
 	  end do
 	end if
-	if( name == ' ' ) stop 'empty string'
+	if( name == ' ' ) call error_stop('ncnames_get','empty string')
 
 	if( bdebug ) then
 	  write(6,*) 'checking: ',trim(what),idlast,'  ',trim(descrp),bclip
@@ -627,6 +631,7 @@
 ! returns dimensions and coordinate names
 
 	use ncnames
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -696,7 +701,7 @@
 
 	if( berror ) then
           write(6,*) 'please add missing name to nc_dim_coords.f90' 
-          stop 'error stop: incompatible dimension or variable names'
+          call error_stop('ncnames_get_dims_and_coords','incompatible dimension or variable names')
 	end if
 
  1000   format(i2,5x,a1,2x,i8,1x,a20,3x,a)
