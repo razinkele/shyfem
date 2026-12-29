@@ -319,9 +319,57 @@
 	if( .not. binit .or. bfinal ) call exit(33)
 	!call MPI_BARRIER( MPI_COMM_WORLD, ierr)
 	!call MPI_FINALIZE(ierr_code)		!this will hang for ever
+	call flush_open_units	!MPI_ABORT does not, as a stop does (#409)
 	call MPI_ABORT(MPI_COMM_WORLD,33,ierr)
 
         end subroutine shympi_abort_internal
+
+!******************************************************************
+
+	subroutine flush_open_units
+
+! flushes the units of this process: MPI_ABORT ends the processes
+! without the clean-up of a stop, and what the buffers of the open files
+! hold (the end of the .inf and .ext files, the last records of the
+! outputs) would be lost (#409).  Fortran has no call that flushes all
+! units, so two passes look for them:
+!
+! - the open files of the process, /dev/fd/0 to /dev/fd/nfd: inquire
+!   by file finds the unit of each, the units of newunit= too;
+! - the unit numbers 0 to iuhigh: the fixed units and those of ifileo
+!   and get_new_unit, also where there is no /dev/fd.
+!
+! The negative numbers of newunit= are not asked one by one: gfortran
+! gives internal files (a write into a character variable) numbers of
+! the same range and keeps their units after the write.  Inquire calls
+! such a unit open, and a flush of it ends in a segmentation fault.  An
+! inquire by file never finds one, as it has no file.  A unit found by
+! both passes is flushed twice.  The files are asked first: with ifx the
+! 4096 inquires by file took 62 s after the 32768 inquires by number,
+! 0.05 s before them.  Both passes: 0.01 s with gfortran, 0.1 s with ifx.
+! A newunit= file on a descriptor above nfd is missed by both passes
+! (the mar_menor runs of #409 had descriptors up to 31 open).
+
+	implicit none
+
+	integer, parameter :: iuhigh = 32767	!highest unit number asked
+	integer, parameter :: nfd = 4095	!highest file descriptor asked
+	integer iu,ifd,ios
+	logical bopen
+	character*24 path
+
+	do ifd=0,nfd
+	  write(path,'(a,i0)') '/dev/fd/',ifd
+	  inquire(file=trim(path),opened=bopen,number=iu,iostat=ios)
+	  if( ios == 0 .and. bopen ) flush(iu,iostat=ios)
+	end do
+
+	do iu=0,iuhigh
+	  inquire(unit=iu,opened=bopen,iostat=ios)
+	  if( ios == 0 .and. bopen ) flush(iu,iostat=ios)
+	end do
+
+	end subroutine flush_open_units
 
 !******************************************************************
 
