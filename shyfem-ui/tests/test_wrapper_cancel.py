@@ -17,6 +17,7 @@ already copy (`list(options) if options else []`); run_shyfem did not.
 
 import asyncio
 import os
+import signal
 import time
 
 import pytest
@@ -41,6 +42,62 @@ async def _wait_for_file(path, timeout=5.0):
             return path.read_text().strip()
         await asyncio.sleep(0.02)
     raise TimeoutError(f"{path} was never written")
+
+
+# A killed process that is not reaped yet (Z), or that its reaper is
+# releasing (X; x on kernels 2.6.33 to 3.13), still answers kill(0); it runs
+# no more. X follows Z, so a check that knows only Z flips back (#511).
+GONE_STATES = ("Z", "X", "x")
+
+
+def _alive(pid: int) -> bool:
+    """Whether ``pid`` still runs: a zombie does not (#436). Where nothing
+    reaps an orphan (pytest as the child subreaper, or pid 1 of a container
+    without an init), a killed tool stays a zombie, which kill(0) took for a
+    running one."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    # Reaped between the kill(0) and this read: the file is gone, or the read
+    # of a file already open fails with ESRCH.
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().split(")")[-1].split()[0] not in GONE_STATES
+    except OSError:
+        return False
+
+
+@pytest.fixture(autouse=True)
+def tool_groups(monkeypatch):
+    """Every process group the wrapper starts in a test, SIGKILLed at its
+    teardown: a tool a failed test left running does not live on for its
+    ``sleep 60`` (#436).
+
+    Each group is recorded when its leader starts: the wrapper starts the
+    tool with ``start_new_session=True``, so the tool's pid is its group's
+    id. Recorded after the wrapper returned (as before), a hanging wrapper
+    left its tool unrecorded, and a test with no record left it too; read
+    through a member with ``os.getpgid``, the record failed once the member
+    was gone (#433). For a child that is no group leader (a wrapper that
+    lost ``start_new_session``), no group has its pid as id, and the kill
+    finds nothing.
+    """
+    started: list[int] = []
+    real = asyncio.create_subprocess_exec
+
+    async def recording(*args, **kwargs):
+        proc = await real(*args, **kwargs)
+        started.append(proc.pid)
+        return proc
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", recording)
+    yield started
+    for pgid in started:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
 
 
 class TestProcessGroupCleanup:
@@ -82,24 +139,17 @@ class TestProcessGroupCleanup:
         task = asyncio.create_task(wrapper.run_command("shyfem", [], tmp_path))
         child_pid = int(await _wait_for_file(pidfile))
 
-        # Confirm the grandchild is alive before cancelling.
-        os.kill(child_pid, 0)
+        assert _alive(child_pid), "the grandchild must run before the cancel"
 
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
 
         deadline = time.monotonic() + 2.0
-        alive = True
-        while time.monotonic() < deadline:
-            try:
-                os.kill(child_pid, 0)
-            except ProcessLookupError:
-                alive = False
-                break
+        while _alive(child_pid) and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
 
-        assert not alive, (
+        assert not _alive(child_pid), (
             f"child pid {child_pid} still alive ~2s after task.cancel(); "
             "cancellation leaked the spawned subprocess"
         )
@@ -138,45 +188,6 @@ class TestRunShyfemOptionsNotMutated:
         assert captured[1][-1].endswith("run2.str")
 
 
-def _alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    return True
-
-
-@pytest.fixture
-def reap_groups():
-    """Process groups a test started; any still alive at teardown (a failed
-    assertion) are SIGKILLed instead of lingering for their sleep 60."""
-    import signal
-
-    pgids: list[int] = []
-    yield pgids
-    for pgid in pgids:
-        try:
-            os.killpg(pgid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
-
-
-def _register_group(pgids: list[int], pid: int) -> None:
-    """Put the group of ``pid`` on the list of ``reap_groups``, if the process is still there.
-
-    Not "is it alive, then look up its group": the wrapper has just killed
-    the group, and a process that went between the two calls made
-    ``os.getpgid`` raise in a test whose wrapper had done its work (#433).
-    For a process that is gone nothing is registered: its group cannot be
-    looked up through it any more, and its own pid is no group id (in these
-    tests it is never the leader of its group).
-    """
-    try:
-        pgids.append(os.getpgid(pid))
-    except ProcessLookupError:
-        pass
-
-
 class TestUnexpectedErrorKillsProcessGroup:
     """Only a timeout and a cancellation used to terminate the child. Any
     other error while reading its output (a failing output_callback -- the
@@ -185,7 +196,7 @@ class TestUnexpectedErrorKillsProcessGroup:
     failed and left the whole shyfem/mpirun group running unsupervised."""
 
     @pytest.mark.asyncio
-    async def test_failing_output_callback_kills_the_group(self, wrapper, tmp_path, reap_groups):
+    async def test_failing_output_callback_kills_the_group(self, wrapper, tmp_path):
         pidfile = tmp_path / "child.pid"
         exe = wrapper.bin_dir / "shyfem"
         exe.write_text(
@@ -203,14 +214,13 @@ class TestUnexpectedErrorKillsProcessGroup:
         assert result.success is False
         assert "No space left on device" in result.stderr
         grandchild = int(pidfile.read_text().strip())
-        _register_group(reap_groups, grandchild)
         deadline = time.monotonic() + 2
         while _alive(grandchild) and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
         assert not _alive(grandchild), "process group left running after the error"
 
     @pytest.mark.asyncio
-    async def test_over_long_output_line_kills_the_group(self, wrapper, tmp_path, reap_groups):
+    async def test_over_long_output_line_kills_the_group(self, wrapper, tmp_path):
         pidfile = tmp_path / "child.pid"
         exe = wrapper.bin_dir / "shyfem"
         exe.write_text(
@@ -222,7 +232,6 @@ class TestUnexpectedErrorKillsProcessGroup:
         result = await asyncio.wait_for(wrapper.run_command("shyfem", [], tmp_path), timeout=10)
         assert result.success is False
         grandchild = int(pidfile.read_text().strip())
-        _register_group(reap_groups, grandchild)
         deadline = time.monotonic() + 2
         while _alive(grandchild) and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
@@ -250,9 +259,7 @@ class TestUnexpectedErrorKillsProcessGroup:
         assert caplog.text.count("Progress update failed") == 1  # logged once, not per line
 
     @pytest.mark.asyncio
-    async def test_group_is_killed_after_its_leader_already_exited(
-        self, wrapper, tmp_path, reap_groups
-    ):
+    async def test_group_is_killed_after_its_leader_already_exited(self, wrapper, tmp_path):
         """The leader exits at once; a group member keeps the pipe and later
         prints an over-long line. getpgid(leader) then fails, which made the
         old kill return 'already gone' and leave the member running."""
@@ -267,7 +274,6 @@ class TestUnexpectedErrorKillsProcessGroup:
 
         result = await asyncio.wait_for(wrapper.run_command("shyfem", [], tmp_path), timeout=10)
         member = int(pidfile.read_text().strip())
-        _register_group(reap_groups, member)
         assert result.success is False
         deadline = time.monotonic() + 2
         while _alive(member) and time.monotonic() < deadline:
