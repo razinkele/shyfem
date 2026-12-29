@@ -42,6 +42,7 @@
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 27.01.2022	ggu	minor changes
 ! 16.03.2022	ggu	femadd newly written
+! 29.12.2026	arb	runs without -textend, none in -textend, all records (#566)
 !
 !******************************************************************
 
@@ -123,15 +124,21 @@
 
 	call clo_get_option('textend',sextend)
 	bextend = .false.
+	tstart = ' '
+	tend = ' '
 	if( sextend /= ' ' ) then
 	  ianz = iscans(sextend,s,2)
 	  if( ianz /= 2 ) call error_stop('femadd','option textend needs two values')
 	  tstart = s(1)
-	  call dts_string2time(s(1),astart,ierr)
-	  if( ierr /= 0 ) call error_stop('time_extend','error converting time')
+	  if( tstart /= 'none' ) then
+	    call dts_string2time(s(1),astart,ierr)
+	    if( ierr /= 0 ) call error_stop('time_extend','error converting time')
+	  end if
 	  tend = s(2)
-	  call dts_string2time(s(2),aend,ierr)
-	  if( ierr /= 0 ) call error_stop('time_extend','error converting time')
+	  if( tend /= 'none' ) then
+	    call dts_string2time(s(2),aend,ierr)
+	    if( ierr /= 0 ) call error_stop('time_extend','error converting time')
+	  end if
 	  bextend = .true.
 	end if
 
@@ -234,7 +241,6 @@
 	if( .not. bquiet ) write(6,*) atime,'  ',aline
 	call femutil_write_record(ffiout,fout)
 
-	if( nrecs == 5 ) exit
 	end do
 
         bextend = ( tend /= ' ' .and. tend /= 'none' )

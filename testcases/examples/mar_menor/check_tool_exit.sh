@@ -44,7 +44,8 @@
 #      (they never ended)
 #        shyelab   option and output errors     (shyelab_*.f90, elabutil.f90, ... #338)
 #        femelab, femadd, femdate, femcombine, shyproj  input and option
-#          errors, also through tselab and shyelab (#338)
+#          errors, also through tselab and shyelab (#338); and all the
+#          records in out.fem of femadd and femdate (#566)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -897,6 +898,35 @@ row 7 "error stop femcombine: read error"                      femcombine cutdat
 row 7 "error stop set_projection: unknown projection"          shyproj ../GRID/MM_geo.grd
 row 7 "error stop set_projection: unknown projection"          shyproj -proj foo ../GRID/MM_geo.grd
 row 7 "error stop set_projection: missing parameters"          shyproj -proj GB ../GRID/MM_geo.grd
+# every record is in out.fem, with the right time and first value (#566): femadd
+# without -textend ended with SIGFPE, "none" in -textend with an error, and
+# femadd and femdate wrote 5 records at most, exit 0
+femfile 3 "salinity" "0 3600 7200 10800 14400 18000 21600 25200" > eight.fem
+# recs FILE: "DATE+SECONDS=FIRST VALUE" of each record; SECONDS is the
+# offset of the header line plus the time of day (hhmmss) of the date line
+# (femdate writes the time there, with an offset of 0)
+recs() {
+  awk '$3 == 957839 { t = $1; h = NR }
+       h && NR == h + 1 { d = $1; c = $2; t += int(c/10000)*3600 + int(c%10000/100)*60 + c%100 }
+       h && NR == h + 5 { printf "%s%d+%d=%g", s, d, t, $1; s = " " }' "$1"
+}
+# series DATE VALUE: what recs gives for the records of eight.fem
+series() { local t o=""; for t in 0 3600 7200 10800 14400 18000 21600 25200; do o="$o $1+$t=$2"; done; echo "${o# }"; }
+# records WANT PROGRAM...: exit 0 and the records WANT in out.fem
+records() {
+  local want=$1 got; shift
+  rm -f out.fem
+  row 0 "total number of records treated" "$@"
+  got=$(recs out.fem 2> /dev/null)
+  [ "$got" = "$want" ] || { echo "FAIL $*: records of out.fem: ${got:-none}"; echo "       want: $want"; rc=1; nfail=$((nfail + 1)); }
+}
+E8=$(series 20090101 1.5); [ "$(recs eight.fem)" = "$E8" ] || { echo "FAIL: eight.fem is not as intended"; rc=1; nfail=$((nfail + 1)); }
+SUM=$(series 20090101 3)
+records "$SUM"                                femadd eight.fem eight.fem
+records "20081231+0=3 $SUM 20090102+0=3"      femadd -textend 2008-12-31,2009-01-02 eight.fem eight.fem
+records "$SUM 20090102+0=3"                   femadd -textend none,2009-01-02 eight.fem eight.fem
+records "20081231+0=3 $SUM"                   femadd -textend 2008-12-31,none eight.fem eight.fem
+records "$(series 20100101 1.5)"              femdate -date0 2010-01-01 eight.fem
 # out.fem is a folder: the output file cannot be opened (also as root)
 mkdir blocked blocked/out.fem || exit 1
 cd blocked || exit 1
