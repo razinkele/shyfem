@@ -43,7 +43,50 @@ def mock_wrapper():
 
 
 @pytest.fixture
-def queue(tmp_path, mock_wrapper):
+def jobs_db(tmp_path, monkeypatch):
+    """A database of this test's own, with its tables (#420 point 1).
+
+    The session's database is left without tables on purpose (conftest's
+    ``_isolate_env``). Without this, every row write of a queue failed with
+    "no such table: jobs" when this file ran alone, and found the tables an
+    earlier test had made when it ran in the suite: the same test followed
+    the queue's error path alone and its normal path in the suite.
+    """
+    import shyfem_ui.config as cfg
+    import shyfem_ui.db.base as dbb
+
+    monkeypatch.setenv("SHYFEM_UI_DATABASE_URL", f"sqlite:///{tmp_path / 'jobs.db'}")
+    monkeypatch.setattr(cfg, "_config", None)
+    monkeypatch.setattr(dbb, "_engine", None)
+    monkeypatch.setattr(dbb, "_SessionLocal", None)
+    dbb.init_db()
+    yield
+    # The next test makes its own engine and config again.
+    monkeypatch.setattr(dbb, "_engine", None)
+    monkeypatch.setattr(dbb, "_SessionLocal", None)
+    monkeypatch.setattr(cfg, "_config", None)
+
+
+def _rows(*, users=(), projects=(), simulations=()) -> None:
+    """The rows a test's jobs point to, in ``jobs_db``: with them a job's
+    row writes take the queue's normal path, not a failed foreign key.
+    ``simulations`` holds (simulation id, project id) pairs."""
+    from shyfem_ui.db.base import db_session
+    from shyfem_ui.models.project import Project, Simulation
+    from shyfem_ui.models.user import User
+
+    with db_session() as s:
+        for uid in users:
+            s.add(User(id=uid, username=f"user{uid}", password_hash="x"))
+        for pid in projects:
+            s.add(Project(id=pid, name=f"project{pid}", work_dir=f"/nonexistent/p{pid}"))
+        s.flush()
+        for sid, pid in simulations:
+            s.add(Simulation(id=sid, project_id=pid, name=f"simulation{sid}"))
+
+
+@pytest.fixture
+def queue(tmp_path, mock_wrapper, jobs_db):
     """Create a LocalJobQueue with mock wrapper."""
     q = LocalJobQueue(shyfem_dir=tmp_path, max_workers=2)
     q.wrapper = mock_wrapper
@@ -175,6 +218,7 @@ class TestLocalJobQueue:
     @pytest.mark.asyncio
     async def test_list_jobs_filter_simulation_id(self, queue, tmp_path):
         """Test listing jobs filtered by simulation ID."""
+        _rows(projects=[1], simulations=[(42, 1), (99, 1)])
         spec1 = JobSpec(
             name="sim1",
             tool_name="shyfem",
@@ -447,6 +491,7 @@ class TestJobUserIdAndNotifications:
     @pytest.mark.asyncio
     async def test_user_id_saved_from_metadata(self, queue, job_spec):
         """Job submitted with user_id in metadata is accessible after execution."""
+        _rows(users=[42])
         job_spec.metadata["user_id"] = 42
         job_id = await queue.submit(job_spec)
         await asyncio.sleep(0.3)
@@ -541,7 +586,7 @@ class TestLocalJobQueueEviction:
     """Tests for job eviction when storage exceeds limit."""
 
     @pytest.mark.asyncio
-    async def test_evict_old_jobs(self, tmp_path):
+    async def test_evict_old_jobs(self, tmp_path, jobs_db):
         """Test eviction of old completed jobs."""
         mock_wrapper = MagicMock()
         mock_wrapper.run_command = AsyncMock(
@@ -985,20 +1030,14 @@ class TestOutputFilesPersistence:
         cfg._config = None
 
     @pytest.mark.asyncio
-    async def test_no_output_files_persists_as_empty_list(
-        self, tmp_path, monkeypatch, mock_wrapper
-    ):
+    async def test_no_output_files_persists_as_empty_list(self, tmp_path, mock_wrapper, jobs_db):
         """A job that produced no output files persists (and reloads) as []
         rather than NULL, keeping downstream consumers (workflow chaining,
-        run.py's output-file list) list-shaped."""
-        import shyfem_ui.config as cfg
+        run.py's output-file list) list-shaped. The row is read once the
+        job's task, and with it the end's write, has ended (#420): read when
+        the job was no longer active, it could still hold the first write's
+        value, which is [] too, and say nothing of the end's."""
         import shyfem_ui.db.base as dbb
-
-        monkeypatch.setenv("SHYFEM_UI_DATABASE_URL", f"sqlite:///{tmp_path / 'jobs2.db'}")
-        monkeypatch.setattr(cfg, "_config", None)
-        monkeypatch.setattr(dbb, "_engine", None)
-        monkeypatch.setattr(dbb, "_SessionLocal", None)
-        dbb.init_db()
 
         q = LocalJobQueue(shyfem_dir=tmp_path, max_workers=1)
         q.wrapper = mock_wrapper
@@ -1006,21 +1045,14 @@ class TestOutputFilesPersistence:
 
         spec = JobSpec(name="empty", tool_name="shypre", args=[], working_dir=tmp_path / "w")
         job_id = await q.submit(spec)
-        for _ in range(50):
-            status = await q.get_status(job_id)
-            if status and not status.is_active:
-                break
-            await asyncio.sleep(0.05)
+        await _task_end(q, job_id)
 
         from shyfem_ui.models.project import Job
 
         with dbb.db_session() as db:
             row = db.query(Job).filter(Job.job_uuid == job_id).first()
+            assert row.status == JobStatus.COMPLETED
             assert row.output_files == []
-
-        dbb._engine = None
-        dbb._SessionLocal = None
-        cfg._config = None
 
 
 class TestAsyncHygieneF22F51:
@@ -1273,6 +1305,7 @@ class TestJobEvents:
     ):
         seen = []
         queue.add_event_callback("s", seen.append)
+        _rows(users=[7], projects=[3])
         job_spec.metadata = {"user_id": 7, "project_id": 3}
         job_id = await queue.submit(job_spec)
         await self._settle(queue, job_id)
