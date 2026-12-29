@@ -176,6 +176,9 @@ class LocalJobQueue(JobQueue):
         # Jobs another worker, still running, queued and has not started:
         # the first history load watches each until it starts or ends (SVC-1).
         self._queued_ids: list[str] = []
+        # Units of work that run to their end whoever cancels their caller
+        # (_unit); the loop keeps only weak references to tasks.
+        self._units: set[asyncio.Task] = set()
 
         # Concurrency control (semaphore created lazily)
         self._semaphore: asyncio.Semaphore | None = None
@@ -714,6 +717,17 @@ class LocalJobQueue(JobQueue):
 
         task.add_done_callback(forget)
 
+    async def _unit(self, work):
+        """Await the coroutine ``work``, which runs to its end even if the
+        caller is cancelled meanwhile (a closed tab: Shiny cancels a session's
+        effects at their await). The caller then gets CancelledError and
+        ``work`` goes on; it is kept here, as the loop keeps only weak
+        references to tasks."""
+        task = asyncio.ensure_future(work)
+        self._units.add(task)
+        task.add_done_callback(self._units.discard)
+        return await asyncio.shield(task)
+
     def _get_semaphore(self) -> asyncio.Semaphore:
         """Get or create the semaphore (must be called from async context)."""
         if self._semaphore is None:
@@ -770,7 +784,7 @@ class LocalJobQueue(JobQueue):
         # that its task starts. Cut there, the row and the owner record were
         # written with no task to start the job: it showed PENDING for ever,
         # and other workers left it alone while this worker ran.
-        await asyncio.shield(record_and_start())
+        await self._unit(record_and_start())
         return job_id
 
     def _detached(self, job: JobInfo):
@@ -1122,7 +1136,10 @@ class LocalJobQueue(JobQueue):
         job.status = JobStatus.CANCELLED
         job.error_message = "Job was cancelled"
         job.completed_at = datetime.now()
-        return await self._finish_cancel(job, prior, _snapshot(job))
+        # From the mark on, one unit (#411): a caller cut while the cancel was
+        # recorded left the job marked and recorded CANCELLED with its tool
+        # running on, its task, mark and slot kept, and no end announced.
+        return await self._unit(self._finish_cancel(job, prior, _snapshot(job)))
 
     async def _finish_cancel(self, job: JobInfo, prior: JobStatus, end: JobInfo) -> bool:
         """Record the cancel ``end``, stop the job's task, announce the end."""

@@ -1,10 +1,12 @@
-"""#415: a record writes what its caller decided.
+"""#415, #411: a record writes what its caller decided; a cancel finishes what it began.
 
 The local queue writes a job's row in a worker thread (``asyncio.to_thread``).
 A record that read the shared job there wrote whatever the event loop had done
 to the job meanwhile, under its caller's name: a run that ended on its own while
 a cancel's record waited for its thread had its end written as the cancel's, and
-a job that completed kept the cancel's message.
+a job that completed kept the cancel's message. A cancel whose caller was cut (a
+closed tab: Shiny cancels a session's effects at their await) while its record
+was written left the tool running and announced no end.
 
 Each record is held in its thread by an event, so every order below happens the
 same way on every machine. The runs are faked: no supervisor writes a row.
@@ -358,3 +360,32 @@ async def test_a_cancel_during_the_running_write(db, tmp_path, lands):
     assert events == [JobStatus.CANCELLED]
     assert mails == []
     assert run.calls == 0 or run.stopped
+
+
+@pytest.mark.asyncio
+async def test_a_cancel_cut_while_it_records_still_stops_the_tool(db, tmp_path):
+    """#411: the caller of cancel() is cut while its record waits for its
+    thread. Memory and row said CANCELLED, but the tool ran on to its own end
+    and no end was announced; until then the job kept its task, its slot and
+    its cancel mark."""
+    q = _queue(tmp_path)
+    events, mails = _watch(q)
+    job_id, run, task = await _running(q, tmp_path)
+    records = Hold(q, "_finalize_row", 0)
+
+    cancel = asyncio.create_task(q.cancel(job_id))
+    await records.reached(0)
+    cancel.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await cancel
+    await records.let(0)
+
+    await _until(lambda: run.stopped, timeout=5)
+    await _until(lambda: events and job_id not in q._user_cancelled, timeout=5)
+    assert task.done()
+    assert job_id not in q._tasks
+    assert q._running_count == 0
+    assert _row(job_id) == CANCELLED
+    assert _memory(q, job_id) == CANCELLED
+    assert events == [JobStatus.CANCELLED]
+    assert mails == []
