@@ -170,6 +170,16 @@ def _memory(queue: LocalJobQueue, job_id: str):
     return (job.status, job.error_message, job.return_code)
 
 
+def _progress(queue: LocalJobQueue, job_id: str) -> tuple:
+    """The progress in the row and in memory."""
+    from shyfem_ui.db.base import db_session
+    from shyfem_ui.models.project import Job
+
+    with db_session() as s:
+        row = s.query(Job).filter(Job.job_uuid == job_id).first()
+        return (row.progress, queue._jobs[job_id].progress)
+
+
 async def _running(queue: LocalJobQueue, tmp_path) -> tuple[str, Run, asyncio.Task]:
     run = Run(queue)
     job_id = await queue.submit(_spec(tmp_path))
@@ -200,6 +210,8 @@ async def test_a_cancel_recorded_first_stands_when_the_run_ends_meanwhile(db, tm
     await asyncio.wait({task}, timeout=10)
     assert _row(job_id) == CANCELLED
     assert _memory(q, job_id) == CANCELLED
+    row_progress, memory_progress = _progress(q, job_id)
+    assert memory_progress == row_progress  # not the run's 1.0 over a recorded 0.0
     assert events == [JobStatus.CANCELLED]
     assert mails == []
 
@@ -393,6 +405,42 @@ async def test_a_cancel_ends_the_row_the_first_write_wrote_meanwhile(db, tmp_pat
     await writes.reached(0)
     await firsts.let(0)
     await writes.let(0)
+
+    assert await cancel is True
+    assert await submit == job_id
+    await _until(lambda: job_id not in q._tasks)
+    assert _row(job_id) == CANCELLED
+    assert _memory(q, job_id) == CANCELLED
+    assert events == [JobStatus.CANCELLED]
+    assert mails == []
+    assert run.calls == 0
+
+
+@pytest.mark.asyncio
+async def test_a_cancel_ends_the_row_the_first_write_wrote_before_its_look(
+    db, tmp_path, monkeypatch
+):
+    """The cancel's guarded update found no row; submit's first write lands
+    before the cancel looks for the row. The look found an active row and the
+    cancel gave up: the row stayed PENDING with no task to end it (found by
+    the review of this fix; the first write now writes the state it was
+    given, PENDING)."""
+    import shyfem_ui.services.job_local as jl
+
+    q = _queue(tmp_path)
+    events, mails = _watch(q)
+    run = Run(q)
+    firsts = Hold(q, "_persist_new_job", 0)
+
+    submit = asyncio.create_task(q.submit(_spec(tmp_path)))
+    await firsts.reached(0)
+    (job_id,) = q._jobs
+    monkeypatch.setattr(jl, "load_job_info", jl.load_job_info)  # restored after the test
+    looks = Hold(jl, "load_job_info", 0)  # 0 is the cancel's look
+    cancel = asyncio.create_task(q.cancel(job_id))
+    await looks.reached(0)
+    await firsts.let(0)
+    await looks.let(0)
 
     assert await cancel is True
     assert await submit == job_id

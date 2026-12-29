@@ -589,10 +589,15 @@ class LocalJobQueue(JobQueue):
         try:
             if end_row():
                 return True
-            if load_job_info(job.id) is None:
+            stored = load_job_info(job.id)
+            if stored is None:
                 # No row at all (its first write failed): write one now, or
                 # end the one another record wrote meanwhile.
                 return self._persist_job(job) or end_row()
+            if stored.status in ACTIVE_STATUSES:
+                # Written between the guarded update and the look: a first
+                # write that landed late, from the state it was given then.
+                return end_row()
             return False
         except Exception:
             logger.error("Could not record the end of job %s", job.id, exc_info=True)
@@ -1163,7 +1168,6 @@ class LocalJobQueue(JobQueue):
         recorded = await asyncio.to_thread(self._finalize_row, end)
 
         task = self._tasks.get(job_id)
-        stopped = True
         if task:
             task.cancel()
             try:
@@ -1174,9 +1178,11 @@ class LocalJobQueue(JobQueue):
                 # A stop that raised (a signal the supervisor refused): the
                 # tool may still run, and nothing else stops a supervisor past
                 # its first look at the row. The cancel is recorded all the
-                # same: the mark goes, the end is announced, and the answer
-                # says the stop failed.
-                stopped = False
+                # same: the mark goes and the end is announced. The answer
+                # stays the recorded status, as for a running job's stop,
+                # whose errors its run absorbs, and for a stop whose wait
+                # runs out: whether a cancel confirms the stop is the open
+                # question from #541's review.
                 logger.error("Job %s may still run: its stop raised", job_id, exc_info=True)
         self._user_cancelled.discard(job_id)
 
@@ -1186,6 +1192,7 @@ class LocalJobQueue(JobQueue):
             # task's own write then loses and reads the cancel back): the
             # cancel, as written, is what stands.
             self._take_end(job, end)
+            job.progress = end.progress  # _take_end keeps a later one over 0.0
         else:
             # It ended on its own just before the cancel landed (or nobody
             # could record the cancel: then CANCELLED stays, see _adopt_row).
@@ -1196,7 +1203,7 @@ class LocalJobQueue(JobQueue):
         # The answer is whether the job ended cancelled, not only whether the
         # record was written: a tool stopped by this cancel, whose end could
         # not be written, was answered "Failed to cancel".
-        return stopped and job.status == JobStatus.CANCELLED
+        return job.status == JobStatus.CANCELLED
 
     async def get_status(self, job_id: str) -> JobInfo | None:
         """Get current status of a job (a snapshot; see :func:`_snapshot`)."""
