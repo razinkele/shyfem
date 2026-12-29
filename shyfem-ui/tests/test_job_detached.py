@@ -72,6 +72,65 @@ def groups():
             pass
 
 
+@pytest.fixture
+def supervisors(monkeypatch, groups):
+    """The handle of every supervisor the wrapper starts in the test, in the
+    order started; each is also recorded in ``groups`` (it leads its own
+    session, so its pid is its group)."""
+    started: list[asyncio.subprocess.Process] = []
+    real = asyncio.create_subprocess_exec
+
+    async def recording(*args, **kwargs):
+        proc = await real(*args, **kwargs)
+        if "shyfem_ui.job_runner" in args:
+            started.append(proc)
+            groups.append(proc.pid)
+        return proc
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", recording)
+    return started
+
+
+def _group_running(pgid: int) -> bool:
+    """Whether a process of group ``pgid`` still runs (a zombie does not)."""
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            fields = stat.read_text().rsplit(")", 1)[1].split()
+        except (OSError, IndexError):
+            continue  # gone meanwhile
+        if int(fields[2]) == pgid and fields[0] not in ("Z", "X", "x"):
+            return True
+    return False
+
+
+async def _no_tool_left(queue: LocalJobQueue, job_id: str, supervisors, groups) -> None:
+    """After a cancel: every supervisor the test started ends, and the tool
+    group it recorded no longer runs (#417).
+
+    A supervisor writes its pid record, which names the tool's group, right
+    after it starts the tool, and kills that group if the write fails; the
+    record is kept after the end. So once the supervisor has ended, a tool it
+    started is named there, however late the tool itself got going. Before,
+    the test waited a fixed second for the tool's own pid file: a tool that
+    wrote it later was not looked at. Both waits here fail when their time
+    is up; zero supervisors is a result, not a failure (a cancel can land
+    before the launch).
+    """
+    stdout_file = queue._jobs[job_id].stdout_file
+    record = None
+    try:
+        for runner in supervisors:
+            await asyncio.wait_for(runner.wait(), timeout=15)
+    finally:
+        # Also when a supervisor did not end: its tool leads a session of
+        # its own, which the clean-up of ``groups`` must reach.
+        record = read_json(JobFiles.for_stdout(stdout_file).pid) if stdout_file else None
+        if record:
+            groups.append(record["pgid"])
+    if record:
+        await _until(lambda: not _group_running(record["pgid"]), timeout=5)
+
+
 def _tool(shyfem_dir: Path, body: str, name: str = "shypre") -> None:
     exe = shyfem_dir / "bin" / name
     exe.write_text("#!/bin/bash\n" + body)
@@ -414,21 +473,18 @@ def test_liveness_needs_the_exact_supervisor_command_line(tmp_path):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("delay", [0, 0.001, 0.003, 0.01, 0.05])
-async def test_cancel_right_after_submit_is_clean(db, shyfem_dir, tmp_path, groups, delay):
+async def test_cancel_right_after_submit_is_clean(
+    db, shyfem_dir, tmp_path, groups, supervisors, delay
+):
     """A cancel landing while the queued/running state is being written must
     end the job CANCELLED everywhere and leave no slot or task behind."""
-    pidfile = tmp_path / "tool.pid"
-    _tool(shyfem_dir, f"echo $$ > '{pidfile}'\nsleep 60\n")
+    _tool(shyfem_dir, "sleep 60\n")  # a started tool is found by its supervisor's record
     queue = _queue(shyfem_dir)
     job_id = await queue.submit(_spec(tmp_path / "work"))
     if delay:
         await asyncio.sleep(delay)
     assert await queue.cancel(job_id) is True
-    await asyncio.sleep(1.0)
-    if pidfile.exists():
-        pid = _read_pid(pidfile)
-        groups.append(pid)
-        await _until(lambda: not _alive(pid), timeout=5)
+    await _no_tool_left(queue, job_id, supervisors, groups)
 
     assert queue._jobs[job_id].status == JobStatus.CANCELLED
     assert _row(job_id)["status"] == JobStatus.CANCELLED
@@ -477,7 +533,7 @@ async def test_cancel_during_the_first_status_write_leaves_no_task(db, shyfem_di
 @pytest.mark.asyncio
 @pytest.mark.parametrize("held", [JobStatus.QUEUED, JobStatus.RUNNING])
 async def test_a_status_write_that_lands_during_a_cancel_does_not_record_it(
-    db, shyfem_dir, tmp_path, groups, held
+    db, shyfem_dir, tmp_path, groups, supervisors, held
 ):
     """#403: the write of the job's QUEUED or RUNNING state reaches the row
     after the cancel has changed the job in memory and before the cancel's
@@ -488,8 +544,7 @@ async def test_a_status_write_that_lands_during_a_cancel_does_not_record_it(
     Both records are held in their threads, so their order does not depend
     on how busy the machine is. This pins what ``_advance_row`` writes; a
     caller that read the job's state inside the thread would pass it."""
-    pidfile = tmp_path / "tool.pid"
-    _tool(shyfem_dir, f"echo $$ > '{pidfile}'\nsleep 60\n")
+    _tool(shyfem_dir, "sleep 60\n")
     queue = _queue(shyfem_dir)
     ends = []
     queue.add_event_callback("t403", lambda e: e.status in ACTIVE_STATUSES or ends.append(e.status))
@@ -521,11 +576,7 @@ async def test_a_status_write_that_lands_during_a_cancel_does_not_record_it(
         cancelled_in_memory.set()
         written.set()
         left = await _end_what_is_left(queue)
-    await asyncio.sleep(1.0)  # a tool that was started has written its pid by now
-    if pidfile.exists():
-        pid = _read_pid(pidfile)
-        groups.append(pid)
-        await _until(lambda: not _alive(pid), timeout=5)
+    await _no_tool_left(queue, job_id, supervisors, groups)
 
     job, row = queue._jobs[job_id], _row(job_id)
     ended = (JobStatus.CANCELLED, "Job was cancelled")
@@ -536,8 +587,12 @@ async def test_a_status_write_that_lands_during_a_cancel_does_not_record_it(
     assert job.completed_at is not None and row["completed_at"] is not None
     assert ends == [JobStatus.CANCELLED]  # one event for the end
     assert queue._running_count == 0
-    assert queue._get_semaphore()._value == queue.max_workers
     assert job_id not in queue._tasks
+    # A task that launches nothing for a job marked cancelled ends on its
+    # own, and can leave _tasks before the cancel looks for it: its slot is
+    # freed when its own record returns, a moment after cancel(). The fixed
+    # wait this test had covered that; this waits for it, up to 5 s.
+    await _until(lambda: queue._get_semaphore()._value == queue.max_workers, timeout=5)
 
 
 @pytest.mark.asyncio
