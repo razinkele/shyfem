@@ -116,12 +116,18 @@ async def _no_tool_left(queue: LocalJobQueue, job_id: str, supervisors, groups) 
     is up; zero supervisors is a result, not a failure (a cancel can land
     before the launch).
     """
-    for runner in supervisors:
-        await asyncio.wait_for(runner.wait(), timeout=15)
     stdout_file = queue._jobs[job_id].stdout_file
-    record = read_json(JobFiles.for_stdout(stdout_file).pid) if stdout_file else None
+    record = None
+    try:
+        for runner in supervisors:
+            await asyncio.wait_for(runner.wait(), timeout=15)
+    finally:
+        # Also when a supervisor did not end: its tool leads a session of
+        # its own, which the clean-up of ``groups`` must reach.
+        record = read_json(JobFiles.for_stdout(stdout_file).pid) if stdout_file else None
+        if record:
+            groups.append(record["pgid"])
     if record:
-        groups.append(record["pgid"])
         await _until(lambda: not _group_running(record["pgid"]), timeout=5)
 
 
