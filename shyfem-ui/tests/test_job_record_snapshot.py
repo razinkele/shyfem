@@ -306,6 +306,50 @@ async def test_a_job_whose_row_cannot_be_written_still_emails_its_end(db, tmp_pa
     assert mails == [(JobStatus.COMPLETED, None)]
 
 
+def test_a_refused_write_whose_row_cannot_be_looked_for_is_not_claimed(
+    db, tmp_path, monkeypatch
+):
+    """The end's write found no row, its insert was refused (IntegrityError),
+    and the look for a row another record may have written then failed. The
+    write was claimed, and with it the end's email; the error now reaches the
+    caller's rule for a failed write: a job whose supervisor started leaves
+    the end to it."""
+    import shyfem_ui.services.job_local as jl
+    from shyfem_ui.services.job_detached import JobFiles
+
+    q = _queue(tmp_path)
+    work = tmp_path / "work"
+    work.mkdir()
+    job = jl.JobInfo(
+        id="refused",
+        name="t",
+        tool_name="shypre",
+        args=[],
+        working_dir=str(work),
+        status=JobStatus.COMPLETED,
+        stdout_file=str(work / "refused.stdout"),
+        metadata={"project_id": 999999},  # no such project: the insert is refused
+    )
+    assert q._persist_job(job) is True  # refused, and no row: nothing else writes it
+
+    looks = []
+
+    def first_look_only(job_id):
+        looks.append(job_id)
+        if len(looks) > 1:
+            raise OSError("disk I/O error")
+        return None
+
+    monkeypatch.setattr(jl, "load_job_info", first_look_only)
+    JobFiles.for_stdout(job.stdout_file).pid.write_text("{}")  # its supervisor started
+    assert q._finalize_row(job) is False
+    assert len(looks) == 2  # the end's look, then the one after the refused insert
+
+    looks.clear()
+    looks.append("skip the first")  # every look fails now
+    q._persist_new_job(job)  # submit's first write does not raise
+
+
 @pytest.mark.asyncio
 async def test_a_cancel_during_the_first_write(db, tmp_path):
     """A cancel lands while submit's first write waits for its thread: the

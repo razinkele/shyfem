@@ -486,7 +486,9 @@ class LocalJobQueue(JobQueue):
         caller writes through its guarded update instead. Putting ``job`` over
         the row it found would put PENDING or QUEUED back over that end
         (#415). True otherwise, also when the write failed (logged): nothing
-        else will write the row.
+        else will write the row. A refused write whose row then cannot be
+        looked for raises that error: whether another record wrote the row
+        is unknown, and the caller's own rule for a failed write decides.
         """
         from sqlalchemy.exc import IntegrityError
 
@@ -526,11 +528,7 @@ class LocalJobQueue(JobQueue):
             # Another record wrote the row between the look and this write; or
             # the row breaks a key (its project or owner row is gone), and then
             # nothing will write it.
-            try:
-                written = load_job_info(job.id) is not None
-            except Exception:
-                written = False
-            if written:
+            if load_job_info(job.id) is not None:
                 return False
             logger.error("Could not persist job %s to DB", job.id, exc_info=True)
             return True
@@ -554,7 +552,10 @@ class LocalJobQueue(JobQueue):
                 job.id,
                 exc_info=True,
             )
-        self._persist_job(job)
+        try:
+            self._persist_job(job)
+        except Exception:
+            logger.error("Could not persist job %s to DB", job.id, exc_info=True)
 
     def _send_completion_notification(self, job: "JobInfo") -> None:
         """Send email notification for job completion. Skips if not configured."""
@@ -1162,6 +1163,7 @@ class LocalJobQueue(JobQueue):
         recorded = await asyncio.to_thread(self._finalize_row, end)
 
         task = self._tasks.get(job_id)
+        stopped = True
         if task:
             task.cancel()
             try:
@@ -1169,10 +1171,13 @@ class LocalJobQueue(JobQueue):
             except asyncio.CancelledError:
                 pass
             except Exception:
-                # The cancel is recorded; a stop that raised (a signal the
-                # supervisor refused) must not keep the job's mark or leave
-                # its end unannounced.
-                logger.warning("Job %s raised while it stopped", job_id, exc_info=True)
+                # A stop that raised (a signal the supervisor refused): the
+                # tool may still run, and nothing else stops a supervisor past
+                # its first look at the row. The cancel is recorded all the
+                # same: the mark goes, the end is announced, and the answer
+                # says the stop failed.
+                stopped = False
+                logger.error("Job %s may still run: its stop raised", job_id, exc_info=True)
         self._user_cancelled.discard(job_id)
 
         if recorded:
@@ -1191,7 +1196,7 @@ class LocalJobQueue(JobQueue):
         # The answer is whether the job ended cancelled, not only whether the
         # record was written: a tool stopped by this cancel, whose end could
         # not be written, was answered "Failed to cancel".
-        return job.status == JobStatus.CANCELLED
+        return stopped and job.status == JobStatus.CANCELLED
 
     async def get_status(self, job_id: str) -> JobInfo | None:
         """Get current status of a job (a snapshot; see :func:`_snapshot`)."""

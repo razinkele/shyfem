@@ -556,7 +556,8 @@ async def test_a_lost_job_whose_end_cannot_be_written_is_tried_again(
 async def test_a_cancel_whose_stop_raises_still_announces_the_end(db, shyfem_dir, tmp_path):
     """The stop of a watched job raised (a signal its supervisor refused). The
     cancel is in the row; cancel() raised with the stop, kept the job's cancel
-    mark and announced no end."""
+    mark and announced no end. The tool may still run, so the answer is that
+    the cancel failed; the mark goes and the end is announced."""
     me = {"pid": os.getpid(), "start": _start_ticks(os.getpid())}
     queued = _queued_row(tmp_path, me)
     later = _next_worker(shyfem_dir)
@@ -573,7 +574,7 @@ async def test_a_cancel_whose_stop_raises_still_announces_the_end(db, shyfem_dir
 
     later.wrapper._stop_supervisor = refused
 
-    assert await later.cancel(queued) is True
+    assert await later.cancel(queued) is False
     assert ends == [JobStatus.CANCELLED]
     assert queued not in later._user_cancelled
     assert queued not in later._tasks
