@@ -44,7 +44,7 @@
 #      (they never ended)
 #        shyelab   option and output errors     (shyelab_*.f90, elabutil.f90, ... #338)
 #        femelab, femadd, femdate, femcombine, shyproj  input and option
-#          errors (#338)
+#          errors, also through tselab and shyelab (#338)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -846,6 +846,8 @@ femfile 2 "salinity" "0 3600 7200"                 > small.fem
 femfile 3 "salinity" "100 3700 7300"               > late.fem
 { femfile 3 "salinity temperature" 0; femfile 3 "salinity" 3600; }             > nvar.fem
 { femfile 3 "salinity temperature" 0; femfile 3 "temperature salinity" 3600; } > strings.fem
+# the same as one.fem without the regular grid (type 1, no grid line)
+sed -e 's/ 1 1 11$/ 1 1 1/' -e '/^3\. 2\. /d' one.fem  > noreg.fem
 head -n 7 one.fem                                  > cuthdr.fem	# one record, then a cut header
 head -n 11 one.fem                                 > cutdat.fem	# one record, then no values
 # good rows: the inputs are valid
@@ -855,6 +857,9 @@ row 0 "" femelab -out one.fem
 row 0 "" femdate -date0 2010-01-01 one.fem
 row 0 "" femcombine one.fem one.fem
 row 0 "" femadd -textend 2008-12-31,2009-01-02 one.fem
+row 0 "time records read" femelab noreg.fem
+row 0 "" tselab -facts 2 -offset 1 ../good.ts
+row 0 "time records read" shyelab one.fem
 row 0 "" shyproj -proj UTM -param 30 ../GRID/MM_geo.grd
 row 7 "error stop femelab: cannot peek into header of file"    femelab cuthdr.fem
 row 7 "error stop femelab: cannot read data record of file"    femelab -out cutdat.fem
@@ -865,7 +870,13 @@ row 7 "error stop handle_extract: need 1 or 2 values"          femelab -nodei 1,
 row 7 "error stop handle_extract: need 2 values"               femelab -coord 1 one.fem
 row 7 "error stop handle_extract: iextract out of range"       femelab -nodei 99 one.fem
 row 7 "error stop handle_extract: out of range"                femelab -nodei 9,9 one.fem
+row 7 "error stop handle_extract: need regular file"           femelab -coord 1,1 noreg.fem
+row 7 "error stop femelab: can only resample regular data"     femelab -resample 0,0,1,1 noreg.fem
+row 7 "error stop femelab: for bgrd grid must be regular"      femelab -grd noreg.fem
 row 7 "error stop set_facts: nvar"                             femelab -facts 1,2 one.fem
+row 7 "error stop set_facts: nvar"                             tselab -facts 1,2 ../good.ts
+row 7 "error stop set_facts: nvar"                             tselab -offset 1,2 ../good.ts
+row 7 "error stop femelab: cannot peek into header of file"    shyelab cuthdr.fem
 row 7 "error stop wind_convert: cannot convert"                femelab -convwindxy one.fem
 row 7 "error stop femadd: nothing to add"                      femadd one.fem
 row 7 "error stop femadd: opening error"                       femadd one.fem missing.fem
