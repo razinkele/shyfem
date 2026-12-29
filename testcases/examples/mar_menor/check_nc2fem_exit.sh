@@ -20,7 +20,8 @@
 #   6. #570, a grid that is not regular is not taken as regular: regular,
 #      irregular in x, in y, in both, and rotated (2D coordinates). The
 #      variable is linear in lon and lat, which the interpolation keeps,
-#      so each value of out.fem is checked at its own place. Before #570
+#      so each value of out.fem is checked at its own place; and a regular
+#      grid with 2D coordinates stays regular. Before #570
 #      the grid irregular only in x and the rotated one were written as
 #      they were on a regular grid, exit 99
 #
@@ -212,12 +213,14 @@ placed() {
     || fail "$3: $(cat res)"
 }
 grid lreg "12 12.5 13 13.5" "45 45.5 46" 1;  placed regular   12 lreg
+grid lreg2 "12 12.5 13 13.5 12 12.5 13 13.5 12 12.5 13 13.5" \
+           "45 45 45 45 45.5 45.5 45.5 45.5 46 46 46 46" 2;  placed regular 12 lreg2
 grid lx   "12 12.5 13 14.5" "45 45.5 46" 1;  placed irregular 12 lx
 grid ly   "12 12.5 13 13.5" "45 45.5 47" 1;  placed irregular 12 ly
 grid lxy  "12 12.5 13 14.5" "45 45.5 47" 1;  placed irregular 12 lxy
 # steps of 0.5, turned by the angle with cos 0.8 and sin 0.6
 grid lrot "12 12.4 12.8 13.2 11.7 12.1 12.5 12.9 11.4 11.8 12.2 12.6" \
-          "45 45.3 45.6 45.9 45.4 45.7 46 46.3 45.8 46.1 46.4 46.7" 2;  placed irregular 4 lrot
+          "45 45.3 45.6 45.9 45.4 45.7 46 46.3 45.8 46.1 46.4 46.7" 2;  placed irregular 8 lrot
 
 echo "$rows rows, $nfail failed"
 if [ "$nfail" = 0 ]; then echo "NC2FEM EXIT: PASS"; exit 0; fi
