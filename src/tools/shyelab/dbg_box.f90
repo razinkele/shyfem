@@ -234,7 +234,7 @@
 	    call read_box_3d_boxes(iu,nbox,nvars,nvars2d,nblmax,nblayers &
      &			,box_2d_vals,box_3d_vals)
 	  else
-	    stop 'cannot yet handle'
+	    call error_stop('read_dbg_box_file','cannot yet handle')
 	  end if
 
 	end do
@@ -422,7 +422,7 @@
 
 	  else
 
-	    stop 'cannot yet handle'
+	    call error_stop('compare_dbg_box_files','cannot yet handle')
 
 	  end if
 
@@ -603,7 +603,7 @@
 
 	if( .not. allocated(box_vals) ) then
 	  allocate(box_vals(nvars,nbox),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('read_box_boxes','allocation failed')
 	end if
 	
 	read(iu,*)
@@ -639,11 +639,11 @@
 
 	if( .not. allocated(isect) ) then
 	  allocate(isect(2,nsect),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('read_box_sections','allocation failed')
 	end if
 	if( .not. allocated(sect_vals) ) then
 	  allocate(sect_vals(3,nsect),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('read_box_sections','allocation failed')
 	end if
 	
 	read(iu,*)
@@ -689,15 +689,15 @@
 
 	if( .not. allocated(nblayers) ) then
 	  allocate(nblayers(nbox),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('read_box_3d_boxes','allocation failed')
 	end if
 	if( .not. allocated(box_2d_vals) ) then
 	  allocate(box_2d_vals(nvars2d,nbox),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('read_box_3d_boxes','allocation failed')
 	end if
 	if( .not. allocated(box_3d_vals) ) then
 	  allocate(box_3d_vals(nvars,nblmax,nbox),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('read_box_3d_boxes','allocation failed')
 	end if
 
 	do ib=1,nbox
@@ -750,15 +750,15 @@
 
 	if( .not. allocated(nslayers) ) then
 	  allocate(nslayers(nsect),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('read_box_3d_sections','allocation failed')
 	end if
 	if( .not. allocated(isect) ) then
 	  allocate(isect(2,nsect),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('read_box_3d_sections','allocation failed')
 	end if
 	if( .not. allocated(box_3d_sect) ) then
 	  allocate(box_3d_sect(3,nslmax,nsect),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('read_box_3d_sections','allocation failed')
 	end if
 
 	do is=1,nsect

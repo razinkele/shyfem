@@ -51,6 +51,7 @@
 
 	use clo
 	use fem_util
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -116,7 +117,7 @@
 	call clo_get_option('date0',stime)
 
 	if( stime == ' ' ) then
-	  stop 'error stop femdate: no date/time given'
+	  call error_stop('femdate','no date/time given')
 	end if
 
 !--------------------------------------------------------------
@@ -131,16 +132,16 @@
 
 	if( nfile < 1 ) then
 	  write(6,*) 'No file given... exiting'
-	  stop 'error stop femdate: no files'
+	  call error_stop('femdate','no files')
 	else if( nfile > 1 ) then
 	  write(6,*) 'Can only handle one file at at time... exiting'
-	  stop 'error stop femdate: too many files'
+	  call error_stop('femdate','too many files')
 	end if
 
 	allocate(ffinfo(nfile),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femdate','allocation failed')
 	allocate(finfo(nfile),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femdate','allocation failed')
 
 	call femutil_init_record(finfo(1))
         call clo_get_file(1,infile)
@@ -195,19 +196,19 @@
 	stop 'femdate: done'
    95	continue
 	write(6,*) 'nvar is changing: ',nvar,nvar0
-	stop 'error stop femdate: nvar not constant'
+	call error_stop('femdate','nvar not constant')
    96	continue
 	write(6,*) 'files are not compatible'
-	stop 'error stop femdate: not compatible'
+	call error_stop('femdate','not compatible')
    97	continue
 	write(6,*) 'times are not compatible: ',atime0,atime
-	stop 'error stop femdate: time error'
+	call error_stop('femdate','time error')
    98	continue
 	write(6,*) 'error reading record ',i,ierr
-	stop 'error stop femdate: read error'
+	call error_stop('femdate','read error')
    99	continue
 	write(6,*) 'error opening file ',infile
-	stop 'error stop femdate: opening error'
+	call error_stop('femdate','opening error')
         end
 
 !*****************************************************************
@@ -217,6 +218,7 @@
 	subroutine time_change(stime,fin)
 
 	use fem_util
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -235,7 +237,7 @@
 	dtime = fin%dtime
 	atime = atime0 + dtime
 	
-	if( ierr /= 0 ) stop 'error stop time_change: error converting time'
+	if( ierr /= 0 ) call error_stop('time_change','error converting time')
 	call dts_from_abs_time(date,time,atime)
 
 	fin%datetime = (/date,time/)

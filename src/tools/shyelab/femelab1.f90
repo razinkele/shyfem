@@ -255,7 +255,7 @@
           end if
 	  if( ios /= 0 ) then
 	    write(6,*) 'error opening file: out.fem'
-	    stop 'error stop femelab: cannot open out.fem'
+	    call error_stop('femelab','cannot open out.fem')
 	  end if
         end if
 
@@ -293,23 +293,23 @@
      &			,data_profile,d3dext,data)
 
 	allocate(ius(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femelab','allocation failed')
 	allocate(ius_sd(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femelab','allocation failed')
 	allocate(ivars(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femelab','allocation failed')
 	allocate(strings(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femelab','allocation failed')
 	allocate(strings_out(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femelab','allocation failed')
 	allocate(facts(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femelab','allocation failed')
 	allocate(offs(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femelab','allocation failed')
 	allocate(dext(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femelab','allocation failed')
 	allocate(llmax(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femelab','allocation failed')
 
 	call fem_file_make_type(ntype,2,itype)
 
@@ -349,7 +349,7 @@
 
 	if( bresample ) then
 	  if( .not. breg ) then
-	    stop 'error stop: can only resample regular data'
+	    call error_stop('femelab','can only resample regular data')
 	  end if
 	  nx = nint(regpar(1))
 	  ny = nint(regpar(2))
@@ -358,11 +358,11 @@
 	  np_out = nxn*nyn
 	  call fem_resample_check(np_out,regpar)
           allocate(hd_out(np_out),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('femelab','allocation failed')
           allocate(il_out(np_out),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('femelab','allocation failed')
           allocate(data_out(nlvdi,np_out),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('femelab','allocation failed')
 	  !data_out = flag
 	else
 	  regpar_out = regpar
@@ -416,7 +416,7 @@
 
 	np = 0
 	call fem_file_read_open(infile,np,iformat,iunit)
-	if( iunit .le. 0 ) stop
+	if( iunit .le. 0 ) call error_stop('femelab','cannot open file again')
 
 !--------------------------------------------------------------
 ! loop on all records
@@ -484,7 +484,7 @@
 	    if( any(regpar/=regpar0) ) then
 	      if( bresample ) then
 		write(6,*) 'resampling and change of grid not allowed'
-		stop 'error stop: resample and grid change'
+		call error_stop('femelab','resample and grid change')
 	      end if
 	      regpar0 = regpar
 	      regpar_out = regpar
@@ -655,7 +655,7 @@
 
 	  if( bgrd ) then
 	    if( .not. breg ) then
-	      stop 'error stop: for bgrd grid must be regular'
+	      call error_stop('femelab','for bgrd grid must be regular')
 	    end if
 	    do iv=1,nvar
 	      write(6,*) 'writing grd file: ',iv,nrec
@@ -728,35 +728,35 @@
 	return
    91	continue
 	write(6,*) 'iectract,np: ',iextract,np
-	stop 'error stop femelab: no such node'
+	call error_stop('femelab','no such node')
    94	continue
 	write(6,*) 'record: ',nrec+1
 	write(6,*) 'cannot peek into header of file'
-	stop 'error stop femelab'
+	call error_stop('femelab','cannot peek into header of file')
    95	continue
 	write(6,*) 'strings have changed: ',iv
         write(6,*) 'old: ',trim(strings(iv))
         write(6,*) 'new: ',trim(string)
-	stop 'error stop femelab: strings'
+	call error_stop('femelab','strings')
    96	continue
 	write(6,*) 'nvar,nvar0: ',nvar,nvar0
 	write(6,*) 'ntype,ntype0: ',ntype,ntype0
 	!write(6,*) 'lmax,lmax0: ',lmax,lmax0	!this might be relaxed
 	!write(6,*) 'np,np0:     ',np,np0	!this might be relaxed
 	write(6,*) 'cannot change number of variables or type'
-	stop 'error stop femelab'
+	call error_stop('femelab','cannot change number of variables or type')
    97	continue
 	write(6,*) 'record: ',nrec+1
 	write(6,*) 'cannot read data record of file'
-	stop 'error stop femelab'
+	call error_stop('femelab','cannot read data record of file')
    98	continue
 	write(6,*) 'record: ',nrec+1
 	write(6,*) 'cannot read second header of file'
-	stop 'error stop femelab'
+	call error_stop('femelab','cannot read second header of file')
    99	continue
 	write(6,*) 'record: ',nrec+1
 	write(6,*) 'cannot read header of file'
-	stop 'error stop femelab'
+	call error_stop('femelab','cannot read header of file')
 	end
 
 !*****************************************************************
@@ -816,6 +816,7 @@
 !*****************************************************************
 
         subroutine write_ts(atime,nvar,lmax,strings,data)
+	use mod_error_stop, only: error_stop
 
 	!use iso8601
 
@@ -857,7 +858,7 @@
           write(iu,eformat) aline,data(1,1:nvar)
         else
           write(6,*) nvar,lmax
-          stop 'error stop write_ts: nvar and lmax incompatible'
+          call error_stop('write_ts','nvar and lmax incompatible')
         end if
           
         end
@@ -866,6 +867,7 @@
 
 	subroutine write_minmax(atime,nrec,nvar,lmax,np,ivars,strings &
      &			,llmax,flag,ilhkv,data)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -901,7 +903,7 @@
 	  call determine_dir_vars(nvar,ivars,ivarsd,ivd)
 	  bdirect = ivarsd(1) > 0
 	  allocate(ius(nvar),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('write_minmax','allocation failed')
 	  ius = 0
 	  ixy = 1
 	  do iv=1,nvar
@@ -980,6 +982,7 @@
      &                  ,lextr_in,hlv,depth,dext,d3dext)
 
 	use iso8601
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1026,7 +1029,7 @@
 	if( iu2d < 0 .or. iu3d < 0 ) then
 	  write(6,*) 'iu2d = ',iu2d
 	  write(6,*) 'iu3d = ',iu3d
-	  stop 'error stop write_extract: error opening file'
+	  call error_stop('write_extract','error opening file')
 	end if
 
 !	------------------------------------------------------------
@@ -1063,7 +1066,7 @@
 	hd(1) = depth
 
 	call string2date(aline,datetime,ierr)
-	if( ierr /= 0 ) stop 'error stop write_extract: converting time'
+	if( ierr /= 0 ) call error_stop('write_extract','converting time')
 
         call fem_file_write_header(iformat,iu3d,dtime &
      &                          ,nvers,np,lextr &
@@ -1127,6 +1130,7 @@
      &			,lmax,nlvddi,ntype &
      &			,hlv,datetime,regpar,string &
      &			,ilhkv,hd,data)
+	use mod_error_stop, only: error_stop
 
 ! splits fem file into single variables - directional vars are kept in one file
 
@@ -1185,7 +1189,7 @@
 	return
    99	continue
 	write(6,*) 'cannot open file ',trim(file)
-	stop 'error stop femsplit: cannot open output file'
+	call error_stop('femsplit','cannot open output file')
 	end
 
 !*****************************************************************
@@ -1194,6 +1198,7 @@
      &			,lmax,nlvddi,ntype &
      &			,hlv,datetime,regpar,string &
      &			,ilhkv,hd,data)
+	use mod_error_stop, only: error_stop
 
 ! splits directional variables in fem file into speed and direction
 
@@ -1240,7 +1245,7 @@
 	    call ivar2string(ivard,stringd,isub)
 	  else
             write(6,*) 'unknown direction: ',trim(string),'  ',dir
-            stop 'error stop femsplit_sd: unknown direction'
+            call error_stop('femsplit_sd','unknown direction')
 	  end if
 	  call strings_meteo_convention(ivar,bmeteo)
 	  file = 'out.' // trim(filename) // '.fem'
@@ -1253,11 +1258,11 @@
 	nvar = 1
 	if( .not. allocated(datax) ) then
 	  allocate(datax(nlvddi,np),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('femsplit_sd','allocation failed')
 	  allocate(datas(nlvddi,np),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('femsplit_sd','allocation failed')
 	  allocate(datad(nlvddi,np),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('femsplit_sd','allocation failed')
 	end if
 
 	if( ius == iusx ) then
@@ -1314,13 +1319,14 @@
 	return
    99	continue
 	write(6,*) 'cannot open file ',trim(file)
-	stop 'error stop femsplit_sd: cannot open output file'
+	call error_stop('femsplit_sd','cannot open output file')
 	end
 
 !*****************************************************************
 
 	subroutine reg_expand_shell(nlvddi,np,lmax,regexpand &
      &					,regpar,il,data)
+	use mod_error_stop, only: error_stop
 
 ! shell to call expansion routine
 
@@ -1340,7 +1346,7 @@
 
 	if( nx*ny /= np ) then
 	  write(6,*) 'np,nx,ny,nx*ny: ',np,nx,ny,nx*ny
-	  stop 'error stop reg_expand_shell: incompatible params'
+	  call error_stop('reg_expand_shell','incompatible params')
 	end if
 
 	!write(6,*) 'expanding regular grid: ',nx,ny,regexpand
@@ -1425,6 +1431,7 @@
 	subroutine handle_extract(breg,bquiet,np,regpar,iextract)
 
 	use clo
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1462,17 +1469,17 @@
 
 	if( inode /= 0 .and. icoord /= 0 ) then
 	  write(6,*) 'only one of -node and -coord can be given'
-	  stop 'error stop handle_extract: cannot extract'
+	  call error_stop('handle_extract','cannot extract')
 	end if
 	if( inode > 0 .and. inode > 2 ) then
 	  write(6,*) 'parse error for -node: need one or two numbers'
 	  write(6,*) '-node:  ',trim(snode)
-	  stop 'error stop handle_extract: need 1 or 2 values'
+	  call error_stop('handle_extract','need 1 or 2 values')
 	end if
 	if( icoord > 0 .and. icoord /= 2 ) then
 	  write(6,*) 'parse error for -coord: need two numbers'
 	  write(6,*) '-coord:  ',trim(scoord)
-	  stop 'error stop handle_extract: need 2 values'
+	  call error_stop('handle_extract','need 2 values')
 	end if
 
 	if( inode == 1 ) then		!continuous numbering
@@ -1480,7 +1487,7 @@
 	  if( iextract > np .or. iextract < 1 ) then
 	    write(6,*) 'cannot extract this node: ',iextract
 	    write(6,*) 'min,max possible: ',1,np
-	    stop 'error stop handle_extract: iextract out of range'
+	    call error_stop('handle_extract','iextract out of range')
 	  end if
 	end if
 
@@ -1488,7 +1495,7 @@
 	  write(6,*) 'need regular file to extract with these values:'
 	  write(6,*) '-node:  ',trim(snode)
 	  write(6,*) '-coord: ',trim(scoord)
-	  stop 'error stop handle_extract: need regular file'
+	  call error_stop('handle_extract','need regular file')
 	end if
 
 	if( breg ) then
@@ -1509,7 +1516,7 @@
 	  if( berror ) then
 	    write(6,*) 'ix,iy out of range'
 	    write(6,*) 'ix,iy,nx,ny: ',ix,iy,nx,ny
-	    stop 'error stop handle_extract: out of range'
+	    call error_stop('handle_extract','out of range')
 	  end if
 	  iextract = (iy-1)*nx + ix
 	end if
@@ -1561,6 +1568,7 @@
 
 	subroutine make_grd_from_data(iv,nrec,nlvdi,np &
      &			,regpar,data)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1588,7 +1596,7 @@
      &			,iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(name)
-	  stop 'error stop make_grd_from_data: cannot open file'
+	  call error_stop('make_grd_from_data','cannot open file')
 	end if
 
 	ip = 0
@@ -1656,6 +1664,7 @@
 !*****************************************************************
 
 	subroutine set_facts(nvar,default,facts,factstring)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1677,7 +1686,7 @@
           write(6,*) 'looking for ',nvar,' factors'
           write(6,*) 'factors given: ',ianz
           write(6,*) 'string given: ',trim(factstring)
-          stop 'error stop set_facts: nvar'
+          call error_stop('set_facts','nvar')
         end if
 
 	end
@@ -1727,6 +1736,7 @@
 !*****************************************************************
 
 	subroutine determine_dir_vars(nvar,ivars,ivarsd,ivd)
+	use mod_error_stop, only: error_stop
 
 ! determines directional variables
 
@@ -1758,7 +1768,7 @@
 	    else
 	      write(6,*) i,nvar
 	      write(6,*) ivars
-	      stop 'error stop get_direction_ivars: too many dir-vars'
+	      call error_stop('get_direction_ivars','too many dir-vars')
 	    end if
 	  end if
 	end do
@@ -1769,6 +1779,7 @@
 
 	subroutine allocate_vars(nvar,np,lmax,hlv,hd,ilhkv &
      &			,data_profile,d3dext,data)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1785,17 +1796,17 @@
 	end if
 
 	allocate(hlv(lmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('allocate_vars','allocation failed')
 	allocate(hd(np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('allocate_vars','allocation failed')
 	allocate(ilhkv(np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('allocate_vars','allocation failed')
 	allocate(data_profile(lmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('allocate_vars','allocation failed')
 	allocate(d3dext(lmax,nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('allocate_vars','allocation failed')
 	allocate(data(lmax,np,nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('allocate_vars','allocation failed')
 
 	end
 
@@ -1818,6 +1829,7 @@
 !*****************************************************************
 
 	subroutine check_regpar(aline,np,regpar,regpar0)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1839,7 +1851,7 @@
 	  write(6,*) 'nx,ny: ',nint(regpar(1)),nint(regpar(2))
 	  write(6,*) 'nx*ny: ',nr
 	  write(6,*) 'np:    ',np
-	  stop 'error stop check_regpar: number of data'
+	  call error_stop('check_regpar','number of data')
 	end if
 
 	return
@@ -1849,6 +1861,7 @@
 !*****************************************************************
 
 	subroutine rain_elab(npi,atime,string,regpar,flag,data)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1898,10 +1911,10 @@
           end if
 	  if( ierr /= 0 ) then
 	    write(6,*) 'error opening file: out1.fem'
-	    stop 'error stop fem_average_data: cannot open out1.fem'
+	    call error_stop('fem_average_data','cannot open out1.fem')
 	  end if
 	  allocate(nralloc(np),ralloc(np),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('rain_elab','allocation failed')
 	  npalloc = np
 	  ralloc = 0.
 	  nralloc = 0
@@ -1967,7 +1980,7 @@
 
 ! from here on rewriting rain file because of errors in original
 
-	if( np /= npalloc ) stop 'error stop: np/=npalloc'
+	if( np /= npalloc ) call error_stop('rain_elab','np/=npalloc')
 
 	where ( rain /= flag )
 	  ralloc = ralloc + rain
@@ -2060,6 +2073,7 @@
 
 	subroutine wind_convert(bconvwindsd,nlvdi,np,strings,nvar,ivars &
      &					,flag,strings_out,data)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -2092,7 +2106,7 @@
 
 	if( nlvdi > 1 ) then
 	  write(6,*) 'data is not 2d: ',nlvdi
-	  stop 'error stop wind_convert: cannot convert'
+	  call error_stop('wind_convert','cannot convert')
 	end if
 
 !---------------------------------------------------------
@@ -2112,7 +2126,7 @@
 	    else
 	      write(6,*) 'cannot parse string: trim(string)'
 	      write(6,*) 'missing final x/y'
-	      stop 'error stop wind_convert: cannot parse string'
+	      call error_stop('wind_convert','cannot parse string')
 	    end if
 	    bwindxy = .true.
 	  else if( ivar == 28 ) then
@@ -2131,12 +2145,12 @@
 	if( bconvwindsd ) then
 	  if( .not. bwindxy ) then
 	    write(6,*) 'wind is not in format x/y-coordinates'
-	    stop 'error stop wind_convert: cannot convert'
+	    call error_stop('wind_convert','cannot convert')
 	  end if
 	else
 	  if( .not. bwindsd ) then
 	    write(6,*) 'wind is not in format speed/direction'
-	    stop 'error stop wind_convert: cannot convert'
+	    call error_stop('wind_convert','cannot convert')
 	  end if
 	end if
 
@@ -2147,20 +2161,20 @@
 	if( bwindxy ) then
 	  if( ix == 0 .or. iy == 0 ) then
 	    write(6,*) 'missing x or y coordinate: ',ix,iy
-	    stop 'error stop wind_convert: cannot convert'
+	    call error_stop('wind_convert','cannot convert')
 	  end if
 	  strings_out(ix) = 'wind speed'
 	  strings_out(iy) = 'wind direction'
 	else if( bwindsd ) then
 	  if( is == 0 .or. id == 0 ) then
 	    write(6,*) 'missing speed/direction: ',is,id
-	    stop 'error stop wind_convert: cannot convert'
+	    call error_stop('wind_convert','cannot convert')
 	  end if
 	  strings_out(is) = 'wind velocity - x'
 	  strings_out(id) = 'wind velocity - y'
 	else
 	  write(6,*) 'no wind data found: ',ix,iy,is,id
-	  stop 'error stop wind_convert: cannot convert'
+	  call error_stop('wind_convert','cannot convert')
 	end if
 
 !---------------------------------------------------------
@@ -2247,6 +2261,7 @@
 
 	subroutine custom_elab_all(nlvdi,np,strings,nvar &
      &				,ivars,bnewstring,flag,data)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -2284,7 +2299,7 @@
 
 	if( icall == -1 ) return
 
-	if( nlvdi /= 1 ) stop 'error stop custom: not 2d'
+	if( nlvdi /= 1 ) call error_stop('custom','not 2d')
 
 	strings(3) = descr_out
 	pp = 1013.25

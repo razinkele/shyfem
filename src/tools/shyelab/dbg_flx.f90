@@ -149,13 +149,13 @@
 	if( ierr /= 0 ) goto 99
 
 	allocate(kflux(kfluxm),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('read_dbg_flx_file','allocation failed')
 	allocate(nlayers(nsect),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('read_dbg_flx_file','allocation failed')
 	allocate(strings(nsect),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('read_dbg_flx_file','allocation failed')
 	allocate(fluxes(0:nlmax,3,nsect),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('read_dbg_flx_file','allocation failed')
 
         call flx_read_header2(iu1,nvers,nsect,kfluxm &
      &                          ,kflux,nlayers &
@@ -327,13 +327,13 @@
 	if( ierr /= 0 ) goto 99
 
 	allocate(kflux(kfluxm),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('compare_dbg_flx_files','allocation failed')
 	allocate(nlayers(nsect),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('compare_dbg_flx_files','allocation failed')
 	allocate(strings(nsect),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('compare_dbg_flx_files','allocation failed')
 	allocate(fluxes(0:nlmax,3,nsect),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('compare_dbg_flx_files','allocation failed')
 
         call flx_read_header2(iu1,nvers,nsect,kfluxm &
      &                          ,kflux,nlayers &
@@ -353,13 +353,13 @@
 	if( nvar /= nvar2 ) goto 95
 
 	allocate(kflux2(kfluxm2),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('compare_dbg_flx_files','allocation failed')
 	allocate(nlayers2(nsect2),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('compare_dbg_flx_files','allocation failed')
 	allocate(strings2(nsect2),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('compare_dbg_flx_files','allocation failed')
 	allocate(fluxes2(0:nlmax2,3,nsect2),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('compare_dbg_flx_files','allocation failed')
 
         call flx_read_header2(iu2,nvers2,nsect2,kfluxm2 &
      &                          ,kflux2,nlayers2 &

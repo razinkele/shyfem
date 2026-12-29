@@ -51,6 +51,7 @@
 
 	use clo
 	use fem_util
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -124,13 +125,13 @@
 	bextend = .false.
 	if( sextend /= ' ' ) then
 	  ianz = iscans(sextend,s,2)
-	  if( ianz /= 2 ) stop 'error stop: option textend needs two values'
+	  if( ianz /= 2 ) call error_stop('femadd','option textend needs two values')
 	  tstart = s(1)
 	  call dts_string2time(s(1),astart,ierr)
-	  if( ierr /= 0 ) stop 'error stop time_extend: error converting time'
+	  if( ierr /= 0 ) call error_stop('time_extend','error converting time')
 	  tend = s(2)
 	  call dts_string2time(s(2),aend,ierr)
-	  if( ierr /= 0 ) stop 'error stop time_extend: error converting time'
+	  if( ierr /= 0 ) call error_stop('time_extend','error converting time')
 	  bextend = .true.
 	end if
 
@@ -153,20 +154,20 @@
 
 	if( nfile < 1 ) then
 	  write(6,*) 'No file given... exiting'
-	  stop 'error stop femadd: no files'
+	  call error_stop('femadd','no files')
 	else if( bextend ) then
 	  write(6,*) 'Extending in time:'
 	  write(6,*) 'start: ',trim(tstart)
 	  write(6,*) 'end: ',trim(tend)
 	else if( nfile == 1 ) then
 	  write(6,*) 'Only one file given... exiting'
-	  stop 'error stop femadd: nothing to add'
+	  call error_stop('femadd','nothing to add')
 	end if
 
 	allocate(ffinfo(nfile),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femadd','allocation failed')
 	allocate(finfo(nfile),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femadd','allocation failed')
 
 	do i=1,nfile
 	  call femutil_init_record(finfo(i))
@@ -257,19 +258,19 @@
 	stop 'femadd: done'
    95	continue
 	write(6,*) 'nvar is changing: ',nvar,nvar0
-	stop 'error stop femadd: nvar not constant'
+	call error_stop('femadd','nvar not constant')
    96	continue
 	write(6,*) 'files are not compatible'
-	stop 'error stop femadd: not compatible'
+	call error_stop('femadd','not compatible')
    97	continue
 	write(6,*) 'times are not compatible: ',atime0,atime
-	stop 'error stop femadd: time error'
+	call error_stop('femadd','time error')
    98	continue
 	write(6,*) 'error reading record ',i,ierr
-	stop 'error stop femadd: read error'
+	call error_stop('femadd','read error')
    99	continue
 	write(6,*) 'error opening file ',infile
-	stop 'error stop femadd: opening error'
+	call error_stop('femadd','opening error')
         end
 
 !*****************************************************************
@@ -279,6 +280,7 @@
 	subroutine time_extend(stime,fin,fout)
 
 	use fem_util
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -297,7 +299,7 @@
 	fout = fin
 
 	call dts_string2time(stime,atime,ierr)
-	if( ierr /= 0 ) stop 'error stop time_extend: error converting time'
+	if( ierr /= 0 ) call error_stop('time_extend','error converting time')
 	call dts_from_abs_time(date,time,atime)
 
 	fout%datetime = (/date,time/)

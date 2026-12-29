@@ -321,3 +321,9 @@ lgrelab1.o: ../../../lib/mod/mod_error_stop.mod
 extelab1.o: ../../../lib/mod/mod_error_stop.mod
 flxelab1.o: ../../../lib/mod/mod_error_stop.mod
 tselab1.o: ../../../lib/mod/mod_error_stop.mod
+femelab1.o: ../../../lib/mod/mod_error_stop.mod
+femadd.o: ../../../lib/mod/mod_error_stop.mod
+femdate.o: ../../../lib/mod/mod_error_stop.mod
+femcombine.o: ../../../lib/mod/mod_error_stop.mod
+dbg_box.o: ../../../lib/mod/mod_error_stop.mod
+dbg_flx.o: ../../../lib/mod/mod_error_stop.mod

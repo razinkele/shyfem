@@ -43,6 +43,8 @@
 #      -np 2 exit 0 within 20 s, as on the same grid with an ASCII title
 #      (they never ended)
 #        shyelab   option and output errors     (shyelab_*.f90, elabutil.f90, ... #338)
+#        femelab, femadd, femdate, femcombine, shyproj  input and option
+#          errors (#338)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -821,6 +823,74 @@ row 7 "error stop lgrelab: -lg2d output"                  lgrelab -lg2d mm_lgr.l
 row 7 "error stop tselab: not a valid time series file"   tselab missing.ts
 row 7 "error stop tselab: not a valid time series file"   tselab wrong.ts
 row 7 "error stop tsinf: error reading record"            tselab late_bad.ts
+
+echo "=== femelab, femadd, femdate, femcombine and shyproj input and option errors (exit 7, message on stdout; #338)"
+mkdir femtools && cd femtools || exit 1
+# femfile NX "NAME ..." "TIME ...": a formatted FEM file on stdout, one
+# layer, a regular grid of NX x 2 points, the variables NAME at every TIME
+femfile() {
+  local nx=$1 names=$2 times=$3 t v k np
+  np=$((2 * nx)); set -- $names
+  for t in $times; do
+    printf '%s 3 957839 %s 1 %s 11\n20090101 0\n%s. 2. 0. 0. 1000. 1000. -999.\n' "$t" "$np" "$#" "$nx"
+    for v in "$@"; do
+      printf '%s\n%s 1\n' "$v" "$np"
+      for ((k = 1; k <= np; k++)); do printf '%s.5 ' "$k"; done
+      echo
+    done
+  done
+}
+femfile 3 "salinity" "0 3600 7200"                 > one.fem
+femfile 3 "salinity temperature" "0 3600 7200"     > two.fem
+femfile 2 "salinity" "0 3600 7200"                 > small.fem
+femfile 3 "salinity" "100 3700 7300"               > late.fem
+{ femfile 3 "salinity temperature" 0; femfile 3 "salinity" 3600; }             > nvar.fem
+{ femfile 3 "salinity temperature" 0; femfile 3 "temperature salinity" 3600; } > strings.fem
+head -n 7 one.fem                                  > cuthdr.fem	# one record, then a cut header
+head -n 11 one.fem                                 > cutdat.fem	# one record, then no values
+# good rows: the inputs are valid
+row 0 "time records read" femelab one.fem
+row 0 "time records read" femelab two.fem
+row 0 "" femelab -out one.fem
+row 0 "" femdate -date0 2010-01-01 one.fem
+row 0 "" femcombine one.fem one.fem
+row 0 "" femadd -textend 2008-12-31,2009-01-02 one.fem
+row 0 "" shyproj -proj UTM -param 30 ../GRID/MM_geo.grd
+row 7 "error stop femelab: cannot peek into header of file"    femelab cuthdr.fem
+row 7 "error stop femelab: cannot read data record of file"    femelab -out cutdat.fem
+row 7 "error stop femelab: cannot change number of variables or type" femelab nvar.fem
+row 7 "error stop femelab: strings"                            femelab -out strings.fem
+row 7 "error stop handle_extract: cannot extract"              femelab -nodei 1 -coord 1,1 one.fem
+row 7 "error stop handle_extract: need 1 or 2 values"          femelab -nodei 1,2,3 one.fem
+row 7 "error stop handle_extract: need 2 values"               femelab -coord 1 one.fem
+row 7 "error stop handle_extract: iextract out of range"       femelab -nodei 99 one.fem
+row 7 "error stop handle_extract: out of range"                femelab -nodei 9,9 one.fem
+row 7 "error stop set_facts: nvar"                             femelab -facts 1,2 one.fem
+row 7 "error stop wind_convert: cannot convert"                femelab -convwindxy one.fem
+row 7 "error stop femadd: nothing to add"                      femadd one.fem
+row 7 "error stop femadd: opening error"                       femadd one.fem missing.fem
+row 7 "error stop femadd: not compatible"                      femadd one.fem small.fem
+row 7 "error stop femadd: time error"                          femadd one.fem late.fem
+row 7 "error stop femadd: option textend needs two values"     femadd -textend 2009-01-01 one.fem
+row 7 "error stop time_extend: error converting time"          femadd -textend abc,def one.fem
+row 7 "error stop femdate: no date/time given"                 femdate one.fem
+row 7 "error stop femdate: too many files"                     femdate -date0 2010-01-01 one.fem two.fem
+row 7 "error stop femdate: opening error"                      femdate -date0 2010-01-01 missing.fem
+row 7 "error stop femdate: read error"                         femdate -date0 2010-01-01 cutdat.fem
+row 7 "error stop time_change: error converting time"          femdate -date0 abc one.fem
+row 7 "error stop femcombine: nothing to combine"              femcombine one.fem
+row 7 "error stop femcombine: opening error"                   femcombine one.fem missing.fem
+row 7 "error stop femcombine: not compatible"                  femcombine one.fem small.fem
+row 7 "error stop femcombine: time error"                      femcombine one.fem late.fem
+row 7 "error stop femcombine: read error"                      femcombine cutdat.fem cutdat.fem
+row 7 "error stop set_projection: unknown projection"          shyproj ../GRID/MM_geo.grd
+row 7 "error stop set_projection: unknown projection"          shyproj -proj foo ../GRID/MM_geo.grd
+row 7 "error stop set_projection: missing parameters"          shyproj -proj GB ../GRID/MM_geo.grd
+# out.fem is a folder: the output file cannot be opened (also as root)
+mkdir blocked blocked/out.fem || exit 1
+cd blocked || exit 1
+row 7 "error stop femelab: cannot open out.fem"                femelab -out ../one.fem
+cd ../.. || exit 1
 
 echo "=== option errors of clo.f90 (exit 7, message on stdout)"
 long=$(printf '%01100d' 0)
