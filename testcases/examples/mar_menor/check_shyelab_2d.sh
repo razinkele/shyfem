@@ -35,7 +35,12 @@
 #      -outformat nc of a 6 hour run of mm_lgr_c.str (19 layers) has the
 #      particle density, the age and the level of lgrelab -lgdens -lg2d
 #      (shy) converted by shyelab -outformat nc (before, it ended with a
-#      segmentation fault; nc only, SKIP without NetCDF)
+#      segmentation fault; nc only, SKIP without NetCDF); with -silent
+#      the whole file is the same (#562: before, its header said 0
+#      records); and without -lgdens, which opens no output file,
+#      -outformat nc exits 0, writes no out.nc and lists none, with and
+#      without -silent (#562: before, exit 1 without -silent, "Not a
+#      valid ID")
 #   5. sigma layers: the run of row 1 with 10 sigma layers, on the basin
 #      with one depth per node (shybas -unique); -2d -outformat nc of its
 #      T/S file is the same as -2d -out converted to nc, the level a
@@ -201,6 +206,26 @@ else
       fail "lgrelab -lgdens -lg2d -outformat nc: $nd lines of ncdump differ from its shy output in nc"
     fi
   fi
+  mkdir "$TMP/lg-ncs" || exit 1
+  ( cd "$TMP/lg-ncs" && timeout 300 $NOLIMIT lgrelab -silent -lgdens -lg2d -outformat nc "$TMP/lgr/mm_lgr_c.lgr.shy" > log 2>&1 < /dev/null ); r=$?
+  for x in lg-nc lg-ncs; do
+    ncdump "$TMP/$x/out.nc" 2>&1 | grep -v '^[[:space:]]*:history = ' > "$TMP/$x/all"
+  done
+  if [ "$r" = 0 ] && [ "$(wc -l < "$TMP/lg-nc/all")" -gt 1000 ] && cmp -s "$TMP/lg-nc/all" "$TMP/lg-ncs/all"; then
+    echo "ok   lgrelab -silent -lgdens -lg2d -outformat nc: the same as without -silent"
+  else
+    fail "lgrelab -silent -lgdens -lg2d -outformat nc: exit $r, $(diff "$TMP/lg-nc/all" "$TMP/lg-ncs/all" | grep -c '^[<>]') lines of ncdump differ from the call without -silent"
+  fi
+  for o in "" -silent; do
+    d="$TMP/lg-none$o"
+    mkdir "$d" || exit 1
+    ( cd "$d" && timeout 300 $NOLIMIT lgrelab $o -outformat nc "$TMP/lgr/mm_lgr_c.lgr.shy" > log 2>&1 < /dev/null ); r=$?
+    if [ "$r" = 0 ] && [ ! -e "$d/out.nc" ] && ! grep -q "output written to following files" "$d/log"; then
+      echo "ok   lgrelab $o -outformat nc without -lgdens: exit 0, no out.nc, none listed"
+    else
+      fail "lgrelab $o -outformat nc without -lgdens: exit $r (files: $(outputs "lg-none$o" | tr '\n' ' ')): $(grep -m1 -E 'NetCDF|output written' "$d/log")"
+    fi
+  done
 fi
 
 echo "=== 5. sigma layers: -2d -outformat nc of the T/S file of a 10 sigma layer run: its shy route in nc, level a depth (SKIP without NetCDF)"
