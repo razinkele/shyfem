@@ -39,6 +39,7 @@
 ! 22.10.2019	ggu	check in check_regular_coords() for negative vals
 ! 25.04.2025	ggu	use ncnames_get_dim_coord_info() to find coord name
 ! 30.12.2026	arb	grid irregular only in x, or rotated, is not regular (#570)
+! 30.12.2026	arb	rounding in handle_irregular_domain() (#572)
 !
 !*****************************************************************
 !*****************************************************************
@@ -165,7 +166,7 @@
         real xtot,ytot,eps,dx,dy,dxx,dyy
 	real xmin,xmax,ymin,ymax
 	real dxmin,dxmax,dymin,dymax
-	real xskew,yskew
+	real xskew,yskew,epsx,epsy
 	real flag,epsilon
 	double precision dxxtot,dyytot
 	integer dim_size
@@ -186,7 +187,10 @@
 	xmin = minval(x)
 	xmax = maxval(x)
         xtot = xmax - xmin
-        eps = epsilon * xtot
+! far from 0 the rounding of single precision makes equal steps differ by
+! some units in the last digit of the coordinates
+        epsx = epsilon * xtot + 4.*spacing(max(abs(xmin),abs(xmax)))
+        eps = epsx
         dx = x(2,1) - x(1,1)
 	dxmin = dx
 	dxmax = dx
@@ -223,7 +227,8 @@
 	ymin = minval(y)
 	ymax = maxval(y)
         ytot = ymax - ymin
-        eps = epsilon * ytot
+        epsy = epsilon * ytot + 4.*spacing(max(abs(ymin),abs(ymax)))
+        eps = epsy
         dy = y(1,2) - y(1,1)
 	dymin = dy
 	dymax = dy
@@ -268,9 +273,9 @@
 	    yskew = max(yskew,abs(y(ix,iy)-y(1,iy)))
           end do
         end do
-	if( xskew > epsilon*xtot .or. yskew > epsilon*ytot ) then
+	if( xskew > epsx .or. yskew > epsy ) then
 	  write(6,*) 'coords are rotated or skewed...' 
-	  write(6,*) xskew,yskew,epsilon*xtot,epsilon*ytot
+	  write(6,*) xskew,yskew,epsx,epsy
 	  bregular = .false.
 	end if
 
@@ -579,7 +584,8 @@
 	real flag
 	real xt,yt,xtt,ytt
 	real x00,y00,x11,y11
-	real, save :: eps = 1.e-5
+	real tolx,toly
+	real, parameter :: eps = 1.e-3
 	integer nxx,nyy
 	integer ix1,ix2,iy1,iy2,iz1,iz2
 
@@ -614,7 +620,14 @@
 	xtt = (nxx-1) * dx
 	ytt = (nyy-1) * dy
 
-	if( xtt < xt .or. ytt < yt .or. nxx < 2 .or. nyy < 2 ) then
+! the checks allow for rounding in single precision: a small part of the
+! step, and some units in the last digit of the coordinates
+
+	tolx = eps*dx + 4.*spacing(max(abs(x0),abs(x1)))
+	toly = eps*dy + 4.*spacing(max(abs(y0),abs(y1)))
+
+	if( xtt < xt-tolx .or. ytt < yt-toly				&
+     &			.or. nxx < 2 .or. nyy < 2 ) then
 	  write(6,*) nx,ny,nxx,nyy
 	  write(6,*) dx,dy
 	  write(6,*) x0,y0,x1,y1
@@ -627,7 +640,8 @@
 	x11 = x00 + (nxx-1) * dx
 	y11 = y00 + (nyy-1) * dy
 
-	if( x0 < x00 .or. y00 < y00 .or. x1 > x11 .or. y1 > y11 ) then
+	if( x0 < x00-tolx .or. y0 < y00-toly				&
+     &			.or. x1 > x11+tolx .or. y1 > y11+toly ) then
 	  write(6,*) nx,ny,nxx,nyy
 	  write(6,*) dx,dy
 	  write(6,*) x0,y0,x1,y1

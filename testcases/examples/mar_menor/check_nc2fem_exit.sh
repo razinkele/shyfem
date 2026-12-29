@@ -195,22 +195,31 @@ grid() {
       printf "netcdf %s {\ndimensions: time = UNLIMITED ; lat = 3 ; lon = 4 ;\nvariables:\n", n
       print "double time(time) ; time:units = \"hours since 2009-01-01 00:00:00\" ;"
       print d == 1 ? "float lat(lat) ; float lon(lon) ;" : "float lat(lat, lon) ; float lon(lat, lon) ;"
-      print "float t2m(time, lat, lon) ;\ndata: time = 0 ;"
-      print "lat = " join(Y, d == 1 ? 3 : 12) " ;\nlon = " join(X, d == 1 ? 4 : 12) " ;\nt2m = " join(v, 12) " ;\n}" }' > "$1.cdl"
+      print "float t2m(time, lat, lon) ; float topo(lat, lon) ; topo:_FillValue = -999.f ;\ndata: time = 0 ;"
+      print "lat = " join(Y, d == 1 ? 3 : 12) " ;\nlon = " join(X, d == 1 ? 4 : 12) " ;\nt2m = " join(v, 12) " ;\ntopo = " join(v, 12) " ;\n}" }' > "$1.cdl"
   ncgen -o "$1.nc" "$1.cdl" || { echo "FAIL: ncgen $1.cdl"; exit 1; }
 }
-# placed KIND MIN NAME: nc2fem calls the grid KIND, and every value of
-# out.fem that is not the flag (-999), at least MIN, is right at its place
+# placed KIND MIN NAME [OPTION...]: nc2fem calls the grid KIND, and every value
+# of out.fem that is not the flag (-999), at least MIN, is right at its place;
+# with -bathy topo in the options also of bathy_new.fem
 placed() {
-  run nc2fem $T "../$3.nc"
+  run nc2fem $T "${@:4}" "../$3.nc"
   [ "$r" = 99 ] || { fail "$3: exit $r, want 99: $(tail -1 log)"; return; }
   grep -q "original coordinates are $1\$" log || fail "$3: not taken as $1"
-  awk -v min="$2" 'NR == 3 { nx = $1; ny = $2; x0 = $3; y0 = $4; dx = $5; dy = $6 }
-    NR > 5 { for (i = 1; i <= NF; i++) { k = n++; if ($i < -990) continue
+  values "$2" "$3" 3 run/out.fem
+  case " ${*:4} " in *" -bathy "*) values "$2" "$3 ${*:4}" 2 run/bathy_new.fem ;; esac
+}
+# values MIN NAME LINE FILE: the check of the values; LINE has the grid, the
+# values start 3 lines below
+values() {
+  awk -v min="$1" -v g="$3" 'NR == g { nx = $1; ny = $2; x0 = $3; y0 = $4; dx = $5; dy = $6 }
+    NR > g + 2 { for (i = 1; i <= NF; i++) { k = n++
+        if ($i !~ /^[-+]?[0-9.]+([eE][-+]?[0-9]+)?$/) { bad++; printf "value %d is %s; ", k+1, $i; continue }
+        if ($i < -990) continue
         w = 2*(x0 + (k%nx)*dx - 12) + 10*(y0 + int(k/nx)*dy - 45); e = $i - w; ok++
         if (e > 0.001 || e < -0.001) { bad++; if (bad == 1) printf "value %d is %g, want %g; ", k+1, $i, w } } }
-    END { printf "%d of %d values, %d wrong", ok, n, bad; exit !(n == nx*ny && ok >= min && !bad) }' run/out.fem > res \
-    || fail "$3: $(cat res)"
+    END { printf "%d of %d values, %d wrong", ok, n, bad; exit !(n && n == nx*ny && ok >= min && !bad) }' "$4" > res \
+    || fail "$2, ${4##*/}: $(cat res)"
 }
 grid lreg "12 12.5 13 13.5" "45 45.5 46" 1;  placed regular   12 lreg
 grid lreg2 "12 12.5 13 13.5 12 12.5 13 13.5 12 12.5 13 13.5" \
@@ -218,9 +227,17 @@ grid lreg2 "12 12.5 13 13.5 12 12.5 13 13.5 12 12.5 13 13.5" \
 grid lx   "12 12.5 13 14.5" "45 45.5 46" 1;  placed irregular 12 lx
 grid ly   "12 12.5 13 13.5" "45 45.5 47" 1;  placed irregular 12 ly
 grid lxy  "12 12.5 13 14.5" "45 45.5 47" 1;  placed irregular 12 lxy
+# equal steps of 0.003 at 150: single precision keeps them uneven
+grid lfar "150.1 150.103 150.106 150.109" "45 45.5 46" 1;  placed regular 12 lfar
 # steps of 0.5, turned by the angle with cos 0.8 and sin 0.6
 grid lrot "12 12.4 12.8 13.2 11.7 12.1 12.5 12.9 11.4 11.8 12.2 12.6" \
           "45 45.3 45.6 45.9 45.4 45.7 46 46.3 45.8 46.1 46.4 46.7" 2;  placed irregular 8 lrot
+# the output grid has more points than the file: the bathymetry too (it was
+# kept in an array of the size of the file)
+placed irregular 8 lrot -bathy topo
+placed irregular 100 ly -bathy topo -domain 0.05,0.05
+# single precision: 3 steps of the mean spacing are less than the extent (#572)
+grid lrnd "0 0.01 0.02 0.049" "45 45.5 46" 1;  placed irregular 9 lrnd
 
 echo "$rows rows, $nfail failed"
 if [ "$nfail" = 0 ]; then echo "NC2FEM EXIT: PASS"; exit 0; fi

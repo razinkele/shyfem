@@ -480,7 +480,7 @@
 !-----------------------------------------------------------------
 
 	if( bathy .ne. ' ' ) then
-	  allocate(batnew(nxdim,nydim),stat=ierr)
+	  allocate(batnew(nxnew,nynew),stat=ierr)	!size of output grid
 	  if( ierr /= 0 ) call error_stop('nc2fem','allocation failed')
 	  batnew = -999.
 	  call handle_interpol_2d(nxdim,nydim,bat,nxnew,nynew,batnew)
