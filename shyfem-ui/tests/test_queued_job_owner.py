@@ -419,11 +419,23 @@ async def test_a_cancel_from_another_worker_stops_a_job_its_owner_started(
     await _until(lambda: read_json(JobFiles.for_stdout(owner._jobs[queued].stdout_file).pid))
     assert later._jobs[queued].status == JobStatus.QUEUED  # it has not seen the start
     stops = _spy_stops(later)
+    ends = []
+    terminal = (JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED)
+    owner.add_event_callback(
+        "ends",
+        lambda e: e.job_id == queued and e.status in terminal and ends.append(e.status),
+    )
 
     assert await later.cancel(queued)
     assert stops == [queued]
     await _until(lambda: not _running(tool))
-    await _until(lambda: not owner._jobs[queued].is_active)
+    # The owner's run ends failed (its tool was killed), and the job shows
+    # FAILED there until the owner's end write has lost to the cancel in the
+    # row and the owner has taken that end. Read as soon as the job was no
+    # longer active, it could still say FAILED (1 run in 20). The owner
+    # announces the end it took, after that write.
+    await _until(lambda: ends)
+    assert ends == [JobStatus.CANCELLED]
     assert owner._jobs[queued].status == JobStatus.CANCELLED
     assert _row(queued)["status"] == JobStatus.CANCELLED
 
