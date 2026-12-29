@@ -409,10 +409,14 @@
 	dzreg = getpar('dzreg')
 	call get_sigma(nsigma,hsigma)
 
+	! regular zeta levels (make_zeta_levels fills all nlvdi of them):
+	! one level for the depth below the last whole multiple of dzreg,
+	! and one for the rounding of the levels, summed in real, when hmax
+	! is close below a multiple (#408).  A level too many is not used:
+	! init_vertical cuts the levels to those the depths need.
 	nreg = 0
-	if( dzreg > 0 ) nreg = hmax/dzreg
+	if( dzreg > 0 ) nreg = int(hmax/dzreg) + 2
 
-	!nlv_est = nlv_est + nsigma + nreg + 1
 	nlv_est = nlv_est + nsigma + nreg
 	nlv_est = max(nlv_est,1)
 
@@ -546,7 +550,7 @@
 	        write(6,*) 'not enough space to add zeta levels'
 	        call shympi_abort_internal('error stop adjust_levels: nlvdi')
 	      end if
-	      do l=1,nlv
+	      do l=nlv,1,-1		!downwards: the target overlaps the source (#408)
 	        hlv(nsigma+l-1) = hlv(l)
 	      end do
 	      call make_sigma_levels(nsigma,hlv)
