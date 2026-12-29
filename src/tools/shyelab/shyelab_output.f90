@@ -55,6 +55,7 @@
 ! 28.04.2023    ggu     update function calls for belem
 ! 03.10.2024    ggu     added var_dim
 ! 26.12.2026    arb     fmreg, xlon, ylat allocated (zero size) without a regular grid
+! 29.12.2026    arb     nc file closed also with -silent (#562)
 !
 !***************************************************************
 !
@@ -559,7 +560,9 @@
 
 	subroutine shyelab_final_output(id,idout,nvar,ivars,brecords)
 
-! writes info on end of routine; brecords: a record was elaborated
+! closes the nc file and writes info on end of routine
+!
+! brecords: a record was elaborated
 
 	use basin
 	use levels
@@ -583,6 +586,15 @@
 	character*256 file
 
 	if( .not. boutput .and. .not. baverbas ) return
+
+	!closing writes the number of records into the header: not part of
+	!the messages, so before the return of -silent (#562); -split
+	!writes shy files whatever outformat is, and opens no nc file
+	if( boutput .and. .not. bsplit .and. outformat == 'nc' ) then
+	  ncid = idout
+	  call nc_output_final(ncid)
+	end if
+
 	if( bsilent ) return
 	!with no record -averbas writes no file: no list (#423); the
 	!other outputs (boutput) are listed as before
@@ -628,8 +640,6 @@
 	  else if( outformat == 'fem' ) then
 	    write(6,*) 'out.fem'
 	  else if( outformat == 'nc' ) then
-	    ncid = idout
-	    call nc_output_final(ncid)
 	    write(6,*) 'out.nc'
 	  else if( outformat == 'off' ) then
 	    write(6,*) 'out.off'

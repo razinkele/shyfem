@@ -4,7 +4,7 @@
 # issues #380, #382 and #386; the closing lists of -averbas and -node,
 # issues #384 and #423 (rows 8, 9 and 13); the line file formats of
 # -areas, issue #527 (row 11); and no trace lines from shyelab, issue
-# #423 (row 12).
+# #423 (row 12); the NetCDF file of -silent, issue #562 (row 14).
 #
 # Usage:  ./check_averbas.sh
 #
@@ -156,6 +156,10 @@
 #      run): -averbas on the hydro file and -node 100,200 on the T/S
 #      file exit with 0, say "0 time records elaborated", write no file
 #      and print no list (#423; before, both printed their lists).
+#  14. -outformat nc on the T/S file, with and without -silent (SKIP
+#      without NetCDF): the record count in the header of out.nc is 4 in
+#      both (#562; before, 0 with -silent, which returned before the file
+#      was closed).
 # Not checked: an -areas line around no node; in row 9 the pattern line
 # what.dim.point of the list.
 #
@@ -596,6 +600,30 @@ for c in "averbas $RUN.hydro.shy" "node $RUN.ts.shy"; do
     fail "row 13: shyelab $o -tmin 2010-01-01 $2 elaborated no record and printed a list"
   else
     echo "  $o: 0 records elaborated, no file, no list"
+  fi
+done
+
+# ncrecords FILE: the record count in the header of a NetCDF file of the
+# classic formats (CDF1 and CDF2: 4 bytes, the first the highest, after
+# the 4 bytes of the format)
+ncrecords() {
+  [ "$(head -c 3 "$1" 2> /dev/null)" = CDF ] || { echo "no classic NetCDF file"; return; }
+  od -An -tu1 -j4 -N4 "$1" | awk '{ print (($1*256 + $2)*256 + $3)*256 + $4 }'
+}
+
+echo "=== 14. -outformat nc: the records are in the header, with -silent too"
+for o in "" -silent; do
+  d="$SCR/nc$o"
+  mkdir "$d" || { fail "row 14: cannot make $d"; continue; }
+  ( cd "$d" && shyelab $o -outformat nc "$HERE/$RUN.ts.shy" > shyelab.log 2>&1 ); r=$?
+  if grep -q "no netcdf support" "$d/shyelab.log"; then
+    echo "  SKIP row 14: this shyelab has no NetCDF (a NETCDF=false build)"; break
+  fi
+  n=$(ncrecords "$d/out.nc")
+  if [ "$r" = 0 ] && [ "$n" = 4 ]; then
+    echo "  shyelab $o -outformat nc: 4 records"
+  else
+    fail "row 14: shyelab $o -outformat nc: exit $r, records in out.nc: $n, not 4"
   fi
 done
 

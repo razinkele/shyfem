@@ -37,6 +37,7 @@
 ! 03.05.2022    ggu     use new option -nlgtype
 ! 28.04.2023    ggu     update function calls for belem
 ! 26.12.2026    arb     ivars allocated (zero size) for shyelab_final_output
+! 29.12.2026    arb     no output without -lgdens: nothing to close or list (#562)
 
 !**************************************************************
 
@@ -265,6 +266,11 @@
 	  end if
           ftype = 2
           call shyelab_init_output(id,idout,ftype,nvar,ivars)
+	else
+	  !no output file is opened, also if -outformat asks for one:
+	  !shyelab_final_output has nothing to close or list
+	  boutput = .false.
+	  idout = 0
         end if
 
 !--------------------------------------------------------------
