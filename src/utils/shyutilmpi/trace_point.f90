@@ -43,8 +43,11 @@
         logical, parameter :: btrace_enable = .true.	!enables trace point
         logical, parameter :: btrace_master = .true.	!only master writes
 
-        logical, save      :: btrace_do = .true.	!user trace point
-        logical, save      :: btrace = btrace_enable	!final decsion
+        ! off until set_trace_point asks for it: the model calls it with
+        ! its option -trace before its first trace point; the tools that
+        ! write through shy_write_output_record never call it (#423)
+        logical, save      :: btrace_do = .false.	!user trace point
+        logical, save      :: btrace = .false.		!final decision
 
 	integer, parameter :: iut = 999			!unit for writing tp
 

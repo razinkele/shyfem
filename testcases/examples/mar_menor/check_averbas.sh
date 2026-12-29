@@ -2,8 +2,9 @@
 #------------------------------------------------------------------------
 # shyelab -averbas (the basin average, the web UI's Basin Average),
 # issues #380, #382 and #386; the closing lists of -averbas and -node,
-# issue #384 (rows 8 and 9); and the line file formats of -areas, issue
-# #527 (row 11).
+# issues #384 and #423 (rows 8, 9 and 13); the line file formats of
+# -areas, issue #527 (row 11); and no trace lines from shyelab, issue
+# #423 (row 12).
 #
 # Usage:  ./check_averbas.sh
 #
@@ -96,8 +97,15 @@
 #      first node, each once; the _s names are those of the files
 #      NAME_s.2d.0 (the surface values of all the nodes; a hydro file
 #      has none and lists none); the _p names are those of the files
-#      NAME_p.3d.1, and for a file with one layer (the meteo file),
-#      which has no such files (#423), the names of the first kind.
+#      NAME_p.3d.1, and a file with one layer (the meteo file), which
+#      has no such files, lists none (#423; before, its list named them,
+#      the names of the first kind with _p).  The header of each
+#      NAME_s.2d.0 names its own variable, as the header of NAME.2d.1
+#      does (#423; before, all of them named the last variable of the
+#      file).  The list names all_scal_nodes.2d.txt and
+#      all_scal_nodes.3d.txt where they are written, and not where they
+#      are not (.3d.txt with one layer) (#423; before, it named neither
+#      and gave a pattern what.dim.txt that matches no file).
 #      On the meteo file (before #384: wind twice), on the T/S and the
 #      hydro file (right before #384 too: the row must not fail on a
 #      right list), and on the hydro file with -split added: with an
@@ -138,9 +146,18 @@
 #      With the first fix of #527 the tests judged the first 256
 #      characters, two numbers, and took the .bnd file for an .xy file,
 #      which joins its separate lines into one.
-# Not checked: an -areas line around no node; in row 9 the pattern
-# lines of the list (what.dim.txt, what.dim.point); a call that
-# elaborates no record (it prints its lists and writes no file: #423).
+#  12. no shyelab call of this script prints a "trace_point:" line, and
+#      no folder of its calls has a fort.999 (#423).  The -split call of
+#      row 9 writes .shy files: before #423 it printed 40 such lines and
+#      left them in fort.999 (shy_write_output_record traced each record;
+#      the trace was on unless set_trace_point turned it off, which only
+#      the model calls).
+#  13. a call that elaborates no record (-tmin 2010-01-01, after the
+#      run): -averbas on the hydro file and -node 100,200 on the T/S
+#      file exit with 0, say "0 time records elaborated", write no file
+#      and print no list (#423; before, both printed their lists).
+# Not checked: an -areas line around no node; in row 9 the pattern line
+# what.dim.point of the list.
 #
 # Needs shyfem and shyelab on PATH and `make init` done.
 # Exit code 0 (AVERBAS CHECK: PASS) or 1 (AVERBAS CHECK: FAIL).
@@ -405,10 +422,24 @@ nodelist() {
   got=$(listed "$d/shyelab.log" | sed -n 's/_s$//p' | one_line)
   [ "$got" = "$want" ] \
     || { fail "row 9: ${d##*/}: the _s names of the list are '$got', the files NAME_s.2d.0 are '$want'"; return 1; }
-  if [ "$nlv" -gt 1 ]; then want=$(cd "$d" && ls | sed -n 's/_p\.3d\.1$//p' | one_line); else want=$base; fi
+  if [ "$nlv" -gt 1 ]; then want=$(cd "$d" && ls | sed -n 's/_p\.3d\.1$//p' | one_line); else want=""; fi
   got=$(listed "$d/shyelab.log" | sed -n 's/_p$//p' | one_line)
   [ "$got" = "$want" ] \
     || { fail "row 9: ${d##*/}: the _p names of the list are '$got', expected ($nlv layer(s)) '$want'"; return 1; }
+  local s h0 h1 bad=""
+  for s in $(cd "$d" && ls | sed -n 's/_s\.2d\.0$//p'); do
+    h0=$(head -1 "$d/${s}_s.2d.0" | sed 's/ (surface layer - all nodes)$//')
+    h1=$(head -1 "$d/$s.2d.1" | sed 's/ (vertically averaged)$//')
+    [ -n "$h1" ] && [ "$h0" = "$h1" ] || bad="$bad $s ('$h0' vs '$h1')"
+  done
+  [ -z "$bad" ] \
+    || { fail "row 9: ${d##*/}: the header of NAME_s.2d.0 is not that of NAME.2d.1:$bad"; return 1; }
+  for s in all_scal_nodes.2d.txt all_scal_nodes.3d.txt; do
+    if [ -e "$d/$s" ]; then h0=written; else h0="not written"; fi
+    if grep -q "^ *$s " "$d/shyelab.log"; then h1=listed; else h1="not listed"; fi
+    [ "$h0 $h1" = "written listed" ] || [ "$h0 $h1" = "not written not listed" ] \
+      || { fail "row 9: ${d##*/}: $s $h0, $h1"; return 1; }
+  done
   echo "  ${d##*/}: listed and written for the first node: $base; with _p: $got"
 }
 
@@ -534,6 +565,39 @@ if mkdir "$d"; then
 else
   fail "row 11: cannot make $d"
 fi
+
+echo "=== 12. no trace lines and no fort.999 from shyelab"
+shys=$(cd "$SCR/nsplit" 2> /dev/null && ls | grep -c '\.shy$')
+if [ "${shys:-0}" -lt 1 ]; then
+  fail "row 12: the -split call of row 9 wrote no .shy file to look at"
+else
+  traced=$(grep -l "trace_point:" "$SCR"/*/shyelab.log 2> /dev/null | sed "s|^$SCR/||" | tr '\n' ' ')
+  left=$(cd "$SCR" && ls -d */fort.999 2> /dev/null | tr '\n' ' ')
+  if [ -z "$traced" ] && [ -z "$left" ]; then
+    echo "  $(ls -d "$SCR"/*/shyelab.log | wc -l) logs without trace_point lines (the -split call wrote $shys .shy files); no fort.999"
+  else
+    fail "row 12: trace_point lines in: ${traced:-none}; fort.999 in: ${left:-none}"
+  fi
+fi
+
+echo "=== 13. a call that elaborates no record prints no list"
+for c in "averbas $RUN.hydro.shy" "node $RUN.ts.shy"; do
+  set -- $c
+  d="$SCR/empty$1"
+  mkdir "$d" || { fail "row 13: cannot make $d"; continue; }
+  if [ "$1" = averbas ]; then o=-averbas; else o="-node 100,200"; fi
+  ( cd "$d" && shyelab $o -tmin 2010-01-01 "$HERE/$2" > shyelab.log 2>&1 ); r=$?
+  files=$(cd "$d" && ls | grep -v '^shyelab\.log$' | tr '\n' ' ')
+  if [ "$r" != 0 ] || ! grep -q "^ *0 *time records elaborated" "$d/shyelab.log"; then
+    fail "row 13: shyelab $o -tmin 2010-01-01 $2: exit $r, or not 0 records elaborated"
+  elif [ -n "$files" ]; then
+    fail "row 13: shyelab $o -tmin 2010-01-01 $2 wrote files: $files"
+  elif grep -q "what is one of the following:\|output written to following files\|output has been written" "$d/shyelab.log"; then
+    fail "row 13: shyelab $o -tmin 2010-01-01 $2 elaborated no record and printed a list"
+  else
+    echo "  $o: 0 records elaborated, no file, no list"
+  fi
+done
 
 if [ "$rc" = 0 ]; then
   echo "AVERBAS CHECK: PASS"

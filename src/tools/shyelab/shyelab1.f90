@@ -793,9 +793,10 @@
 
 	end if
 
-	call shyelab_final_output(id,idout,nvar,ivars)
+	call shyelab_final_output(id,idout,nvar,ivars,nelab > 0)
 
-	if( bnodes .and. .not. bquiet ) then
+	!every record elaborated goes to the node files: none, no list (#423)
+	if( bnodes .and. .not. bquiet .and. nelab > 0 ) then
 	  call write_nodes_final(ftype,nvar,ivars)
 	end if
 
