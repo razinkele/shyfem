@@ -557,9 +557,9 @@
 
 !***************************************************************
 
-	subroutine shyelab_final_output(id,idout,nvar,ivars)
+	subroutine shyelab_final_output(id,idout,nvar,ivars,brecords)
 
-! writes info on end of routine
+! writes info on end of routine; brecords: a record was elaborated
 
 	use basin
 	use levels
@@ -573,6 +573,7 @@
 	integer id,idout
 	integer nvar
 	integer ivars(nvar)
+	logical, intent(in) :: brecords
 
 	integer ierr,iunit,nvers
 	integer it,nb,ivar,ncid
@@ -583,6 +584,9 @@
 
 	if( .not. boutput .and. .not. baverbas ) return
 	if( bsilent ) return
+	!with no record -averbas writes no file: no list (#423); the
+	!other outputs (boutput) are listed as before
+	if( .not. boutput .and. .not. brecords ) return
 
 	write(6,*) 'output written to following files: '
 

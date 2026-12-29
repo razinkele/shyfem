@@ -158,14 +158,15 @@
 
 	use elabutil
 	use shyfem_strings
+	use levels, only: nlv
 
 	implicit none
 
-	integer ftype
-	integer nvar
-	integer ivars(nvar)
+	integer, intent(in) :: ftype
+	integer, intent(in) :: nvar
+	integer, intent(in) :: ivars(nvar)
 
-	logical bhydro,bscalar
+	logical bhydro,bscalar,b3d
 	integer i,iv,ivar
 	character*40 format,range
 	character*20 filename
@@ -186,6 +187,7 @@
 
 	bhydro = ( ftype == 1 )
 	bscalar = ( ftype == 2 )
+	b3d = ( nlv > 1 )	!as the writers: 3d and profile files (#423)
 
         write(6,*) 'output has been written to the following files: '
 	filename = 'out.fem'
@@ -195,36 +197,64 @@
           write(6,*) '  what.dim.point'
           write(6,*) 'what is one of the following:'
 	  call write_special_vars(niu,what,descrp)      !write hydro variables
-	  call write_special_vars(1,'vel_p' &
+	  if( b3d ) call write_special_vars(1,'vel_p' &
      &				,'profile for velocities')
-          write(6,*) 'dim is 2d or 3d'
-          write(6,*) '  2d for depth averaged variables'
-          write(6,*) '  3d for output at each layer'
+	  call write_dims(b3d)
 	  call compute_range(nnodes,range)
 	  write(6,'(a,a)') ' point is consecutive numbering: ' &
      &				,trim(range)
-	  write(6,*) 'the 5 columns in vel_p.3d.* are:'
-	  write(6,*) '  depth,velx,vely,speed,dir'
+	  if( b3d ) then
+	    write(6,*) 'the 5 columns in vel_p.3d.* are:'
+	    write(6,*) '  depth,velx,vely,speed,dir'
+	  end if
 	end if
 
 	if( bscalar ) then
-	  write(6,*) '  what.dim.txt        surface values of all nodes'
           write(6,*) '  what.dim.point      values for single nodes'
+          write(6,*) '  what_s.2d.0         surface values of all nodes' &
+     &				,' (one column per node)'
+	  write(6,*) '  all_scal_nodes.2d.txt   vertical averages' &
+     &				,' of all nodes and variables'
+	  if( b3d ) write(6,*) '  all_scal_nodes.3d.txt   all layers' &
+     &				,' of all nodes and variables'
           write(6,*) 'what is one of the following:'
 	  call write_series_names(nvar,ivars,'','')
-	  call write_series_names(nvar,ivars,'_p',' (profile)')
+	  if( b3d ) call write_series_names(nvar,ivars,'_p',' (profile)')
 	  call write_series_names(nvar,ivars,'_s',' (surface)')
-          write(6,*) 'dim is 2d or 3d'
-          write(6,*) '  2d for depth averaged variables'
-          write(6,*) '  3d for output at each layer'
+	  call write_dims(b3d)
 	  call compute_range(nnodes,range)
 	  write(6,'(a,a)') ' point is consecutive numbering: ' &
      &				,trim(range)
-	  write(6,*) 'the 2 columns in *_p.3d.* are:'
-	  write(6,*) '  depth,value'
+	  if( b3d ) then
+	    write(6,*) 'the 2 columns in *_p.3d.* are:'
+	    write(6,*) '  depth,value'
+	  else
+	    write(6,*) 'with one layer the _s files are those of point 0'
+	  end if
 	end if
 
 	end subroutine write_nodes_final
+
+!***************************************************************
+
+	subroutine write_dims(b3d)
+
+! the dim part of the closing list of -node: 3d files are written only
+! for more than one layer
+
+	implicit none
+
+	logical, intent(in) :: b3d
+
+	if( b3d ) then
+          write(6,*) 'dim is 2d or 3d'
+          write(6,*) '  2d for depth averaged variables'
+          write(6,*) '  3d for output at each layer'
+	else
+          write(6,*) 'dim is 2d (one layer: no 3d files)'
+	end if
+
+	end subroutine write_dims
 
 !***************************************************************
 !***************************************************************
@@ -568,6 +598,7 @@
 
 	  do iv=1,nvar			!all nodes in one file
 	    fname = filename(iv)
+	    line = date//'  '//trim(fullname(iv))	!its own name (#423)
 	    call make_iunit_name(fname,'_s','2d',0,iu)
 	    write(iu,'(a)') trim(line)//' (surface layer - all nodes)'
 	    ius(iv,1,5) = iu

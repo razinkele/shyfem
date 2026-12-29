@@ -446,7 +446,7 @@
 	  allocate(ivars(0),stat=ierr)
 	  if( ierr /= 0 ) call tool_error_stop('lgrelab','allocation failed')
 	end if
-        call shyelab_final_output(id,idout,nvar,ivars)
+        call shyelab_final_output(id,idout,nvar,ivars,nelab > 0)
 
 !--------------------------------------------------------------
 ! end of routine
