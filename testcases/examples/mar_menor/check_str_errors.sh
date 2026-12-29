@@ -177,6 +177,18 @@
 #  71. $sedtr with percin = 0.9 0.9 (sum 1.8)     inibed
 #  72. $sedtr with percin = 0.6 0.6 -0.2 (sum 1, one below 0)     inibed,
 #      its second stop with that text, after the fractions are scaled
+#  The files a stop leaves (#409), on one process:
+#  73. the .inf and .ext files of row 53 (a stop in the first time step)
+#      are not empty
+#  74. the .inf file of row 54 (a stop of the set-up) is not empty
+#  shympi_abort_internal ends the run with MPI_Abort, which does not do
+#  the clean-up of a stop: what the buffers of the open files held was
+#  lost, and both runs left their files empty (0 bytes).  The stop routine
+#  now flushes the units of its process first (flush_open_units of
+#  src/utils/shympi/mpi_node_internal.f90).  Rows 73 and 74 run nothing:
+#  they read the files of rows 53 and 54, which stay until the end.  On
+#  several processes only the process that stops flushes its own units: in
+#  row 61 another process holds the .inf file, and it stays empty.
 # Not covered here, among others: a forcing file that is missing or of the
 # wrong format (iff_init, which shyplot calls too: #391) and a gotmpa file
 # that is missing (GOTM's own stop) still end with 0, and 1 on several
@@ -324,6 +336,29 @@ bad() {
     [ "$want" != mpi ] || [ ! -s "$log" ] || echo "       last line of mpirun's own stdout: $(grep -v '^ *$' "$log" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)"
     echo "       last line on stderr: $(grep -v '^ *$' "$err" | tail -1 | sed 's/^ *//; s/ *$//' | cut -c1-100)"
     fail "row $row ($badline)"
+  fi
+}
+
+# kept ROW FROM EXT...: the files RUN.EXT of row FROM (RUN is its run
+# name) exist and are not empty; reported as row ROW
+kept() {
+  local row="$1" from="$2" ext f why="" sizes=""
+  shift 2
+  for ext in "$@"; do
+    f="${TAG}r$from.$ext"
+    if [ ! -f "$f" ]; then
+      why="${why:+$why, }no .$ext file"
+    elif [ ! -s "$f" ]; then
+      why="${why:+$why, }.$ext is empty"
+    else
+      sizes="${sizes:+$sizes, }.$ext $(wc -c < "$f") bytes"
+    fi
+  done
+  if [ -z "$why" ]; then
+    printf '  ok   row %s: the files of row %s: %s\n' "$row" "$from" "$sizes"
+  else
+    printf '  FAIL row %s: the files of row %s: %s\n' "$row" "$from" "$why"
+    fail "row $row (files of row $from)"
   fi
 }
 
@@ -541,6 +576,10 @@ bad 71 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 0.1 0.2\n        
        "Error in computing the sediment fraction:" "error stop inibed: percbd" 33
 bad 72 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 0.1 0.2 0.3\n        percin = 0.6 0.6 -0.2\n$end\n\n$extra/' 'percin = 0.6 0.6 -0.2' \
        "inibed: percentage scaled:" "error stop inibed: percbd" 33
+
+echo "=== 73, 74. the files rows 53 and 54 left are not empty (#409)"
+kept 73 53 inf ext
+kept 74 54 inf
 
 if [ "$rc" = 0 ]; then
   echo "STR ERRORS CHECK: PASS"
