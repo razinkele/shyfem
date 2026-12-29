@@ -121,7 +121,19 @@ def run(spec: dict) -> int:
             files.pid,
             {"runner_pid": os.getpid(), "pgid": child.pid, "started_at": time.time()},
         )
-        timed_out = _wait(child, timeout)
+        # Another worker can end the row of a job it watches while the job's
+        # own worker launches it: a user's cancel there, or the end of a job
+        # whose worker it found gone (SVC-1). Read after the pid record is
+        # written: that worker reads the pid record after it ends the row, so
+        # one of the two always sees the other, and the tool never runs on
+        # behind an ended row.
+        ended_elsewhere = _row_ended(spec["job_id"])
+        if ended_elsewhere:
+            _kill_group(child.pid)
+            child.wait()
+            timed_out = False
+        else:
+            timed_out = _wait(child, timeout)
     except BaseException:
         _kill_group(child.pid)
         child.wait()
@@ -132,7 +144,8 @@ def run(spec: dict) -> int:
     # record and the row alike. A worker writes the mark before it signals a
     # cancel; a SIGTERM without it came from outside the app.
     stop = _stop_requested
-    cancelled = stop and _cancel_marked(files)
+    # An end recorded elsewhere first is that worker's, as a cancel is.
+    cancelled = ended_elsewhere or (stop and _cancel_marked(files))
     signalled = stop and not cancelled
     try:
         write_json_atomic(
@@ -157,6 +170,24 @@ def run(spec: dict) -> int:
     if not cancelled:  # a cancel is recorded by the worker that asked
         _finalize(spec, files, return_code, timed_out, signalled)
     return return_code
+
+
+def _row_ended(job_id: str) -> bool:
+    """Whether the job's row already holds an end (SVC-1). No row, or a row
+    that cannot be read, is no end: the run goes on, as it always did."""
+    try:
+        # Imported here, not with the names above, which a worker from
+        # before an update must find in its own older modules.
+        from shyfem_ui.db.base import db_session
+        from shyfem_ui.models.project import Job
+
+        with db_session() as db:
+            row = db.query(Job.status).filter(Job.job_uuid == job_id).first()
+    except Exception:
+        logger.warning("Could not read the state of job %s", job_id, exc_info=True)
+        return False
+    active = (JobStatus.PENDING, JobStatus.QUEUED, JobStatus.RUNNING)
+    return row is not None and row[0] not in active
 
 
 def _cancel_marked(files: JobFiles) -> bool:

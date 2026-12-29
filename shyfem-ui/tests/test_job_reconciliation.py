@@ -115,7 +115,7 @@ class TestOrphanReconciliation:
     @pytest.mark.asyncio
     async def test_active_rows_reconciled_to_failed_on_load(self, tmp_path, db_factory):
         from shyfem_ui.services.job_local import LocalJobQueue
-        from shyfem_ui.services.job_queue import JobStatus
+        from shyfem_ui.services.job_queue import QUEUED_LOST_ERROR, JobStatus
 
         self._make_row(db_factory, job_uuid="running-1", status=JobStatus.RUNNING)
         self._make_row(db_factory, job_uuid="queued-1", status=JobStatus.QUEUED)
@@ -133,11 +133,18 @@ class TestOrphanReconciliation:
         # trigger, and it must actually surface the (reconciled) history.
         jobs = {j.id: j for j in await queue.list_jobs()}
 
-        for uuid in ("running-1", "queued-1", "pending-1"):
+        # No supervisor and no owner record: a job found running lost its
+        # run; one that waited for a slot never started (SVC-1).
+        expected = {
+            "running-1": "orphaned at server restart",
+            "queued-1": QUEUED_LOST_ERROR,
+            "pending-1": QUEUED_LOST_ERROR,
+        }
+        for uuid, message in expected.items():
             job = jobs.get(uuid)
             assert job is not None, f"{uuid} was not loaded"
             assert job.status == JobStatus.FAILED, f"{uuid} was not reconciled"
-            assert job.error_message == "orphaned at server restart"
+            assert job.error_message == message
             assert not job.is_active
 
         # A genuinely-completed row must be left untouched.

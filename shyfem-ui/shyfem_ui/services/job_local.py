@@ -14,11 +14,15 @@ from shyfem_ui.services.job_detached import (
     SUPERVISOR_STOPPED_ERROR,
     JobFiles,
     finalize_job_row,
+    owner_record,
     read_json,
     supervisor_alive,
+    worker_alive,
+    write_json_atomic,
 )
 from shyfem_ui.services.job_queue import (
     ORPHANED_ERROR,
+    QUEUED_LOST_ERROR,
     JobEvent,
     JobInfo,
     JobQueue,
@@ -136,6 +140,8 @@ class LocalJobQueue(JobQueue):
     MAX_STORED_JOBS = 500
     TEMP_FILE_RETENTION_SECS = 3600  # Clean temp files 1 hour after job completion
     ORPHANED_ERROR = ORPHANED_ERROR
+    #: How often a worker looks at a job another live worker queued (SVC-1).
+    QUEUED_POLL_SECONDS = 5.0
 
     def __init__(
         self,
@@ -167,6 +173,12 @@ class LocalJobQueue(JobQueue):
         # Jobs found still running under a live supervisor at startup; the
         # first history load starts a watcher for each.
         self._reattach_ids: list[str] = []
+        # Jobs another worker, still running, queued and has not started:
+        # the first history load watches each until it starts or ends (SVC-1).
+        self._queued_ids: list[str] = []
+        # The ended row _advance_row read when it found the row ended: the
+        # job takes that end without reading the row again (SVC-1).
+        self._ended_rows: dict[str, JobInfo] = {}
 
         # Concurrency control (semaphore created lazily)
         self._semaphore: asyncio.Semaphore | None = None
@@ -217,6 +229,7 @@ class LocalJobQueue(JobQueue):
             reconciled = 0
             finished: list[str] = []
             reattach: list[str] = []
+            queued: list[str] = []
             read = False
             try:
                 with db_session() as db:
@@ -232,6 +245,8 @@ class LocalJobQueue(JobQueue):
                         outcome, ending = self._reconcile_active_row(row)
                         if outcome == "running":
                             reattach.append(row.job_uuid)
+                        elif outcome == "queued":
+                            queued.append(row.job_uuid)
                         elif outcome == "finished":
                             finished.append((row.job_uuid, ending))
                         else:
@@ -253,6 +268,7 @@ class LocalJobQueue(JobQueue):
                 )
                 reconciled = 0
             self._reattach_ids = reattach
+            self._queued_ids = queued
             if reconciled:
                 logger.warning(
                     "Reconciled %d phantom active job row(s) to FAILED at startup", reconciled
@@ -260,6 +276,11 @@ class LocalJobQueue(JobQueue):
             if reattach:
                 logger.info(
                     "Watching %d job(s) still running from a previous worker", len(reattach)
+                )
+            if queued:
+                logger.info(
+                    "Watching %d job(s) another running worker queued and has not started",
+                    len(queued),
                 )
             for job_id, (status, fields) in finished:
                 loaded = self._record_found_end(loaded, job_id, status, fields)
@@ -308,12 +329,18 @@ class LocalJobQueue(JobQueue):
         Returns ("running", None) when its supervisor is still alive (the row
         stays active and gets a watcher); ("finished", (status, fields)) when
         the supervisor left an exit record, for the caller to record through
-        :func:`finalize_job_row`; and ("orphaned", None) otherwise, with the
+        :func:`finalize_job_row`; ("queued", None) when no supervisor has
+        recorded itself and the worker that queued the job still runs, or
+        launched it (SVC-1: the row stays active and is watched); and
+        ("orphaned", None) otherwise, with the
         row marked FAILED. Before J-01 every active row was orphaned,
         including jobs still running under another worker during a
         restart.txt deploy (J-08).
         """
         files = JobFiles.for_stdout(row.stdout_file) if row.stdout_file else None
+        # The owner first: a worker found gone launches nothing after the
+        # records below are read (SVC-1).
+        owner_alive = files is not None and worker_alive(read_json(files.owner))
         spec = read_json(files.spec) if files else None
         if files and spec:
             exit_record = read_json(files.exit)
@@ -356,8 +383,22 @@ class LocalJobQueue(JobQueue):
             pid_record = read_json(files.pid) or {}
             if supervisor_alive(pid_record.get("runner_pid"), row.job_uuid):
                 return "running", None
+        started = files is not None and read_json(files.pid) is not None
+        if files and not started and (owner_alive or spec):
+            # No supervisor has recorded itself. While the worker that queued
+            # the job runs (a restart.txt deploy keeps the old worker until
+            # its sessions end), the job is that worker's: waiting for a free
+            # slot, or being launched. Launched by a worker now gone, its
+            # supervisor may still be starting. Either way the row stays
+            # active and is watched (SVC-1).
+            return "queued", None
+        ran = started or (files is None and row.status == JobStatus.RUNNING)
         row.status = JobStatus.FAILED
-        row.error_message = self.ORPHANED_ERROR
+        if ran:
+            row.error_message = self.ORPHANED_ERROR
+        else:
+            # Its worker is gone and it never started (SVC-1).
+            row.error_message = QUEUED_LOST_ERROR
         if row.completed_at is None:
             row.completed_at = datetime.now()
         return "orphaned", None
@@ -399,6 +440,10 @@ class LocalJobQueue(JobQueue):
             for job_id in reattach:
                 if job_id in self._jobs and job_id not in self._tasks:
                     self._track(job_id, asyncio.create_task(self._watch_job(job_id)))
+            queued, self._queued_ids = self._queued_ids, []
+            for job_id in queued:
+                if job_id in self._jobs and job_id not in self._tasks:
+                    self._track(job_id, asyncio.create_task(self._watch_queued(job_id)))
 
     @staticmethod
     def _db_row_to_job_info(row) -> JobInfo:
@@ -467,6 +512,24 @@ class LocalJobQueue(JobQueue):
                 row.output_files = list(job.output_files) if job.output_files else []
         except Exception:
             logger.error("Could not persist job %s to DB", job.id, exc_info=True)
+
+    def _persist_new_job(self, job: JobInfo) -> None:
+        """Record this worker as the owner of a new job, then write its row.
+
+        In that order: a worker that loads the history fails an active row
+        that was never launched unless its owner runs (SVC-1), so the row
+        must not be seen before the record.
+        """
+        try:
+            write_json_atomic(JobFiles.for_stdout(job.stdout_file).owner, owner_record())
+        except Exception:
+            logger.warning(
+                "Could not record this worker as the owner of job %s: another worker"
+                " that starts before it runs would end it",
+                job.id,
+                exc_info=True,
+            )
+        self._persist_job(job)
 
     def _send_completion_notification(self, job: "JobInfo") -> None:
         """Send email notification for job completion. Skips if not configured."""
@@ -537,9 +600,11 @@ class LocalJobQueue(JobQueue):
                 )
             if changed:
                 return True
-            if load_job_info(job.id) is None:
+            stored = load_job_info(job.id)
+            if stored is None:
                 self._persist_job(job)  # its first write failed; try again
                 return True
+            self._ended_rows[job.id] = stored
             return False
         except Exception:
             logger.error("Could not record the state of job %s", job.id, exc_info=True)
@@ -570,6 +635,11 @@ class LocalJobQueue(JobQueue):
                 job.status.value,
             )
             return
+        self._take_end(job, stored)
+
+    @staticmethod
+    def _take_end(job: JobInfo, stored: JobInfo) -> None:
+        """Put the end recorded in ``stored`` (an ended row) on ``job``."""
         for name in ("status", "return_code", "error_message", "output_files", "completed_at"):
             setattr(job, name, getattr(stored, name))
         job.progress = stored.progress or job.progress
@@ -655,12 +725,18 @@ class LocalJobQueue(JobQueue):
         # Store job in memory and persist to DB (offloaded: this is a
         # synchronous DB write and must not block the event loop, F22).
         self._jobs[job_id] = job_info
-        await asyncio.to_thread(self._persist_job, job_info)
-        self._emit(job_info)
 
-        # Start execution task
-        self._track(job_id, asyncio.create_task(self._execute_job(job_id, spec)))
+        async def record_and_start() -> None:
+            await asyncio.to_thread(self._persist_new_job, job_info)
+            self._emit(job_info)
+            self._track(job_id, asyncio.create_task(self._execute_job(job_id, spec)))
 
+        # One unit (SVC-1): a caller cancelled while the row is written (a
+        # closed tab, which Shiny cancels at its await) still leaves a job
+        # that its task starts. Cut there, the row and the owner record were
+        # written with no task to start the job: it showed PENDING for ever,
+        # and other workers left it alone while this worker ran.
+        await asyncio.shield(record_and_start())
         return job_id
 
     def _detached(self, job: JobInfo):
@@ -765,6 +841,7 @@ class LocalJobQueue(JobQueue):
         job.status = JobStatus.QUEUED
         job.queued_at = datetime.now()
         await asyncio.to_thread(self._advance_row, job, JobStatus.QUEUED)
+        self._ended_rows.pop(job_id, None)  # the RUNNING write looks again
         self._emit(job, JobStatus.PENDING)
         if cancelled_before_start():
             return
@@ -780,6 +857,18 @@ class LocalJobQueue(JobQueue):
 
             async def run():
                 if not await asyncio.to_thread(self._advance_row, job, JobStatus.RUNNING):
+                    stored = self._ended_rows.pop(job_id, None)
+                    if job_id not in self._user_cancelled:
+                        # Another worker ended the row while the job waited
+                        # (SVC-1): a cancel from a worker that watches it, or
+                        # one that found no owner record. Nothing is launched,
+                        # and the job shows that end, not RUNNING for ever:
+                        # the end just read, as a second read could fail.
+                        if stored is not None:
+                            self._take_end(job, stored)
+                        else:
+                            await asyncio.to_thread(self._adopt_row, job)
+                        self._emit(job, JobStatus.QUEUED)
                     return None  # a cancel recorded the end first; launch nothing
                 self._emit(job, JobStatus.QUEUED)
                 # The supervisor writes the job's stdout and stderr files
@@ -822,6 +911,93 @@ class LocalJobQueue(JobQueue):
                 )
 
             await self._run_to_end(job, run)
+
+    def _queued_state(self, job: JobInfo, files: JobFiles) -> tuple[str, JobInfo | None]:
+        """Where a job another worker queued stands: "gone" (no row),
+        "ended", "launched", "waiting" (its worker runs) or "lost"."""
+        stored = load_job_info(job.id)
+        if stored is None:
+            return "gone", None
+        if stored.status not in ACTIVE_STATUSES:
+            return "ended", stored
+        # The owner first: a worker found gone launches nothing after the
+        # records below are read.
+        owner_alive = worker_alive(read_json(files.owner))
+        if read_json(files.pid) is not None or read_json(files.exit) is not None:
+            return "launched", stored
+        return ("waiting" if owner_alive else "lost"), stored
+
+    async def _watch_queued(self, job_id: str) -> None:
+        """Follow a job that another worker queued and has not started (SVC-1).
+
+        The job waits in that worker's memory. When the worker starts it,
+        this follows it as a job found running; when the row ends (a cancel,
+        the run's end), the job takes that end; when the worker is gone and
+        no supervisor has recorded itself, the job ends with
+        :data:`QUEUED_LOST_ERROR`. A worker stopping cancels only the watch:
+        the job is the other worker's.
+
+        Ending the row here races its worker's launch. A supervisor reads the
+        row after it writes its pid record and stops its tool if the row has
+        ended; this reads the pid record after the row is ended and stops a
+        supervisor it finds. One of the two always sees the other.
+        """
+        job = self._jobs.get(job_id)
+        if not job or not job.stdout_file:
+            return
+        files = JobFiles.for_stdout(job.stdout_file)
+        try:
+            while True:
+                await asyncio.sleep(self.QUEUED_POLL_SECONDS)
+                try:
+                    state, stored = await asyncio.to_thread(self._queued_state, job, files)
+                except Exception:
+                    logger.warning("Could not read the state of job %s", job_id, exc_info=True)
+                    continue
+                if state == "waiting":
+                    continue
+                if state != "lost":
+                    break
+                ended_at = datetime.now()
+                try:
+                    won = await asyncio.to_thread(
+                        finalize_job_row,
+                        job_id,
+                        JobStatus.FAILED,
+                        error_message=QUEUED_LOST_ERROR,
+                        completed_at=ended_at,
+                    )
+                except Exception:
+                    # The job stays as it is; the next look tries again.
+                    logger.warning("Could not record the end of job %s", job_id, exc_info=True)
+                    continue
+                if not won:
+                    continue  # it ended (or went) meanwhile: the next look takes that
+                prior = job.status
+                job.status = JobStatus.FAILED
+                job.error_message = QUEUED_LOST_ERROR
+                job.completed_at = ended_at
+                await self.wrapper._stop_supervisor(files, job_id, None)
+                self._emit(job, prior)
+                return
+        except asyncio.CancelledError:
+            if job_id in self._user_cancelled:
+                # The cancel is in the row already (see cancel()).
+                await self.wrapper._stop_supervisor(files, job_id, None)
+            raise
+        prior = job.status
+        if state == "gone":
+            return
+        if state == "ended":
+            self._take_end(job, stored)  # the end just read: a second read could fail
+            self._emit(job, prior)
+            return
+        job.status = stored.status
+        job.queued_at = stored.queued_at or job.queued_at
+        job.started_at = stored.started_at or job.started_at
+        if job.status != prior:
+            self._emit(job, prior)
+        await self._watch_job(job_id)
 
     async def _watch_job(self, job_id: str) -> None:
         """Follow a job that was already running when this process started."""
@@ -1100,12 +1276,19 @@ class LocalJobQueue(JobQueue):
     def _job_file_paths(stdout_file: str | None, stderr_file: str | None) -> list[Path]:
         """Every file a job leaves: its two logs, in its working directory, and,
         for a detached job, in the server's job state folder, the launch, pid
-        and exit records, the cancel mark (SVC-7) and the supervisor's own log
-        (J-01)."""
+        and exit records, the cancel mark (SVC-7), the supervisor's own log
+        (J-01) and the owner record (SVC-1)."""
         paths = [Path(p) for p in (stdout_file, stderr_file) if p]
         if stdout_file:
             files = JobFiles.for_stdout(stdout_file)
-            paths += [files.spec, files.pid, files.exit, files.cancel, files.runner_log]
+            paths += [
+                files.spec,
+                files.pid,
+                files.exit,
+                files.cancel,
+                files.runner_log,
+                files.owner,
+            ]
         return paths
 
     def _delete_old_db_rows(
