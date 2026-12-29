@@ -42,6 +42,7 @@
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 27.01.2022	ggu	minor changes
 ! 16.03.2022	ggu	femadd newly written
+! 29.12.2026	arb	all records are written, not only 5 (#566)
 !
 !******************************************************************
 
@@ -181,7 +182,6 @@
 	  if( .not. bquiet ) write(6,*) atime,'  ',aline
 	  call femutil_write_record(ffiout,fout)
 
-	  if( nrecs == 5 ) exit
 	end do
 
 	if( .not. bsilent ) then
