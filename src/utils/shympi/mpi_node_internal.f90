@@ -347,6 +347,8 @@
 ! both passes is flushed twice.  The files are asked first: with ifx the
 ! 4096 inquires by file took 62 s after the 32768 inquires by number,
 ! 0.05 s before them.  Both passes: 0.01 s with gfortran, 0.1 s with ifx.
+! A newunit= file on a descriptor above nfd is missed by both passes
+! (the mar_menor runs of #409 had descriptors up to 31 open).
 
 	implicit none
 
