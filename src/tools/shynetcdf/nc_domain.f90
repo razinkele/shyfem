@@ -38,6 +38,7 @@
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 22.10.2019	ggu	check in check_regular_coords() for negative vals
 ! 25.04.2025	ggu	use ncnames_get_dim_coord_info() to find coord name
+! 30.12.2026	arb	grid irregular only in x, or rotated, is not regular (#570)
 !
 !*****************************************************************
 !*****************************************************************
@@ -164,6 +165,7 @@
         real xtot,ytot,eps,dx,dy,dxx,dyy
 	real xmin,xmax,ymin,ymax
 	real dxmin,dxmax,dymin,dymax
+	real xskew,yskew
 	real flag,epsilon
 	double precision dxxtot,dyytot
 	integer dim_size
@@ -211,7 +213,7 @@
           bx_invert = .true.
           dxx = -dxx
 	else if( dxmax-dxmin < eps ) then
-	  bregular = .true.
+	  !regular in x: bregular is left as it is
 	else
 	  write(6,*) 'coords are irregular...' 
 	  write(6,*) dxmin,dxmax,dxmax-dxmin,eps
@@ -248,13 +250,30 @@
           by_invert = .true.
           dyy = -dyy
 	else if( dymax-dymin < eps ) then
-	  bregular = .true.
+	  !regular in y: bregular is left as it is
 	else
 	  write(6,*) 'coords are irregular...' 
 	  write(6,*) dymin,dymax,dymax-dymin,eps
 	  bregular = .false.
 	end if
 	  
+! the spacing of a rotated grid is constant too: x must not change with iy
+! and y must not change with ix
+
+	xskew = 0.
+	yskew = 0.
+        do iy=1,ny
+          do ix=1,nx
+	    xskew = max(xskew,abs(x(ix,iy)-x(ix,1)))
+	    yskew = max(yskew,abs(y(ix,iy)-y(1,iy)))
+          end do
+        end do
+	if( xskew > epsilon*xtot .or. yskew > epsilon*ytot ) then
+	  write(6,*) 'coords are rotated or skewed...' 
+	  write(6,*) xskew,yskew,epsilon*xtot,epsilon*ytot
+	  bregular = .false.
+	end if
+
 	if( bdebug ) then
 	  write(6,*) 'info check_regular_coords -----------------'
 	  write(6,*) 'bregular: ',bregular

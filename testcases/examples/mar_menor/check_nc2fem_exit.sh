@@ -17,6 +17,13 @@
 #   5. ts2nc without its three input files: exit 7 and the message; with
 #      them: exit 0 and netcdf.nc
 #
+#   6. #570, a grid that is not regular is not taken as regular: regular,
+#      irregular in x, in y, in both, and rotated (2D coordinates). The
+#      variable is linear in lon and lat, which the interpolation keeps,
+#      so each value of out.fem is checked at its own place. Before #570
+#      the grid irregular only in x and the rotated one were written as
+#      they were on a regular grid, exit 99
+#
 # Not reached here: failed allocations, internal errors, and all the stops
 # of elab_nc.f90, netcdf.f90 and netcdf_util.f90 (the library that
 # shyelab -outformat nc uses too).
@@ -173,6 +180,44 @@ bad "ts2nc: cannot open file"                        bash -c 'echo 20090101 > da
 run bash -c 'echo 20090101 > date0; echo 0 > time0
   for i in $(seq 0 179); do echo "$((1 + i/24)) 1 2009 $((i % 24)) 0 0 0.1 0.2 0.3"; done > datats.dat; ts2nc'
 { [ "$r" = 0 ] && [ -s run/netcdf.nc ] && ! grep -qi "error stop" log; } || fail "ts2nc with its input files: exit $r, want 0 and netcdf.nc: $(tail -1 log)"
+
+echo "=== 6. grids that are not regular: every value at its place"
+# grid NAME "LON of ix, iy" "LAT of ix, iy" DIMS: NAME.nc, 4 x 3 points, one
+# time, t2m = 2*(lon-12) + 10*(lat-45); DIMS 1 or 2: of the coordinates
+grid() {
+  awk -v n="$1" -v fx="$2" -v fy="$3" -v d="$4" '
+    function join(a, m,   i, s) { for (i = 1; i <= m; i++) s = s (i > 1 ? ", " : "") a[i]; return s }
+    BEGIN { split(fx, X, " "); split(fy, Y, " "); k = 0
+      for (j = 1; j <= 3; j++) for (i = 1; i <= 4; i++) { k++
+        if (d == 1) { x = X[i]; y = Y[j] } else { x = X[k]; y = Y[k] }
+        v[k] = 2*(x-12) + 10*(y-45) }
+      printf "netcdf %s {\ndimensions: time = UNLIMITED ; lat = 3 ; lon = 4 ;\nvariables:\n", n
+      print "double time(time) ; time:units = \"hours since 2009-01-01 00:00:00\" ;"
+      print d == 1 ? "float lat(lat) ; float lon(lon) ;" : "float lat(lat, lon) ; float lon(lat, lon) ;"
+      print "float t2m(time, lat, lon) ;\ndata: time = 0 ;"
+      print "lat = " join(Y, d == 1 ? 3 : 12) " ;\nlon = " join(X, d == 1 ? 4 : 12) " ;\nt2m = " join(v, 12) " ;\n}" }' > "$1.cdl"
+  ncgen -o "$1.nc" "$1.cdl" || { echo "FAIL: ncgen $1.cdl"; exit 1; }
+}
+# placed KIND MIN NAME: nc2fem calls the grid KIND, and every value of
+# out.fem that is not the flag (-999), at least MIN, is right at its place
+placed() {
+  run nc2fem $T "../$3.nc"
+  [ "$r" = 99 ] || { fail "$3: exit $r, want 99: $(tail -1 log)"; return; }
+  grep -q "original coordinates are $1\$" log || fail "$3: not taken as $1"
+  awk -v min="$2" 'NR == 3 { nx = $1; ny = $2; x0 = $3; y0 = $4; dx = $5; dy = $6 }
+    NR > 5 { for (i = 1; i <= NF; i++) { k = n++; if ($i < -990) continue
+        w = 2*(x0 + (k%nx)*dx - 12) + 10*(y0 + int(k/nx)*dy - 45); e = $i - w; ok++
+        if (e > 0.001 || e < -0.001) { bad++; if (bad == 1) printf "value %d is %g, want %g; ", k+1, $i, w } } }
+    END { printf "%d of %d values, %d wrong", ok, n, bad; exit !(n == nx*ny && ok >= min && !bad) }' run/out.fem > res \
+    || fail "$3: $(cat res)"
+}
+grid lreg "12 12.5 13 13.5" "45 45.5 46" 1;  placed regular   12 lreg
+grid lx   "12 12.5 13 14.5" "45 45.5 46" 1;  placed irregular 12 lx
+grid ly   "12 12.5 13 13.5" "45 45.5 47" 1;  placed irregular 12 ly
+grid lxy  "12 12.5 13 14.5" "45 45.5 47" 1;  placed irregular 12 lxy
+# steps of 0.5, turned by the angle with cos 0.8 and sin 0.6
+grid lrot "12 12.4 12.8 13.2 11.7 12.1 12.5 12.9 11.4 11.8 12.2 12.6" \
+          "45 45.3 45.6 45.9 45.4 45.7 46 46.3 45.8 46.1 46.4 46.7" 2;  placed irregular 4 lrot
 
 echo "$rows rows, $nfail failed"
 if [ "$nfail" = 0 ]; then echo "NC2FEM EXIT: PASS"; exit 0; fi
