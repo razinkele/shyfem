@@ -898,7 +898,7 @@ row 7 "error stop femcombine: read error"                      femcombine cutdat
 row 7 "error stop set_projection: unknown projection"          shyproj ../GRID/MM_geo.grd
 row 7 "error stop set_projection: unknown projection"          shyproj -proj foo ../GRID/MM_geo.grd
 row 7 "error stop set_projection: missing parameters"          shyproj -proj GB ../GRID/MM_geo.grd
-# every record is in out.fem, with the right time and value (#566): femadd
+# every record is in out.fem, with the right time and first value (#566): femadd
 # without -textend ended with SIGFPE, "none" in -textend with an error, and
 # femadd and femdate wrote 5 records at most, exit 0
 femfile 3 "salinity" "0 3600 7200 10800 14400 18000 21600 25200" > eight.fem
