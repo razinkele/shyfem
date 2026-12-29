@@ -1,6 +1,7 @@
 """Tests for local job queue implementation."""
 
 import asyncio
+import dataclasses
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
@@ -1358,7 +1359,8 @@ async def test_a_cancel_that_lost_the_race_announces_the_status_that_stands(queu
     await asyncio.wait_for(started.wait(), timeout=5.0)
 
     def adopt_completed(job):
-        job.status = JobStatus.COMPLETED
+        # The row read back, ended COMPLETED; the queue puts it on the job.
+        return dataclasses.replace(job, status=JobStatus.COMPLETED, error_message=None)
 
     queue._finalize_row = lambda job: False
     queue._adopt_row = adopt_completed

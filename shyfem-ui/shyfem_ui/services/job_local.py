@@ -176,9 +176,9 @@ class LocalJobQueue(JobQueue):
         # Jobs another worker, still running, queued and has not started:
         # the first history load watches each until it starts or ends (SVC-1).
         self._queued_ids: list[str] = []
-        # The ended row _advance_row read when it found the row ended: the
-        # job takes that end without reading the row again (SVC-1).
-        self._ended_rows: dict[str, JobInfo] = {}
+        # Units of work that run to their end whoever cancels their caller
+        # (_unit); the loop keeps only weak references to tasks.
+        self._units: set[asyncio.Task] = set()
 
         # Concurrency control (semaphore created lazily)
         self._semaphore: asyncio.Semaphore | None = None
@@ -477,16 +477,30 @@ class LocalJobQueue(JobQueue):
             metadata=job_identity_metadata(row),
         )
 
-    def _persist_job(self, job: JobInfo) -> None:
-        """Write or update a job row in the database."""
+    def _persist_job(self, job: JobInfo) -> bool:
+        """Write the job's row, if it has none.
+
+        ``job`` is the state its caller decided on, copied on the event loop.
+        A row already there was written meanwhile by another record, such as
+        a cancel's end: it is left as it is, and False is returned so the
+        caller writes through its guarded update instead. Putting ``job`` over
+        the row it found would put PENDING or QUEUED back over that end
+        (#415). True otherwise, also when the write failed (logged): nothing
+        else will write the row. A refused write whose row then cannot be
+        looked for raises that error: whether another record wrote the row
+        is unknown, and the caller's own rule for a failed write decides.
+        """
+        from sqlalchemy.exc import IntegrityError
+
         try:
             from shyfem_ui.db.base import db_session
             from shyfem_ui.models.project import Job
 
             with db_session() as db:
-                row = db.query(Job).filter(Job.job_uuid == job.id).first()
-                if row is None:
-                    row = Job(
+                if db.query(Job.id).filter(Job.job_uuid == job.id).first() is not None:
+                    return False
+                db.add(
+                    Job(
                         job_uuid=job.id,
                         name=job.name,
                         job_type=job.tool_name,
@@ -496,22 +510,31 @@ class LocalJobQueue(JobQueue):
                         session_id=job.metadata.get("session_id"),
                         user_id=job.metadata.get("user_id"),
                         project_id=job.metadata.get("project_id"),
+                        status=job.status,
+                        progress=job.progress,
+                        progress_message=job.progress_message,
+                        queued_at=job.queued_at,
+                        started_at=job.started_at,
+                        completed_at=job.completed_at,
+                        return_code=job.return_code,
+                        error_message=job.error_message,
+                        stdout_file=job.stdout_file,
+                        stderr_file=job.stderr_file,
+                        output_files=list(job.output_files) if job.output_files else [],
                     )
-                    db.add(row)
-
-                row.status = job.status
-                row.progress = job.progress
-                row.progress_message = job.progress_message
-                row.queued_at = job.queued_at
-                row.started_at = job.started_at
-                row.completed_at = job.completed_at
-                row.return_code = job.return_code
-                row.error_message = job.error_message
-                row.stdout_file = job.stdout_file
-                row.stderr_file = job.stderr_file
-                row.output_files = list(job.output_files) if job.output_files else []
+                )
+            return True
+        except IntegrityError:
+            # Another record wrote the row between the look and this write; or
+            # the row breaks a key (its project or owner row is gone), and then
+            # nothing will write it.
+            if load_job_info(job.id) is not None:
+                return False
+            logger.error("Could not persist job %s to DB", job.id, exc_info=True)
+            return True
         except Exception:
             logger.error("Could not persist job %s to DB", job.id, exc_info=True)
+            return True
 
     def _persist_new_job(self, job: JobInfo) -> None:
         """Record this worker as the owner of a new job, then write its row.
@@ -529,7 +552,10 @@ class LocalJobQueue(JobQueue):
                 job.id,
                 exc_info=True,
             )
-        self._persist_job(job)
+        try:
+            self._persist_job(job)
+        except Exception:
+            logger.error("Could not persist job %s to DB", job.id, exc_info=True)
 
     def _send_completion_notification(self, job: "JobInfo") -> None:
         """Send email notification for job completion. Skips if not configured."""
@@ -541,9 +567,16 @@ class LocalJobQueue(JobQueue):
         Returns True if this call recorded the end (and so owns the email).
         A detached job's supervisor usually gets there first; then the row
         already holds the result and the caller reloads it (J-01).
+
+        ``job`` is the end the caller decided on, copied on the event loop
+        (``_snapshot``). This runs in a thread: reading the shared job here
+        wrote whatever the loop did to it meanwhile, under the caller's name,
+        such as the end of a run that finished while a cancel's record waited
+        for its thread (#415).
         """
-        try:
-            if finalize_job_row(
+
+        def end_row() -> bool:
+            return finalize_job_row(
                 job.id,
                 job.status,
                 return_code=job.return_code,
@@ -551,12 +584,20 @@ class LocalJobQueue(JobQueue):
                 output_files=list(job.output_files or []),
                 progress=job.progress,
                 completed_at=job.completed_at,
-            ):
+            )
+
+        try:
+            if end_row():
                 return True
-            if load_job_info(job.id) is None:
-                # No row at all (its first write failed): write one now.
-                self._persist_job(job)
-                return True
+            stored = load_job_info(job.id)
+            if stored is None:
+                # No row at all (its first write failed): write one now, or
+                # end the one another record wrote meanwhile.
+                return self._persist_job(job) or end_row()
+            if stored.status in ACTIVE_STATUSES:
+                # Written between the guarded update and the look: a first
+                # write that landed late, from the state it was given then.
+                return end_row()
             return False
         except Exception:
             logger.error("Could not record the end of job %s", job.id, exc_info=True)
@@ -567,53 +608,63 @@ class LocalJobQueue(JobQueue):
                 return False
             return True
 
-    def _advance_row(self, job: JobInfo, status: JobStatus) -> bool:
+    def _advance_row(self, job: JobInfo, status: JobStatus) -> JobInfo | None:
         """Write ``status`` (QUEUED or RUNNING) unless the row already ended.
 
         A blind write here used to put RUNNING back over a cancel recorded a
-        moment earlier. Returns False if the row had already ended.
+        moment earlier. Returns the end recorded meanwhile if the row had
+        already ended, else None: written, or not written for a reason that
+        does not stop the run (logged; its end is recorded by CAS).
 
-        ``status`` is the state the caller has just moved the job to. The
-        update does not read it from ``job``: this runs in a thread, and a
-        cancel that changed the job while the write waited for its thread
-        had its CANCELLED written by this method, as a state, without the
-        end time and the message, and then found the row ended (#403). The
-        retry after a failed first write still stores the job as it is by
-        then.
+        ``job`` is the job as the caller has just moved it to ``status``,
+        copied on the event loop (``_snapshot``). This runs in a thread: a
+        cancel that changed the shared job while the write waited for its
+        thread had its CANCELLED written here, as a state, without the end
+        time and the message (#403), and the write again after a failed first
+        write stored the job as the loop had changed it by then (#415).
         """
         try:
             from shyfem_ui.db.base import db_session
             from shyfem_ui.models.project import Job
 
-            with db_session() as db:
-                changed = (
-                    db.query(Job)
-                    .filter(Job.job_uuid == job.id, Job.status.in_(ACTIVE_STATUSES))
-                    .update(
-                        {
-                            Job.status: status,
-                            Job.queued_at: job.queued_at,
-                            Job.started_at: job.started_at,
-                        },
-                        synchronize_session=False,
+            def advance() -> bool:
+                with db_session() as db:
+                    return bool(
+                        db.query(Job)
+                        .filter(Job.job_uuid == job.id, Job.status.in_(ACTIVE_STATUSES))
+                        .update(
+                            {
+                                Job.status: status,
+                                Job.queued_at: job.queued_at,
+                                Job.started_at: job.started_at,
+                            },
+                            synchronize_session=False,
+                        )
                     )
-                )
-            if changed:
-                return True
+
+            if advance():
+                return None
             stored = load_job_info(job.id)
             if stored is None:
-                self._persist_job(job)  # its first write failed; try again
-                return True
-            self._ended_rows[job.id] = stored
-            return False
+                # Its first write failed: write it now, or advance the row
+                # another record wrote meanwhile.
+                if self._persist_job(dataclasses.replace(job, status=status)) or advance():
+                    return None
+                stored = load_job_info(job.id)
+            if stored is None or stored.status in ACTIVE_STATUSES:
+                return None
+            return stored
         except Exception:
             logger.error("Could not record the state of job %s", job.id, exc_info=True)
-            return True  # the run itself is fine; the end is recorded by CAS
+            return None  # the run itself is fine; the end is recorded by CAS
 
-    def _adopt_row(self, job: JobInfo) -> None:
-        """Copy the DB row's terminal fields onto the in-memory job.
+    def _adopt_row(self, job: JobInfo) -> JobInfo | None:
+        """Read the end recorded in the job's row, for the caller to take.
 
-        Only an end someone recorded is taken. A row still active means
+        The caller puts it on the job (``_take_end``) on the event loop, where
+        every other change of the job happens; this runs in a thread.
+
+        Only an end someone recorded is returned. A row still active means
         nobody could write the end (this worker's write failed, and the
         supervisor's too, or it has not yet): the job's own end, which this
         worker has just seen, stays, and is what the pages are told. Copying
@@ -625,17 +676,19 @@ class LocalJobQueue(JobQueue):
             stored = load_job_info(job.id)
         except Exception:
             logger.warning("Could not read back the end of job %s", job.id, exc_info=True)
-            return
+            return None
         if stored is None:
-            return
+            return None
         if stored.status in ACTIVE_STATUSES:
-            logger.warning(
-                "The end of job %s is not recorded yet; keeping %s",
-                job.id,
-                job.status.value,
-            )
-            return
-        self._take_end(job, stored)
+            logger.warning("The end of job %s is not recorded yet; keeping its own", job.id)
+            return None
+        return stored
+
+    async def _take_recorded_end(self, job: JobInfo) -> None:
+        """Put the end recorded in the job's row, if any, on ``job``."""
+        stored = await asyncio.to_thread(self._adopt_row, job)
+        if stored is not None:
+            self._take_end(job, stored)
 
     @staticmethod
     def _take_end(job: JobInfo, stored: JobInfo) -> None:
@@ -679,6 +732,17 @@ class LocalJobQueue(JobQueue):
                 del self._tasks[job_id]
 
         task.add_done_callback(forget)
+
+    async def _unit(self, work):
+        """Await the coroutine ``work``, which runs to its end even if the
+        caller is cancelled meanwhile (a closed tab: Shiny cancels a session's
+        effects at their await). The caller then gets CancelledError and
+        ``work`` goes on; it is kept here, as the loop keeps only weak
+        references to tasks."""
+        task = asyncio.ensure_future(work)
+        self._units.add(task)
+        task.add_done_callback(self._units.discard)
+        return await asyncio.shield(task)
 
     def _get_semaphore(self) -> asyncio.Semaphore:
         """Get or create the semaphore (must be called from async context)."""
@@ -727,7 +791,7 @@ class LocalJobQueue(JobQueue):
         self._jobs[job_id] = job_info
 
         async def record_and_start() -> None:
-            await asyncio.to_thread(self._persist_new_job, job_info)
+            await asyncio.to_thread(self._persist_new_job, _snapshot(job_info))
             self._emit(job_info)
             self._track(job_id, asyncio.create_task(self._execute_job(job_id, spec)))
 
@@ -736,7 +800,7 @@ class LocalJobQueue(JobQueue):
         # that its task starts. Cut there, the row and the owner record were
         # written with no task to start the job: it showed PENDING for ever,
         # and other workers left it alone while this worker ran.
-        await asyncio.shield(record_and_start())
+        await self._unit(record_and_start())
         return job_id
 
     def _detached(self, job: JobInfo):
@@ -840,8 +904,8 @@ class LocalJobQueue(JobQueue):
         # Wait for available slot
         job.status = JobStatus.QUEUED
         job.queued_at = datetime.now()
-        await asyncio.to_thread(self._advance_row, job, JobStatus.QUEUED)
-        self._ended_rows.pop(job_id, None)  # the RUNNING write looks again
+        # An end found here is not taken: the RUNNING write looks again.
+        await asyncio.to_thread(self._advance_row, _snapshot(job), JobStatus.QUEUED)
         self._emit(job, JobStatus.PENDING)
         if cancelled_before_start():
             return
@@ -856,20 +920,24 @@ class LocalJobQueue(JobQueue):
             job.started_at = datetime.now()
 
             async def run():
-                if not await asyncio.to_thread(self._advance_row, job, JobStatus.RUNNING):
-                    stored = self._ended_rows.pop(job_id, None)
-                    if job_id not in self._user_cancelled:
-                        # Another worker ended the row while the job waited
-                        # (SVC-1): a cancel from a worker that watches it, or
-                        # one that found no owner record. Nothing is launched,
-                        # and the job shows that end, not RUNNING for ever:
-                        # the end just read, as a second read could fail.
-                        if stored is not None:
-                            self._take_end(job, stored)
-                        else:
-                            await asyncio.to_thread(self._adopt_row, job)
-                        self._emit(job, JobStatus.QUEUED)
-                    return None  # a cancel recorded the end first; launch nothing
+                ended = await asyncio.to_thread(
+                    self._advance_row, _snapshot(job), JobStatus.RUNNING
+                )
+                if job_id in self._user_cancelled:
+                    # A cancel marked the job while this state was written:
+                    # its record and its stop of this task follow. Launching
+                    # here started a tool only to kill it, and announced the
+                    # cancel before any row held it.
+                    return None
+                if ended is not None:
+                    # Another worker ended the row while the job waited
+                    # (SVC-1): a cancel from a worker that watches it, or one
+                    # that found no owner record. Nothing is launched, and the
+                    # job shows that end, not RUNNING for ever: the end just
+                    # read, as a second read could fail.
+                    self._take_end(job, ended)
+                    self._emit(job, JobStatus.QUEUED)
+                    return None
                 self._emit(job, JobStatus.QUEUED)
                 # The supervisor writes the job's stdout and stderr files
                 # itself, so there is no output_callback and nothing is
@@ -1036,6 +1104,9 @@ class LocalJobQueue(JobQueue):
             job.progress = 1.0
             if result.success:
                 job.status = JobStatus.COMPLETED
+                # A cancel that marked the job while the run ended left its
+                # message: the run's own end has none (#415).
+                job.error_message = None
             else:
                 job.status = JobStatus.FAILED
                 job.error_message = result.failure_text()
@@ -1054,16 +1125,17 @@ class LocalJobQueue(JobQueue):
             self._tasks.pop(job_id, None)
             if not stopping:
                 job.completed_at = job.completed_at or datetime.now()
-                if await asyncio.to_thread(self._finalize_row, job):
+                end = _snapshot(job)  # what is written and emailed (#415)
+                if await asyncio.to_thread(self._finalize_row, end):
                     if job_id not in self._user_cancelled:
                         self._emit(job, prior)  # the pages first, the email after
                     # Send completion notification (best-effort, never
                     # raises). Offloaded: blocking SMTP I/O, bounded by
                     # smtp_timeout_seconds, must not block the event loop.
-                    await asyncio.to_thread(self._send_completion_notification, job)
+                    await asyncio.to_thread(self._send_completion_notification, end)
                 else:
                     # The supervisor (or a cancel) recorded the end first.
-                    await asyncio.to_thread(self._adopt_row, job)
+                    await self._take_recorded_end(job)
                     if job_id not in self._user_cancelled:
                         self._emit(job, prior)  # cancel() announces its own
                 self._user_cancelled.discard(job_id)
@@ -1085,7 +1157,15 @@ class LocalJobQueue(JobQueue):
         job.status = JobStatus.CANCELLED
         job.error_message = "Job was cancelled"
         job.completed_at = datetime.now()
-        recorded = await asyncio.to_thread(self._finalize_row, job)
+        # From the mark on, one unit (#411): a caller cut while the cancel was
+        # recorded left the job marked and recorded CANCELLED with its tool
+        # running on, its task, mark and slot kept, and no end announced.
+        return await self._unit(self._finish_cancel(job, prior, _snapshot(job)))
+
+    async def _finish_cancel(self, job: JobInfo, prior: JobStatus, end: JobInfo) -> bool:
+        """Record the cancel ``end``, stop the job's task, announce the end."""
+        job_id = job.id
+        recorded = await asyncio.to_thread(self._finalize_row, end)
 
         task = self._tasks.get(job_id)
         if task:
@@ -1094,19 +1174,29 @@ class LocalJobQueue(JobQueue):
                 await task
             except asyncio.CancelledError:
                 pass
+            except Exception:
+                # A stop that raised (a signal the supervisor refused): the
+                # tool may still run, and nothing else stops a supervisor past
+                # its first look at the row. The cancel is recorded all the
+                # same: the mark goes and the end is announced. The answer
+                # stays the recorded status, as for a running job's stop,
+                # whose errors its run absorbs, and for a stop whose wait
+                # runs out: whether a cancel confirms the stop is the open
+                # question from #541's review.
+                logger.error("Job %s may still run: its stop raised", job_id, exc_info=True)
         self._user_cancelled.discard(job_id)
 
         if recorded:
             # The row holds the cancel. A tool that ended on its own while it
             # was written had its task put that end on the job in memory (the
             # task's own write then loses and reads the cancel back): the
-            # cancel is what stands.
-            job.status = JobStatus.CANCELLED
-            job.error_message = "Job was cancelled"
+            # cancel, as written, is what stands.
+            self._take_end(job, end)
+            job.progress = end.progress  # _take_end keeps a later one over 0.0
         else:
             # It ended on its own just before the cancel landed (or nobody
             # could record the cancel: then CANCELLED stays, see _adopt_row).
-            await asyncio.to_thread(self._adopt_row, job)
+            await self._take_recorded_end(job)
         # The one terminal event of this job (its task's end skipped its own),
         # with the status that stands: CANCELLED, or what it ended as.
         self._emit(job, prior)

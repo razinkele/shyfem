@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from shyfem_ui.services.job_detached import JobFiles, read_json, write_json_atomic
+from shyfem_ui.services.job_detached import ACTIVE_STATUSES, JobFiles, read_json, write_json_atomic
 from shyfem_ui.services.job_local import LocalJobQueue
 from shyfem_ui.services.job_queue import QUEUED_LOST_ERROR, JobSpec, JobStatus
 
@@ -550,3 +550,33 @@ async def test_a_lost_job_whose_end_cannot_be_written_is_tried_again(
     assert _row(job_id)["error"] == QUEUED_LOST_ERROR
     await _until(lambda: later._jobs[job_id].status == JobStatus.FAILED)
     assert later._jobs[job_id].error_message == QUEUED_LOST_ERROR
+
+
+@pytest.mark.asyncio
+async def test_a_cancel_whose_stop_raises_still_announces_the_end(db, shyfem_dir, tmp_path):
+    """The stop of a watched job raised (a signal its supervisor refused). The
+    cancel is in the row; cancel() raised with the stop, kept the job's cancel
+    mark and announced no end. The mark goes and the end is announced; the
+    answer is the recorded status, as for a running job whose stop fails."""
+    me = {"pid": os.getpid(), "start": _start_ticks(os.getpid())}
+    queued = _queued_row(tmp_path, me)
+    later = _next_worker(shyfem_dir)
+    later.QUEUED_POLL_SECONDS = 600  # it does not look again during the test
+    await later.list_jobs()
+    assert queued in later._tasks  # watched
+    ends = []
+    later.add_event_callback(
+        "t", lambda e: e.status in ACTIVE_STATUSES or ends.append(e.status)
+    )
+
+    async def refused(files, job_id, runner):
+        raise PermissionError("Operation not permitted")
+
+    later.wrapper._stop_supervisor = refused
+
+    assert await later.cancel(queued) is True
+    assert ends == [JobStatus.CANCELLED]
+    assert queued not in later._user_cancelled
+    assert queued not in later._tasks
+    assert later._jobs[queued].status == JobStatus.CANCELLED
+    assert _row(queued) == {"status": JobStatus.CANCELLED, "error": "Job was cancelled"}
