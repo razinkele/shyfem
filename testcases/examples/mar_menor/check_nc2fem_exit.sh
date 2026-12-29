@@ -14,10 +14,12 @@
 #   2. errors in the options: exit 7 and the message
 #   3. errors in the file: exit 7 and the message
 #   4. an output file that cannot be opened: exit 7 and the message
-#   5. ts2nc without its three input files: exit 7 and the message
+#   5. ts2nc without its three input files: exit 7 and the message; with
+#      them: exit 0 and netcdf.nc
 #
-# Not reached here: failed allocations, internal errors, and the stops of
-# elab_nc.f90 and netcdf_util.f90.
+# Not reached here: failed allocations, internal errors, and all the stops
+# of elab_nc.f90, netcdf.f90 and netcdf_util.f90 (the library that
+# shyelab -outformat nc uses too).
 #
 # A build without NetCDF (the default of Rules.make and of CI) has no
 # nc2fem: the script prints a SKIP line and exits 0.
@@ -167,6 +169,10 @@ echo "=== 5. ts2nc without its input files"
 bad "get_date_and_time: cannot open file"            ts2nc
 bad "get_date_and_time: cannot open file"            bash -c 'echo 20090101 > date0; ts2nc'
 bad "ts2nc: cannot open file"                        bash -c 'echo 20090101 > date0; echo 0 > time0; ts2nc'
+# 180 records: ts2nc reads that many
+run bash -c 'echo 20090101 > date0; echo 0 > time0
+  for i in $(seq 0 179); do echo "$((1 + i/24)) 1 2009 $((i % 24)) 0 0 0.1 0.2 0.3"; done > datats.dat; ts2nc'
+{ [ "$r" = 0 ] && [ -s run/netcdf.nc ] && ! grep -qi "error stop" log; } || fail "ts2nc with its input files: exit $r, want 0 and netcdf.nc: $(tail -1 log)"
 
 echo "$rows rows, $nfail failed"
 if [ "$nfail" = 0 ]; then echo "NC2FEM EXIT: PASS"; exit 0; fi
