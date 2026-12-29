@@ -129,20 +129,30 @@ def _queue(tmp_path) -> LocalJobQueue:
     return q
 
 
-def _spec(tmp_path) -> JobSpec:
-    return JobSpec(name="t", tool_name="shypre", args=[], working_dir=tmp_path / "work")
+def _spec(tmp_path, **metadata) -> JobSpec:
+    return JobSpec(
+        name="t", tool_name="shypre", args=[], working_dir=tmp_path / "work", metadata=metadata
+    )
+
+
+class Mails(list):
+    """The emails the queue's notification service is asked to send, as
+    (status, message): what the real send_completion_notification passes on."""
+
+    def notify_job_success(self, user: dict, job: dict) -> None:
+        self.append((JobStatus.COMPLETED, job["stderr"] or None))
+
+    def notify_job_failed(self, user: dict, job: dict) -> None:
+        self.append((JobStatus.FAILED, job["stderr"] or None))
 
 
 def _watch(queue: LocalJobQueue) -> tuple[list, list]:
     """The terminal events the pages are sent, and the emails."""
     events: list[JobStatus] = []
-    mails: list[tuple] = []
     queue.add_event_callback(
         "test", lambda e: events.append(e.status) if e.status in TERMINAL else None
     )
-    queue._send_completion_notification = lambda job: mails.append(
-        (job.status, job.error_message)
-    )
+    queue.notification_service = mails = Mails()
     return events, mails
 
 
@@ -275,6 +285,28 @@ async def test_a_write_again_does_not_put_an_active_state_over_an_ended_row(db, 
 
 
 @pytest.mark.asyncio
+async def test_a_job_whose_row_cannot_be_written_still_emails_its_end(db, tmp_path):
+    """Every write of the job's row breaks its foreign key (its project row is
+    gone; #420 point 2 met this). The end's write must not take that failure
+    for a row another record wrote: the end is the job's own, and its email
+    goes."""
+    q = _queue(tmp_path)
+    events, mails = _watch(q)
+    run = Run(q)
+    job_id = await q.submit(_spec(tmp_path, project_id=999999))  # no such project
+    await asyncio.wait_for(run.started.wait(), 10)
+    task = q._tasks[job_id]
+    run.end(True)
+    await asyncio.wait({task}, timeout=10)
+
+    assert task.done()
+    assert _row(job_id) is None
+    assert _memory(q, job_id) == (JobStatus.COMPLETED, None, 0)
+    assert events == [JobStatus.COMPLETED]
+    assert mails == [(JobStatus.COMPLETED, None)]
+
+
+@pytest.mark.asyncio
 async def test_a_cancel_during_the_first_write(db, tmp_path):
     """A cancel lands while submit's first write waits for its thread: the
     cancel's record writes the row first. The first write must not put
@@ -333,7 +365,9 @@ async def test_a_cancel_ends_the_row_the_first_write_wrote_meanwhile(db, tmp_pat
 async def test_a_cancel_during_the_running_write(db, tmp_path, lands):
     """The fourth order of #415 (from the review of #419): a cancel marks the
     job while its RUNNING write waits for its thread. Not run since #416
-    passed the state to that write."""
+    passed the state to that write. When that write landed first, the tool
+    was launched and then killed, and the cancel was announced before any
+    row held it."""
     q = _queue(tmp_path)
     events, mails = _watch(q)
     run = Run(q)
@@ -359,7 +393,7 @@ async def test_a_cancel_during_the_running_write(db, tmp_path, lands):
     assert _memory(q, job_id) == CANCELLED
     assert events == [JobStatus.CANCELLED]
     assert mails == []
-    assert run.calls == 0 or run.stopped
+    assert run.calls == 0
 
 
 @pytest.mark.asyncio

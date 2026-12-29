@@ -523,7 +523,17 @@ class LocalJobQueue(JobQueue):
                 )
             return True
         except IntegrityError:
-            return False  # another record wrote it between the look and this write
+            # Another record wrote the row between the look and this write; or
+            # the row breaks a key (its project or owner row is gone), and then
+            # nothing will write it.
+            try:
+                written = load_job_info(job.id) is not None
+            except Exception:
+                written = False
+            if written:
+                return False
+            logger.error("Could not persist job %s to DB", job.id, exc_info=True)
+            return True
         except Exception:
             logger.error("Could not persist job %s to DB", job.id, exc_info=True)
             return True
@@ -907,16 +917,21 @@ class LocalJobQueue(JobQueue):
                 ended = await asyncio.to_thread(
                     self._advance_row, _snapshot(job), JobStatus.RUNNING
                 )
+                if job_id in self._user_cancelled:
+                    # A cancel marked the job while this state was written:
+                    # its record and its stop of this task follow. Launching
+                    # here started a tool only to kill it, and announced the
+                    # cancel before any row held it.
+                    return None
                 if ended is not None:
-                    if job_id not in self._user_cancelled:
-                        # Another worker ended the row while the job waited
-                        # (SVC-1): a cancel from a worker that watches it, or
-                        # one that found no owner record. Nothing is launched,
-                        # and the job shows that end, not RUNNING for ever:
-                        # the end just read, as a second read could fail.
-                        self._take_end(job, ended)
-                        self._emit(job, JobStatus.QUEUED)
-                    return None  # a cancel recorded the end first; launch nothing
+                    # Another worker ended the row while the job waited
+                    # (SVC-1): a cancel from a worker that watches it, or one
+                    # that found no owner record. Nothing is launched, and the
+                    # job shows that end, not RUNNING for ever: the end just
+                    # read, as a second read could fail.
+                    self._take_end(job, ended)
+                    self._emit(job, JobStatus.QUEUED)
+                    return None
                 self._emit(job, JobStatus.QUEUED)
                 # The supervisor writes the job's stdout and stderr files
                 # itself, so there is no output_callback and nothing is
@@ -1153,6 +1168,11 @@ class LocalJobQueue(JobQueue):
                 await task
             except asyncio.CancelledError:
                 pass
+            except Exception:
+                # The cancel is recorded; a stop that raised (a signal the
+                # supervisor refused) must not keep the job's mark or leave
+                # its end unannounced.
+                logger.warning("Job %s raised while it stopped", job_id, exc_info=True)
         self._user_cancelled.discard(job_id)
 
         if recorded:
