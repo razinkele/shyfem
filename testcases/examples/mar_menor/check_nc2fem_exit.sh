@@ -229,6 +229,12 @@ grid ly   "12 12.5 13 13.5" "45 45.5 47" 1;  placed irregular 12 ly
 grid lxy  "12 12.5 13 14.5" "45 45.5 47" 1;  placed irregular 12 lxy
 # equal steps of 0.003 at 150: single precision keeps them uneven
 grid lfar "150.1 150.103 150.106 150.109" "45 45.5 46" 1;  placed regular 12 lfar
+# steps of 1, 4 and 1 units in the last digit (2**-16): not regular
+grid lulp "150 150.0000152587890625 150.0000762939453125 150.000091552734375" "45 45.5 46" 1
+# (only the kind: the triangles are too small for the interpolation, which
+# stops with "av2fm: area of element")
+run nc2fem $T ../lulp.nc
+grep -q "original coordinates are irregular$" log || fail "lulp: not taken as irregular"
 # steps of 0.5, turned by the angle with cos 0.8 and sin 0.6
 grid lrot "12 12.4 12.8 13.2 11.7 12.1 12.5 12.9 11.4 11.8 12.2 12.6" \
           "45 45.3 45.6 45.9 45.4 45.7 46 46.3 45.8 46.1 46.4 46.7" 2;  placed irregular 8 lrot

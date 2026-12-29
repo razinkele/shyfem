@@ -188,8 +188,11 @@
 	xmax = maxval(x)
         xtot = xmax - xmin
 ! far from 0 the rounding of single precision makes equal steps differ by
-! some units in the last digit of the coordinates
-        epsx = epsilon * xtot + 4.*spacing(max(abs(xmin),abs(xmax)))
+! some units in the last digit of the coordinates (at most a tenth of the
+! mean step is allowed for this)
+        epsx = epsilon * xtot						&
+     &		+ min( 4.*spacing(max(abs(xmin),abs(xmax)))		&
+     &		, 0.1*xtot/(nx-1) )
         eps = epsx
         dx = x(2,1) - x(1,1)
 	dxmin = dx
@@ -227,7 +230,9 @@
 	ymin = minval(y)
 	ymax = maxval(y)
         ytot = ymax - ymin
-        epsy = epsilon * ytot + 4.*spacing(max(abs(ymin),abs(ymax)))
+        epsy = epsilon * ytot						&
+     &		+ min( 4.*spacing(max(abs(ymin),abs(ymax)))		&
+     &		, 0.1*ytot/(ny-1) )
         eps = epsy
         dy = y(1,2) - y(1,1)
 	dymin = dy
