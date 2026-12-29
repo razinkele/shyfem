@@ -159,7 +159,8 @@
 #  14. -outformat nc on the T/S file, with and without -silent (SKIP
 #      without NetCDF): the record count in the header of out.nc is 4 in
 #      both (#562; before, 0 with -silent, which returned before the file
-#      was closed).
+#      was closed).  With -split, which writes shy files whatever
+#      -outformat says, there is no nc file to close: exit 0, no out.nc.
 # Not checked: an -areas line around no node; in row 9 the pattern line
 # what.dim.point of the list.
 #
@@ -626,6 +627,17 @@ for o in "" -silent; do
     fail "row 14: shyelab $o -outformat nc: exit $r, records in out.nc: $n, not 4"
   fi
 done
+d="$SCR/ncsplit"
+if mkdir "$d"; then
+  ( cd "$d" && shyelab -split -outformat nc "$HERE/$RUN.ts.shy" > shyelab.log 2>&1 ); r=$?
+  if [ "$r" = 0 ] && [ -s "$d/salt.shy" ] && [ ! -e "$d/out.nc" ]; then
+    echo "  shyelab -split -outformat nc: exit 0, .shy files, no out.nc"
+  else
+    fail "row 14: shyelab -split -outformat nc: exit $r (files: $(cd "$d" && ls | tr '\n' ' '))"
+  fi
+else
+  fail "row 14: cannot make $d"
+fi
 
 if [ "$rc" = 0 ]; then
   echo "AVERBAS CHECK: PASS"
