@@ -51,6 +51,7 @@
 
 	use clo
 	use fem_util
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -123,16 +124,16 @@
 
 	if( nfile < 1 ) then
 	  write(6,*) 'No file given... exiting'
-	  stop 'error stop femcombine: no files'
+	  call error_stop('femcombine','no files')
 	else if( nfile == 1 ) then
 	  write(6,*) 'Only one file given... exiting'
-	  stop 'error stop femcombine: nothing to combine'
+	  call error_stop('femcombine','nothing to combine')
 	end if
 
 	allocate(ffinfo(nfile),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femcombine','allocation failed')
 	allocate(finfo(nfile),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femcombine','allocation failed')
 
 	do i=1,nfile
 	  call femutil_init_record(finfo(i))
@@ -194,19 +195,19 @@
 	stop 'femcombine: done'
    95	continue
 	write(6,*) 'nvar is changing: ',nvar,nvar0
-	stop 'error stop femcombine: nvar not constant'
+	call error_stop('femcombine','nvar not constant')
    96	continue
 	write(6,*) 'files are not compatible'
-	stop 'error stop femcombine: not compatible'
+	call error_stop('femcombine','not compatible')
    97	continue
 	write(6,*) 'times are not compatible: ',atime0,atime
-	stop 'error stop femcombine: time error'
+	call error_stop('femcombine','time error')
    98	continue
 	write(6,*) 'error reading record ',i,ierr
-	stop 'error stop femcombine: read error'
+	call error_stop('femcombine','read error')
    99	continue
 	write(6,*) 'error opening file ',infile
-	stop 'error stop femcombine: opening error'
+	call error_stop('femcombine','opening error')
         end
 
 !*****************************************************************

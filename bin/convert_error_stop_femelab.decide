@@ -1,0 +1,16 @@
+# decisions for bin/convert_error_stop.py on femelab1, femadd, femdate,
+# femcombine, dbg_box, dbg_flx and shyproj of src/tools/shyelab at b64a6bf3
+# (line numbers of the original files), #338.
+# Stay bare stops: femelab1.f90:198 (no file given, #332) and the normal
+# ends 'femadd: done', 'femdate: done', 'femcombine: done'.
+# the file opened before, but not the second time
+femelab1.f90:419   femelab|cannot open file again
+# labels 94 and 96 to 99: the text is that of the line written before
+femelab1.f90:735   femelab|cannot peek into header of file
+femelab1.f90:747   femelab|cannot change number of variables or type
+femelab1.f90:751   femelab|cannot read data record of file
+femelab1.f90:755   femelab|cannot read second header of file
+femelab1.f90:759   femelab|cannot read header of file
+# a file type the program does not know
+dbg_box.f90:237    read_dbg_box_file|cannot yet handle
+dbg_box.f90:425    compare_dbg_box_files|cannot yet handle

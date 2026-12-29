@@ -59,6 +59,7 @@
         use basin
         use projection
         use clo
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -133,7 +134,7 @@
 
         if( nk == 0 ) then
             write(6,*) 'nk: ',nk
-            stop 'error stop vp: no nodes or elements in basin'
+            call error_stop('vp','no nodes or elements in basin')
         end if
 
 !---------------------------------------------------------------
@@ -141,7 +142,7 @@
 !---------------------------------------------------------------
 
 	allocate(hk(nk),he(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('basproj','allocation failed')
 	call grd_get_nodal_depth(hk)
 	call grd_get_element_depth(he)
 	call grd_need_complete_depth(.false.)
@@ -252,16 +253,16 @@
 	  end if
 	else if( proj == ' ' ) then
 	  write(6,*) 'you must give at least one projection'
-	  stop 'error stop set_projection: unknown projection'
+	  call error_stop('set_projection','unknown projection')
 	else
 	  write(6,*) 'unknown projection: ',trim(proj)
-	  stop 'error stop set_projection: unknown projection'
+	  call error_stop('set_projection','unknown projection')
 	end if
 
 	return
    99	continue
 	write(6,*) 'not enough parameters for projection ',trim(proj)
-	stop 'error stop set_projection: missing parameters'
+	call error_stop('set_projection','missing parameters')
 	end
 
 !***************************************************************
