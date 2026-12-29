@@ -34,6 +34,7 @@
 !**************************************************************************
 
 	subroutine nc_output_init(ncid,title,nvar,ivars,b2d,sncglobal)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -49,7 +50,7 @@
 	write(6,*) 'Please enable NETCDF support in Rules.make'
 	write(6,*) '(set "NETCDF=true")'
 
-	stop 'error stop nc_output_init: no netcdf support'
+	call error_stop('nc_output_init','no netcdf support')
 
 	end
 

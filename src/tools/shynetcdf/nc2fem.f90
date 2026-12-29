@@ -95,6 +95,7 @@
 
 	use clo
 	use nc_time, only: bcorrect
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -313,11 +314,11 @@
 	ndim = nxdim*nydim*nlvdim
 
 	allocate(xlon(nxdim,nydim),ylat(nxdim,nydim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('nc2fem','allocation failed')
 	allocate(zdep(nlvdim),zzdep(nlvdim),hlv(nlvdim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('nc2fem','allocation failed')
 	allocate(bat(nxdim,nydim),slm(nxdim,nydim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('nc2fem','allocation failed')
 
 	call nc_set_domain(1,nxdim,1,nydim,1,nlvdim)
 
@@ -436,14 +437,14 @@
 	call handle_variable_description(ncid,nd,vars,descrps,.not.bquiet)
 
 	allocate(facts(nd),offs(nd),flags(nd),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('nc2fem','allocation failed')
 
 	facts = 1.
 	if( factline /= ' ' .and. rfactline /= ' ' ) then
 	  write(6,*) 'only one of -fact and -rfact can be given'
 	  write(6,*) 'fact:  ',trim(factline)
 	  write(6,*) 'rfact: ',trim(rfactline)
-	  stop 'error stop nc2fem: error in option'
+	  call error_stop('nc2fem','error in option')
 	else if( factline /= ' ' ) then
 	  call parse_strings(factline,nd,sfacts)
 	  call setup_facts(nd,sfacts,facts)
@@ -480,7 +481,7 @@
 
 	if( bathy .ne. ' ' ) then
 	  allocate(batnew(nxdim,nydim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('nc2fem','allocation failed')
 	  batnew = -999.
 	  call handle_interpol_2d(nxdim,nydim,bat,nxnew,nynew,batnew)
 	  call write_2d_fem('bathy_new.fem','bathymetry',regpar,batnew)
@@ -545,6 +546,7 @@
 
 	use ncnames
 	use shyfem_strings
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -569,8 +571,7 @@
 	  call nc_get_var_id(ncid,var,var_id)
 	  if( var_id == 0 ) then
 	    write(6,*) 'no such variable: ',trim(var)
-            stop 'error stop handle_variable_description: '//           &
-     &                  'no such variable'
+            call error_stop('handle_variable_description','no such variable')
 	  end if
 	  if( bwrite ) then
 	    write(6,*) 'variable: ',trim(var),i,var_id
@@ -608,7 +609,7 @@
 	  write(6,*) 'you can also permanently add the variable'
 	  write(6,*) 'description by inserting it into'
 	  write(6,*) 'subroutine ncnames_add_variables()'
-	  stop 'error stop: no description'
+	  call error_stop('handle_variable_description','no description')
 	end if
 
 	end
@@ -673,6 +674,7 @@
 !*****************************************************************
 
 	subroutine parse_strings(line,nvars,vars)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -686,19 +688,19 @@
 
 	if( nvars == -1 ) nvars = n
 	allocate(vars(nvars),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('parse_strings','allocation failed')
 	vars = ' '
 
 	if( n > nvars ) then
 	  write(6,*) 'too many strings given: ',n
 	  write(6,*) 'expecting: ',nvars
 	  write(6,*) 'line: ',trim(line)
-	  stop 'error stop parse_strings: too many strings'
+	  call error_stop('parse_strings','too many strings')
 	else if( n /= nvars .and. n > 1 ) then
 	  write(6,*) 'wrong number of strings given: ',n
 	  write(6,*) 'possible numbers: ',0,1,nvars
 	  write(6,*) 'line: ',trim(line)
-	  stop 'error stop parse_strings: wrong number of strings'
+	  call error_stop('parse_strings','wrong number of strings')
 	end if
 	
 	call parse_variables(line,n,vars)
@@ -754,6 +756,7 @@
 !*****************************************************************
 
 	subroutine parse_variables(varline,ndim,vars)
+	use mod_error_stop, only: error_stop
 
 ! parses line of variables etc..
 ! as separators only commas "," are allowed
@@ -794,7 +797,7 @@
 	    istart = i + 1
 	    n = n + 1
 	    if( n > ndim ) then
-	      stop 'error stop parse_variables: n>ndim'
+	      call error_stop('parse_variables','n>ndim')
 	    end if
 	  end if
 	end do
@@ -805,7 +808,7 @@
 	if( n /= ndim ) then
 	  write(6,*) 'ndim = ',ndim,'   n = ',n
 	  write(6,*) 'line: ',trim(varline)
-	  stop 'error stop parse_variables: ndim/=n'
+	  call error_stop('parse_variables','ndim/=n')
 	end if
 
 	end
@@ -821,6 +824,7 @@
      &                                  ,nxnew,nynew,regpar,nrec)
 
 	use iso8601
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -885,9 +889,9 @@
 	!hlv = 0.
 
 	allocate(hd(npnew),ilhkv(npnew),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('write_variables','allocation failed')
 	allocate(femdata(nz,nxnew,nynew),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('write_variables','allocation failed')
 	hd = -999.
 	ilhkv = lmax
 	flags = my_flag
@@ -897,7 +901,7 @@
 	  call nc_get_var_id(ncid,var,var_id)
 	  if( var_id == 0 ) then
 	    write(6,*) 'no such variable: ',trim(var)
-	    stop 'error stop write_variables: no such variable'
+	    call error_stop('write_variables','no such variable')
 	  end if
 	  ids(i) = var_id
 	  !call nc_var_info(ncid,var_id,.true.)
@@ -931,7 +935,7 @@
 	  if( ndd /= dims(i) .and. level == 0 ) then
 	    write(6,*) 'mixing 2d and 3d variables... not possible'
 	    write(6,*) dims
-	    stop 'error stop write_variables: mixing 2d and 3d'
+	    call error_stop('write_variables','mixing 2d and 3d')
 	  end if
 	end do
 
@@ -979,7 +983,7 @@
 	      write(6,*) 'nc2fem: record lmax exceeds header lmax'
 	      write(6,*) 'header lmax = ',lmax
 	      write(6,*) 'record lmax = ',nzz
-	      stop 'error stop write_variables: record lmax > header lmax'
+	      call error_stop('write_variables','record lmax > header lmax')
 	    end if
             call handle_data(ncid,bdebug,vars(i),it,dims(i),flags(i)    &
      &                          ,nx,ny,nzz                              &
@@ -1036,6 +1040,7 @@
      &                          ,x,y                                    &
      &                          ,nxnew,nynew,regpar,ilhkv               &
      &                          ,data,femdata,np)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1076,14 +1081,14 @@
 
 	if( ndims < 2 .or. ndims > 3 ) then
 	  write(6,*) 'error in dimensions: ndims = ',ndims
-	  stop 'error stop handle_data: ndims'
+	  call error_stop('handle_data','ndims')
 	end if
 
 	if( nx /= dims(1) .or. ny /= dims(2) ) then
 	  write(6,*) 'error in dimensions: '
 	  write(6,*) 'nx,ny given: ',nx,ny
 	  write(6,*) 'nx,ny read : ',dims(1),dims(2)
-	  stop 'error stop handle_data: dimensions x/y'
+	  call error_stop('handle_data','dimensions x/y')
 	end if
 
         if( ndims == 3 .and. nz /= dims(3) .or.                         &
@@ -1092,7 +1097,7 @@
 	  write(6,*) 'ndims: ',ndims
 	  write(6,*) 'nz given: ',nz
 	  write(6,*) 'nz read : ',dims(3)
-	  stop 'error stop handle_data: dimensions z'
+	  call error_stop('handle_data','dimensions z')
 	end if
 
 	!if( ndims == 3 .and. nz /= 1 ) then
@@ -1110,7 +1115,7 @@
 	if( must_interpol() ) then
 	  np = nxnew*nynew
 	  allocate(valnew(np,nz),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('handle_data','allocation failed')
 	  if( nz == 1 ) then
 	    call do_interpol_2d(nx,ny,data,nxnew,nynew,valnew)
 	  else
@@ -1130,6 +1135,7 @@
 
         subroutine write_grd_var(varname,it,nx,ny,nz,nxnew,nynew        &
      &                  ,regpar,x,y,data,femdata)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1151,7 +1157,7 @@
 
 	!write(6,*) 'nx,ny: ',nx,ny,nxnew,nynew
 	allocate(data2d(nx,ny),femdata2d(nxnew*nynew),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('write_grd_var','allocation failed')
 
 	data2d(:,:) = data(:,:,1)
 	femdata2d(:) = femdata(1,:)
@@ -1167,7 +1173,7 @@
 	  file=trim(filename)//'_single.grd'
 	  call get_single_points(0,ns,xs,ys)
 	  allocate(xs(ns),ys(ns),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('write_grd_var','allocation failed')
 	  call get_single_points(ns,ns,xs,ys)
 	  call write_1d_grd(file,ns,xs,ys,femdata2d)
 	else
@@ -1180,6 +1186,7 @@
 !*****************************************************************
 
 	subroutine setup_facts(n,sfacts,facts)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1204,7 +1211,7 @@
 	return
    99	continue
 	write(6,*) i,ianz,'  ',string
-	stop 'error stop setup_facts: parse error'
+	call error_stop('setup_facts','parse error')
 	end
 
 !*****************************************************************
@@ -1268,6 +1275,7 @@
 !*****************************************************************
 
 	subroutine handle_unusual_coordinates(nx,ny,x,y)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1317,12 +1325,13 @@
 	write(6,*) ix,iy,x(ix,iy),y(ix,iy)
 	write(6,*) x(ix,iy),y(ix,iy)
 	write(6,*) xx(ix),yy(iy)
-	stop 'error stop handle_unusual_coordinates: not regular'
+	call error_stop('handle_unusual_coordinates','not regular')
 	end
 
 !*****************************************************************
 
 	subroutine check_invert(regpar)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1342,7 +1351,7 @@
 	  write(6,*) 'example: ncpdq -a "-lat" orig.nc invert.nc'
 	  write(6,*) 'if lat is the inverted coordinate'
 	  write(6,*) '(You might have to install the nco package)'
-	  stop 'error stop check_invert: inverted coordinates'
+	  call error_stop('check_invert','inverted coordinates')
 	end if
 
 	end

@@ -59,6 +59,7 @@
 ! ******************************************************************
 
 	subroutine read_date_and_time(date,time)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -95,12 +96,13 @@
 	return
    99	continue
 	write(6,*) 'cannot parse date format: ',line
-	stop 'error stop read_date_and_time: date format'
+	call error_stop('read_date_and_time','date format')
 	end
 
 ! ******************************************************************
 
 	subroutine get_period(iperiod,its,ite,nfreq)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -158,7 +160,7 @@
 	return
    99	continue
 	write(6,*) 'cannot parse date format: ',line
-	stop 'error stop get_period: date format'
+	call error_stop('get_period','date format')
 	end
 
 ! ******************************************************************
@@ -225,6 +227,7 @@
 !  gets dimensions for reguar grid
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -313,7 +316,7 @@
 	return
    98	continue
 	write(6,*) 'nx,ny: ',nx,ny
-	stop 'error stop get_dimensions: error in nx,ny'
+	call error_stop('get_dimensions','error in nx,ny')
 	end
 
 ! ******************************************************************

@@ -47,6 +47,7 @@
 
         subroutine handle_data_3d(ncid,name,pre,it,n                    &
      &                          ,ndim,aux,fact)
+	use mod_error_stop, only: error_stop
 
 ! handles the data and writes it to file
 
@@ -85,7 +86,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(new)
-	  stop 'error stop: cannot open file'
+	  call error_stop('handle_data_3d','cannot open file')
 	end if
 	write(iu,*) it
 	write(iu,*) nx,ny,nz
@@ -98,6 +99,7 @@
 
         subroutine handle_data_2d(ncid,name,pre,it,n                    &
      &                          ,ndim,aux,fact)
+	use mod_error_stop, only: error_stop
 
 ! handles the data and writes it to file
 
@@ -136,7 +138,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(new)
-	  stop 'error stop: cannot open file'
+	  call error_stop('handle_data_2d','cannot open file')
 	end if
 	write(iu,*) it
 	write(iu,*) nx,ny,0
@@ -362,6 +364,7 @@
 !*****************************************************************
 
 	subroutine setup_zcoord(ncid,bverb,zcoord,nlvdim,nz,zdep,nz1,hlv)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -432,7 +435,7 @@
 	else
 	  write(6,*) 'cannot determine if center or bottom'
 	  write(6,*) hlv(1:max(4,nz1))
-	  stop 'error stop setup_zcoord: strange z coords'
+	  call error_stop('setup_zcoord','strange z coords')
 	end if
 
 	if( bcenter ) call depth_center_to_bottom(nz,hlv)
@@ -451,10 +454,10 @@
 	return
    98	continue
 	write(6,*) 'can manage only 1D depth array: ',ndims
-	stop 'error stop setup_zcoord: not 1D'
+	call error_stop('setup_zcoord','not 1D')
    99	continue
 	write(6,*) 'nz,nlvdim: ',nz,nlvdim
-	stop 'error stop setup_zcoord: dimension'
+	call error_stop('setup_zcoord','dimension')
 	end
 
 !*****************************************************************
@@ -502,6 +505,7 @@
 !*****************************************************************
 
 	subroutine write_zcoord(nz,zdep,nz1,hlv)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -522,7 +526,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop: cannot open file'
+	  call error_stop('write_zcoord','cannot open file')
 	end if
 
 	write(iu,*) 0,0,iz2-iz1+1
@@ -542,6 +546,7 @@
 
         subroutine setup_sealand(ncid,bverb,slmask                      &
      &                  ,nxdim,nydim,nx,ny,slm)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -570,7 +575,7 @@
 	call nc_get_var_id(ncid,slmask,b_id)
 	if( b_id .le. 0 ) then
 	  write(6,*) 'no such variable: ',trim(slmask)
-	  stop 'error stop setup_sealand: no such variable'
+	  call error_stop('setup_sealand','no such variable')
 	  !if( bverb ) write(6,*) 'no sea_land mask available'
 	  !slmask = ' '
 	  !return
@@ -607,20 +612,21 @@
 	return
    97	continue
 	write(6,*) 'can manage only 2D sea_land array: ',ndimb
-	stop 'error stop setup_sealand: not 2D depth'
+	call error_stop('setup_sealand','not 2D depth')
    98	continue
 	write(6,*) 'nbx,nby,nx,ny: ',nbx,nby,nx,ny
-	stop 'error stop setup_sealand: dimensions mismatch'
+	call error_stop('setup_sealand','dimensions mismatch')
    99	continue
 	write(6,*) 'nx,nxdim: ',nx,nxdim
 	write(6,*) 'ny,nydim: ',ny,nydim
-	stop 'error stop setup_sealand: dimensions'
+	call error_stop('setup_sealand','dimensions')
 	end
 
 !*****************************************************************
 
         subroutine setup_bathymetry(ncid,bverb,binvertdepth,bathy       &
      &                  ,nxdim,nydim,nx,ny,bat)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -651,7 +657,7 @@
 	call nc_get_var_id(ncid,bathy,b_id)
 	if( b_id .le. 0 ) then
 	  write(6,*) 'no such variable: ',trim(bathy)
-	  stop 'error stop setup_bathymetry: no such variable'
+	  call error_stop('setup_bathymetry','no such variable')
 	  !if( bverb ) write(6,*) 'no bathymetry available'
 	  !bathy = ' '
 	  !return
@@ -694,14 +700,14 @@
 	return
    97	continue
 	write(6,*) 'can manage only 2D bathymetry array: ',ndimb
-	stop 'error stop setup_bathymetry: not 2D depth'
+	call error_stop('setup_bathymetry','not 2D depth')
    98	continue
 	write(6,*) 'nbx,nby,nx,ny: ',nbx,nby,nx,ny
-	stop 'error stop setup_bathymetry: dimensions mismatch'
+	call error_stop('setup_bathymetry','dimensions mismatch')
    99	continue
 	write(6,*) 'nx,nxdim: ',nx,nxdim
 	write(6,*) 'ny,nydim: ',ny,nydim
-	stop 'error stop setup_bathymetry: dimensions'
+	call error_stop('setup_bathymetry','dimensions')
 	end
 
 !*****************************************************************
@@ -709,6 +715,7 @@
 !*****************************************************************
 
 	subroutine write_2d_fem(file,string,regpar,val)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -745,7 +752,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop: cannot open file'
+	  call error_stop('write_2d_fem','cannot open file')
 	end if
 
         call fem_file_write_header(iformat,iunit,dtime                  &
@@ -766,6 +773,7 @@
 !*****************************************************************
 
 	subroutine write_2d_dat(file,nx,ny,val)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -779,7 +787,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop: cannot open file'
+	  call error_stop('write_2d_dat','cannot open file')
 	end if
 	write(iu,*) 0			! time - not needed
 	write(iu,*) nx,ny,0
@@ -791,6 +799,7 @@
 !*****************************************************************
 
 	subroutine write_1d_grd(file,n,x,y,val)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -807,7 +816,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop: cannot open file'
+	  call error_stop('write_1d_grd','cannot open file')
 	end if
 
 	do i=1,n
@@ -827,6 +836,7 @@
 !*****************************************************************
 
 	subroutine write_2d_grd(file,nx,ny,x,y,val)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -845,7 +855,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop: cannot open file'
+	  call error_stop('write_2d_grd','cannot open file')
 	end if
 
 	do iy=1,ny
@@ -868,6 +878,7 @@
 !*****************************************************************
 
 	subroutine check_monotone(n,val,text)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -897,7 +908,7 @@
 	imin = max(1,i-2)
 	imax = min(n,i+2)
 	write(6,*) val(imin:imax)
-	stop 'error stop check_monotone: error in values'
+	call error_stop('check_monotone','error in values')
 	end
 
 !*****************************************************************
@@ -906,6 +917,7 @@
 
         subroutine setup_coordinates(ncid,bverb,namex,namey             &
      &                  ,nxdim,nydim,nx,ny,xlon,ylat)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -932,7 +944,7 @@
 
 	if( namex .eq. ' ' .or. namey .eq. ' ' ) then
 	  write(6,*) 'please provide coordinate names manually'
-	  stop 'error stop setup_coordinates: no coordinate names'
+	  call error_stop('setup_coordinates','no coordinate names')
 	end if
 
 	call nc_get_var_id(ncid,namex,x_id)
@@ -965,7 +977,7 @@
 
 	if( ndimx .ne. ndimy ) then
 	  write(6,*) 'ndimx,ndimy: ',ndimx,ndimy
-	  stop 'error stop setup_coordinates: ndimx <> ndimy'
+	  call error_stop('setup_coordinates','ndimx <> ndimy')
 	end if
 
 	ndim = nxdim * nydim
@@ -1031,7 +1043,7 @@
 	  write(6,*) (dimy_id(i),i=1,ndimy)
 	  call nc_dims_info(ncid)
 	  write(6,*) 'ndimx: ',ndimx
-	  stop 'error stop setup_coordinates: coordinates dimension'
+	  call error_stop('setup_coordinates','coordinates dimension')
 	end if
 
 	if( bverb ) then
@@ -1043,10 +1055,10 @@
 	return
    97	continue
 	write(6,*) 'ndimx,ndimy: ',ndimx,ndimy
-	stop 'error stop setup_coordinates: dimensions error'
+	call error_stop('setup_coordinates','dimensions error')
    98	continue
 	write(6,*) 'nxx,nyx,nxy,nyy: ',nxx,nyx,nxy,nyy
-	stop 'error stop setup_coordinates: dimensions mismatch'
+	call error_stop('setup_coordinates','dimensions mismatch')
    99	continue
 	write(6,*) 'namex: ',trim(namex)
 	write(6,*) 'namey: ',trim(namey)
@@ -1054,12 +1066,13 @@
 	write(6,*) 'ny,nydim: ',ny,nydim
 	write(6,*) 'probable error: no valid dimension x/y found'
 	write(6,*) '(insert dimensions in ncnames_add_dimensions)'
-	stop 'error stop setup_coordinates: dimensions'
+	call error_stop('setup_coordinates','dimensions')
 	end
 
 !*****************************************************************
 
 	subroutine write_coordinates(nx,ny,xlon,ylat)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1075,13 +1088,13 @@
      &			,form='formatted',iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: coords_orig.grd'
-	  stop 'error stop: cannot open file'
+	  call error_stop('write_coordinates','cannot open file')
 	end if
 	open(newunit=iu2,file='coords_orig.dat',status='unknown'	&
      &			,form='formatted',iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: coords_orig.dat'
-	  stop 'error stop: cannot open file'
+	  call error_stop('write_coordinates','cannot open file')
 	end if
 
 	write(iu2,*) nx,ny,0
@@ -1106,6 +1119,7 @@
 !*****************************************************************
 
 	subroutine write_regular_coordinates_as_grd(regpar)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1122,7 +1136,7 @@
      &			,form='formatted',iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: coords_new.grd'
-	  stop 'error stop: cannot open file'
+	  call error_stop('write_regular_coordinates_as_grd','cannot open file')
 	end if
 
 	n = 0
@@ -1146,6 +1160,7 @@
 !*****************************************************************
 
 	subroutine write_2d_grd_regular(file,regpar,scal)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1165,7 +1180,7 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop: cannot open file'
+	  call error_stop('write_2d_grd_regular','cannot open file')
 	end if
 
 	ddx = dx

@@ -84,6 +84,7 @@
 	use levels
 	use mod_depth
 	use netcdf_out
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -120,11 +121,11 @@
 
 	if( breg ) then
 	  allocate(value2d(nxreg,nyreg),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('nc_output_init','allocation failed')
 	  allocate(value3d(ncnlv,nxreg,nyreg),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('nc_output_init','allocation failed')
 	  allocate(vnc3d(nxreg,nyreg,ncnlv),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('nc_output_init','allocation failed')
 	  call get_lmax_reg(nxreg,nyreg,fmreg,ilhv,lmax)
 	  lmax = max(1,lmax)	!at least one layer
 	  if ( b2d ) lmax = 1
@@ -133,7 +134,7 @@
      &				,ncflag,date0,time0,iztype)
 	else
 	  allocate(var3d(ncnlv*nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('nc_output_init','allocation failed')
 	  bugrid = .true.
 	  !call nc_open_fem(ncid,nkn,nel,ncnlv,date0,time0,iztype)
 	  call nc_open_ugrid(ncid,nkn,nel,ncnlv,date0,time0,iztype)
@@ -143,9 +144,9 @@
 
 	bhydro = ivars(1) == 1		!this is a hydro file
 	allocate(var_ids(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('nc_output_init','allocation failed')
 	allocate(var_dims(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('nc_output_init','allocation failed')
 	var_ids = 0
 
 	! several tracers (ids 301..399, 367 is the river index and has its
@@ -179,7 +180,7 @@
 	! -2d of a file of more than one layer: the one level is the
 	! whole column, 10000 as in a shy file of one layer
 	allocate(hlvnc(ncnlv),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('nc_output_init','allocation failed')
 	if( ncnlv < nlv ) then
 	  hlvnc = 10000.
 	else
@@ -204,6 +205,7 @@
 	use basin
 	use levels
 	use netcdf_out
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -221,7 +223,7 @@
 
 	if( var_dim == 2 .and. nlvdi /= 1 ) then
 	  write(6,*) 'nc_output_record: ',var_dim,nlvdi,nlv
-	  stop 'error stop nc_output_record: not a 2d variable'
+	  call error_stop('nc_output_record','not a 2d variable')
 	end if
 
 	iwrite = iwrite_nc
@@ -230,10 +232,10 @@
 	  lmax = lmaxreg
 	  nx = nxreg
 	  ny = nyreg
-	  if( nx*ny /= np ) stop 'error stop nc_output_record: breg'
+	  if( nx*ny /= np ) call error_stop('nc_output_record','breg')
 	  if( var_dim == 3 ) then
 	    allocate(rncaux(nx,ny,lmax),stat=ierr)
-	    if( ierr /= 0 ) stop 'error stop: allocation failed'
+	    if( ierr /= 0 ) call error_stop('nc_output_record','allocation failed')
             call nc_rewrite_3d_reg(nlvdi,lmax,nx,ny,sv,rncaux)
 	    ! below the bottom the interpolation has set the flag already;
 	    ! the layers below the record's own (a 2D record has one) not
@@ -242,13 +244,13 @@
      &					,lmax,nx,ny,rncaux)
 	  else
 	    allocate(val2d(np),stat=ierr)
-	    if( ierr /= 0 ) stop 'error stop: allocation failed'
+	    if( ierr /= 0 ) call error_stop('nc_output_record','allocation failed')
 	    val2d(:) = sv(1,:)
             !call fm2am2d(val2d,nx,ny,fmreg,value2d)
             call nc_write_data_2d_reg(ncid,var_id,iwrite,nx,ny,val2d)
 	  end if
 	else
-	  if( nkn /= np ) stop 'error stop nc_output_record: nkn'
+	  if( nkn /= np ) call error_stop('nc_output_record','nkn')
 	  if( var_dim == 3 ) then
 	    ! sv has nlvdi layers (lgrelab -lg2d sets nlvdi = 1), the file
 	    ! and var3d nlvnc (1 with -2d and -lg2d)
@@ -257,7 +259,7 @@
             call nc_write_data_3d(ncid,var_id,iwrite,nlvnc,nkn,var3d)
 	  else
 	    allocate(val2d(np),stat=ierr)
-	    if( ierr /= 0 ) stop 'error stop: allocation failed'
+	    if( ierr /= 0 ) call error_stop('nc_output_record','allocation failed')
 	    val2d(:) = sv(1,:)
             call nc_write_data_2d(ncid,var_id,iwrite,nkn,val2d)
 	  end if
@@ -272,6 +274,7 @@
 	use basin
 	use levels
 	use netcdf_out
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -290,7 +293,7 @@
 	  nx = nxreg
 	  ny = nyreg
 	  allocate(rncaux(nx,ny,lmax),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('nc_output_hydro','allocation failed')
 	  !write(6,*) 'nc_output_hydro: ',nx,ny,lmax,nlv,nlvdi
 
 	  var_id = var_ids(1)
@@ -395,6 +398,7 @@
 	subroutine nc_output_set_vars(br,nx,ny,hc,fm,x,y)
 
 	use netcdf_out
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -414,11 +418,11 @@
 
 	nxy = nx*ny
         allocate(hcoord(nxy),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('nc_output_set_vars','allocation failed')
         allocate(fmreg(4,nxy),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('nc_output_set_vars','allocation failed')
         allocate(xlon(nx),ylat(ny),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('nc_output_set_vars','allocation failed')
 
 	hcoord = hc
 	fmreg = fm

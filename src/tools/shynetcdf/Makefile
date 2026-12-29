@@ -236,3 +236,13 @@ ts2nc.o: ../../../lib/mod/basin.mod ../../../lib/mod/evgeom.mod \
 		../../../lib/mod/mod_depth.mod \
 		../../../lib/mod/simul.mod 
 
+elab_nc.o: ../../../lib/mod/mod_error_stop.mod
+elab_nc_dummy.o: ../../../lib/mod/mod_error_stop.mod
+nc2fem.o: ../../../lib/mod/mod_error_stop.mod
+nc_dim_coords.o: ../../../lib/mod/mod_error_stop.mod
+nc_domain.o: ../../../lib/mod/mod_error_stop.mod
+nc_tutil.o: ../../../lib/mod/mod_error_stop.mod
+nc_util.o: ../../../lib/mod/mod_error_stop.mod
+netcdf.o: ../../../lib/mod/mod_error_stop.mod
+netcdf_util.o: ../../../lib/mod/mod_error_stop.mod
+ts2nc.o: ../../../lib/mod/mod_error_stop.mod

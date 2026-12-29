@@ -1,0 +1,9 @@
+# decisions for bin/convert_error_stop.py on src/tools/shynetcdf at f8a24636
+# (line numbers of the original files), #338.
+# Stay bare stops: nc2fem.f90:338 (normal end of -list) and the stop
+# 'no file given' of nc_dim_coords_test_open, a test routine without a caller.
+# nc_handle_err of netcdf.f90 writes "error stop" and exits 1: not a stop.
+# output_util.f90 is not compiled: not converted.
+nc2fem.f90:572   handle_variable_description|no such variable
+nc_dim_coords.f90:286   ncnames_get|empty string
+netcdf.f90:3604  nc_init_variable|unknown variable
