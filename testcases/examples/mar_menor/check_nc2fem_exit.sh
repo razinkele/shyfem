@@ -214,8 +214,8 @@ placed() {
 values() {
   awk -v min="$1" -v g="$3" 'NR == g { nx = $1; ny = $2; x0 = $3; y0 = $4; dx = $5; dy = $6 }
     NR > g + 2 { for (i = 1; i <= NF; i++) { k = n++
-        if ($i !~ /^[-+]?[0-9.]+([eE][-+]?[0-9]+)?$/) { bad++; printf "value %d is %s; ", k+1, $i; continue }
-        if ($i < -990) continue
+        if ($i !~ /^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$/) { bad++; printf "value %d is %s; ", k+1, $i; continue }
+        if ($i == -999) continue
         w = 2*(x0 + (k%nx)*dx - 12) + 10*(y0 + int(k/nx)*dy - 45); e = $i - w; ok++
         if (e > 0.001 || e < -0.001) { bad++; if (bad == 1) printf "value %d is %g, want %g; ", k+1, $i, w } } }
     END { printf "%d of %d values, %d wrong", ok, n, bad; exit !(n && n == nx*ny && ok >= min && !bad) }' "$4" > res \
