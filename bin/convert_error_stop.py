@@ -49,7 +49,7 @@ characters is wrapped with &.  With --makefile FILE a dependency line
 OBJ.o: .../lib/mod/mod_error_stop.mod is appended to FILE for every object
 that gained the import (make depend does not work on main).
 
-Fixed form (.f) files: a comment has c, C, *, d, D or ! in column 1, a
+Fixed form (.f) files: a comment has c, C, * or ! in column 1, a
 continuation line has a character in column 6, and the compiler drops what
 is after column 72 without a message.  A call that would pass column 72 goes
 on in a continuation line ("     +"); a line that is itself longer, or a stop
@@ -129,7 +129,7 @@ def codewidth(line, fixed):
 
 def is_comment(line, fixed):
     return line.lstrip().startswith("!") and not (fixed and FIXCONT.match(line)) \
-        or (fixed and line[:1] in tuple("cC*dD"))
+        or (fixed and line[:1] in tuple("cC*"))
 
 
 # a fixed form continuation line: column 6, or a digit after a leading tab
