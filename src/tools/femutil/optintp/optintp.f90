@@ -744,7 +744,10 @@
         call fem_file_read_data(iformat,iunit,nvers,np,lmax   &
                   &        ,string,ilhkv,hd,nlvddi,zback,ierr)
 
-	if( ierr /= 0 ) goto 99
+	if( ierr /= 0 ) then
+	  write(6,*) 'error reading background file: ',ierr
+	  call error_stop('read_background_values','read error')
+	end if
 
 	close(iunit)
 

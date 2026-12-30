@@ -180,6 +180,8 @@
 #  75. a wind file (FEM file) with a NaN: iff_read_data names the variable,
 #      the point and the time (#579; before, a floating point exception, 136)
 #  76. row 75 on NP processes (mpirun)
+#  77. the wind file ends inside its second record   iff_read_data (0 before)
+#  78. another variable in the second record         iff_read_data (0 before)
 #  The files a stop leaves (#409), on one process:
 #  73. the .inf and .ext files of row 53 (a stop in the first time step)
 #      are not empty
@@ -197,7 +199,7 @@
 # that is missing (GOTM's own stop) still end with 0, and 1 on several
 # processes.  So do other stops of the model that no row reaches (#388).
 #
-# A run that ends in MPI_Abort (rows 21, 23, 28 to 54, 61, 63 to 72, 75 and 76)
+# A run that ends in MPI_Abort (rows 21, 23, 28 to 54, 61, 63 to 72, and 75 to 78)
 # leaves two small pmix-gds-shmem files of Open MPI in $TMPDIR, as any
 # such run does.  The runs of this script get a TMPDIR inside its scratch
 # folder, which is removed at the end if every row passed.
@@ -584,7 +586,7 @@ echo "=== 73, 74. the files rows 53 and 54 left are not empty (#409)"
 kept 73 53 inf ext
 kept 74 54 inf
 
-echo "=== 75, 76. a wind file with a NaN in its second record (#579)"
+echo "=== 75 to 78. a wind file with a NaN, cut, or with another variable in its second record (#579)"
 for t in 0 3600 7200; do
   printf '%s 3 957839 4 1 2 11\n20090101 0\n2 2 680000. 4160000. 40000. 40000. -999.\n' "$t"
   v=3.; [ "$t" != 3600 ] || v=NaN
@@ -595,6 +597,12 @@ bad 75 "$WNAN" "wind='${TAG}w.fem'" \
        "error reading data record: value is NaN" "error stop iff_read_data: error reading data" 33
 bad 76 "$WNAN" "wind='${TAG}w.fem'" \
        "error reading data record: value is NaN" "error stop iff_read_data: error reading data" mpi
+sed 's/NaN/3./' "${TAG}w.fem" | head -n 15 > "${TAG}c.fem"
+bad 77 "s/wind='INPUT\/wind09.txt'/wind='${TAG}c.fem'/" "wind='${TAG}c.fem'" \
+       "error reading data:" "error stop iff_read_data: error reading data" 33
+sed -e 's/NaN/3./' -e '13s/.*/salinity/' "${TAG}w.fem" > "${TAG}v.fem"
+bad 78 "s/wind='INPUT\/wind09.txt'/wind='${TAG}v.fem'/" "wind='${TAG}v.fem'" \
+       "string description has changed for var" "error stop iff_read_data: variable has changed" 33
 
 if [ "$rc" = 0 ]; then
   echo "STR ERRORS CHECK: PASS"

@@ -1499,7 +1499,7 @@
 	write(6,*) 'old: ',pinfo(id)%strings_file(i)
 	write(6,*) 'new: ',string
 	call iff_print_file_info(id)
-	stop 'error stop iff_read_data'
+	call shympi_abort_internal('error stop iff_read_data: variable has changed')
    99	continue
 	write(6,*) 'error reading data: ',ierr
 	call iff_write_dtime('time: ',dtime)

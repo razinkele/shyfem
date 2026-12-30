@@ -934,7 +934,9 @@
      &				,string &
      &                          ,ilhkv,v1v &
      &                          ,nlvddi,p3read(1,1,ip),ierr)
-	    if( ierr .ne. 0 ) goto 97
+	    if( ierr .ne. 0 ) then
+	      call tool_error_stop('femnext','error reading data record')
+	    end if
 	    call string2ivar(string,iv)
 	    bfound = iv .eq. ivar
 	    bwind = iv .eq. 21
@@ -988,8 +990,6 @@
 !  end
 
 	return
-   97	continue
-	call tool_error_stop('femnext','error reading data record')
    98	continue
 	write(6,*) 'error in parameters : regular - lmax'
 	write(6,*) 'the file is regular and 3D'

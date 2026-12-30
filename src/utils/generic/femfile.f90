@@ -1099,7 +1099,12 @@
 	string = adjustl(text)
 
 	call fem_check_nan(nlvddi,np,ilhkv,data,k,l)
-	if( k > 0 ) goto 17
+	if( k > 0 ) then
+	  write(6,*) 'error reading data record: value is NaN'
+	  write(6,*) 'missing values must have the flag of the file (often -999)'
+	  write(6,*) 'k,l: ',k,l,'  ',trim(string)
+	  ierr = 17
+	end if
 
 	return
    11	continue
@@ -1113,12 +1118,6 @@
    15	continue
 	write(6,*) 'error reading data record'
 	ierr = 15
-	return
-   17	continue
-	write(6,*) 'error reading data record: value is NaN'
-	write(6,*) 'missing values must have the flag of the file (often -999)'
-	write(6,*) 'k,l: ',k,l,'  ',trim(string)
-	ierr = 17
 	return
    96	continue
 	write(6,*) 'error reading data record: size mismatch'
