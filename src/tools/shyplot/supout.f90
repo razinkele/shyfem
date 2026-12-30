@@ -848,6 +848,7 @@
 
 !  reads next FEM record - is true if a record has been read, false if EOF
 
+	use mod_error_stop, only: tool_error_stop => error_stop
 	use levels
 	use supout
 
@@ -933,7 +934,7 @@
      &				,string &
      &                          ,ilhkv,v1v &
      &                          ,nlvddi,p3read(1,1,ip),ierr)
-	    if( ierr .ne. 0 ) goto 98
+	    if( ierr .ne. 0 ) goto 97
 	    call string2ivar(string,iv)
 	    bfound = iv .eq. ivar
 	    bwind = iv .eq. 21
@@ -987,6 +988,8 @@
 !  end
 
 	return
+   97	continue
+	call tool_error_stop('femnext','error reading data record')
    98	continue
 	write(6,*) 'error in parameters : regular - lmax'
 	write(6,*) 'the file is regular and 3D'

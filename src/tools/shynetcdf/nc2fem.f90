@@ -357,7 +357,9 @@
         call setup_bathymetry(ncid,bverb,binvertdepth,bathy             &
      &                          ,nxdim,nydim,nx,ny,bat)
 	call setup_sealand(ncid,bverb,slmask,nxdim,nydim,nx,ny,slm)
-	if( binvertslm ) slm = 1.-slm
+	if( binvertslm ) then
+	  where( slm /= -999. ) slm = 1.-slm	!-999 is missing
+	end if
 
 !-----------------------------------------------------------------
 ! check regularity of grid 

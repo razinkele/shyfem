@@ -177,6 +177,9 @@
 #  71. $sedtr with percin = 0.9 0.9 (sum 1.8)     inibed
 #  72. $sedtr with percin = 0.6 0.6 -0.2 (sum 1, one below 0)     inibed,
 #      its second stop with that text, after the fractions are scaled
+#  75. a wind file (FEM file) with a NaN: iff_read_data names the variable,
+#      the point and the time (#579; before, a floating point exception, 136)
+#  76. row 75 on NP processes (mpirun)
 #  The files a stop leaves (#409), on one process:
 #  73. the .inf and .ext files of row 53 (a stop in the first time step)
 #      are not empty
@@ -194,7 +197,7 @@
 # that is missing (GOTM's own stop) still end with 0, and 1 on several
 # processes.  So do other stops of the model that no row reaches (#388).
 #
-# A run that ends in MPI_Abort (rows 21, 23, 28 to 54, 61 and 63 to 72)
+# A run that ends in MPI_Abort (rows 21, 23, 28 to 54, 61, 63 to 72, 75 and 76)
 # leaves two small pmix-gds-shmem files of Open MPI in $TMPDIR, as any
 # such run does.  The runs of this script get a TMPDIR inside its scratch
 # folder, which is removed at the end if every row passed.
@@ -580,6 +583,18 @@ bad 72 's/^\$extra/$sedtr\n        isedi = 1\n        sedgrs = 0.1 0.2 0.3\n    
 echo "=== 73, 74. the files rows 53 and 54 left are not empty (#409)"
 kept 73 53 inf ext
 kept 74 54 inf
+
+echo "=== 75, 76. a wind file with a NaN in its second record (#579)"
+for t in 0 3600 7200; do
+  printf '%s 3 957839 4 1 2 11\n20090101 0\n2 2 680000. 4160000. 40000. 40000. -999.\n' "$t"
+  v=3.; [ "$t" != 3600 ] || v=NaN
+  printf 'wind speed [m/s]\n4 1\n3. 3. 3. %s\nwind direction [deg]\n4 1\n270. 270. 270. 270.\n' "$v"
+done > "${TAG}w.fem"
+WNAN="s/wind='INPUT\/wind09.txt'/wind='${TAG}w.fem'/"
+bad 75 "$WNAN" "wind='${TAG}w.fem'" \
+       "error reading data record: value is NaN" "error stop iff_read_data: error reading data" 33
+bad 76 "$WNAN" "wind='${TAG}w.fem'" \
+       "error reading data record: value is NaN" "error stop iff_read_data: error reading data" mpi
 
 if [ "$rc" = 0 ]; then
   echo "STR ERRORS CHECK: PASS"

@@ -45,7 +45,9 @@
 #        shyelab   option and output errors     (shyelab_*.f90, elabutil.f90, ... #338)
 #        femelab, femadd, femdate, femcombine, shyproj  input and option
 #          errors, also through tselab and shyelab (#338); and all the
-#          records in out.fem of femadd and femdate (#566)
+#          records in out.fem of femadd and femdate (#566); and a FEM file
+#          with NaN, also read by shyplot: a message and exit 7 (#579; the
+#          routine that removed NaN trapped on it, exit 136)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -895,6 +897,23 @@ row 7 "error stop femcombine: opening error"                   femcombine one.fe
 row 7 "error stop femcombine: not compatible"                  femcombine one.fem small.fem
 row 7 "error stop femcombine: time error"                      femcombine one.fem late.fem
 row 7 "error stop femcombine: read error"                      femcombine cutdat.fem cutdat.fem
+# a value that is NaN (#579): in the last record, in the first, in layer 2
+sed '$s/2\.5/NaN/' one.fem                          > nan.fem
+sed '0,/2\.5/s//NaN/' one.fem                       > nan1.fem
+printf '%s\n' "0 3 957839 2 2 1 1" "20090101 0" "1. 2." "salinity" "2 2" \
+  "2 5. 1. 2." "2 5. 3. NaN"                       > nan3.fem
+sed 's/NaN/4./' nan3.fem                           > good3.fem
+[ "$(grep -c NaN nan.fem)$(grep -c NaN nan1.fem)$(grep -c NaN nan3.fem)$(grep -c NaN good3.fem)" = 1110 ] || row 0 "NaN in the inputs" false
+row 0 "time records read" femelab nan.fem
+row 0 "time records read" femelab -write good3.fem
+row 0 "total number of plots" shyplot -varnum 1 one.fem ../GRID/MM_coarse.bas
+row 7 "error reading data record: value is NaN"                femelab -out nan.fem
+row 7 "error reading data record: value is NaN"                femelab -write nan3.fem
+row 7 "error stop femelab: cannot read data record of file"    femelab -out nan1.fem
+row 7 "error stop femadd: read error"                          femadd nan.fem nan.fem
+row 7 "error stop femdate: read error"                         femdate -date0 2010-01-01 nan.fem
+row 7 "error stop femcombine: read error"                      femcombine one.fem nan.fem
+row 7 "error stop plot_fem_file: cannot read data record of file" shyplot -varnum 1 nan1.fem ../GRID/MM_coarse.bas
 row 7 "error stop set_projection: unknown projection"          shyproj ../GRID/MM_geo.grd
 row 7 "error stop set_projection: unknown projection"          shyproj -proj foo ../GRID/MM_geo.grd
 row 7 "error stop set_projection: missing parameters"          shyproj -proj GB ../GRID/MM_geo.grd

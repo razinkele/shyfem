@@ -1504,7 +1504,7 @@
 	write(6,*) 'error reading data: ',ierr
 	call iff_write_dtime('time: ',dtime)
 	call iff_print_file_info(id)
-	stop 'error stop iff_read_data'
+	call shympi_abort_internal('error stop iff_read_data: error reading data')
 	end subroutine iff_read_data
 
 !****************************************************************
