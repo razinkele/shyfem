@@ -30,6 +30,11 @@
 #      outside of the array were added, exit 99 (or a crash)
 #   8. #575, -bathy: a depth of 0 is kept if the variable has no
 #      _FillValue, and is missing if _FillValue is 0
+#   9. #576, NaN is a missing value: a file with NaN gives the same output
+#      as the same file with -999. Before #576 NaN was written, exit 99
+#  10. #577, a grid with one column or one row, and -domain limits in the
+#      wrong order: exit 7. Before #577 a floating point exception, and one
+#      point with exit 99
 #
 # Not reached here: failed allocations, internal errors, and all the stops
 # of elab_nc.f90, netcdf.f90 and netcdf_util.f90 (the library that
@@ -289,6 +294,52 @@ depth "0 6 -999"     dnone  ""
 depth "0 -6 999"     dnone  "" -invertdepth
 depth "-999 6 -999"  dzero  "topo:_FillValue = 0.f ;"
 depth "0 -999 -999"  dother "topo:FillValue_ = 6.f ;"
+
+echo "=== 9. NaN is a missing value (#576)"
+# miss NAME VALUE [SED-ARGUMENT...]: good.cdl with VALUE as _FillValue and as
+# some of the values: one of t2m, two layers of a column of so, one of topo
+miss() {
+  variant "$1" -e "s/float t2m(time, lat, lon) ;/& t2m:_FillValue = $2 ;/" \
+    -e "s/float so(time, depth, lat, lon) ;/& so:_FillValue = $2 ;/" \
+    -e "s/float topo(lat, lon) ;/& topo:_FillValue = $2 ;/" \
+    -e "s/t2m = 1,2,3/t2m = 1,$2,3/" -e "s/topo = 5,6,7/topo = 5,6,$2/" \
+    -e "s/ 2,2,2,2,2,2,2,2,2,2,2,2, 3,3/ 2,$2,2,2,2,2,2,2,2,2,2,2, 3,$2/" "${@:3}"
+}
+Y="s/lat = 45, 45.5, 46/lat = 45, 45.5, 47/"
+miss mnan NaNf;            miss mflag -999.f
+miss mnany NaNf -e "$Y";   miss mflagy -999.f -e "$Y"
+variant mnone -e "s/t2m = 1,2,3/t2m = 1,NaNf,3/" -e "s/topo = 5,6,7/topo = 5,6,NaNf/"
+# same_missing FILE A B OPTION...: A.nc and B.nc give the same FILE, which has
+# the flag and no NaN
+same_missing() {
+  good "$1" "${@:4}" "../$3.nc"; cp "run/$1" want 2>/dev/null
+  good "$1" "${@:4}" "../$2.nc"
+  cmp -s want "run/$1" || fail "$2 ${*:4}: $1 is not the same as from $3"
+  grep -qi nan "run/$1" && fail "$2 ${*:4}: NaN in $1"
+  grep -q -- "-999.000 " "run/$1" || fail "$2 ${*:4}: no -999 in $1"
+}
+same_missing out.fem   mnan  mflag  $T
+same_missing out.fem   mnan  mflag  $T -fact 2 -offset 1
+same_missing out.fem   mnan  mflag  -vars so -descrp salinity
+same_missing bathy.fem mnan  mflag  -bathy topo
+same_missing bathy.fem mnan  mflag  -bathy topo -invertdepth
+same_missing out.fem   mnany mflagy $T
+same_missing bathy_new.fem mnany mflagy -bathy topo
+# NaN without the attribute
+same_missing out.fem   mnone mflag  $T
+same_missing bathy.fem mnone mflag  -bathy topo
+
+echo "=== 10. one column or row, limits in the wrong order (#577)"
+E1='s/lon = 4 ;/lon = 1 ;/'; E2='s/lat = 3 ;/lat = 1 ;/'
+grep -q 'lon = 4 ;' good.cdl && grep -q 'lat = 3 ;' good.cdl || fail "good.cdl: other dimensions"
+small='/float so(/d; /float topo(/d; /float mask(/d; /^ so =/,/;$/d; /^ topo =/d; /^ mask =/d'
+variant onecol -e "$E1" -e "$small" -e 's/lon = 12, 12.5, 13, 13.5/lon = 12/' -e 's/t2m = .*/t2m = 1,2,3,4,5,6 ;/'
+variant onerow -e "$E2" -e "$small" -e 's/lat = 45, 45.5, 46/lat = 45/' -e 's/t2m = .*/t2m = 1,2,3,4,5,6,7,8 ;/'
+for f in onecol onerow; do
+  bad "check_regular_coords: less than 2 points"       nc2fem $T ../$f.nc
+done
+bad "handle_domain: limits in wrong order"             nc2fem $T -domain 13,45,12.2,46 $G
+bad "handle_domain: limits in wrong order"             nc2fem $T -domain 12,46,13,45 $G
 
 echo "$rows rows, $nfail failed"
 if [ "$nfail" = 0 ]; then echo "NC2FEM EXIT: PASS"; exit 0; fi

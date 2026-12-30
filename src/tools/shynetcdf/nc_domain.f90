@@ -184,6 +184,12 @@
 	dxxtot = 0
 	dyytot = 0
 
+	if( nx < 2 .or. ny < 2 ) then
+	  write(6,*) 'at least 2 points are needed in x and in y'
+	  write(6,*) 'nx,ny: ',nx,ny
+	  call error_stop('check_regular_coords','less than 2 points')
+	end if
+
 	xmin = minval(x)
 	xmax = maxval(x)
         xtot = xmax - xmin
@@ -550,6 +556,12 @@
 	call nc_get_domain(ix1,ix2,iy1,iy2,iz1,iz2)
 
 	if( n > 0 ) then
+	  if( xx0 > xx1 .or. yy0 > yy1 ) then
+	    write(6,*) 'the domain needs x0<=x1 and y0<=y1'
+	    write(6,*) 'domain given: ',xx0,yy0,xx1,yy1
+	    call error_stop('handle_domain','limits in wrong order')
+	  end if
+
 	  tolx = eps*dx + 4.*spacing(max(abs(x0),abs(x1)))	!rounding
 	  toly = eps*dy + 4.*spacing(max(abs(y0),abs(y1)))
 	  if( xx0 > x1+tolx .or. xx1 < x0-tolx .or.			&
