@@ -1033,6 +1033,10 @@ for v in pair one back far missing; do par "s_$v" sect "vsect = '$v.txt'"; done
 row 0 "total number of plots:            2" shyplot -varid 1 $HY s_pair.str
 row 0 "total number of plots:            2" shyplot -varid 2 $HY s_pair.str
 row 0 "total number of plots:            2" shyplot -varid 2 ../mm_ef.hydro.shy s_pair.str
+# the length of the section [m], from the grid files: 551.98 on MM_coarse
+# (metres; read as degrees it was 1.e5 times too long), 551.79 on MM_geo
+row 0 "    2      551.98" shyplot -varid 1 ../mm_ef.hydro.shy s_pair.str
+row 0 "    2      551.79" shyplot -varid 1 $HY s_pair.str
 row 7 "error stop line_read_nodes: no such file"               shyplot -varid 1 $HY s_missing.str
 row 7 "error stop line_read_nodes: need at least two nodes"    shyplot -varid 1 $HY s_one.str
 row 7 "error stop make_proj_dir: no direction of section"      shyplot -varid 1 $HY s_back.str
