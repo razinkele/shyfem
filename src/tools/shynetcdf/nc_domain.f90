@@ -38,6 +38,8 @@
 ! 16.02.2019	ggu	changed VERS_7_5_60
 ! 22.10.2019	ggu	check in check_regular_coords() for negative vals
 ! 25.04.2025	ggu	use ncnames_get_dim_coord_info() to find coord name
+! 30.12.2026	arb	grid irregular only in x, or rotated, is not regular (#570)
+! 30.12.2026	arb	rounding in handle_irregular_domain() (#572)
 !
 !*****************************************************************
 !*****************************************************************
@@ -164,6 +166,7 @@
         real xtot,ytot,eps,dx,dy,dxx,dyy
 	real xmin,xmax,ymin,ymax
 	real dxmin,dxmax,dymin,dymax
+	real xskew,yskew,epsx,epsy
 	real flag,epsilon
 	double precision dxxtot,dyytot
 	integer dim_size
@@ -184,7 +187,13 @@
 	xmin = minval(x)
 	xmax = maxval(x)
         xtot = xmax - xmin
-        eps = epsilon * xtot
+! far from 0 the rounding of single precision makes equal steps differ by
+! some units in the last digit of the coordinates (at most a tenth of the
+! mean step is allowed for this)
+        epsx = epsilon * xtot						&
+     &		+ min( 4.*spacing(max(abs(xmin),abs(xmax)))		&
+     &		, 0.1*xtot/(nx-1) )
+        eps = epsx
         dx = x(2,1) - x(1,1)
 	dxmin = dx
 	dxmax = dx
@@ -211,7 +220,7 @@
           bx_invert = .true.
           dxx = -dxx
 	else if( dxmax-dxmin < eps ) then
-	  bregular = .true.
+	  !regular in x: bregular is left as it is
 	else
 	  write(6,*) 'coords are irregular...' 
 	  write(6,*) dxmin,dxmax,dxmax-dxmin,eps
@@ -221,7 +230,10 @@
 	ymin = minval(y)
 	ymax = maxval(y)
         ytot = ymax - ymin
-        eps = epsilon * ytot
+        epsy = epsilon * ytot						&
+     &		+ min( 4.*spacing(max(abs(ymin),abs(ymax)))		&
+     &		, 0.1*ytot/(ny-1) )
+        eps = epsy
         dy = y(1,2) - y(1,1)
 	dymin = dy
 	dymax = dy
@@ -248,13 +260,30 @@
           by_invert = .true.
           dyy = -dyy
 	else if( dymax-dymin < eps ) then
-	  bregular = .true.
+	  !regular in y: bregular is left as it is
 	else
 	  write(6,*) 'coords are irregular...' 
 	  write(6,*) dymin,dymax,dymax-dymin,eps
 	  bregular = .false.
 	end if
 	  
+! the spacing of a rotated grid is constant too: x must not change with iy
+! and y must not change with ix
+
+	xskew = 0.
+	yskew = 0.
+        do iy=1,ny
+          do ix=1,nx
+	    xskew = max(xskew,abs(x(ix,iy)-x(ix,1)))
+	    yskew = max(yskew,abs(y(ix,iy)-y(1,iy)))
+          end do
+        end do
+	if( xskew > epsx .or. yskew > epsy ) then
+	  write(6,*) 'coords are rotated or skewed...' 
+	  write(6,*) xskew,yskew,epsx,epsy
+	  bregular = .false.
+	end if
+
 	if( bdebug ) then
 	  write(6,*) 'info check_regular_coords -----------------'
 	  write(6,*) 'bregular: ',bregular
@@ -560,7 +589,8 @@
 	real flag
 	real xt,yt,xtt,ytt
 	real x00,y00,x11,y11
-	real, save :: eps = 1.e-5
+	real tolx,toly
+	real, parameter :: eps = 1.e-3
 	integer nxx,nyy
 	integer ix1,ix2,iy1,iy2,iz1,iz2
 
@@ -595,7 +625,14 @@
 	xtt = (nxx-1) * dx
 	ytt = (nyy-1) * dy
 
-	if( xtt < xt .or. ytt < yt .or. nxx < 2 .or. nyy < 2 ) then
+! the checks allow for rounding in single precision: a small part of the
+! step, and some units in the last digit of the coordinates
+
+	tolx = eps*dx + 4.*spacing(max(abs(x0),abs(x1)))
+	toly = eps*dy + 4.*spacing(max(abs(y0),abs(y1)))
+
+	if( xtt < xt-tolx .or. ytt < yt-toly				&
+     &			.or. nxx < 2 .or. nyy < 2 ) then
 	  write(6,*) nx,ny,nxx,nyy
 	  write(6,*) dx,dy
 	  write(6,*) x0,y0,x1,y1
@@ -608,7 +645,8 @@
 	x11 = x00 + (nxx-1) * dx
 	y11 = y00 + (nyy-1) * dy
 
-	if( x0 < x00 .or. y00 < y00 .or. x1 > x11 .or. y1 > y11 ) then
+	if( x0 < x00-tolx .or. y0 < y00-toly				&
+     &			.or. x1 > x11+tolx .or. y1 > y11+toly ) then
 	  write(6,*) nx,ny,nxx,nyy
 	  write(6,*) dx,dy
 	  write(6,*) x0,y0,x1,y1
