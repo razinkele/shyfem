@@ -252,12 +252,21 @@ placed irregular 100 ly -bathy topo -domain 0.05,0.05
 grid lrnd "0 0.01 0.02 0.049" "45 45.5 46" 1;  placed irregular 9 lrnd
 
 echo "=== 7. -domain on a regular grid: limits at or beyond its last point (#574)"
-placed regular 12 lreg -domain 12,45,13.5,46
-placed regular 12 lreg -bathy topo -domain 11,44,14,47
-placed regular 9  lreg -domain 12.6,45,14,46
-placed regular 8  lreg -domain 12,45.6,13.4,47
-placed regular 1  lreg -domain 13.5,46,14,47
-placed regular 12 lfar -domain 150.1,45,150.109,46
+# cut_to "NX NY X0 Y0" NAME OPTION...: the output grid is exactly this part of the
+# grid NAME, and every value is right at its place
+cut_to() {
+  local w=$1 v; shift; set -- $w "$@"
+  placed regular $(($1 * $2)) "${@:5}"
+  v=$(awk 'NR == 3 { print $1+0, $2+0, $3+0, $4+0 }' run/out.fem 2>/dev/null)
+  [ "$v" = "$w" ] || fail "${*:5}: the output grid is $v, want $w"
+}
+cut_to "4 3 12 45"     lreg -domain 12,45,13.5,46
+cut_to "4 3 12 45"     lreg -bathy topo -domain 11,44,14,47
+cut_to "3 3 12.5 45"   lreg -domain 12.6,45,14,46
+cut_to "4 2 12 45.5"   lreg -domain 12,45.6,13.4,47
+cut_to "1 1 13.5 46"   lreg -domain 13.5,46,14,47
+cut_to "2 2 12 45"     lreg -domain 11,44,12.2,45.2
+cut_to "4 3 150.1 45"  lfar -domain 150.1,45,150.109,46
 # 3D: the limits of the whole grid give the same file as no limits
 good out.fem -vars so -descrp salinity $G; cp run/out.fem so.fem
 good out.fem -vars so -descrp salinity -domain 12,45,13.5,46 $G
