@@ -699,6 +699,7 @@
 	use plot_fonts
 
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 
 	character*(*) title
@@ -950,7 +951,7 @@
  1000	format(i5,4f14.4,5x,a10)
    99	continue
 	write(6,*) 'value = ',value
-	stop 'error stop colbar: value too big to handle'
+	call tool_error_stop('colbar','value too big to handle')
 	end
 
 ! ************************************************************
@@ -997,16 +998,17 @@
 !  error message for legend
 
 	use legend
+	use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
 	if( nlegdi .ne. legdim ) then
                 write(6,*) 'internal error: nlegdi .ne. legdim'
-                stop 'error stop legerr: nlegdi'
+                call tool_error_stop('legerr','nlegdi')
         else
                 write(6,*) 'too many legends'
                 write(6,*) 'increase legdim in legend.h'
-                stop 'error stop legerr: legdim'
+                call tool_error_stop('legerr','legdim')
         end if
 
         end
@@ -1018,6 +1020,7 @@
 !  reads legend from str file
 
 	use legend
+	use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -1042,7 +1045,7 @@
 		write(6,*) trim(line(i:))
 		write(6,*) 'error processing legend'
 		write(6,*) '(old legend format has been discontinued)'
-		stop 'error stop legrd: no keyword found'
+		call tool_error_stop('legrd','no keyword found')
 	    end if
 	  end if
 	    
@@ -1077,6 +1080,7 @@
 ! 		1	gives 1 2 3 4 ...
 
 	use legend
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -1178,11 +1182,11 @@
    98	continue
 	write(6,*) 'unknown keyword ',keyword
 	write(6,*) line
-	stop 'error stop newleg: read error'
+	call tool_error_stop('newleg','read error')
    99	continue
 	write(6,*) 'error reading legend: '
 	write(6,*) line
-	stop 'error stop newleg: read error'
+	call tool_error_stop('newleg','read error')
 	end
 
 ! ************************************************************
@@ -1192,6 +1196,7 @@
 !  plots legend
 
 	use legend
+	use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -1312,7 +1317,7 @@
 	return
    99	continue
 	write(6,*) 'Unknown keyword ',what
-	stop 'error stop legplo: keyword error'
+	call tool_error_stop('legplo','keyword error')
 	end
 
 ! *****************************************************************
@@ -1354,6 +1359,7 @@
 !  plots wind vector
 
         use para
+        use mod_error_stop, only: tool_error_stop => error_stop
         implicit none
 
         real x,y
@@ -1442,7 +1448,7 @@
           call convert_wind(s,d,u,v)
         else
           write(6,*) 'iwtype = ',iwtype
-          stop 'error stop legwind: impossible value for iwtype'
+          call tool_error_stop('legwind','impossible value for iwtype')
         end if
 
         write(6,*) 'wind legend: ',x,y,s,d,u,v,scwind
@@ -1491,6 +1497,7 @@
 !  plots date legend
 
         use para
+        use mod_error_stop, only: tool_error_stop => error_stop
         implicit none
 
         integer it,iday,ihour
@@ -1582,7 +1589,7 @@
 	  line(11:) = '  '
         else
           write(6,*) 'idate = ',idate
-          stop 'error stop legdate: impossible value for idate'
+          call tool_error_stop('legdate','impossible value for idate')
         end if
 
 	if( sdate .gt. 0 ) call qtxts(sdate)

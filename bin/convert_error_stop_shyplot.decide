@@ -1,0 +1,38 @@
+# decisions for bin/convert_error_stop.py on src/tools/shyplot at 35e671fc
+# (line numbers of the original files), #338. Run with --rename: shyplot
+# uses shympi, whose own error_stop exits 33.
+# Stay bare stops, the end of a good run: shyplot.f90:979 and :1426 (-info)
+# and :1162 ('shyplot: done').
+# Not converted: genutil.f (3 stops, fixed form, its routines have no caller).
+# Not converted, not compiled: line_nodes.f90, color/, taylor/, util/.
+mod_hydro_plot.f90:201  mod_hydro_plot_regular_init|incompatible params
+supout.f90:836    femopen|regular file is 3D
+supout.f90:842    femopen|basin and simulation do not fit
+supout.f90:997    femnext|regular file is 3D
+supbas.f90:693    boundline|cannot read boundary line file
+supint.f90:387    intlev|error in lmax
+subnsa.f90:180    nlsa|section not recognized
+subnsa.f90:229    rdtita|error in section $title
+color_table.f90:118  colrd|variable is no vector
+color_table.f90:136  colrd|need one more color than isovalue
+color_table.f90:186  colchk|need one more color than isovalue
+col.f90:285       colsetup|internal error (1)
+col.f90:309       colsetup|internal error (2)
+col.f90:310       colsetup|internal error (3)
+supsim.f90:1500   plo3vel|internal error (1)
+shyplot.f90:300   plot_lgr_file|cannot open file
+shyplot.f90:862   plot_shy_file|cannot open file
+shyplot.f90:1252  plot_fem_file|no file given
+shyplot.f90:1256  plot_fem_file|cannot open file
+shyplot.f90:1419  plot_fem_file|no such variable in file
+shyplot.f90:1422  plot_fem_file|need two variables for directional plot
+shyplot.f90:1441  plot_fem_file|cannot open file
+shyplot.f90:1609  plot_fem_file|internal error (9)
+shyplot.f90:1658  plot_fem_file|cannot change number of variables
+shyplot.f90:1666  plot_fem_file|cannot read second header of file
+shyplot.f90:1670  plot_fem_file|cannot read header of file
+shyplot.f90:1886  directional_init|error in variables
+shyplot.f90:2053  choose_var|varnum too big
+shyplot.f90:2070  choose_var|no variable given
+shyplot.f90:2106  choose_var|no such variable in file
+shyplot.f90:2112  choose_var|no such layer

@@ -99,6 +99,7 @@
 	use basin
 
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 
 	logical bvel			!plot velocities
@@ -193,10 +194,10 @@
 	  call getfnm('vsect',file)
 	  isphe = nint(getpar('isphe'))
 	  allocate(hev(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call tool_error_stop('plot_sect','allocation failed')
 	  call makehev(hev)
 	  allocate(hkv(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call tool_error_stop('plot_sect','allocation failed')
 	  call makehkv(hkv)
 	  call line_read_nodes(file,nldim,n,nodes)
           bsmt = nint(getpar('bsmt'))
@@ -1354,6 +1355,7 @@
 	subroutine line_find_elements(n,nodes,nlv,nen3v,hev,hm3v,hlv &
      &					,elems,helems,lelems,lnodes,hkv &
      &					,bsmt)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  finds elements along line given by nodes
 ! 
@@ -1463,12 +1465,13 @@
    99	continue
 	write(6,*) 'These nodes are not linked by any element'
 	write(6,*) 'please revise your node list'
-	stop 'error stop line_find_elements: cannot find elements'
+	call tool_error_stop('line_find_elements','cannot find elements')
 	end
 
 ! ************************************************************************
 
 	subroutine line_read_nodes(file,ndim,n,nodes)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  reads line given by nodes
 
@@ -1493,7 +1496,7 @@
 	  read(iunit,*,end=2) nn
 	  if( nn .le. 0 ) goto 2
 	  n = n + 1
-	  if( n .gt. ndim ) stop 'error stop line_read_nodes: ndim'
+	  if( n .gt. ndim ) call tool_error_stop('line_read_nodes','ndim')
 	  k = ipint(nn)
 	  if( k .le. 0 ) then
 	    write(6,*) 'no such node: ',nn
@@ -1513,16 +1516,17 @@
    98	continue
 	write(6,*) 'Some nodes are not existing'
 	write(6,*) 'please revise your node list'
-	stop 'error stop line_read_nodes: no such nodes'
+	call tool_error_stop('line_read_nodes','no such nodes')
    99	continue
 	write(6,*) 'Cannot open section file: '
 	write(6,*) file
-	stop 'error stop line_read_nodes: no such file'
+	call tool_error_stop('line_read_nodes','no such file')
 	end
 
 ! ************************************************************************
 
 	subroutine set_max_dep_lay(nlv,hlv,rdmax,llmax,hvmax,lvmax)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  sets hvmax and lvmax
 
@@ -1541,7 +1545,7 @@
         if( hvmax .gt. 0. .and. lvmax .gt. 0 ) then
           write(6,*) 'hvmax,lvmax: ',hvmax,lvmax
           write(6,*) 'only one of hvmax - lvmax can be given'
-          stop 'error stop set_max_dep_lay: hvmax/lvmax'
+          call tool_error_stop('set_max_dep_lay','hvmax/lvmax')
         end if
 
         if( hvmax .gt. 0. ) then	!works also for sigma layers -> max
@@ -1576,6 +1580,7 @@
 ! ************************************************************************
 
 	subroutine find_nc(x,nc)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  finds first significant position of x after decimal point - returns in nc
 
@@ -1601,7 +1606,7 @@
 	  nc = nc + 1
 	end do
 
-	if( nc .gt. 100 ) stop 'error stop find_nc: too many iterations'
+	if( nc .gt. 100 ) call tool_error_stop('find_nc','too many iterations')
 
 	end
 
@@ -1700,6 +1705,7 @@
 	subroutine plot_date_on_sect
 
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 
 	integer idate,sdate
@@ -1710,7 +1716,7 @@
 
         idate = nint(getpar('idate'))
 	if( idate .le. 0 ) return
-	if( idate > 1 ) stop 'error stop plot_date_on_sect: idate > 1'
+	if( idate > 1 ) call tool_error_stop('plot_date_on_sect','idate > 1')
 
 	call qworld(0.,0.,1.,1.)
 

@@ -120,13 +120,14 @@
 ! **********************************************************
 
         subroutine velopen
+        use mod_error_stop, only: tool_error_stop => error_stop
 
 !  opens velocity file (2d and 3d)
 
         implicit none
 
         !call ousopen
-	stop 'error stop velopen: no more OUS files'
+	call tool_error_stop('velopen','no more OUS files')
 
         end
 
@@ -180,8 +181,9 @@
         end
 
         subroutine ousopen
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
-	stop 'error stop velopen: no more OUS files'
+	call tool_error_stop('velopen','no more OUS files')
 	end
 
         function ousnext(it)
@@ -218,6 +220,7 @@
 	use mod_hydro_plot
 
         use para
+        use mod_error_stop, only: tool_error_stop => error_stop
         implicit none
 
 	logical bset
@@ -231,7 +234,7 @@
 	if( ianopl >= 0 .and. iadopl >= 0 ) then
 	  write(6,*) 'ianopl,iadopl: ',ianopl,iadopl
 	  write(6,*) 'only one of ianopl,iadopl can be given'
-	  stop 'error stop adjust_no_plot_area: ianopl,iadopl'
+	  call tool_error_stop('adjust_no_plot_area','ianopl,iadopl')
 	end if
 
 	if( iadopl >= 0 ) then
@@ -394,8 +397,9 @@
         end
 
 	subroutine waveopen
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
-	stop 'error stop waveopen: no more NOS files'
+	call tool_error_stop('waveopen','no more NOS files')
         end
 
 ! ******************************************************
@@ -420,9 +424,10 @@
         end
 
 	subroutine nosopen(type)
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 	character*(*) type
-	stop 'error stop nosopen: no more NOS files'
+	call tool_error_stop('nosopen','no more NOS files')
         end
 
 ! ******************************************************
@@ -500,6 +505,7 @@
 ! ******************************************************
 
 	subroutine fvlopen(type)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  opens FVL file and reads header
 
@@ -507,7 +513,7 @@
 
 	character*(*) type
 
-	stop 'error stop velopen: no more OUS files'
+	call tool_error_stop('velopen','no more OUS files')
 
 	end
 
@@ -562,12 +568,13 @@
 	use mod_depth
 	use levels
 	use basin, only : nkn,nel,ngr,mbw
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
 	character*(*) type
 
-	stop 'error stop velopen: no more EOS files'
+	call tool_error_stop('velopen','no more EOS files')
 
 	end
 
@@ -630,6 +637,7 @@
 ! ******************************************************
 
 	subroutine array_check(n,a1,a2,text)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  checks if arrays are equal
 
@@ -646,7 +654,7 @@
 	  if( a1(i) .ne. a2(i) ) then
 	    write(6,*) text,' : arrays differ'
 	    write(6,*) n,i,a1(i),a2(i)
-	    stop 'error stop array_check: arrays differ'
+	    call tool_error_stop('array_check','arrays differ')
 	  end if
 	end do
 
@@ -655,6 +663,7 @@
 ! ******************************************************
 
 	subroutine array_i_check(n,a1,a2,text)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  checks if arrays are equal
 
@@ -671,7 +680,7 @@
 	  if( a1(i) .ne. a2(i) ) then
 	    write(6,*) text,' : arrays differ'
 	    write(6,*) n,i,a1(i),a2(i)
-	    stop 'error stop array_check: arrays differ'
+	    call tool_error_stop('array_check','arrays differ')
 	  end if
 	end do
 
@@ -736,6 +745,7 @@
 	use basin, only : nkn,nel,ngr,mbw
 	use simul
 	use supout
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -765,7 +775,7 @@
 
 	if( nunit .le. 0 ) then
                 write(6,*) file
-		stop 'error stop femopen: cannot open FEM file'
+		call tool_error_stop('femopen','cannot open FEM file')
         else
                 write(6,*) 'File opened :'
                 inquire(nunit,name=file)
@@ -780,7 +790,7 @@
 
 	if( ierr .ne. 0 ) then
 		write(6,*) 'ierr = ',ierr
-		stop 'error stop femopen: error reading header'
+		call tool_error_stop('femopen','error reading header')
 	end if
 
 	bregdata = fem_file_regular(ntype) > 0
@@ -814,7 +824,7 @@
 
 	if( ierr .ne. 0 ) then
 		write(6,*) 'ierr = ',ierr
-		stop 'error stop femopen: error reading hlv'
+		call tool_error_stop('femopen','error reading hlv')
 	end if
 
 	call level_k2e_sh
@@ -833,13 +843,13 @@
 	write(6,*) 'error in parameters : regular - lmax'
 	write(6,*) 'the file is regular and 3D'
 	write(6,*) 'Cannot handle interpolation yet'
-	stop 'error stop femopen'
+	call tool_error_stop('femopen','regular file is 3D')
    99	continue
 	write(6,*) 'error in parameters : basin - simulation'
 	write(6,*) 'nkn : ',nkn,np
 	write(6,*) 'nlv : ',nlvdi,lmax
 	write(6,*) 'parameters are different between basin and simulation'
-	stop 'error stop femopen'
+	call tool_error_stop('femopen','basin and simulation do not fit')
 	end
 
 ! ******************************************************
@@ -877,7 +887,7 @@
 
 	integer fem_file_regular
 
-	if( nlvddi .ne. nlvdi ) stop 'error stop femnext: nlvddi'
+	if( nlvddi .ne. nlvdi ) call tool_error_stop('femnext','nlvddi')
 
 	call femini
 	nunit = nunit_fem
@@ -906,10 +916,10 @@
 	  !write(6,*) 'not yet ready for regular grid...'
 	  !stop
 	  allocate(p3read(nlvddi,np,2),v1v(np),stat=ierr_alloc)
-	  if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr_alloc /= 0 ) call tool_error_stop('femnext','allocation failed')
 	else
 	  allocate(p3read(nlvddi,nkn,2),v1v(nkn),stat=ierr_alloc)
-	  if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr_alloc /= 0 ) call tool_error_stop('femnext','allocation failed')
 	end if
 	write(6,*) 'p3read allocated: ',nlvddi,nkn,np,2
 	p3read = 0.
@@ -994,10 +1004,10 @@
 	write(6,*) 'error in parameters : regular - lmax'
 	write(6,*) 'the file is regular and 3D'
 	write(6,*) 'Cannot handle interpolation yet'
-	stop 'error stop femopen'
+	call tool_error_stop('femnext','regular file is 3D')
    99	continue
 	write(6,*) 'nkn,np: ',nkn,np
-	stop 'error stop femnext: np different from nkn'
+	call tool_error_stop('femnext','np different from nkn')
 	end
 
 ! ******************************************************

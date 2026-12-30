@@ -88,6 +88,7 @@
 	use mod_hydro
 	use levels
 	use basin, only : nkn,nel,ngr,mbw
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -110,7 +111,7 @@
 	return
    99	continue
 	write(6,*) 'ie,l,h: ',ie,l,h
-	stop 'error stop make_vel_from_tra: zero depth'
+	call tool_error_stop('make_vel_from_tra','zero depth')
 	end
 
 ! *******************************************************************

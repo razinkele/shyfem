@@ -125,6 +125,7 @@
 !  sets up color table after read from $color section
 
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 	logical bdebug
 	integer niso,nisomx,nisodf
@@ -168,7 +169,7 @@
 	if( colmin .eq. colmax ) then
 	  write(6,*) 'colmin/max : ',colmin,colmax
 	  write(6,*) 'values must be different...'
-	  stop 'error stop colsetup: colmin/max'
+	  call tool_error_stop('colsetup','colmin/max')
 	end if
 
 	bisord = nisord .gt. 0		!isovalues have been read
@@ -194,7 +195,7 @@
 		write(6,*) '  are not compatible. There must be'
 		write(6,*) '  one color more than isovalues.'
 		write(6,*) 'nisord, ncolrd : ',nisord,ncolrd
-		stop 'error stop colsetup: nisord/ncolrd'
+		call tool_error_stop('colsetup','nisord/ncolrd')
 	    end if
 	  end if
 
@@ -211,11 +212,11 @@
 
 	  if( niso .le. 0 ) then
 	    write(6,*) 'Cannot use only one color.'
-	    stop 'error stop colsetup: niso'
+	    call tool_error_stop('colsetup','niso')
 	  else if( niso .eq. 1 ) then
 	    if( .not. bisord .and. valmax .ne. valmin ) then
 	      write(6,*) 'One isovalue only possible for valmin=valmax'
-	      stop 'error stop colsetup: niso'
+	      call tool_error_stop('colsetup','niso')
 	    end if
 	  end if
 
@@ -236,7 +237,7 @@
 	    if( niso .le. 0 ) then
 	      write(6,*) 'Error computing niso.'
 	      write(6,*) 'If dval < 0 then valmax < valmin.'
-	      stop 'error stop colsetup: niso'
+	      call tool_error_stop('colsetup','niso')
 	    end if
 	  else
 	    if( niso .le. 0 ) niso = nisodf
@@ -266,7 +267,7 @@
 	  write(6,*) 'Value of niso > nisomx.'
 	  write(6,*) 'niso,nisomx : ',niso,nisomx
 	  write(6,*) 'Either reduce iso-values or increase nisomx.'
-	  stop 'error stop colsetup: nisomx'
+	  call tool_error_stop('colsetup','nisomx')
 	end if
 
 	call putpar('niso',float(niso))
@@ -282,7 +283,7 @@
 ! 	  no automatic evaluation -> set up everything
 ! 	  --------------------------------------------
 
-	  if( niso .le. 0 ) stop 'internal error colsetup (1)'
+	  if( niso .le. 0 ) call tool_error_stop('colsetup','internal error (1)')
 
 	  if( .not. bcolrd ) then
 	    call mkval(niso+1,ciso,colmin,colmax,0.,0)
@@ -306,8 +307,8 @@
 	    if( .not. bcolrd ) then
 	      call mkval(niso+1,ciso,colmin,colmax,0.,0)
 	    end if
-	    if( bisord ) stop 'internal error colsetup (2)'
-	    if( valmin .ne. valmax ) stop 'internal error colsetup (3)'
+	    if( bisord ) call tool_error_stop('colsetup','internal error (2)')
+	    if( valmin .ne. valmax ) call tool_error_stop('colsetup','internal error (3)')
 
 	  end if
 
@@ -339,6 +340,7 @@
 !  sets up color table in automatic mode
 
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 
 	real valmin,valmax		!min/max for array of values
@@ -374,7 +376,7 @@
 	  end if
 	end if
 
-	if( icauto .lt. 0 ) stop 'error stop colauto: no initialization'
+	if( icauto .lt. 0 ) call tool_error_stop('colauto','no initialization')
 	if( icauto .eq. 0 ) return
 
 ! -------------------------------------------------
@@ -466,12 +468,12 @@
 	    write(6,*) 'Error computing niso.'
 	    write(6,*) dval,valmin,valmax,niso
 	    write(6,*) 'If dval < 0 then valmax < valmin.'
-	    stop 'error stop colauto: niso'
+	    call tool_error_stop('colauto','niso')
 	  else if( niso .gt. nisomx ) then
 	    write(6,*) 'Value of niso > nisomx.'
 	    write(6,*) 'niso,nisomx : ',niso,nisomx
 	    write(6,*) 'Either increase dval or increase nisomx.'
-	    stop 'error stop colauto: nisomx'
+	    call tool_error_stop('colauto','nisomx')
 	  end if
 
 ! 	  ----------------------------------------
@@ -552,6 +554,7 @@
 ! **********************************************************
 
 	subroutine mkval(nn,array,amin,amax,da,ilog)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  makes array of values
 ! 
@@ -591,7 +594,7 @@
 	    if( amin .le. 0 ) then
 	      write(6,*) 'amin,amax: ',amin,amax
 	      write(6,*) 'need amin > 0 for logarithmic scale'
-	      stop 'error stop mkval: amin <= 0'
+	      call tool_error_stop('mkval','amin <= 0')
 	    end if
 	    do i=1,n
               r = float(i-1)/(n-1)
@@ -610,7 +613,7 @@
 	    end do
 	  else
 	    write(6,*) 'nn,da,ilog: ',nn,da,ilog
-	    stop 'error stop mkval: error in parameters'
+	    call tool_error_stop('mkval','error in parameters')
 	  end if
 	else					!linear division
 	  do i=1,n
@@ -707,6 +710,7 @@
 	subroutine admin_color_table
 
 	use color
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -731,7 +735,7 @@
 
 	call read_colormap(cfile,cname,imap,coldim,coltab,berr)
 	if( berr ) then
-	  stop 'error stop admin_color_table: reading colormap'
+	  call tool_error_stop('admin_color_table','reading colormap')
 	end if
 	call set_max_color(coldim,coltab,icmax)
 

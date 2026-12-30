@@ -114,6 +114,7 @@
 	use timlim
 
         use para
+        use mod_error_stop, only: tool_error_stop => error_stop
         implicit none
 
 	integer iauto
@@ -123,7 +124,7 @@
 
 	iauto = nint(dgetpar('iauto'))
 	if( iauto .le. 0 ) then
-	  stop 'error stop  ptime_min_max: not ready for iauto=0'
+	  call tool_error_stop('ptime_min_max','not ready for iauto=0')
 	end if
 
 	itanf = nint(dgetpar('itanf'))

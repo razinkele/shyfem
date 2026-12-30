@@ -87,6 +87,7 @@
 !  this is not called anymore - the setup is done in colchk
 
 	use color
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -115,16 +116,16 @@
             if( mode .eq. 2 ) then
 	      if( name .ne. 'color' .and. name .ne. 'isoval' ) then
 		write(6,*) 'Variable is no vector : ',name
-		stop 'error stop : colrd'
+		call tool_error_stop('colrd','variable is no vector')
 	      end if
 	    end if
             if( name .eq. 'color' ) then
                 ncolrd = ncolrd + 1
-		if( ncolrd .gt. ndim+1 ) stop 'error stop colrd: dimension'
+		if( ncolrd .gt. ndim+1 ) call tool_error_stop('colrd','dimension')
                 ciso(ncolrd) = value
             else if( name .eq. 'isoval' ) then
                 nisord = nisord + 1
-		if( nisord .gt. ndim ) stop 'error stop colrd: dimension'
+		if( nisord .gt. ndim ) call tool_error_stop('colrd','dimension')
                 fiso(nisord) = value
 	    end if
         end do
@@ -133,7 +134,7 @@
 	  if( nisord + 1 .ne. ncolrd ) then
 		write(6,*) 'ncolrd,nisord: ',ncolrd,nisord
 		write(6,*) 'There must be one more color than isovalue'
-		stop 'error stop : colrd'
+		call tool_error_stop('colrd','need one more color than isovalue')
 	  end if
 	end if
 
@@ -154,6 +155,7 @@
 
 	use color
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -173,8 +175,8 @@
 	  call para_get_array_size('isoval',nisord)
 	end if
 
-	if( ncolrd .gt. ndim+1 ) stop 'error stop colchk: dimension'
-	if( nisord .gt. ndim ) stop 'error stop colchk: dimension'
+	if( ncolrd .gt. ndim+1 ) call tool_error_stop('colchk','dimension')
+	if( nisord .gt. ndim ) call tool_error_stop('colchk','dimension')
 
 	!call para_info_name('color')
 	!call para_info_name('isoval')
@@ -183,7 +185,7 @@
 	  if( nisord + 1 .ne. ncolrd ) then
 		write(6,*) 'ncolrd,nisord: ',ncolrd,nisord
 		write(6,*) 'There must be one more color than isovalue'
-		stop 'error stop : colchk'
+		call tool_error_stop('colchk','need one more color than isovalue')
 	  end if
 	end if
 
@@ -211,6 +213,7 @@
 !  debug write of color
 
 	use color
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -235,7 +238,7 @@
 	return
    99	continue
 	write(6,*) 'unrealistic values for nisord or ncolrd'
-	stop 'error stop coltst: nisord/ncolrd'
+	call tool_error_stop('coltst','nisord/ncolrd')
 	end
 
 ! ************************************************************
@@ -251,6 +254,7 @@
 !  sets colors and isolevels
 
 	use color
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -262,7 +266,7 @@
 
 	if( nval .gt. isopar .or. nval .lt. 0 ) then
 		write(6,*) 'nval,isopar: ',nval,isopar
-		stop 'error stop colcopy: error in parameters'
+		call tool_error_stop('colcopy','error in parameters')
 	end if
 
 	isoanz = nval
@@ -589,6 +593,7 @@
 !  changes color using the actual color table
 
 	use color
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -620,7 +625,7 @@
 	  call col_cust( col )
 	else
 	  write(6,*) 'icoltab = ',icoltab
-	  stop 'error stop qsetc: no such color table'
+	  call tool_error_stop('qsetc','no such color table')
 	end if
 
 	end
