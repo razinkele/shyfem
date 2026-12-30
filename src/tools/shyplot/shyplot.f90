@@ -777,6 +777,7 @@
 	use elabtime
 	use shyfile
 	use shyutil
+	use shympi, only: shympi_init
 
         use basin
         use levels
@@ -882,6 +883,8 @@
 	call shy_copy_basin_from_shy(id)
 	call shy_copy_levels_from_shy(id)
 	call bash_verbose(bsdebug)
+
+        call shympi_init(.false.)
 
         call mod_depth_init(nkn,nel)
 	call allocate_2d_arrays

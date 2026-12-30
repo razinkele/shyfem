@@ -50,7 +50,8 @@
 #          routine that removed NaN trapped on it, exit 136)
 #        shyplot   a variable, layer or record that is not there, FEM files
 #          and basins that do not fit, parameter files it cannot use; and
-#          -info without a variable, exit 0 (#338)
+#          -info without a variable, exit 0 (#338); vertical sections of a
+#          .shy file, also at rest (#583)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -1021,6 +1022,21 @@ row 7 "error stop legdate: impossible value for idate"         shyplot $BA idate
 row 7 "error stop plo2vel: value not allowed for ioverl"       shyplot -varid 2 $HY ioverl.str
 row 7 "error stop plot_obs_points: file"                       shyplot $BA obsmis.str
 row 7 "error stop plot_obs_points: read error"                 shyplot $BA obsbad.str
+# a vertical section of a .shy file (#583): it ended with a segmentation
+# fault; mm_ef has no forcing, a record at rest divided by a velocity of 0;
+# 334, 828, 58 are nodes of GRID/MM_coarse.grd, the first two adjacent
+printf '334\n828\n0\n' > pair.txt
+printf '334\n0\n' > one.txt
+printf '334\n828\n334\n0\n' > back.txt
+printf '334\n58\n0\n' > far.txt
+for v in pair one back far missing; do par "s_$v" sect "vsect = '$v.txt'"; done
+row 0 "total number of plots:            2" shyplot -varid 1 $HY s_pair.str
+row 0 "total number of plots:            2" shyplot -varid 2 $HY s_pair.str
+row 0 "total number of plots:            2" shyplot -varid 2 ../mm_ef.hydro.shy s_pair.str
+row 7 "error stop line_read_nodes: no such file"               shyplot -varid 1 $HY s_missing.str
+row 7 "error stop line_read_nodes: need at least two nodes"    shyplot -varid 1 $HY s_one.str
+row 7 "error stop make_proj_dir: no direction of section"      shyplot -varid 1 $HY s_back.str
+row 7 "error stop line_find_elements: cannot find elements"    shyplot -varid 1 $HY s_far.str
 cd .. || exit 1
 
 echo "=== option errors of clo.f90 (exit 7, message on stdout)"

@@ -401,6 +401,7 @@
 ! --------------------------------------------------------------------
 
 	vhmax = max(abs(vhmin),abs(vhmax))
+	if( vhmax .eq. 0. ) vhmax = 1.	!at rest: no arrows, scale of 1 m/s
 	scale = rlmax/(2.*vhmax*(n-1))
 	if( ascale .gt. 0. ) then
 	  scale = ascale
@@ -1031,6 +1032,8 @@
 
 !  computes projection line for nodes
 
+	use mod_error_stop, only: tool_error_stop => error_stop
+
 	implicit none
 
 	integer n
@@ -1055,6 +1058,10 @@
 	  dx = xfact * dx
 	  dy = yfact * dy
 	  dd = sqrt( dx*dx + dy*dy )
+	  if( dd .eq. 0. ) then
+	    write(6,*) 'section turns back at node number ',i
+	    call tool_error_stop('make_proj_dir','no direction of section')
+	  end if
 	  dxy(1,i) = dx/dd
 	  dxy(2,i) = dy/dd
 	end do
@@ -1511,6 +1518,11 @@
 	close(iunit)
 
 	if( berror ) goto 98
+
+	if( n .lt. 2 ) then
+	  write(6,*) 'nodes read from section file: ',n
+	  call tool_error_stop('line_read_nodes','need at least two nodes')
+	end if
 
 	return
    98	continue
