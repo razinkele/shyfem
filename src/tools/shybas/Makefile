@@ -136,3 +136,14 @@ msh.o: ../../../lib/mod/grd.mod \
 		../../../lib/mod/mod_geom_dynamic.mod
 shybas.o: ../../../lib/mod/mod_error_stop.mod
 
+basutil_bathy.o: ../../../lib/mod/mod_error_stop.mod
+basutil_box.o: ../../../lib/mod/mod_error_stop.mod
+basutil_hsigma.o: ../../../lib/mod/mod_error_stop.mod
+basutil_interp.o: ../../../lib/mod/mod_error_stop.mod
+basutil_part.o: ../../../lib/mod/mod_error_stop.mod
+basutil_resol.o: ../../../lib/mod/mod_error_stop.mod
+basutil_smooth.o: ../../../lib/mod/mod_error_stop.mod
+basutil.o: ../../../lib/mod/mod_error_stop.mod
+basutil_fastfind.o: ../../../lib/mod/mod_error_stop.mod
+basutil_layers.o: ../../../lib/mod/mod_error_stop.mod
+msh.o: ../../../lib/mod/mod_error_stop.mod

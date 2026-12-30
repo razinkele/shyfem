@@ -38,6 +38,7 @@ c*******************************************************************
 
 	use basin
 	use mod_depth
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -56,7 +57,7 @@ c-----------------------------------------------------------------
 
         if( idm .gt. 0 .or. idp .gt. 0 ) then	!this might be relaxed later
           write(6,*) 'basin has non continuous depth values: ',idm,idp
-          stop 'error stop hsigma: depth values not on nodes'
+          call tool_error_stop('hsigma','depth values not on nodes')
         end if
 
 c-------------------------------------------------------
@@ -70,7 +71,7 @@ c-------------------------------------------------------
 
 	if( iadjust .gt. 0 ) then
           write(6,*) 'still hsigma crossing: ',iadjust
-          stop 'error stop hsigma: still hsigma crossing'
+          call tool_error_stop('hsigma','still hsigma crossing')
 	end if
 
 c-------------------------------------------------------

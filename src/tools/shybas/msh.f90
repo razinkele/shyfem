@@ -192,6 +192,7 @@
      &                  ,ipntev,inodev &
      &                  ,ipntlv,inodlv &
      &			)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 ! writes grd file
 
@@ -254,13 +255,13 @@
 
 	nmax = max(nk,ne,nl)
 	allocate(ipdex(nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('gr3_write_grid','allocation failed')
 	do i=1,nmax
 	  ipdex(i) = i
 	end do
 
 	allocate(nextern(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('gr3_write_grid','allocation failed')
 	do k=1,nk
 	  if( bextern ) then
 	    nextern(k) = ippnv(k)		!use external numbering
@@ -309,7 +310,7 @@
    99	continue
 	write(6,*) 'error opening output file'
 	write(6,*) file
-	stop 'error stop gr3_write_grid: cannot open file'
+	call tool_error_stop('gr3_write_grid','cannot open file')
 	end
 
 !**********************************************************
@@ -328,6 +329,7 @@
 ! writes grd file in msh format (gmsh 2.2)
 
         use mod_geom_dynamic
+        use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -387,13 +389,13 @@
 
 	nmax = max(nk,ne,nl)
 	allocate(ipdex(nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('msh_write_grid','allocation failed')
 	do i=1,nmax
 	  ipdex(i) = i
 	end do
 
 	allocate(nextern(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('msh_write_grid','allocation failed')
 	do k=1,nk
 	  if( bextern ) then
 	    nextern(k) = ippnv(k)		!use external numbering
@@ -461,7 +463,7 @@
    99	continue
 	write(6,*) 'error opening output file'
 	write(6,*) file
-	stop 'error stop msh_write_grid: cannot open file'
+	call tool_error_stop('msh_write_grid','cannot open file')
 	end
 
 !**********************************************************

@@ -64,6 +64,7 @@ c reads grid with box information and writes index file boxes.txt
 	use evgeom
 	use basin
 	use basutil
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -95,7 +96,7 @@ c-----------------------------------------------------------------
 
         if( .not. breadbas .and. .not. bnew ) then
           write(6,*) 'for -box we need a bas file'
-          stop 'error stop basbox: need a bas file'
+          call tool_error_stop('basbox','need a bas file')
         end if
 
 c-----------------------------------------------------------------
@@ -103,7 +104,7 @@ c handle boxes
 c-----------------------------------------------------------------
 
 	allocate(boxinf(3,nlbdim,nbxdim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('basbox','allocation failed')
 
 	call check_box_connection
 
@@ -118,7 +119,7 @@ c-----------------------------------------------------------------
      +			,status='unknown',iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: boxes.txt'
-	  stop 'error stop: cannot open file'
+	  call tool_error_stop('basbox','cannot open file')
 	end if
 
 	call write_boxes(nbxdim,nlbdim,nbox,nblink,boxinf,bnew,iu)
@@ -157,6 +158,7 @@ c	ii=3	box number of neibor
 c there are nblink(ib) node pairs in boxinf, so n=1,nblink(ib)
 
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -210,7 +212,7 @@ c there are nblink(ib) node pairs in boxinf, so n=1,nblink(ib)
 		end do
 		if( nn .ne. jfill ) then
 			write(6,*) nn,jfill
-			stop 'internal error'
+			call tool_error_stop('sort_boxes','internal error')
 		end if
 		do j=1,jfill
 		  !write(6,*) j,iaux1(1,j),iaux1(2,j)
@@ -244,6 +246,7 @@ c there are nblink(ib) node pairs in boxinf, so n=1,nblink(ib)
 c*******************************************************************
 
 	subroutine sort_multiple_sections(ns,nf,list,ipv)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 ! sorts multiple section from one box to another to be predictable
 
@@ -268,14 +271,18 @@ c*******************************************************************
 	bdebug = .false.
 
 	call list_get_number_of_blocks(nf,list,nns,nnn)
-	if( nns /= ns ) stop 'error stop sort_multiple_sections: (1)'
+	if( nns /= ns ) call tool_error_stop('sort_multiple_sections'
+     +			,'(1)')
 
 	allocate(listold(0:nf,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('sort_multiple_sections'
+     +			,'allocation failed')
 	allocate(listnew(0:nf,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('sort_multiple_sections'
+     +			,'allocation failed')
 	allocate(listaux(0:nf,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('sort_multiple_sections'
+     +			,'allocation failed')
 
 	listold = 0
 	listnew = 0
@@ -320,10 +327,11 @@ c*******************************************************************
 	    write(6,*) isect,listaux(0,isect)
 	    write(6,*) listaux(1:nf,isect)
 	  end do
-	  stop 'error stop sort_multiple_sections: listaux/=listold (3)'
+	  call tool_error_stop('sort_multiple_sections'
+     +			,'listaux/=listold (3)')
 	end if
 	if( id /= ns ) then
-	  stop 'error stop sort_multiple_sections: (2)'
+	  call tool_error_stop('sort_multiple_sections','(2)')
 	end if
 
 	nsect = ns
@@ -372,6 +380,7 @@ c*******************************************************************
 c*******************************************************************
 
 	subroutine sort_section(nlbdim,jfill,iaux1,nf,iaux2,nkn,kantv)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 c given a list of points sorts the nodes to be continuous
 c deals with sections that are not connected
@@ -431,7 +440,7 @@ c inserts between these connections a 0
 	return
    99	continue
 	write(6,*) k,kantv(1,k),kantv(2,k)
-	stop 'error stop sort_section: internal error'
+	call tool_error_stop('sort_section','internal error')
 	end
 
 c*******************************************************************
@@ -566,6 +575,7 @@ c*******************************************************************
 
 	use mod_geom
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -599,7 +609,7 @@ c*******************************************************************
 	return
    99	continue
 	write(6,*) 'ia,nbxdim: ',ia,nbxdim
-	stop 'error stop check_boxes: nbxdim'
+	call tool_error_stop('check_boxes','nbxdim')
 	end
 
 c*******************************************************************
@@ -610,6 +620,7 @@ c sets up box index
 
 	use mod_geom
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -664,12 +675,12 @@ c sets up box index
 	write(6,*) 'too many boundary nodes in box ',ia
 	write(6,*) 'n,nlbdim: ',n,nlbdim
 	write(6,*) 'increase nlbdim and recompile'
-	stop 'error stop handle_boxes: nlbdim'
+	call tool_error_stop('handle_boxes','nlbdim')
    99	continue
 	write(6,*) 'too many boxes...'
 	write(6,*) 'ia,ian,nbxdim: ',ia,ian,nbxdim
 	write(6,*) 'increase nbxdim and recompile'
-	stop 'error stop handle_boxes: nbxdim'
+	call tool_error_stop('handle_boxes','nbxdim')
 	end
 
 c*******************************************************************
@@ -682,6 +693,7 @@ c checks if all boxes are connected
 
 	use mod_geom
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -792,7 +804,7 @@ c checks if all boxes are connected
 	if( ierr .gt. 0 ) then
 	  write(6,*) 'There were errors: ',icerror
 	  write(6,*) 'files are in error_*.grd'
-	  stop 'error stop check_box_connection: errors'
+	  call tool_error_stop('check_box_connection','errors')
 	end if
 
  1123	format(i5,3i20)
@@ -800,16 +812,17 @@ c checks if all boxes are connected
    96	continue
 	write(6,*) 'some elements could not be colored: ',nnocol
 	write(6,*) 'the reason for this is unknown'
-	stop 'error stop check_box_connection: could not color'
+	call tool_error_stop('check_box_connection','could not color')
    97	continue
 	write(6,*) 'ic,icolmax: ',ic,icolmax
-	stop 'error stop check_box_connection: area numbers have holes'
+	call tool_error_stop('check_box_connection'
+     +			,'area numbers have holes')
    98	continue
 	write(6,*) 'nel,nt: ',nel,nt
-	stop 'error stop check_box_connection: internal error'
+	call tool_error_stop('check_box_connection','internal error')
    99	continue
 	write(6,*) 'icol = ',icol
-	stop 'error stop check_box_connection: color code too high'
+	call tool_error_stop('check_box_connection','color code too high')
 	end
 
 c*******************************************************************
@@ -823,6 +836,7 @@ c area code 0 is not allowed !!!!
 
 	use mod_geom
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -860,10 +874,10 @@ c area code 0 is not allowed !!!!
 	return
    98	continue
 	write(6,*) 'cannot color with icol < 1 : ',icol
-	stop 'error stop color_box_area: iarv'
+	call tool_error_stop('color_box_area','iarv')
    99	continue
 	write(6,*) ip,ie,ien,icol,icon(ien)
-	stop 'error stop color_box_area: internal error (1)'
+	call tool_error_stop('color_box_area','internal error (1)')
 	end
 
 !*******************************************************************
@@ -878,6 +892,7 @@ c area code 0 is not allowed !!!!
 
 	use basin
 	use basutil
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -904,19 +919,19 @@ c area code 0 is not allowed !!!!
 
         if( .not. breadbas ) then
           write(6,*) 'for -boxgrd we need a bas file'
-          stop 'error stop basboxgrd: need a bas file'
+          call tool_error_stop('basboxgrd','need a bas file')
         end if
 
 	if( index_file == ' ' ) then
 	  write(6,*) 'no index file given...'
-	  stop 'error stop basboxgrd: no index file given'
+	  call tool_error_stop('basboxgrd','no index file given')
 	end if
 
 	open(newunit=iu,file=index_file,status='old'
      +			,form='formatted',iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'cannot open file: ',trim(index_file)
-	  stop 'error stop basboxgrd: no such index file'
+	  call tool_error_stop('basboxgrd','no such index file')
 	end if
 	write(6,*) 'reading index file...'
 
@@ -933,7 +948,8 @@ c area code 0 is not allowed !!!!
 	write(6,*) 'reading areas of index file...'
 
 	allocate(iboxes(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('basboxgrd'
+     +			,'allocation failed')
 	call boxes_read_boxes(ne,iboxes,nbox,nmax,nvers,iu)
 	
 	iarv = iboxes
@@ -951,12 +967,13 @@ c area code 0 is not allowed !!!!
      +			,iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop: cannot open file'
+	  call tool_error_stop('basboxgrd','cannot open file')
 	end if
 	write(6,*) 'reading sections of index file...'
 
 	allocate(extnodes(nkn),nodes(nkn),used(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('basboxgrd'
+     +			,'allocation failed')
 	used = 0
 	iline = 0
 
@@ -993,6 +1010,7 @@ c area code 0 is not allowed !!!!
 	subroutine boxes_read_header(ne,nbox,nmax,nvers,iu)
 
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -1019,10 +1037,10 @@ c area code 0 is not allowed !!!!
 	return
    98   continue
         write(6,*) 'nvers = ',nvers
-        stop 'error stop boxes_read_header: cannot read version'
+        call tool_error_stop('boxes_read_header','cannot read version')
    99   continue
         write(6,*) nel,ne
-        stop 'error stop boxes_read_header: nel/=nelbox'
+        call tool_error_stop('boxes_read_header','nel/=nelbox')
 	end
 
 !*******************************************************************
@@ -1030,6 +1048,7 @@ c area code 0 is not allowed !!!!
 	subroutine boxes_read_boxes(ne,iboxes,nbox,nmax,nvers,iu)
 
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -1045,7 +1064,8 @@ c area code 0 is not allowed !!!!
 	integer ieint
 
 	allocate(icount(0:nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('boxes_read_boxes'
+     +			,'allocation failed')
 
         iboxes = -1
 
@@ -1080,14 +1100,15 @@ c area code 0 is not allowed !!!!
 
 	return
    97	continue
-        stop 'error stop boxes_read_boxes: itot /= ne'
+        call tool_error_stop('boxes_read_boxes','itot /= ne')
    98	continue
         write(6,*) 'area code out of bounds: ',ia
         write(6,*) 'possible between: ',0,nmax
-        stop 'error stop boxes_read_boxes: erroneous area code'
+        call tool_error_stop('boxes_read_boxes','erroneous area code')
    99	continue
         write(6,*) 'some elements are not part of a box: ',ic
-        stop 'error stop boxes_read_boxes: incomplete box information'
+        call tool_error_stop('boxes_read_boxes'
+     +			,'incomplete box information')
 	end
 
 !*******************************************************************
@@ -1095,6 +1116,7 @@ c area code 0 is not allowed !!!!
 	subroutine boxes_read_section(nnodes,nodes,extnodes,ib1,ib2,iu)
 
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -1125,7 +1147,7 @@ c area code 0 is not allowed !!!!
 	return
    99	continue
 	write(6,*) is,iline
-	stop 'error stop boxes_read_section: is /= iline'
+	call tool_error_stop('boxes_read_section','is /= iline')
 	end
 
 !*******************************************************************
@@ -1192,6 +1214,7 @@ c area code 0 is not allowed !!!!
 
 	use basin
 	use mod_geom
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -1228,13 +1251,17 @@ c area code 0 is not allowed !!!!
 	  ia = iarv(ie)
 	  if( ia > nbox ) nbox = ia
 	end do
-	if( nbox /= maxval(iarv) ) stop 'internal error 7'
-	if( 1 /= minval(iarv) ) stop 'internal error 8'
+	if( nbox /= maxval(iarv) ) call tool_error_stop('make_line_boxes'
+     +			,'internal error (7)')
+	if( 1 /= minval(iarv) ) call tool_error_stop('make_line_boxes'
+     +			,'internal error (8)')
 
 	allocate(ncount(nbox),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('make_line_boxes'
+     +			,'allocation failed')
 	allocate(icount(0:nbox),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('make_line_boxes'
+     +			,'allocation failed')
 	ncount = 0
 
 ! count number of edges for each box
@@ -1275,7 +1302,8 @@ c area code 0 is not allowed !!!!
 
 	ncount = 0
 	allocate(icouples(2,ntot),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('make_line_boxes'
+     +			,'allocation failed')
 
 	do ie=1,nel
 	  ia = iarv(ie)
@@ -1307,28 +1335,33 @@ c area code 0 is not allowed !!!!
 ! ibound is aux array that contains unordered edges of box
 
 	allocate(ibound(2,nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('make_line_boxes'
+     +			,'allocation failed')
 	allocate(istartend(2,nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('make_line_boxes'
+     +			,'allocation failed')
 	allocate(iorder(nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('make_line_boxes'
+     +			,'allocation failed')
 	allocate(line_nodes(nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('make_line_boxes'
+     +			,'allocation failed')
 	allocate(iuse(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('make_line_boxes'
+     +			,'allocation failed')
 	iuse = 0
 
 	open(newunit=iu,file=file1,status='unknown',form='formatted'
      +			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file1)
-	  stop 'error stop: cannot open file'
+	  call tool_error_stop('make_line_boxes','cannot open file')
 	end if
 	open(newunit=iu1,file=file2,status='unknown',form='formatted'
      +			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file2)
-	  stop 'error stop: cannot open file'
+	  call tool_error_stop('make_line_boxes','cannot open file')
 	end if
 	write(iu1,*) nbox
 
@@ -1350,7 +1383,8 @@ c area code 0 is not allowed !!!!
 	      write(6,'(7i7)') ia,i,istartend(:,i),itot,icum,nc
 	    end if
 	  end do
-	  if( icum /= nc ) stop 'error stop intern 11'
+	  if( icum /= nc ) call tool_error_stop('make_line_boxes'
+     +			,'internal error (11)')
 
 	  istart = istartend(1,1)
 	  iend = istartend(2,1)
@@ -1375,6 +1409,7 @@ c area code 0 is not allowed !!!!
 !*****************************************************************
 
 	subroutine order_edges(ncc,ibound,iorder,iline,istartend)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 ! takes a list of edges (ibound) and creates continuous ordered list
 ! more than one line can be found (islands)
@@ -1426,7 +1461,8 @@ c area code 0 is not allowed !!!!
 		bfound = .true.
 	        ic = ic + 1
 		if( bdebug ) write(6,*) ic,nc,ibound(:,i)
-	        if( ic > ncc ) stop 'error stop intern 4'
+	        if( ic > ncc ) call tool_error_stop('order_edges'
+     +			,'internal error (4)')
 	        iorder(ic) = ibound(2,i)
 	  	ibound(:,i) = ibound(:,nc)
 		exit
