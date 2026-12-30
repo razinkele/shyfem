@@ -289,7 +289,6 @@
               write(6,*) 'coordinates are spherical' // &
      &			' ...no north and scale written'
 	    end if
-            return
 	  else
 	    if( inboxdim('leg',x0leg,y0leg,x1leg,y1leg) ) then
 	      call scale_legend(x0leg,y0leg,x1leg,y1leg)

@@ -323,7 +323,10 @@
 	call allocate_2d_arrays
 
         isphe = nint(getpar('isphe'))
-        call set_coords_ev(isphe)
+	if( isphe /= -1 ) then	!given: set_ev takes the type of the basin
+	  call bas_set_spherical(isphe)
+	  call bas_check_spherical
+	end if
 	call ev_set_verbose(.not.bquiet)
         call set_ev
         call set_geom
@@ -898,7 +901,10 @@
 	zenv = 0.
 
         isphe = nint(getpar('isphe'))
-        call set_coords_ev(isphe)
+	if( isphe /= -1 ) then	!given: set_ev takes the type of the basin
+	  call bas_set_spherical(isphe)
+	  call bas_check_spherical
+	end if
 	call ev_set_verbose(.not.bquiet)
         call set_ev
         call set_geom

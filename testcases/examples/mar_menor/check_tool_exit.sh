@@ -52,6 +52,10 @@
 #          and basins that do not fit, parameter files it cannot use; and
 #          -info without a variable, exit 0 (#338); vertical sections of a
 #          .shy file, also at rest (#583)
+#        a .shy file in degrees is not taken as one in metres (#585): the
+#          area, the vorticity and the map; isphe given to shyplot; the
+#          points on a map with a legend; lgrelab -lgdens -reg on both
+#          kinds of grid (#450)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -1049,6 +1053,28 @@ row 7 "error stop line_read_nodes: need at least two nodes"    shyplot -varid 1 
 row 7 "error stop line_read_nodes: need at least two nodes"    shyplot -varid 1 $HY s_none.str
 row 7 "error stop make_proj_dir: no direction of section"      shyplot -varid 1 $HY s_back.str
 row 7 "error stop line_find_elements: cannot find elements"    shyplot -varid 1 $HY s_far.str
+
+# the basin of a .shy file in degrees was taken as one in metres (#585).
+# Area: 339313504 m2 (shybas on MM_geo.bas; it was 0.0346). Vorticity,
+# smallest value: -4.e-4 1/s, as with -proj UTM (it was -40.9)
+row 0 "0.339313E+09" sh -c "shyelab -averbas $HY && cat volume_and_area.0d.0"
+row 0 " -0.000 " sh -c "shyelab -vorticity -out $HY > v.log && shyelab -averbas out.shy > v.log && tail -1 vorticity.0d.0"
+row 0 "Using factor for spherical coordinates:   0.79" shyplot -debug -varid 1 $HY
+par isphe0 para "isphe = 0"; par isphe1 para "isphe = 1"
+row 0 "Using factor for coordinates:    1.0" shyplot -debug -varid 1 $HY isphe0.str
+row 7 "error stop bas_check_spherical: coordinates are not spherical" shyplot -varid 1 ../mm_ef.hydro.shy isphe1.str
+printf '1 2 -0.75 37.75\n' > obs.txt
+par legobs para "x0leg=-0.68 y0leg=37.80 x1leg=-0.64 y1leg=37.83
+ obspnt='obs.txt'"
+row 0 "PsComment: plotting obs points" sh -c "shyplot ../GRID/MM_geo.bas legobs.str && cat plot.ps"
+# particles on the grid in metres; -lgdens -reg divided by an area of 0
+# on both grids (#450); a cell outside keeps the flag -999
+sed -e 's#GRID/MM_geo#GRID/MM_coarse#; s/^ *mm_lgr$/        mm_lgm/' \
+  -e '/lgrlin/d' -e "s/2009-01-01::06:00:00/2009-01-01::02:00:00/" ../mm_lgr.str > ../mm_lgm.str
+(cd .. && timeout 300 shyfem mm_lgm.str > mm_lgm.log 2>&1) && [ -s ../mm_lgm.lgr.shy ] \
+  || { echo "FAIL: shyfem made no mm_lgm.lgr.shy"; rc=1; nfail=$((nfail + 1)); }
+row 0 "  -999.000 " sh -c "lgrelab -lgdens -reg 0.01 -outformat fem $LG && cat out.fem"
+row 0 "  -999.000 " sh -c "lgrelab -lgdens -reg 1000 -outformat fem ../mm_lgm.lgr.shy && cat out.fem"
 cd .. || exit 1
 
 echo "=== option errors of clo.f90 (exit 7, message on stdout)"

@@ -152,6 +152,11 @@
 	call shy_get_extnumbers(id,ipev,ipv)
 	call shy_get_areacode(id,iarv,iarnv)
 
+	!the file does not have the type of the coordinates: without it set_ev
+	!takes degrees as metres (areas, derivatives, #585)
+
+	if( sphebas < 0 ) call bas_check_spherical
+
 	call estimate_ngr(ngr)
 
 	end
