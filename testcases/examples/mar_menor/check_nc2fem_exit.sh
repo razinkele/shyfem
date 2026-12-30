@@ -277,7 +277,7 @@ depth() {
   [ "$v" = "$1" ] || fail "$2 ${*:4}: depths $v, want $1"
 }
 depth "0 6 -999"     dnone  ""
-depth "0 -6 -999"    dnone  "" -invertdepth
+depth "0 -6 999"     dnone  "" -invertdepth
 depth "-999 6 -999"  dzero  "topo:_FillValue = 0.f ;"
 depth "0 -999 -999"  dother "topo:FillValue_ = 6.f ;"
 
