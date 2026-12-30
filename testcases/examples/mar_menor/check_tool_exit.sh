@@ -56,6 +56,8 @@
 #          area, the vorticity and the map; isphe given to shyplot; the
 #          points on a map with a legend; lgrelab -lgdens -reg on both
 #          kinds of grid (#450)
+#        shybas    options on a basin, a bathymetry or an index file that they
+#          cannot use, and output files that cannot be opened (#338)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -1100,6 +1102,59 @@ mkdir -p "$LONG300" && ln -s "$TMP/mm_lgr.hydro.shy" "$LONG300/" \
   || { echo "FAIL: cannot make the path of over 300 characters"; verdict 1; exit 1; }
 row 7 "error stop clo_get_argument: file name too long" shyelab "$LONG300/mm_lgr.hydro.shy"
 cd .. || exit 1
+
+echo "=== shybas options on a basin they cannot use (exit 7, #338)"
+# exit 0 before. A mesh of four elements, two squares of 1000 m; and the
+# same options on a basin that fits, exit 0
+mkdir bas4 && cd bas4 || exit 1
+mesh4() {   # NAME NODE-DEPTH ELEMENT-DEPTH TYPE TYPE TYPE TYPE
+  local f=$1.grd nd=$2 ed=$3 i=0 c; shift 3
+  for c in "0 0" "1000 0" "2000 0" "0 1000" "1000 1000" "2000 1000"; do
+    i=$((i + 1)); echo "1 $i 0 $c $nd"
+  done > "$f"
+  printf '2 1 %s 3 1 2 4 %s\n2 2 %s 3 2 5 4 %s\n2 3 %s 3 2 3 5 %s\n2 4 %s 3 3 6 5 %s\n' \
+    "$1" "$ed" "$2" "$ed" "$3" "$ed" "$4" "$ed" >> "$f"
+}
+mesh4 two 5 "" 1 1 2 2; mesh4 hole 5 "" 1 1 3 3; mesh4 zero 5 "" 0 0 0 0
+mesh4 nod "" "" 0 0 0 0; mesh4 ele "" 5 0 0 0 0; mesh4 both 5 5 0 0 0 0
+for f in two hole zero; do
+  shypre -noopti $f.grd > $f.log 2>&1 && [ -s $f.bas ] \
+    || { echo "FAIL: shypre made no $f.bas"; rc=1; nfail=$((nfail + 1)); }
+done
+row 0 "the index is in file boxes.txt"                          shybas -box two.bas
+row 0 "The sections have been written to index_sections.grd"    shybas -boxgrd boxes.txt two.bas
+row 0 "min/max resolution"                                      shybas -resol two.bas
+row 0 "finished interpolation"                                  shybas -bfile two.grd nod.grd
+row 0 "areas and volumes of layers"                             shybas -layers 1,9 two.bas
+row 7 "error stop basbathy: interpolating bas file not ready"   shybas -bfile two.grd two.bas
+row 7 "error stop basbathy: nhk>0 and element interpolation"    shybas -bfile two.grd two.grd
+row 7 "error stop basbathy: nhe>0 and nodal interpolation"      shybas -bfile two.grd -node ele.grd
+row 7 "error stop basbathy: nhe>0 and nhk>0"                    shybas -bfile two.grd both.grd
+row 7 "error stop basbathy: incompatible parameters"            shybas -bfile two.grd -node -bmode 2 nod.grd
+row 7 "error stop basbathy: wrong mode of interpolation"        shybas -bfile two.grd -bmode 9 nod.grd
+row 7 "error stop make_auto_corr: ufact"                        shybas -bfile two.grd -bmode 3 -usfact 0 nod.grd
+row 7 "error stop check_box_connection: area numbers have holes" shybas -box hole.bas
+row 7 "error stop color_box_area: iarv"                         shybas -box zero.bas
+row 7 "error stop hsigma: depth values not on nodes"            shybas -hsigma 3 ../GRID/MM_coarse.bas
+row 7 "error stop create_levels: not enough levels"             shybas -layers 1,2 two.bas
+row 7 "error stop bas_partition: no such file"                  shybas -part missing.grd two.bas
+row 7 "error stop smooth_bathy: cannot yet smooth on nodes"     shybas -asmooth 0.5 -iter 2 two.bas
+row 7 "error stop bas_resolution: need a bas file"              shybas -resol two.grd
+row 7 "error stop basboxgrd: need a bas file"                   shybas -boxgrd boxes.txt two.grd
+row 7 "error stop basboxgrd: no such index file"                shybas -boxgrd missing.txt two.bas
+# index files that are not good: version, number of elements, area, section
+sed '1s/9 .*/9 7/' boxes.txt > ver.txt; sed '2s/4/5/' boxes.txt > nel.txt
+sed '3s/1$/99/' boxes.txt > area.txt
+row 7 "error stop boxes_read_header: cannot read version"       shybas -boxgrd ver.txt two.bas
+row 7 "error stop boxes_read_header: nel/=nelbox"               shybas -boxgrd nel.txt two.bas
+row 7 "error stop boxes_read_boxes: erroneous area code"        shybas -boxgrd area.txt two.bas
+# an output file that cannot be opened: a folder has its name (also as root)
+mkdir blocked blocked/boxes.txt blocked/histo.txt blocked/bas.gr3 blocked/bas.msh && cd blocked || exit 1
+row 7 "error stop basbox: cannot open file"                     shybas -box ../two.bas
+row 7 "error stop make_histo: cannot open file"                 shybas -resol ../two.bas
+row 7 "error stop gr3_write_grid: cannot open file"             shybas -gr3 ../two.bas
+row 7 "error stop msh_write_grid: cannot open file"             shybas -msh ../two.bas
+cd ../.. || exit 1
 
 # a model run that asks for an ecology module the build does not link (#338,
 # ecological_dummy.f90, mercury_dummy.f90) must stop with exit 33 (shympi_abort_internal),
