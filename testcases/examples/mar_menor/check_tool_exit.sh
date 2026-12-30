@@ -1023,22 +1023,30 @@ row 7 "error stop plo2vel: value not allowed for ioverl"       shyplot -varid 2 
 row 7 "error stop plot_obs_points: file"                       shyplot $BA obsmis.str
 row 7 "error stop plot_obs_points: read error"                 shyplot $BA obsbad.str
 # a vertical section of a .shy file (#583): it ended with a segmentation
-# fault; mm_ef has no forcing, a record at rest divided by a velocity of 0;
+# fault; the first record of mm_rest is at rest: a division by a velocity of 0;
 # 334, 828, 58 are nodes of GRID/MM_coarse.grd, the first two adjacent
 printf '334\n828\n0\n' > pair.txt
 printf '334\n0\n' > one.txt
+printf '0\n' > none.txt
 printf '334\n828\n334\n0\n' > back.txt
 printf '334\n58\n0\n' > far.txt
-for v in pair one back far missing; do par "s_$v" sect "vsect = '$v.txt'"; done
+# mm_ef.str for 10 minutes, with a record of the initial state
+sed -e "s/idtout = '3h'/idtout = '10m'  itmout = '2009-01-01'/" \
+  -e "s/2009-01-01::06:00:00/2009-01-01::00:10:00/" \
+  -e 's/^ *mm_ef$/        mm_rest/' ../mm_ef.str > ../mm_rest.str
+(cd .. && timeout 300 shyfem mm_rest.str > mm_rest.log 2>&1) && [ -s ../mm_rest.hydro.shy ] \
+  || { echo "FAIL: shyfem made no mm_rest.hydro.shy"; rc=1; nfail=$((nfail + 1)); }
+for v in pair one none back far missing; do par "s_$v" sect "vsect = '$v.txt'"; done
 row 0 "total number of plots:            2" shyplot -varid 1 $HY s_pair.str
 row 0 "total number of plots:            2" shyplot -varid 2 $HY s_pair.str
-row 0 "total number of plots:            2" shyplot -varid 2 ../mm_ef.hydro.shy s_pair.str
+row 0 "total number of plots:            2" shyplot -varid 2 ../mm_rest.hydro.shy s_pair.str
 # the length of the section [m], from the grid files: 551.98 on MM_coarse
-# (metres; read as degrees it was 1.e5 times too long), 551.79 on MM_geo
+# (metres; read as degrees it was 1.e5 times too long), 551.80 on MM_geo
 row 0 "    2      551.98" shyplot -varid 1 ../mm_ef.hydro.shy s_pair.str
-row 0 "    2      551.79" shyplot -varid 1 $HY s_pair.str
+row 0 "    2      551.80" shyplot -varid 1 $HY s_pair.str
 row 7 "error stop line_read_nodes: no such file"               shyplot -varid 1 $HY s_missing.str
 row 7 "error stop line_read_nodes: need at least two nodes"    shyplot -varid 1 $HY s_one.str
+row 7 "error stop line_read_nodes: need at least two nodes"    shyplot -varid 1 $HY s_none.str
 row 7 "error stop make_proj_dir: no direction of section"      shyplot -varid 1 $HY s_back.str
 row 7 "error stop line_find_elements: cannot find elements"    shyplot -varid 1 $HY s_far.str
 cd .. || exit 1
