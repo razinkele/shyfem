@@ -82,10 +82,15 @@ END = re.compile(r"^end\s*(?:subroutine|function|program|procedure)\b|^end$", re
 USE = re.compile(r"^use(?=[\s,:])\s*(?:,\s*\w+\s*)?(?:::)?\s*(?P<m>\w+)(?=\s*(?:,|&|$))(?P<rest>.*)$", re.I)
 
 
-def mask(line):
-    """the line with string contents blanked (x) and the comment cut off"""
+def mask(line, q=None):
+    """the line with string contents blanked (x) and the comment cut off;
+    q: the quote of a string that is open at its start"""
+    return mask_open(line, q)[0]
+
+
+def mask_open(line, q=None):
+    """mask, and the quote of a string that is still open at the end"""
     out = []
-    q = None
     for ch in line:
         if q:
             out.append(ch if ch == q else "x")
@@ -98,7 +103,7 @@ def mask(line):
             break
         else:
             out.append(ch)
-    return "".join(out)
+    return "".join(out), q
 
 
 def is_fixed(path):
@@ -125,6 +130,27 @@ def mask_form(line, fixed):
 def codewidth(line, fixed):
     """as width, in fixed form without a comment at the end"""
     return width(line[:len(mask_form(line, True))].rstrip(), True) if fixed else len(line)
+
+
+def mask_fixed(lines):
+    """the masked lines of a fixed form file, and the indices of those that
+    start inside a string: it goes on over a continuation line"""
+    out, inside, q = [], set(), None
+    for i, line in enumerate(lines):
+        if line.strip() == "" or is_comment(line, True):
+            out.append("")
+            continue
+        c = FIXCONT.match(line)
+        if c is None:
+            q = None
+            m, q = mask_open(line)
+        else:
+            if q:
+                inside.add(i)
+            m, q = mask_open(line[c.end():], q)
+            m = line[:c.end() - 1] + "+" + m
+        out.append(m)
+    return out, inside
 
 
 def is_comment(line, fixed):
@@ -185,6 +211,8 @@ def structure(masked, lines, fixed):
     idepth = 0
     for i, m in enumerate(masked):
         s = m.strip()
+        if fixed:               # a label, a continuation line
+            s = "" if FIXCONT.match(m) else re.sub(r"^\d+\s*", "", s)
         low = s.lower()
         if re.match(r"^(abstract\s+)?interface\b", low):
             idepth += 1
@@ -285,7 +313,7 @@ def convert(path, args, decisions):
         lines.append(r[:-1] if r.endswith("\r") else r)
     fixed = is_fixed(path)
     maxlen = MAXFIX if fixed else MAXLEN
-    masked = ["" if fixed and is_comment(l, True) else mask_form(l, fixed) for l in lines]
+    masked, inside = mask_fixed(lines) if fixed else ([mask(l) for l in lines], set())
     per_line = structure(masked, lines, fixed)
     base = os.path.basename(path)
     new = {}                # line index -> list of replacement lines
@@ -314,6 +342,9 @@ def convert(path, args, decisions):
         stack = per_line[i]
         rt = stack[-1] if stack and stack[-1].kind == "routine" else None
         dkey = (base, i + 1)
+        if i in inside:
+            say1(i, "stop in a line that starts inside a string: decide by hand")
+            continue
         if fixed and codewidth(line, True) > MAXFIX:
             say1(i, "code after column 72: decide by hand")
             continue
@@ -442,7 +473,8 @@ def convert(path, args, decisions):
             while k < len(lines) and (lines[k].strip() == "" or is_comment(lines[k], fixed)):
                 k += 1
             ind = (re.match(r"[ \t]*", lines[k]).group(0) if k < len(lines) else "") or "\t"
-        if fixed and width(ind, True) < 6:      # a label stands there
+        # a label stands there, or the import would pass column 72
+        if fixed and (width(ind, True) < 6 or width(ind + use, True) > MAXFIX):
             ind = "\t"
         after.setdefault(last, []).append((ind + use, crs[last]))
     # what is left: a line without a stop that still mentions error stop

@@ -536,6 +536,30 @@ class T(unittest.TestCase):
                                capture_output=True, text=True)
             self.assertEqual((r.returncode, r.stdout.strip()), (7, "error stop s: " + want))
 
+    def test_fixed_form_review_findings(self):
+        src = ("      subroutine a\n      use mod_error_stop, only: es => error_stop\n"
+               "      call es('a','x')\n  100 end\n"
+               "      subroutine b\n" + " " * 21 + "integer i\n"
+               "      stop 'error stop b: y'\n      end\n"
+               "      subroutine c\n      print *, 'hello\n     + world!'; stop 'error stop c: z'\n"
+               "      end\n"
+               "      subroutine d\n      print *, 'it is a stop\n     + stop !'\n      end\n")
+        self.w("mod_error_stop.f90", STUB7)
+        p = self.w("i.f", src)
+        rc, out = run("--rename", p, cwd=self.d.name)
+        new = self.r("i.f")
+        self.assertEqual(rc, 1)
+        # the stop after a string over two lines is listed, not passed over
+        self.assertIn("starts inside a string", out)
+        self.assertIn("1 converted, 1 left for a decision, 0 other stops", out)
+        # a labelled end ends the routine: b has an import of its own, and
+        # not with the deep indentation of its first line (76 columns)
+        self.assertIn("      subroutine b\n\tuse mod_error_stop, only: tool_error_stop => error_stop\n", new)
+        self.assertIn("      call tool_error_stop('b','y')\n", new)
+        c = subprocess.run(["gfortran", "-c", "mod_error_stop.f90", "i.f"],
+                           cwd=self.d.name, capture_output=True, text=True)
+        self.assertEqual(c.returncode, 0, c.stderr)
+
     def test_fixed_form_crlf(self):
         src = "\tsubroutine s\r\n\tstop 'error stop s: a'\r\n\tend\r\n"
         p = self.w("g.f", src)
