@@ -511,6 +511,31 @@ class T(unittest.TestCase):
                                capture_output=True, text=True)
             self.assertEqual((r.returncode, r.stdout.strip()), (7, "error stop " + want))
 
+    def test_fixed_form_rare_lines(self):
+        """a tab and a digit as continuation, also after a blank and up to
+        column 72; a ! in column 6; a label at the first statement"""
+        full = "\t1stop 'error stop s: %s'" % ("y" * 45)
+        src = ("\tprogram main\n\tinteger n\n\tread(5,*) n\n\tcall s(n\n\t1,n)\n\tend\n"
+               "\tsubroutine s(m\n \t1,n)\n   10 implicit none\n\tinteger m,n\n"
+               "\tif( n == 1 )\n     !stop 'error stop s: bang'\n"
+               "\tif( n == 2 )\n" + full + "\n\tend\n")
+        self.assertEqual(6 + len(full) - 2, 72)
+        self.w("mod_error_stop.f90", STUB7)
+        p = self.w("h.f", src)
+        c = subprocess.run(["gfortran", "-fsyntax-only", "h.f"], cwd=self.d.name,
+                           capture_output=True, text=True)
+        self.assertEqual(c.returncode, 0, c.stderr)     # the source is good
+        rc, out = run(p, cwd=self.d.name)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.r("h.f").count("call error_stop"), 2)
+        c = subprocess.run(["gfortran", "-o", "h", "mod_error_stop.f90", "h.f"],
+                           cwd=self.d.name, capture_output=True, text=True)
+        self.assertEqual(c.returncode, 0, c.stderr + self.r("h.f"))
+        for n, want in ((1, "bang"), (2, "y" * 45)):
+            r = subprocess.run(["./h"], input="%d\n" % n, cwd=self.d.name,
+                               capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stdout.strip()), (7, "error stop s: " + want))
+
     def test_fixed_form_crlf(self):
         src = "\tsubroutine s\r\n\tstop 'error stop s: a'\r\n\tend\r\n"
         p = self.w("g.f", src)

@@ -109,15 +109,22 @@ def width(line, fixed):
     """the last column of the line (gfortran's count of tabs in fixed form)"""
     if not fixed:
         return len(line)
-    col = 0
-    for ch in line:
+    c = FIXCONT.match(line)     # the digit after a tab is in column 6
+    col = 6 if c else 0
+    for ch in line[c.end() if c else 0:]:
         col = 6 if ch == "\t" and col < 6 else col + 1
     return col
 
 
+def mask_form(line, fixed):
+    """mask, with a mark in column 6 (it may be a !) as an ordinary +"""
+    c = FIXCONT.match(line) if fixed else None
+    return mask(line[:c.end() - 1] + "+" + line[c.end():]) if c else mask(line)
+
+
 def codewidth(line, fixed):
     """as width, in fixed form without a comment at the end"""
-    return width(line[:len(mask(line))].rstrip(), True) if fixed else len(line)
+    return width(line[:len(mask_form(line, True))].rstrip(), True) if fixed else len(line)
 
 
 def is_comment(line, fixed):
@@ -126,7 +133,7 @@ def is_comment(line, fixed):
 
 
 # a fixed form continuation line: column 6, or a digit after a leading tab
-FIXCONT = re.compile(r"^(?: {5}[^ 0\t]|\t[1-9])")
+FIXCONT = re.compile(r"^(?: {5}[^ 0\t]| {0,5}\t[1-9])")
 
 
 def goes_on(lines, masked, i, fixed):
@@ -278,7 +285,7 @@ def convert(path, args, decisions):
         lines.append(r[:-1] if r.endswith("\r") else r)
     fixed = is_fixed(path)
     maxlen = MAXFIX if fixed else MAXLEN
-    masked = ["" if fixed and is_comment(l, True) else mask(l) for l in lines]
+    masked = ["" if fixed and is_comment(l, True) else mask_form(l, fixed) for l in lines]
     per_line = structure(masked, lines, fixed)
     base = os.path.basename(path)
     new = {}                # line index -> list of replacement lines
@@ -435,6 +442,8 @@ def convert(path, args, decisions):
             while k < len(lines) and (lines[k].strip() == "" or is_comment(lines[k], fixed)):
                 k += 1
             ind = (re.match(r"[ \t]*", lines[k]).group(0) if k < len(lines) else "") or "\t"
+        if fixed and width(ind, True) < 6:      # a label stands there
+            ind = "\t"
         after.setdefault(last, []).append((ind + use, crs[last]))
     # what is left: a line without a stop that still mentions error stop
     for i, line in enumerate(lines):
