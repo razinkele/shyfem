@@ -642,7 +642,7 @@
 	integer ndimb
 	integer i,ix,iy
 	integer nbx,nby
-	logical btime
+	logical btime,bflag
 	real flag,val
 	real aux(nxdim*nydim)
 	real, save :: my_flag = -999.
@@ -669,7 +669,7 @@
 	call nc_has_time_dimension(ncid,bathy,btime)
 	if( btime ) ndimb = ndimb - 1
 
-	call get_flag_for_var(ncid,b_id,flag)
+	call get_flag_for_var(ncid,b_id,bflag,flag)
 	!call nc_check_var_type(ncid,b_id,'real')
 
 	call nc_get_dim_len(ncid,dimb_id(1),nbx)
@@ -686,7 +686,7 @@
 	  do ix=1,nx
 	    i = i + 1
 	    val = aux(i)
-	    if( val == flag ) then
+	    if( bflag .and. val == flag ) then
 	      val = my_flag
 	    else if( binvertdepth ) then
 	      val = -val
@@ -1213,18 +1213,28 @@
 !*****************************************************************
 !*****************************************************************
 
-	subroutine get_flag_for_var(ncid,var_id,value)
+	subroutine get_flag_for_var(ncid,var_id,bflag,value)
+
+! value for missing data; bflag is false if the variable has no attribute
+! for it: then no value is missing (value is not to be used)
 
 	implicit none
-	integer ncid,var_id
-	real value
+	integer, intent(in) :: ncid,var_id
+	logical, intent(out) :: bflag
+	real, intent(out) :: value
 
 	character*256 atext
 	double precision avalue
+	logical nc_has_var_attrib
 
-	call nc_get_var_attrib(ncid,var_id,'_FillValue',atext,avalue)
-	if( avalue == 0. ) then
+	bflag = .true.
+	avalue = 0.
+	if( nc_has_var_attrib(ncid,var_id,'_FillValue') ) then
+	  call nc_get_var_attrib(ncid,var_id,'_FillValue',atext,avalue)
+	else if( nc_has_var_attrib(ncid,var_id,'FillValue_') ) then
 	  call nc_get_var_attrib(ncid,var_id,'FillValue_',atext,avalue)
+	else
+	  bflag = .false.
 	end if
 
 	value = avalue
