@@ -24,6 +24,12 @@
 #      grid with 2D coordinates stays regular. Before #570
 #      the grid irregular only in x and the rotated one were written as
 #      they were on a regular grid, exit 99
+#   7. #574, -domain with limits at or beyond the last point of a regular
+#      grid: the points of the file only, each at its place; limits that do
+#      not touch the grid: exit 7. Before #574 a column and a row from
+#      outside of the array were added, exit 99 (or a crash)
+#   8. #575, -bathy: a depth of 0 is kept if the variable has no
+#      _FillValue, and is missing if _FillValue is 0
 #
 # Not reached here: failed allocations, internal errors, and all the stops
 # of elab_nc.f90, netcdf.f90 and netcdf_util.f90 (the library that
@@ -244,6 +250,36 @@ placed irregular 8 lrot -bathy topo
 placed irregular 100 ly -bathy topo -domain 0.05,0.05
 # single precision: 3 steps of the mean spacing are less than the extent (#572)
 grid lrnd "0 0.01 0.02 0.049" "45 45.5 46" 1;  placed irregular 9 lrnd
+
+echo "=== 7. -domain on a regular grid: limits at or beyond its last point (#574)"
+placed regular 12 lreg -domain 12,45,13.5,46
+placed regular 12 lreg -bathy topo -domain 11,44,14,47
+placed regular 9  lreg -domain 12.6,45,14,46
+placed regular 8  lreg -domain 12,45.6,13.4,47
+placed regular 1  lreg -domain 13.5,46,14,47
+placed regular 12 lfar -domain 150.1,45,150.109,46
+# 3D: the limits of the whole grid give the same file as no limits
+good out.fem -vars so -descrp salinity $G; cp run/out.fem so.fem
+good out.fem -vars so -descrp salinity -domain 12,45,13.5,46 $G
+cmp -s so.fem run/out.fem || fail "3D with the limits of the whole grid: not the same file"
+for d in 20,45,21,46 5,45,6,46 12,50,13,51 12,40,13,41; do
+  bad "handle_domain: domain outside of grid"        nc2fem $T -domain $d $G
+done
+
+echo "=== 8. -bathy: a depth of 0 is missing only if the file says so (#575)"
+# depth WANT NAME ATTRIBUTE [OPTION...]: the first three depths, 0, 6 and -999
+# in the file, are WANT in bathy.fem
+depth() {
+  variant "$2" -e "s/float topo(lat, lon) ;/& $3/" -e 's/topo = 5,6,7,8/topo = 0,6,-999,8/'
+  good bathy.fem -bathy topo "${@:4}" "../$2.nc"
+  local v; v=$(awk 'NR == 5 { print $1+0, $2+0, $3+0 }' run/bathy.fem 2>/dev/null)
+  v=${v/#-0 /0 }
+  [ "$v" = "$1" ] || fail "$2 ${*:4}: depths $v, want $1"
+}
+depth "0 6 -999"     dnone  ""
+depth "0 -6 -999"    dnone  "" -invertdepth
+depth "-999 6 -999"  dzero  "topo:_FillValue = 0.f ;"
+depth "0 -999 -999"  dother "topo:FillValue_ = 6.f ;"
 
 echo "$rows rows, $nfail failed"
 if [ "$nfail" = 0 ]; then echo "NC2FEM EXIT: PASS"; exit 0; fi

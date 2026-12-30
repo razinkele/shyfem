@@ -1215,15 +1215,20 @@
 
 	subroutine get_flag_for_var(ncid,var_id,value)
 
+! value for missing data: -999 if the variable has no attribute for it
+
 	implicit none
-	integer ncid,var_id
-	real value
+	integer, intent(in) :: ncid,var_id
+	real, intent(out) :: value
 
 	character*256 atext
 	double precision avalue
+	logical nc_has_var_attrib
 
-	call nc_get_var_attrib(ncid,var_id,'_FillValue',atext,avalue)
-	if( avalue == 0. ) then
+	avalue = -999.
+	if( nc_has_var_attrib(ncid,var_id,'_FillValue') ) then
+	  call nc_get_var_attrib(ncid,var_id,'_FillValue',atext,avalue)
+	else if( nc_has_var_attrib(ncid,var_id,'FillValue_') ) then
 	  call nc_get_var_attrib(ncid,var_id,'FillValue_',atext,avalue)
 	end if
 

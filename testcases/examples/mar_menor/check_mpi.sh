@@ -243,7 +243,8 @@
 #  37. check_nc2fem_exit.sh (serial only, no NP): nc2fem and ts2nc end with
 #      exit 7 and a message on an option or a file they cannot use, and
 #      nc2fem puts the values of a grid that is not regular at their
-#      places (#570); PASS
+#      places (#570), cuts -domain to the grid (#574) and keeps a depth
+#      of 0 (#575); PASS
 #      line "NC2FEM EXIT: PASS".  A build without NetCDF has no nc2fem: the
 #      script prints "NC2FEM EXIT: SKIP", which counts as passed
 #   Checks 6 to 36 are separate scripts in this folder; each counts as

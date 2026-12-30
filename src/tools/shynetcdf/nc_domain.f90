@@ -504,6 +504,9 @@
 !
 ! only x0,y0,x1,y1 are used
 ! dx,dy are not used and not changed
+!
+! the new domain is the part of the grid that covers the limits given; limits
+! beyond the grid are cut to the grid, and it is an error if they do not touch it
 
 	implicit none
 
@@ -519,6 +522,8 @@
 	real xt,yt,xtt,ytt
 	real xx0,yy0,xx1,yy1
 	real x,y
+	real tolx,toly
+	real, parameter :: eps = 1.e-3
 
 	call get_regpar(regpar_data,nx,ny,dx,dy,x0,y0,x1,y1,flag)
 
@@ -545,19 +550,29 @@
 	call nc_get_domain(ix1,ix2,iy1,iy2,iz1,iz2)
 
 	if( n > 0 ) then
+	  tolx = eps*dx + 4.*spacing(max(abs(x0),abs(x1)))	!rounding
+	  toly = eps*dy + 4.*spacing(max(abs(y0),abs(y1)))
+	  if( xx0 > x1+tolx .or. xx1 < x0-tolx .or.			&
+     &			yy0 > y1+toly .or. yy1 < y0-toly ) then
+	    write(6,*) 'the domain given is outside of the grid'
+	    write(6,*) 'domain given: ',xx0,yy0,xx1,yy1
+	    write(6,*) 'grid in file: ',x0,y0,x1,y1
+	    call error_stop('handle_domain','domain outside of grid')
+	  end if
+
 	  do i=1,nx
 	    x = x0 + (i-1)*dx
 	    if( x <= xx0 ) ix1 = i
 	    if( x > xx1 ) exit
 	  end do
-	  ix2 = i
+	  ix2 = min(i,nx)		!i is nx+1 if the loop was not left
 
 	  do i=1,ny
 	    y = y0 + (i-1)*dy
 	    if( y <= yy0 ) iy1 = i
 	    if( y > yy1 ) exit
 	  end do
-	  iy2 = i
+	  iy2 = min(i,ny)
 	end if
 
 	call nc_set_domain(ix1,ix2,iy1,iy2,iz1,iz2)
