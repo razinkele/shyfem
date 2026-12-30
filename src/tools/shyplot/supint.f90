@@ -90,6 +90,7 @@
 
 	use mod_plot
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -118,7 +119,7 @@
 	end if
 	if( ivar > 0 .and. name /= ' ' ) then
 	  write(6,*) 'You cannot give both ivar and varnam'
-	  stop 'error stop init_plot: non compatible variables'
+	  call tool_error_stop('init_plot','non compatible variables')
 	end if
 	if( name .ne. ' ' ) call string2ivar(name,ivar)
 	ivar3 = ivar
@@ -231,6 +232,7 @@
 ! **********************************************************
 
        subroutine checkvar(ivar)
+       use mod_error_stop, only: tool_error_stop => error_stop
 
 !  checks what variable has to be plotted
 !  returns in ivar the variable to be plotted
@@ -252,14 +254,14 @@
 
        if( ivar .le. 0 ) then
          write(6,*) 'Do not know what to plot: ivar = ',ivar
-         stop 'error stop checkvar: no ivar given'
+         call tool_error_stop('checkvar','no ivar given')
        end if
 
        return
    99  continue
        write(6,*) 'ivar3 = ',ivar3
        write(6,*) 'ivar  = ',ivar
-       stop 'error stop checkvar: different values of ivar3 and ivar'
+       call tool_error_stop('checkvar','different values of ivar3 and ivar')
        end
 
 ! **********************************************************
@@ -307,6 +309,7 @@
 ! **********************************************************
 
 	subroutine extlev(level,nlvddi,n,ilv,p3,p2)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  extract level from 3d array
 
@@ -324,13 +327,13 @@
 
 	if( level .gt. nlvddi ) then
 	  write(6,*) 'level, nlvddi : ',level,nlvddi
-	  stop 'error stop extlev: level'
+	  call tool_error_stop('extlev','level')
 	end if
 
         call get_flag(flag)
 
         if( level .lt. -1 ) then
-	  stop 'error stop extlev: internal error (1)'
+	  call tool_error_stop('extlev','internal error (1)')
 	end if
 
 	if( level .eq. 0 ) then
@@ -350,6 +353,7 @@
 ! **********************************************************
 
 	subroutine intlev(nlvddi,n,ilv,p3,p2)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  integrate over water column
 
@@ -384,7 +388,7 @@
 	return
    99	continue
 	write(6,*) 'lmax,nlvddi : ',lmax,nlvddi
-	stop 'error stop intlev : error in lmax'
+	call tool_error_stop('intlev','error in lmax')
 	end
 
 ! **********************************************************

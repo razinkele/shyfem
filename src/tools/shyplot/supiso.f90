@@ -91,6 +91,7 @@
 	use mod_hydro_plot
 
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 
 !  argument
@@ -120,7 +121,7 @@
 	if( mode .le. 2 .and. nkn .ne. nval ) then
 		write(6,*) 'nval must be nkn :',nval,nkn
 		write(6,*) 'Cannot execute routine isoline'
-		stop 'error stop isoline: nval /= nkn'
+		call tool_error_stop('isoline','nval /= nkn')
 	end if
 
 	call get_flag(flag)
@@ -166,7 +167,7 @@
 	      call plnode(x,y,f,ciso,fiso,isoanz+1,fnull)
 	    else
 	      write(6,*) 'mode = ',mode,'  isoinp = ',isoinp
-	      stop 'error stop isoline: mode and isoinp not compatible'
+	      call tool_error_stop('isoline','mode and isoinp not compatible')
 	    end if
 	  end do
 	  call set_color_table(icsave)

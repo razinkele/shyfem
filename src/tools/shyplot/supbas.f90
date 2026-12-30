@@ -341,6 +341,7 @@
 	use mod_hydro_plot
 
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 
 	integer mode
@@ -396,7 +397,7 @@
 	  end do
 	else
 	  write(6,*) 'mode = ',mode
-	  stop 'error stop basin: internal error'
+	  call tool_error_stop('basin','internal error')
 	end if
 
 	call qgray(0.)
@@ -415,6 +416,7 @@
 	use mod_geom
 	use basin
 	use mod_bash
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -471,7 +473,7 @@
 	else
 
 	  write(6,*) mode
-	  stop 'error stop basin_number: mode'
+	  call tool_error_stop('basin_number','mode')
 
 	end if
 
@@ -522,6 +524,7 @@
 !  0: just box around plot (only mode allowed)
 
 	use mod_bash
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -550,7 +553,7 @@
 
 	if( mode .eq. 0 ) return
 
-	stop 'error stop frame: only mode == 0 is allowed'
+	call tool_error_stop('frame','only mode == 0 is allowed')
 	end
 
 ! *************************************************************
@@ -643,6 +646,7 @@
 ! *************************************************************
 
 	subroutine boundline
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  plots boundary line for lagoon
 
@@ -669,7 +673,7 @@
 	  call read_all_lines(bndlin,npoints,xcount,ycount,icount)
 	  if( npoints <= 0 ) goto 99
 	  allocate(xx(npoints),yy(npoints),ifl(npoints),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call tool_error_stop('boundline','allocation failed')
 	  call read_all_lines(bndlin,npoints,xx,yy,ifl)
 	end if
 
@@ -690,7 +694,7 @@
 	return
    99	continue
 	write(6,*) 'error reading boundary line file: ',trim(bndlin)
-	stop 'error stop boundline'
+	call tool_error_stop('boundline','cannot read boundary line file')
 	end
 
 ! *************************************************************
@@ -851,6 +855,7 @@
 ! **************************************************************
 
 	subroutine frac_pos1(r,np)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  computes number of fractional digits of real r
 
@@ -886,7 +891,7 @@
 	return
    99	continue
 	write(6,*) np,r,rr,ri,rr-ri
-	stop 'error stop frac_pos: internal error'
+	call tool_error_stop('frac_pos','internal error')
 	end
 
 ! **************************************************************
@@ -1066,6 +1071,7 @@
 	use mod_bash
 
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 
 	integer nx,ny,n,i,nc
@@ -1187,12 +1193,13 @@
 	return
    99	continue
 	write(6,*) 'nx,ny: ',nx,ny
-	stop 'error stop label_bw_frame: nx,ny too high'
+	call tool_error_stop('label_bw_frame','nx,ny too high')
 	end
 
 ! **************************************************************
 
 	subroutine plot_bw_frame(imicro,x0,y0,dx,dy,xmin,xmax,ymin,ymax)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  plot black/white frame around geographical grid
 
@@ -1331,7 +1338,7 @@
 	return
    97	continue
 	write(6,*) 'dx,dy: ',dx,dy
-	stop 'error stop plot_bw_frame: dx,dy'
+	call tool_error_stop('plot_bw_frame','dx,dy')
 	end
 
 ! **************************************************************
@@ -1454,6 +1461,7 @@
 ! **************************************************************
 
 	subroutine plot_obs_points(mode,file,text)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  plots special points from observation/meteo file
 ! 
@@ -1486,11 +1494,11 @@
 
 	if( icall .eq. 0 ) then
 	  allocate(x(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call tool_error_stop('plot_obs_points','allocation failed')
 	  allocate(y(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call tool_error_stop('plot_obs_points','allocation failed')
 	  allocate(rf(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call tool_error_stop('plot_obs_points','allocation failed')
 	  open(newunit=iu,file=file,status='old',form='formatted' &
      &			,iostat=ios)
 	  if( ios /= 0 ) goto 88
@@ -1519,7 +1527,7 @@
 	    ny = 10
 	  else
 	    write(6,*) 'mode = ',mode
-	    stop 'error stop plot_obs_points: mode not recognized'
+	    call tool_error_stop('plot_obs_points','mode not recognized')
 	  end if
 
 	  close(iu)
@@ -1573,20 +1581,20 @@
 	write(6,*) 'no coords.dat file ... cannot plot coordinates'
 	write(6,*) 'file: ',file
 	write(6,*) 'trying to plot '//trim(text)
-	stop 'error stop plot_obs_points: file'
+	call tool_error_stop('plot_obs_points','file')
    98	continue
 	write(6,*) 'file: ',trim(file)
 	write(6,*) 'mode,irec: ',mode,i
 	write(6,*) 'trying to plot '//trim(text)
-	stop 'error stop plot_obs_points: read error'
+	call tool_error_stop('plot_obs_points','read error')
    99	continue
 	write(6,*) n,ndim
 	write(6,*) 'trying to plot '//trim(text)
-	stop 'error stop plot_obs_points: ndim'
+	call tool_error_stop('plot_obs_points','ndim')
    97	continue
 	write(6,*) nx,ny,n,ndim
 	write(6,*) 'trying to plot '//trim(text)
-	stop 'error stop plot_obs_points: different length'
+	call tool_error_stop('plot_obs_points','different length')
 	end
 
 ! **************************************************************
@@ -1622,6 +1630,7 @@
 	use mod_geom
 	use basin
 	use mod_bash
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 
 	implicit none
@@ -1663,7 +1672,7 @@
 	      kantv(1,kk) = -kantv(1,kk)
 	      ko = kk
 	      kk = kn
-	      if( kn == 0 ) stop 'error stop plot_islands: internal error'
+	      if( kn == 0 ) call tool_error_stop('plot_islands','internal error')
 	      if( kn < 0 ) exit
 	      n = n + 1
 	      xa(n) = xgv(kk)
@@ -1671,7 +1680,7 @@
 	    end do
 	    area = areapoly(n,xa,ya)
 	    if( kstart /= ko ) then
-		stop 'error stop plot_islands: internal error'
+		call tool_error_stop('plot_islands','internal error')
 	    end if
 	    !write(69,*) 'debug: ',kk,kn,ko,kstart
 	    !write(69,*) 'island found: ',nis,n,area

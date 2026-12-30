@@ -36,6 +36,7 @@
 ! *********************************************************************
 
 	subroutine rgf_admin(it,file,nvar0,ndim,ifile,dfile)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  administers interpolation of regular fields
 
@@ -133,16 +134,17 @@
 	return
    97	continue
 	write(6,*) nvar,nvar0
-	stop 'error stop rgf_admin: number of variables'
+	call tool_error_stop('rgf_admin','number of variables')
    99	continue
 	write(6,*) iunit,file
-	stop 'error stop rgf_admin: cannot open file'
+	call tool_error_stop('rgf_admin','cannot open file')
 	end
 
 ! *********************************************************************
 
 	subroutine rgf_intp(iunit,ndim,it,itold,itnew &
      &                          ,nvar,nx,ny,dold,dnew,dact)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  handles time interpolation of regular fields
 ! 
@@ -208,9 +210,9 @@
 	return
    98	continue
 	write(6,*) 'nvar,nx,ny: ',nvar,nx,ny
-	stop 'error stop rgf_intp: parameters are zero'
+	call tool_error_stop('rgf_intp','parameters are zero')
    99	continue
-	stop 'error stop rgf_intp: no data'
+	call tool_error_stop('rgf_intp','no data')
 	end
 
 ! *********************************************************************
@@ -282,6 +284,7 @@
 ! *********************************************************************
 
 	subroutine rgf_read(iunit,ndim,it,nvar,nx,ny,data,bdata)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  read complete record of regular field
 
@@ -316,13 +319,13 @@
 	else if( nvar.ne.nvar0 .or. nx.ne.nx0 .or. ny.ne.ny0 ) then
 	  write(6,*) 'nvar,nx,ny:    ',nvar,nx,ny
 	  write(6,*) 'nvar0,nx0,ny0: ',nvar0,nx0,ny0
-	  stop 'error stop rgf_read: incompatible parameters'
+	  call tool_error_stop('rgf_read','incompatible parameters')
 	end if
 
 	if( nx*ny*nvar .gt. ndim ) then
 	  write(6,*) 'nx,ny,nvar:  ',nx,ny,nvar
 	  write(6,*) 'ndim,needed: ',ndim,nx*ny*nvar
-	  stop 'error stop rgf_read: ndim'
+	  call tool_error_stop('rgf_read','ndim')
 	end if
 
 ! ------------------------------------------------------------
@@ -437,6 +440,7 @@
 ! *********************************************************************
 
 	subroutine rgf_get_val(ifile,dfile,ivar,i,j,value)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  gets value of regular field
 
@@ -466,7 +470,7 @@
    99	continue
 	write(6,*) 'nvar,nx,ny: ',nvar,nx,ny
 	write(6,*) 'ivar,i,j:   ',ivar,i,j
-	stop 'error stop rgf_get_val: input parameters'
+	call tool_error_stop('rgf_get_val','input parameters')
 	end
 
 ! *********************************************************************

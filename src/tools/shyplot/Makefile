@@ -248,3 +248,18 @@ supver.o: ../../../lib/mod/basin.mod ../../../lib/mod/evgeom.mod \
 		../../../lib/mod/mod_hydro_plot.mod \
 		../../../lib/mod/mod_hydro_vel.mod 
 
+col.o: ../../../lib/mod/mod_error_stop.mod
+mod_hydro_plot.o: ../../../lib/mod/mod_error_stop.mod
+supout.o: ../../../lib/mod/mod_error_stop.mod
+supbas.o: ../../../lib/mod/mod_error_stop.mod
+supano.o: ../../../lib/mod/mod_error_stop.mod
+supint.o: ../../../lib/mod/mod_error_stop.mod
+supiso.o: ../../../lib/mod/mod_error_stop.mod
+suplin.o: ../../../lib/mod/mod_error_stop.mod
+suplin1.o: ../../../lib/mod/mod_error_stop.mod
+suprgf.o: ../../../lib/mod/mod_error_stop.mod
+supsim.o: ../../../lib/mod/mod_error_stop.mod
+suptim.o: ../../../lib/mod/mod_error_stop.mod
+subnsa.o: ../../../lib/mod/mod_error_stop.mod
+color_table.o: ../../../lib/mod/mod_error_stop.mod
+shyplot.o: ../../../lib/mod/mod_error_stop.mod

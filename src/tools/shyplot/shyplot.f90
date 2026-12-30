@@ -182,6 +182,7 @@
         use mod_geom
         use mod_hydro_plot
         use para
+        use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -297,7 +298,7 @@
         id = 0
         idold = 0
 	call open_next_file_by_name(lgrfilename,idold,id)
-	if( id == 0 ) stop
+	if( id == 0 ) call tool_error_stop('plot_lgr_file','cannot open file')
 
 	!--------------------------------------------------------------
 	! set up params and modules
@@ -403,9 +404,9 @@
           call lgr_alloc(n_act,ncust &
      &          ,ida,tya,tta,sa,iea,xa,ya,za,lba,hla,ca)
           allocate(aplot(n_act),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
           allocate(ra(n_act),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
           call lgr_get_block(iunit,n_act,ncust, &
      &                  ida,tya,tta,sa,iea,xa,ya,za,lba,hla,ca)
           n = n_act
@@ -432,16 +433,16 @@
             n_init = n_init + n_new
             if( n_init == n_new ) then
                allocate(ttstore(n_init),stat=ierr)
-               if( ierr /= 0 ) stop 'error stop: allocation failed'
+               if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
                allocate(idstore(n_init),stat=ierr)
-               if( ierr /= 0 ) stop 'error stop: allocation failed'
+               if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
                ttstore = ttn
                idstore = idn
             else
                allocate(paux(n_init),stat=ierr)
-               if( ierr /= 0 ) stop 'error stop: allocation failed'
+               if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
                allocate(iaux(n_init),stat=ierr)
-               if( ierr /= 0 ) stop 'error stop: allocation failed'
+               if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
                paux(1:nn_old) = ttstore(1:nn_old)
                call move_alloc(paux,ttstore)
                ttstore(nn_old+1:n_init) = ttn(1:n_new)
@@ -468,7 +469,7 @@
 	  !----------------------------------------------------------------
 
           allocate(agea(n_act),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
           do i = 1,n_act
             idx = minloc(abs(idstore - ida(i)), 1)
             agea(i) = tta(i) - ttstore(idx)
@@ -483,11 +484,11 @@
           n_typ = 0
           if ( blgmean ) n_typ = maxval(tya)
           allocate(agem(n_typ),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
           allocate(mplot(n_typ),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
           allocate(rm(n_typ),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
           call lgr_alloc(n_typ,ncust &
      &        ,idm,tym,ttm,sm,iem,xm,ym,zm,lbm,hlm,cm)
 
@@ -532,20 +533,20 @@
             if (irec == 1) then
               nt = 50
               allocate(xall(n,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               allocate(yall(n,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               allocate(rall(n,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               xall(:,0) = xa
               yall(:,0) = ya
               rall(:,0) = ra
               allocate(xmll(n_typ,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               allocate(ymll(n_typ,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               allocate(rmll(n_typ,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               xmll(:,0) = xm
               ymll(:,0) = ym
               rmll(:,0) = rm
@@ -555,19 +556,19 @@
 
             if ( n > na_old ) then
               allocate(aux(n,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:na_old,0:irec-1) = xall(1:na_old,0:irec-1)
               call move_alloc(aux,xall)
               xall(na_old+1:n,0:irec-1) = flag
               allocate(aux(n,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:na_old,0:irec-1) = yall(1:na_old,0:irec-1)
               call move_alloc(aux,yall)
               yall(na_old+1:n,0:irec-1) = flag
               allocate(aux(n,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:na_old,0:irec-1) = rall(1:na_old,0:irec-1)
               call move_alloc(aux,rall)
@@ -577,19 +578,19 @@
   
             if ( n_typ > nt_old ) then
               allocate(aux(n_typ,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:nt_old,0:irec-1) = xmll(1:nt_old,0:irec-1)
               call move_alloc(aux,xmll)
               xmll(nt_old+1:n_typ,0:irec-1) = flag
               allocate(aux(n_typ,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:nt_old,0:irec-1) = ymll(1:nt_old,0:irec-1)
               call move_alloc(aux,ymll)
               ymll(nt_old+1:n_typ,0:irec-1) = flag
               allocate(aux(n_typ,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:nt_old,0:irec-1) = rmll(1:nt_old,0:irec-1)
               call move_alloc(aux,rmll)
@@ -600,32 +601,32 @@
             if ( irec == nt ) then
               nt = nt + 50
               allocate(aux(n,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:n,0:irec-1) = xall(1:n,0:irec-1)
               call move_alloc(aux,xall)
               allocate(aux(n,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:n,0:irec-1) = yall(1:n,0:irec-1)
               call move_alloc(aux,yall)
               allocate(aux(n,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:n,0:irec-1) = rall(1:n,0:irec-1)
               call move_alloc(aux,rall)
               allocate(aux(n_typ,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:n_typ,0:irec-1) = xmll(1:n_typ,0:irec-1)
               call move_alloc(aux,xmll)
               allocate(aux(n_typ,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:n_typ,0:irec-1) = ymll(1:n_typ,0:irec-1)
               call move_alloc(aux,ymll)
               allocate(aux(n_typ,0:nt),stat=ierr)
-              if( ierr /= 0 ) stop 'error stop: allocation failed'
+              if( ierr /= 0 ) call tool_error_stop('plot_lgr_file','allocation failed')
               aux = 0
               aux(1:n_typ,0:irec-1) = rmll(1:n_typ,0:irec-1)
               call move_alloc(aux,rmll)
@@ -660,7 +661,7 @@
             aplot = 0
             np = 0.
             do i = 1,n
-	      if( ida(i) /= i ) stop 'error stop shyplot: id/=i'
+	      if( ida(i) /= i ) call tool_error_stop('shyplot','id/=i')
               l = lba(i)
               if ( l == layer ) then
                 aplot(i) = 1
@@ -678,14 +679,14 @@
           else if ( lgrtyp == 1 ) then
             aplot = 1
             do i = 1,n_act
-	      if( ida(i) /= i ) stop 'error stop shyplot: id/=i'
+	      if( ida(i) /= i ) call tool_error_stop('shyplot','id/=i')
               ra(i) = dtime - ttstore(i)
             end do
 	    bcolplot = .true.
 	    !write(6,*) 'gguu time passed: ',aplot(200),dtime,ttstore(200)
 	  else
 	    write(6,*) 'lgrtyp = ',lgrtyp
-	    stop 'error stop shyplot: lgrtyp not allowed'
+	    call tool_error_stop('shyplot','lgrtyp not allowed')
           end if
 
 	  !----------------------------------------------------------------
@@ -758,7 +759,7 @@
         return
    99   continue
         write(6,*) 'Unknown varnam: ',name
-        stop 'error stop plot_lgr_file: varnam error'
+        call tool_error_stop('plot_lgr_file','varnam error')
 
 !----------------------------------------------------------------
 ! end of routine
@@ -787,6 +788,7 @@
         use mod_hydro_print
 
         use para
+        use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 
 	real, allocatable :: cv2(:)
@@ -859,7 +861,7 @@
 	!--------------------------------------------------------------
 
 	call open_next_file_by_name(shyfilename,idold,id)
-	if( id == 0 ) stop
+	if( id == 0 ) call tool_error_stop('plot_shy_file','cannot open file')
 
 	!--------------------------------------------------------------
 	! set up params and modules
@@ -922,27 +924,27 @@
 	  if( nvar /= 4 ) goto 71
 	  nndim = 3*nel
 	  allocate(il(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call tool_error_stop('plot_shy_file','allocation failed')
 	  il = ilhv
 	else if( bscalar ) then		!NOS
 	  nndim = nkn
 	  allocate(il(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call tool_error_stop('plot_shy_file','allocation failed')
 	  il = ilhkv
 	else
 	  goto 76	!relax later
 	end if
 
 	allocate(cv2(nndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('plot_shy_file','allocation failed')
 	allocate(cv3(nlv,nndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('plot_shy_file','allocation failed')
 	allocate(cv3all(nlv,nndim,0:nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('plot_shy_file','allocation failed')
 	allocate(idims(4,nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('plot_shy_file','allocation failed')
 	allocate(ivars(nvar),strings(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('plot_shy_file','allocation failed')
 
 	!--------------------------------------------------------------
 	! set up aux arrays, sigma/z info and depth values
@@ -1055,7 +1057,7 @@
 	 iv = ivs(1)
 	 if( iv == 0 ) then
 	   write(6,*) 'no such variable in time record: ',ivar,iv
-	   stop 'error stop: no such variable'
+	   call tool_error_stop('plot_shy_file','no such variable')
 	 end if
 
 	 !--------------------------------------------------------------
@@ -1076,10 +1078,10 @@
 	 lmax = idims(3,iv)
 	 ivar = idims(4,iv)
 	 nn = n * m
-	 if( m /= 1 ) stop 'error stop: m/= 1'
+	 if( m /= 1 ) call tool_error_stop('plot_shy_file','m/= 1')
 	 if( n /= nkn .and. n /= nel ) then
 	      write(6,*) 'n,nkn,nel: ',n,nkn,nel
-	      stop 'error stop: n'
+	      call tool_error_stop('plot_shy_file','n')
 	 end if
 	 belem = ( n == nel )		!works because no MPI
 
@@ -1110,7 +1112,7 @@
 
 	 if( .not. bvect ) ivel = 0
 	 bvel = ivel > 0
-	 if( bvect .and. .not. bvel ) stop 'error stop: ivel == 0'
+	 if( bvect .and. .not. bvel ) call tool_error_stop('plot_shy_file','ivel == 0')
 
 	 nplot = nplot + 1
 
@@ -1163,20 +1165,20 @@
    71	continue
 	write(6,*) 'ftype = ',ftype,'  nvar = ',nvar
 	write(6,*) 'nvar should be 4'
-	stop 'error stop shyelab: ftype,nvar'
+	call tool_error_stop('shyelab','ftype,nvar')
    74	continue
-	stop 'error stop shyelab: general error...'
+	call tool_error_stop('shyelab','general error...')
    75	continue
 	write(6,*) 'error writing header, ierr = ',ierr
 	write(6,*) 'file = ',trim(file)
-	stop 'error stop shyelab: writing header'
+	call tool_error_stop('shyelab','writing header')
    76	continue
 	write(6,*) 'ftype = ',ftype,'  expecting 1 or 2'
-	stop 'error stop shyelab: ftype'
+	call tool_error_stop('shyelab','ftype')
    77	continue
 	write(6,*) 'error reading header, ierr = ',ierr
 	write(6,*) 'file = ',trim(file)
-	stop 'error stop shyelab: reading header'
+	call tool_error_stop('shyelab','reading header')
 	end
 
 !***************************************************************
@@ -1249,11 +1251,11 @@
         !--------------------------------------------------------------
 
 	infile = femfilename
-        if( infile .eq. ' ' ) stop
+        if( infile .eq. ' ' ) call tool_error_stop('plot_fem_file','no file given')
 
         np = 0
         call fem_file_read_open(infile,np,iformat,iunit)
-        if( iunit .le. 0 ) stop
+        if( iunit .le. 0 ) call tool_error_stop('plot_fem_file','cannot open file')
 
         call fem_file_get_format_description(iformat,line)
 
@@ -1325,7 +1327,7 @@
 	  write(6,*) 'in order to plot them basin file .bas is needed'
 	  write(6,*) 'please specify the .bas file on the command line'
 	  write(6,*) 'bhasbasin,bregdata: ',bhasbasin,bregdata
-	  stop 'error stop plot_fem_file: need basin'
+	  call tool_error_stop('plot_fem_file','need basin')
 	end if
 
 	if( bhasbasin .or. bregdata ) then
@@ -1377,25 +1379,25 @@
         lmax0 = lmax
         np0 = np
         allocate(strings(nvar),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('plot_fem_file','allocation failed')
         allocate(ivars(nvar),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('plot_fem_file','allocation failed')
         allocate(dext(nvar),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('plot_fem_file','allocation failed')
         allocate(data2d(np),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('plot_fem_file','allocation failed')
         allocate(data3d(lmax,np),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('plot_fem_file','allocation failed')
         allocate(data2ddir(np),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('plot_fem_file','allocation failed')
         allocate(data3ddir(lmax,np),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('plot_fem_file','allocation failed')
         allocate(data(lmax,np,nvar),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('plot_fem_file','allocation failed')
         allocate(hd(np),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('plot_fem_file','allocation failed')
         allocate(il(np),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('plot_fem_file','allocation failed')
 
 	!--------------------------------------------------------------
 	! choose variable to plot
@@ -1413,13 +1415,13 @@
 	call get_vars_to_plot(nvar,ivars,ivar3,ivarplot,bvect,ivnum,ivs)
 	call set_ivel(ivar3,ivel)
 	bvel = ivel > 0
-	if( bvect .and. .not. bvel ) stop 'error stop: ivel == 0'
+	if( bvect .and. .not. bvel ) call tool_error_stop('plot_fem_file','ivel == 0')
         if( ivs(1) == 0 ) then
           write(6,*) 'no such variable in file: ',ivar3,ivarplot,ivs
-	  stop 'error stop plot_fem_file'
+	  call tool_error_stop('plot_fem_file','no such variable in file')
 	else if( ivs(2) == 0 .and. bvect ) then
           write(6,*) 'need two variables for directional plot ',ivs
-	  stop 'error stop plot_fem_file'
+	  call tool_error_stop('plot_fem_file','need two variables for directional plot')
 	end if
 	if( bsdebug ) write(6,*) 'what to plot: ',ivar3,ivarplot,ivs
 
@@ -1438,7 +1440,7 @@
 
         np = 0
         call fem_file_read_open(infile,np,iformat,iunit)
-        if( iunit .le. 0 ) stop
+        if( iunit .le. 0 ) call tool_error_stop('plot_fem_file','cannot open file')
 
         !--------------------------------------------------------------
         ! set time
@@ -1606,7 +1608,7 @@
 	    end if
 	  else
             !call outfile_make_hkv(nkn,nel,nen3v,hm3v,hev,hkv)
-	    if( np /= nkn ) stop 'cannot handle yet: internal error (9)'
+	    if( np /= nkn ) call tool_error_stop('plot_fem_file','internal error (9)')
 	    ilhkv = il
             call ilhk2e(nkn,nel,nen3v,ilhkv,ilhv)
             call adjust_layer_index(nel,nlv,hev,hlv,ilhv)
@@ -1637,25 +1639,25 @@
 	return
    92   continue
         write(6,*) 'for non regular file we need bas, not grd file'
-        stop 'error stop plot_fem_file: basin'
+        call tool_error_stop('plot_fem_file','basin')
    93   continue
         write(6,*) 'incompatible node numbers: ',nkn,np
-        stop 'error stop plot_fem_file: basin'
+        call tool_error_stop('plot_fem_file','basin')
    94   continue
         write(6,*) 'fem file with non regular data needs basin'
         write(6,*) 'please specify basin on command line'
-        stop 'error stop plot_fem_file: basin'
+        call tool_error_stop('plot_fem_file','basin')
    95   continue
         write(6,*) 'strings not in same sequence: ',i
         write(6,*) string
         write(6,*) strings(i)
-        stop 'error stop plot_fem_file: strings'
+        call tool_error_stop('plot_fem_file','strings')
    96   continue
         write(6,*) 'nvar,nvar0: ',nvar,nvar0
         write(6,*) 'lmax,lmax0: ',lmax,lmax0    !this might be relaxed
         write(6,*) 'np,np0:     ',np,np0        !this might be relaxed
         write(6,*) 'cannot change number of variables'
-        stop 'error stop plot_fem_file'
+        call tool_error_stop('plot_fem_file','cannot change number of variables')
    97   continue
         write(6,*) 'record: ',irec
         write(6,*) 'cannot read data record of file'
@@ -1663,11 +1665,11 @@
    98   continue
         write(6,*) 'record: ',irec
         write(6,*) 'cannot read second header of file'
-        stop 'error stop plot_fem_file'
+        call tool_error_stop('plot_fem_file','cannot read second header of file')
    99   continue
         write(6,*) 'record: ',irec
         write(6,*) 'cannot read header of file'
-        stop 'error stop plot_fem_file'
+        call tool_error_stop('plot_fem_file','cannot read header of file')
 	end
 
 !***************************************************************
@@ -1767,6 +1769,7 @@
         use basin
         !use basutil
 	use plotutil
+	use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -1786,7 +1789,7 @@
           !breadbas = .false.
         else
           write(6,*) 'Cannot read this file: ',trim(file)
-          stop 'error stop read_given_file: format not recognized'
+          call tool_error_stop('read_given_file','format not recognized')
         end if
 
         end
@@ -1829,6 +1832,7 @@
 ! from ivar33 sets up bvect and ivarplot
 
 	use plotutil
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -1883,7 +1887,7 @@
 	else
 	  write(6,*) '*** error in variables: ',ivar33,nv,nvar
 	  write(6,*) ivars(:)
-          stop 'error stop shyplot'
+          call tool_error_stop('directional_init','error in variables')
 	end if
 
 	end
@@ -1895,6 +1899,7 @@
 
 	use basin
 	use mod_hydro_plot
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -1995,16 +2000,16 @@
 	return
    96	continue
 	write(6,*) 'can read wind data only on nodes: ',n,nkn
-	stop 'error stop directional_insert: wind data not on nodes'
+	call tool_error_stop('directional_insert','wind data not on nodes')
    97	continue
 	write(6,*) 'can read wave data only on nodes: ',n,nkn
-	stop 'error stop directional_insert: wave data not on nodes'
+	call tool_error_stop('directional_insert','wave data not on nodes')
    98	continue
 	write(6,*) 'can read velocities only on nodes: ',n,nkn
-	stop 'error stop directional_insert: velocities not on nodes'
+	call tool_error_stop('directional_insert','velocities not on nodes')
    99	continue
 	write(6,*) 'can read transports only on elements: ',n,nel
-	stop 'error stop directional_insert: transports not on elems'
+	call tool_error_stop('directional_insert','transports not on elems')
 	end
 
 !*****************************************************************
@@ -2013,6 +2018,7 @@
 
 	use plotutil
 	use levels
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 ! choses variable to be plotted
 !
@@ -2050,7 +2056,7 @@
 	  if( ivnum > nvar ) then
 	    write(6,*) 'ivnum too big for nvar'
 	    write(6,*) 'ivnum,nvar: ',ivnum,nvar
-            stop 'error stop shyplot'
+            call tool_error_stop('choose_var','varnum too big')
 	  end if
 	  ivar3 = ivars(ivnum)
 	end if
@@ -2067,7 +2073,7 @@
           write(6,*) '*** no variable given to be plotted: ',ivar3
 	  write(6,*) 'Please provide one of the following: '
 	  write(6,*) '  -varnum  -varid  -varname'
-          stop 'error stop shyplot'
+          call tool_error_stop('choose_var','no variable given')
         end if
 
 !	---------------------------------------------------
@@ -2103,13 +2109,13 @@
 	!if( nv == 0 .and. .not. bvect ) then
 	if( nv == 0 ) then
 	  write(6,*) 'no such variable in file: ',trim(string),ivar3
-          stop 'error stop shyplot'
+          call tool_error_stop('choose_var','no such variable in file')
         end if
 
 	if( layer > nlv ) then
           write(6,*) 'no such layer: ',layer
           write(6,*) 'maximum layer available: ',nlv
-          stop 'error stop shyplot'
+          call tool_error_stop('choose_var','no such layer')
 	end if
 
 !	---------------------------------------------------

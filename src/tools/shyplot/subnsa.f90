@@ -88,6 +88,7 @@
 ! iunit		unit number of file
 
 	use simul
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -177,7 +178,7 @@
 	return
    97	continue
 	write(6,*) 'Not recognized section key word : ',section
-	stop 'error stop : nlsa'
+	call tool_error_stop('nlsa','section not recognized')
 	end
 
 !******************************************************************
@@ -187,6 +188,7 @@
 ! reads title section of apn files
 
 	use simul
+	use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -226,7 +228,7 @@
         return
    65   continue
         write(6,*) 'error in section $title'
-        stop 'error stop : rdtitl'
+        call tool_error_stop('rdtita','error in section $title')
         end
 
 !************************************************************************

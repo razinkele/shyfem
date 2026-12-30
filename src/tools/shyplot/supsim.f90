@@ -162,6 +162,7 @@
 	use mod_hydro_plot
 	use levels, only : nlvdi,nlv,ilhkv
 	use basin, only : nkn,nel,ngr,mbw
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -231,7 +232,7 @@
 	return
    99	continue
 	write(6,*) 'ivar,ivaria: ',ivar,ivaria
-	stop 'error stop plofem: no such variable in file'
+	call tool_error_stop('plofem','no such variable in file')
 	end
 
 ! **********************************************************
@@ -612,6 +613,7 @@
 
 	use basin
 	use mod_hydro_plot
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -632,7 +634,7 @@
 	if( bintp ) then
 	  np = nkn
 	  allocate(pa(np),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call tool_error_stop('ploreg','allocation failed')
 	  call getreg(regpar,nx,ny,x0,y0,dx,dy,flag)
 	  call setregextend(.false.)
 	  call setregextend(.true.)
@@ -648,7 +650,7 @@
 	  call set_flag(flag)
 	  np = nreg
 	  allocate(pa(np),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call tool_error_stop('ploreg','allocation failed')
 	  pa = preg
 	end if
 
@@ -684,6 +686,7 @@
 	subroutine plo_scal_val(n,pa,title)
 
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -697,7 +700,7 @@
 	  call ploeval(nel,pa,title)
 	else
 	  write(6,*) 'no nodal or elemental values: ',n,nkn,nel
-	  stop 'error stop plo_scal_val: cannot plot'
+	  call tool_error_stop('plo_scal_val','cannot plot')
 	end if
 
 	end
@@ -842,6 +845,7 @@
 
 	use basin
 	use mod_hydro_plot
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -875,15 +879,15 @@
 	call colset_reg(iamin,iamax)
 
 	allocate(connect(0:ngr,nkn,2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('plobox','allocation failed')
 	allocate(na(0:iamax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('plobox','allocation failed')
 	allocate(aa(0:iamax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('plobox','allocation failed')
 	allocate(xa(0:iamax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('plobox','allocation failed')
 	allocate(ya(0:iamax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('plobox','allocation failed')
 	connect = 0
 	na = 0
 	aa = 0.
@@ -962,6 +966,7 @@
 ! **********************************************************
 
 	subroutine insert_connect(ngr,nkn,k1,k2,ia,connect)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -972,7 +977,7 @@
 
 	if( k1 == 0 .or. k2 == 0 ) then
 	  write(6,*)k1,k2,ia
-	  stop 'error stop insert_connect: k == 0'
+	  call tool_error_stop('insert_connect','k == 0')
 	end if
 
 	n = connect(0,k1,1)
@@ -1014,7 +1019,7 @@
 	write(6,*) k1,k2,ia,n,ngr
 	write(6,*) connect(:,k1,1)
 	write(6,*) connect(:,k2,1)
-	stop 'error stop insert_connect: ngr'
+	call tool_error_stop('insert_connect','ngr')
 	end
 
 ! **********************************************************
@@ -1112,6 +1117,7 @@
 	use plotutil
 
 	use para
+	use mod_error_stop, only: tool_error_stop => error_stop
 	implicit none
 
 	integer ivel			!what to plot
@@ -1185,7 +1191,7 @@
         bvelok = ivel .eq. 5		!want vel and have vel
 
 	if( ivel < 1 .or. ivel > 5 ) then
-          stop 'error stop plo2vel: internal error (3)'
+          call tool_error_stop('plo2vel','internal error (3)')
         end if
 
 	velref = getpar('velref')
@@ -1253,7 +1259,7 @@
         else if( bwind .or. bwave .or. bvelok ) then
 	  !ok
 	else
-	  stop 'error stop plo2vel: internal error (77)'
+	  call tool_error_stop('plo2vel','internal error (77)')
 	end if
 
 ! ------------------------------------------------------------------
@@ -1343,7 +1349,7 @@
 	    uvover = hkv
 	  else
             write(6,*) 'ioverl = ',ioverl
-            stop 'error stop plo2vel: value not allowed for ioverl'
+            call tool_error_stop('plo2vel','value not allowed for ioverl')
 	  end if
 	  call get_minmax_flag(uvover,nkn,pmin,pmax,flag)
 	  call apply_dry_mask(bkwater,uvover,nkn,flag)
@@ -1456,7 +1462,7 @@
 	return
    99	continue
 	write(6,*) 'problems... ',bvel,btrans,bistrans,bonelem
-	stop 'error stop plo2vel: internal error (1)'
+	call tool_error_stop('plo2vel','internal error (1)')
 	end
 
 ! **********************************************************
@@ -1468,6 +1474,7 @@
 	use mod_hydro
 	use levels
 	use basin, only : nkn,nel,ngr,mbw
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -1497,7 +1504,7 @@
 	  return
 	end if
 
-	if( level .lt. -1 ) stop 'internal error (1)'
+	if( level .lt. -1 ) call tool_error_stop('plo3vel','internal error (1)')
 
 	if( level .eq. 0 ) then		!barotropic
           do ie=1,nel
@@ -2018,6 +2025,7 @@
 ! *****************************************************************
 
 	subroutine comp_scale(mode,amax,vmin,vmax,vref,u,v,scale)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 !  computes scale to apply for plot
 ! 
@@ -2061,7 +2069,7 @@
 	  scale = ( amax / vmod ) * aux
 	else
 	  write(6,*) 'mode = ',mode
-	  stop 'error stop comp_scale: no such mode'
+	  call tool_error_stop('comp_scale','no such mode')
 	end if
 
 	end
@@ -2266,6 +2274,7 @@
 !  plots arrow on special points
 
 	use basin, only : nkn
+	use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -2297,7 +2306,7 @@
           ns = ndim
           call rdspecial(file,ns,ks,us,vs)
           call n2int(ns,ks,berror)
-          if( berror ) stop 'error stop aspecial: no such node'
+          if( berror ) call tool_error_stop('aspecial','no such node')
           do i=1,ns
             xs(i) = xgv(ks(i))
             ys(i) = ygv(ks(i))
@@ -2347,6 +2356,7 @@
 ! *****************************************************************
 
         subroutine rdspecial(file,n,ks,us,vs)
+        use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -2373,7 +2383,7 @@
      &                  ,iostat=ios)
         if( ios /= 0 ) then
           write(6,*) 'error opening file: ',trim(file)
-          stop 'error stop rdspecial: cannot open file'
+          call tool_error_stop('rdspecial','cannot open file')
         end if
 
     1   continue
@@ -2384,7 +2394,7 @@
           if( i .eq. 0 ) goto 1                 !empty
           if( i .lt. 4 ) goto 99
           n = n + 1
-          if( n .gt. ndim ) stop 'error stop rdspecial: ndim'
+          if( n .gt. ndim ) call tool_error_stop('rdspecial','ndim')
           k = nint(f(2))
           if( i .eq. 4 ) then
             sp = f(3)
@@ -2409,7 +2419,7 @@
    99   continue
         write(6,*) 'i = ',i
         write(6,*) line
-        stop 'error stop rdspecial: line'
+        call tool_error_stop('rdspecial','line')
         end
 
 ! *****************************************************************
@@ -2570,6 +2580,7 @@
 	use basin
 	use mod_color
 	use mod_connect
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -2582,7 +2593,7 @@
 
 	call connect_init(nkn,nel,nen3v,ierr)
 	if( ierr /= 0 ) then
-	  stop 'error stop transform_color_to_min: ierr/=0'
+	  call tool_error_stop('transform_color_to_min','ierr/=0')
 	end if
 	call connect_get_ecv(nel,ecv)
 	call make_elem_matrix(nel,ecv,ids,nmax,matrix)

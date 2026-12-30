@@ -92,6 +92,7 @@
 !==================================================================
 
 	subroutine mod_hydro_plot_init(nkn,nel,nlv,np)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	integer nkn,nel,nlv,np
 	integer ierr
@@ -102,7 +103,7 @@
         if( nel > 0 .or. nkn > 0 .or. nlv > 0 .or. np > 0 ) then
           if( nel == 0 .or. nkn == 0 .or. nlv == 0 .or. np == 0 ) then
             write(6,*) 'nel,nkn,nlv,np: ',nel,nkn,nlv,np
-            stop 'error stop mod_hydro_plot_init: incompatible params'
+            call tool_error_stop('mod_hydro_plot_init','incompatible params')
           end if
         end if
 
@@ -140,55 +141,56 @@
 	if( nkn == 0 ) return
 
         allocate(uvnode(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(vvnode(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(uvelem(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(vvelem(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(utrans(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(vtrans(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(uvspeed(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(uvdir(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(uvover(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(wsnv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
 
         allocate(arfvlv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(hetv(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(parray(np),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(bwater(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(bkwater(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(bplot(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(bkplot(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
 
         allocate(fvlv(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(wauxv(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(het3v(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
         allocate(p3(nlv,np),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_init','allocation failed')
 
 	end subroutine mod_hydro_plot_init
 
 !******************************************************************
 
 	subroutine mod_hydro_plot_regular_init(nx,ny)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	integer nx,ny
 	integer ierr
@@ -198,8 +200,7 @@
         if( nx > 0 .or. ny > 0 ) then
           if( nx == 0 .or. ny == 0 ) then
             write(6,*) 'nx,ny: ',nx,ny
-	    stop 'error stop mod_hydro_plot_regular_init: ' // &
-     &				'incompatible params'
+	    call tool_error_stop('mod_hydro_plot_regular_init','incompatible params')
           end if
         end if
 
@@ -221,9 +222,9 @@
 	if( nx == 0 ) return
 
         allocate(ureg(nx,ny),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_regular_init','allocation failed')
         allocate(vreg(nx,ny),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('mod_hydro_plot_regular_init','allocation failed')
 	
 	end subroutine mod_hydro_plot_regular_init
 
