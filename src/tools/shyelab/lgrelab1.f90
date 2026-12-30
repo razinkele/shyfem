@@ -166,6 +166,8 @@
 ! set command line parameters
 !--------------------------------------------------------------
 
+        call populate_strings	!names for -lgdens in fem and nc files
+
 	call elabutil_init('LGR','lgrelab')
 
         if( blg2d .and. .not. blgdens ) then
@@ -667,8 +669,8 @@
 	density = 0.
 
 
-        flon   = 0.
-        flat   = 0.
+        flon   = 1.		!coordinates in metres (#450)
+        flat   = 1.
 
 !---------------------------------------------------------
 ! regular --> count particles on regular grid
@@ -788,7 +790,7 @@
 ! scale density
 !---------------------------------------------------------
 
-	density = density / 1000000.	!particles per km**2
+	where( density /= flag ) density = density / 1000000.	!per km**2
 
 !---------------------------------------------------------
 ! write to file
