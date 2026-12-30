@@ -176,7 +176,6 @@
 	real, save :: dxmin
 
 	logical inboxdim_noabs
-	logical bas_is_spherical
 	logical bdebug,bdebug_scalar
 	integer ialfa,ichanm
 	real hlog,divdist,roundm
@@ -194,10 +193,6 @@
 	if( icall .eq. 0 ) then
 	  call getfnm('vsect',file)
 	  isphe = nint(getpar('isphe'))
-	  if( isphe .lt. 0 ) then		!not known, as in a shy file
-	    isphe = 0
-	    if( bas_is_spherical() ) isphe = 1
-	  end if
 	  allocate(hev(nel),stat=ierr)
 	  if( ierr /= 0 ) call tool_error_stop('plot_sect','allocation failed')
 	  call makehev(hev)
