@@ -192,6 +192,76 @@ def run(*args, cwd):
     return p.returncode, p.stdout + p.stderr
 
 
+STUB7 = """\
+module mod_error_stop
+contains
+subroutine error_stop(r,t)
+character*(*) r,t
+write(6,'(4a)') 'error stop ',r,': ',t
+call exit(7)
+end subroutine
+end module
+"""
+
+FIXED = """\
+\tprogram main
+\timplicit none
+\tinteger n
+\tread(5,*) n
+\tcall f1(n)
+\tcall f2(n
+     +             ,n)
+\tcall f3(n)
+\tcall f4(n)
+\tend
+
+c stop 'error stop c: comment'
+C\tstop 'error stop c: comment'
+*     stop 'error stop c: comment'
+
+\tsubroutine f1(n)
+\timplicit none
+\tinteger n
+\tif( n == 1 ) stop 'error stop f1: short'
+\tif( n == 2 ) stop 'error stop f1: %s'
+      if( n == 98 ) stop
+     + 'error stop f1: continued'
+\tend
+
+\tsubroutine f2(m
+     +                  ,n)
+
+c a comment before the first statement
+
+\timplicit none
+\tinteger m,n
+\tif( n == 3 ) then
+\t  stop 'error stop: colon form'
+\tend if
+\tend
+
+\tsubroutine f3(n)
+\tuse iso_c_binding
+     +   ,only : c_int
+\timplicit none
+\tinteger n
+\tif( n == 4 ) stop 'error stop f3: it''s'
+\tif( n == 5 ) stop 'error stop f3 (5)'
+\tend
+
+\tsubroutine f4(n)
+\timplicit none
+\tinteger n
+\tif( n == 6 ) stop 'internal'
+\tif( n == 7 ) goto 99
+\tif( n == 99 ) n = 0                                                  stop
+\treturn
+   99\tcontinue
+\tstop 'error stop f4: after a label'
+\tend
+""" % ("x" * 31)
+
+
 class T(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.TemporaryDirectory()
@@ -405,11 +475,50 @@ class T(unittest.TestCase):
                                 capture_output=True, text=True)
             self.assertEqual(gf.returncode, 0, gf.stderr)
 
-    def test_fixed_form_refused(self):
-        p = self.w("f.f", "      stop 'error stop x: y'\n")
+    def test_fixed_form(self):
+        """converted, compiled, and every stop reached: exit 7 with the whole
+        message (what is after column 72 is dropped without a message)"""
+        src = FIXED
+        p = self.w("f.f", src)
+        dec = self.w("dec.txt", "f.f:%d f4|decided text\n" %
+                     (src.split("\n").index("\tif( n == 6 ) stop 'internal'") + 1))
+        rc, out = run("--decide", dec, p, cwd=self.d.name)
+        new = self.r("f.f")
+        self.assertEqual(rc, 1)             # the continued stop is left
+        self.assertIn("goes on: decide by hand", out)
+        self.assertIn("code after column 72", out)
+        for keep in ("c stop 'error stop c: comment'", "C\tstop 'error stop c: comment'",
+                     "*     stop 'error stop c: comment'",
+                     "      if( n == 98 ) stop\n     + 'error stop f1: continued'"):
+            self.assertIn(keep, new)
+        self.assertEqual(new.count("call error_stop"), 7)
+        # the import comes after a continued header and a continued use
+        self.assertIn("     +                  ,n)\n\tuse mod_error_stop, only: error_stop\n", new)
+        self.assertIn("     +   ,only : c_int\n\tuse mod_error_stop, only: error_stop\n", new)
+        # as the compiler counts: a tab in the first six columns goes to 7
+        for l in new.split("\n"):
+            if "error_stop(" in l or l.startswith("     +\t"):
+                e = "      " + l[1:] if l.startswith("\t") else l
+                self.assertLessEqual(len(e), 72, l)
+        self.w("mod_error_stop.f90", STUB7)
+        c = subprocess.run(["gfortran", "-o", "f", "mod_error_stop.f90", "f.f"],
+                           cwd=self.d.name, capture_output=True, text=True)
+        self.assertEqual(c.returncode, 0, c.stderr)
+        for n, want in ((1, "f1: short"), (2, "f1: " + "x" * 31), (3, "f2: colon form"),
+                        (4, "f3: it's"), (5, "f3: (5)"), (6, "f4: decided text"),
+                        (7, "f4: after a label")):
+            r = subprocess.run(["./f"], input="%d\n" % n, cwd=self.d.name,
+                               capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stdout.strip()), (7, "error stop " + want))
+
+    def test_fixed_form_crlf(self):
+        src = "\tsubroutine s\r\n\tstop 'error stop s: a'\r\n\tend\r\n"
+        p = self.w("g.f", src)
         rc, out = run(p, cwd=self.d.name)
-        self.assertEqual(rc, 1)
-        self.assertEqual(self.r("f.f"), "      stop 'error stop x: y'\n")
+        self.assertEqual(rc, 0)
+        new = self.r("g.f")
+        self.assertEqual(new.count("\n"), new.count("\r\n"))
+        self.assertIn("\tcall error_stop('s','a')\r\n", new)
 
 
 if __name__ == "__main__":

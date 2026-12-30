@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-convert_error_stop.py - turn the error stops of free-form Fortran files into
-calls of error_stop of mod_error_stop (exit 7, "error stop ROUTINE: TEXT" on
-stdout), as done for the tools in #336 and #338.
+convert_error_stop.py - turn the error stops of Fortran files into calls of
+error_stop of mod_error_stop (exit 7, "error stop ROUTINE: TEXT" on stdout),
+as done for the tools in #336 and #338.
 
 A  stop 'error stop ...'  ends the program with exit 0 (gfortran), so a
 script or the UI cannot tell a failed run from a good one.
@@ -48,11 +48,17 @@ Line endings (LF, CRLF or mixed) are kept.  A call that would pass 132
 characters is wrapped with &.  With --makefile FILE a dependency line
 OBJ.o: .../lib/mod/mod_error_stop.mod is appended to FILE for every object
 that gained the import (make depend does not work on main).
-Fixed form (.f) files are refused: the line length is 72 columns there.
+
+Fixed form (.f) files: a comment has c, C, *, d, D or ! in column 1, a
+continuation line has a character in column 6, and the compiler drops what
+is after column 72 without a message.  A call that would pass column 72 goes
+on in a continuation line ("     +"); a line that is itself longer, or a stop
+whose statement goes on in the next line, is listed.  Columns are counted as
+gfortran does: a tab in the first six goes to column 7, any other is one.
 
 Usage:  convert_error_stop.py [--dry-run] [--check] [--rename]
                               [--decide FILE] [--makefile FILE] [--report]
-                              FILE.f90 ...
+                              FILE.f90 FILE.f ...
 """
 import argparse
 import os
@@ -61,6 +67,7 @@ import sys
 
 ALIAS = "tool_error_stop"
 MAXLEN = 132
+MAXFIX = 72               # fixed form
 
 CANON = re.compile(r"^\s+(?P<n>\w+):\s+(?P<t>.+?)\s*$")
 NUMBERED = re.compile(r"^\s+(?P<n>\w+)\s+(?P<t>\(\d+\))\s*$")
@@ -94,6 +101,53 @@ def mask(line):
     return "".join(out)
 
 
+def is_fixed(path):
+    return path.lower().endswith(".f")
+
+
+def width(line, fixed):
+    """the last column of the line (gfortran's count of tabs in fixed form)"""
+    if not fixed:
+        return len(line)
+    col = 0
+    for ch in line:
+        col = 6 if ch == "\t" and col < 6 else col + 1
+    return col
+
+
+def codewidth(line, fixed):
+    """as width, in fixed form without a comment at the end"""
+    return width(line[:len(mask(line))].rstrip(), True) if fixed else len(line)
+
+
+def is_comment(line, fixed):
+    return line.lstrip().startswith("!") and not (fixed and FIXCONT.match(line)) \
+        or (fixed and line[:1] in tuple("cC*dD"))
+
+
+# a fixed form continuation line: column 6, or a digit after a leading tab
+FIXCONT = re.compile(r"^(?: {5}[^ 0\t]|\t[1-9])")
+
+
+def goes_on(lines, masked, i, fixed):
+    """does the statement of line i go on in a later line?"""
+    if not fixed:
+        return masked[i].rstrip().endswith("&")
+    k = i + 1
+    while k < len(lines) and (lines[k].strip() == "" or is_comment(lines[k], True)):
+        k += 1
+    return k < len(lines) and FIXCONT.match(lines[k]) is not None
+
+
+def last_line(lines, masked, i, fixed):
+    """the index of the last line of the statement of line i"""
+    while goes_on(lines, masked, i, fixed) and i + 1 < len(lines):
+        i += 1
+        while fixed and not FIXCONT.match(lines[i]):
+            i += 1
+    return i
+
+
 def literal_at(text, pos):
     """the Fortran string literal starting at text[pos]: (content, end)"""
     q = text[pos]
@@ -118,7 +172,7 @@ class Scope:
         self.contains = False
 
 
-def structure(masked):
+def structure(masked, lines, fixed):
     """per line index: the stack of Scopes (outermost first) in force"""
     stack, per_line = [], []
     idepth = 0
@@ -158,7 +212,10 @@ def structure(masked):
                 if u and stack and not stack[-1].contains:
                     rest = u.group("rest")
                     k = i
-                    while masked[k].rstrip().endswith("&") and k + 1 < len(masked):
+                    if fixed:
+                        for k in range(i + 1, last_line(lines, masked, i, True) + 1):
+                            rest += " " + FIXCONT.sub("", masked[k]).strip()
+                    while not fixed and masked[k].rstrip().endswith("&") and k + 1 < len(masked):
                         rest = rest.rstrip()[:-1] + " " + masked[k + 1].strip().lstrip("&")
                         k += 1
                     stack[-1].uses.append((i, u.group("m").lower(), rest))
@@ -219,8 +276,10 @@ def convert(path, args, decisions):
     for r in raw.split("\n"):
         crs.append("\r" if r.endswith("\r") else "")
         lines.append(r[:-1] if r.endswith("\r") else r)
-    masked = [mask(l) for l in lines]
-    per_line = structure(masked)
+    fixed = is_fixed(path)
+    maxlen = MAXFIX if fixed else MAXLEN
+    masked = ["" if fixed and is_comment(l, True) else mask(l) for l in lines]
+    per_line = structure(masked, lines, fixed)
     base = os.path.basename(path)
     new = {}                # line index -> list of replacement lines
     after = {}              # line index -> list of lines inserted after it
@@ -239,7 +298,7 @@ def convert(path, args, decisions):
             say(i, why)
 
     for i, line in enumerate(lines):
-        if line.lstrip().startswith("!"):
+        if is_comment(line, fixed):
             continue
         m = masked[i]
         stops = list(re.finditer(r"\bstop\b", m, re.I))
@@ -248,6 +307,14 @@ def convert(path, args, decisions):
         stack = per_line[i]
         rt = stack[-1] if stack and stack[-1].kind == "routine" else None
         dkey = (base, i + 1)
+        if fixed and codewidth(line, True) > MAXFIX:
+            say1(i, "code after column 72: decide by hand")
+            continue
+        if fixed and goes_on(lines, masked, i, True):
+            say1(i, "error stop in a statement that goes on: decide by hand"
+                 if re.search(r"error\s+stop", line, re.I)
+                 else "stop in a statement that goes on: decide by hand")
+            continue
         edits = []                  # (pos, end, name, text, alias, use, why)
         for n, sm in enumerate(stops):
             pos, j = sm.start(), sm.end()
@@ -324,21 +391,26 @@ def convert(path, args, decisions):
         for pos, end, name, text, alias, use, why_form, multi in reversed(edits):
             cur = cur[:pos] + "call %s('%s','%s')" % (alias, name, text) + cur[end:]
         if edits[0][7] is not None:
-            if len(edits) > 1 or len(cur) > MAXLEN:
+            if len(edits) > 1 or codewidth(cur, fixed) > maxlen:
                 say1(i, "decided continued stop: call over one line not possible")
                 continue
             new[i] = [cur]
             for kk in range(i + 1, edits[0][7] + 1):
                 new[kk] = []
-        elif len(cur) <= MAXLEN:
+        elif codewidth(cur, fixed) <= maxlen:
             new[i] = [cur]
         else:
             pos, end, name, text, alias, use, why_form, multi = edits[0]
             ind = re.match(r"\s*", line).group(0)
-            head = line[:pos] + "call %s('%s', &" % (alias, name)
-            tail = ind + "\t'%s')" % text + line[end:]
-            if len(edits) > 1 or len(head) > MAXLEN or len(tail) > MAXLEN:
-                say1(i, "call longer than %d characters" % MAXLEN)
+            if fixed:
+                head = line[:pos] + "call %s('%s'" % (alias, name)
+                tail = "     +\t\t\t,'%s')" % text + line[end:]
+            else:
+                head = line[:pos] + "call %s('%s', &" % (alias, name)
+                tail = ind + "\t'%s')" % text + line[end:]
+            if len(edits) > 1 or codewidth(head, fixed) > maxlen or \
+               codewidth(tail, fixed) > maxlen:
+                say1(i, "call longer than %d characters" % maxlen)
                 continue
             new[i] = [head, tail]
         for pos, end, name, text, alias, use, why_form, multi in edits:
@@ -352,23 +424,21 @@ def convert(path, args, decisions):
     # the import lines
     for hs, (sc, use) in inserted.items():
         j = sc.start
-        while mask(lines[j]).rstrip().endswith("&"):
-            j += 1
+        j = last_line(lines, masked, j, fixed)
         if sc.uses:
             last = max(u[0] for u in sc.uses)
             ind = re.match(r"[ \t]*", lines[last]).group(0) or "\t"
-            while mask(lines[last]).rstrip().endswith("&"):     # continued use
-                last += 1
+            last = last_line(lines, masked, last, fixed)        # continued use
         else:
             last = j
             k = j + 1
-            while k < len(lines) and (lines[k].strip() == "" or lines[k].lstrip().startswith("!")):
+            while k < len(lines) and (lines[k].strip() == "" or is_comment(lines[k], fixed)):
                 k += 1
             ind = (re.match(r"[ \t]*", lines[k]).group(0) if k < len(lines) else "") or "\t"
         after.setdefault(last, []).append((ind + use, crs[last]))
     # what is left: a line without a stop that still mentions error stop
     for i, line in enumerate(lines):
-        if line.lstrip().startswith("!") or re.search(r"\bstop\b", masked[i], re.I):
+        if is_comment(line, fixed) or re.search(r"\bstop\b", masked[i], re.I):
             continue
         code = line[:len(masked[i])]
         if re.search(r"error\s+stop", code, re.I):
@@ -399,13 +469,9 @@ def main():
                     help="print every old -> new line")
     a = ap.parse_args()
     decisions = load_decisions(a.decide)
-    ndone = nleft = nerr = 0
+    ndone = nleft = 0
     objs = []
     for p in a.files:
-        if p.lower().endswith(".f"):
-            print("%s: fixed form, not converted" % p)
-            nerr += 1
-            continue
         out, ocr, done, listed, forms = convert(p, a, decisions)
         left = [x for x in listed if "other stop" not in x[2]]
         ndone += len(done)
@@ -443,7 +509,7 @@ def main():
         with open(a.makefile, "w", newline="") as f:
             f.write(txt)
     print("total: %d converted, %d left for a decision" % (ndone, nleft))
-    return 1 if (nleft or nerr) else 0
+    return 1 if nleft else 0
 
 
 if __name__ == "__main__":
