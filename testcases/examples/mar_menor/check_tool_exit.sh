@@ -1056,9 +1056,9 @@ row 7 "error stop line_find_elements: cannot find elements"    shyplot -varid 1 
 
 # the basin of a .shy file in degrees was taken as one in metres (#585).
 # Area: 339313504 m2 (shybas on MM_geo.bas; it was 0.0346). Vorticity,
-# smallest value: -4.e-4 1/s, as with -proj UTM (it was -40.9)
+# total over the basin (last column): it was -1.54
 row 0 "0.339313E+09" sh -c "shyelab -averbas $HY && cat volume_and_area.0d.0"
-row 0 " -0.000 " sh -c "shyelab -vorticity -out $HY > v.log && shyelab -averbas out.shy > v.log && tail -1 vorticity.0d.0"
+row 0 "-0.158853E+06" sh -c "shyelab -vorticity -out $HY > v.log && shyelab -averbas out.shy > v.log && tail -1 vorticity.0d.0"
 row 0 "Using factor for spherical coordinates:   0.79" shyplot -debug -varid 1 $HY
 par isphe0 para "isphe = 0"; par isphe1 para "isphe = 1"
 row 0 "Using factor for coordinates:    1.0" shyplot -debug -varid 1 $HY isphe0.str
