@@ -306,7 +306,7 @@ miss() {
     -e "s/ 2,2,2,2,2,2,2,2,2,2,2,2, 3,3/ 2,$2,2,2,2,2,2,2,2,2,2,2, 3,$2/" "${@:3}"
 }
 Y="s/lat = 45, 45.5, 46/lat = 45, 45.5, 47/"
-miss mnan NaNf;            miss mflag -999.f
+miss mnan NaNf;            miss mflag -999.f;   miss mbig 1.e20f
 miss mnany NaNf -e "$Y";   miss mflagy -999.f -e "$Y"
 variant mnone -e "s/t2m = 1,2,3/t2m = 1,NaNf,3/" -e "s/topo = 5,6,7/topo = 5,6,NaNf/"
 # same_missing FILE A B OPTION...: A.nc and B.nc give the same FILE, which has
@@ -325,6 +325,10 @@ same_missing bathy.fem mnan  mflag  -bathy topo
 same_missing bathy.fem mnan  mflag  -bathy topo -invertdepth
 same_missing out.fem   mnany mflagy $T
 same_missing bathy_new.fem mnany mflagy -bathy topo
+# another fill value
+same_missing out.fem   mbig  mflag  $T
+same_missing out.fem   mbig  mflag  -vars so -descrp salinity
+same_missing bathy.fem mbig  mflag  -bathy topo
 # NaN without the attribute
 same_missing out.fem   mnone mflag  $T
 same_missing bathy.fem mnone mflag  -bathy topo
