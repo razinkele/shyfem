@@ -48,6 +48,9 @@
 #          records in out.fem of femadd and femdate (#566); and a FEM file
 #          with NaN, also read by shyplot: a message and exit 7 (#579; the
 #          routine that removed NaN trapped on it, exit 136)
+#        shyplot   a variable, layer or record that is not there, FEM files
+#          and basins that do not fit, parameter files it cannot use; and
+#          -info without a variable, exit 0 (#338)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -951,6 +954,74 @@ mkdir blocked blocked/out.fem || exit 1
 cd blocked || exit 1
 row 7 "error stop femelab: cannot open out.fem"                femelab -out ../one.fem
 cd ../.. || exit 1
+
+echo "=== shyplot stops on input it cannot plot (exit 7, #338)"
+# a variable, layer or record that is not there, files that do not fit
+# together, a parameter file it cannot use: exit 0 before, some of them
+# after a part of the plots was written
+mkdir plot && cd plot || exit 1
+HY=../mm_lgr.hydro.shy LG=../mm_lgr.lgr.shy BA=../GRID/MM_coarse.bas FE=../femtools
+# par NAME SECTION LINE: the parameter file NAME.str with one section
+par() { printf '$%s\n %s\n$end\n' "$2" "$3" > "$1.str"; }
+par good    para   "x0 = 0.1 x1 = 0.9"
+par badsec  foobar "x = 1"
+par colors  color  "color = 0.1 0.2 0.3
+ isoval = 1. 2. 3. 4."
+par okcol   color  "color = 0.1 0.2 0.3
+ isoval = 0.5 1.0"
+par colmin  color  "colmin = 0.5 colmax = 0.5"
+par onecol  color  "color = 0.5"
+par niso    color  "niso = 100000"
+par coltab  color  "icolor = 99"
+par collog  color  "valmin = -1. valmax = 1. ipllog = 1"
+par colmap  color  "colfil = 'missing.dat' coltab = 'Blue'"
+par legnum  legend "12 34"
+par legend  legend "foo 1 2"
+par idate   legvar "idate = 9"
+par ioverl  para   "ioverl = 9"
+par obsmis  para   "obspnt = 'missing.obs'"
+par obsbad  para   "obspnt = 'junk.obs'"
+echo "abc def" > junk.obs
+printf '$title\nplot\nsim\nbas\nextra\n$end\n' > title.str
+femfile 3 "a a a" 0 | sed 's/^a$/wind velocity - x/' > wind3.fem
+row 0 "total number of plots:            2" shyplot -varid 1 $HY good.str
+row 0 "total number of plots:            2" shyplot -varid 2 $HY okcol.str
+row 0 "total number of plots:            6" shyplot $LG good.str
+row 0 "total number of plots:            3" shyplot -varnum 2 $FE/two.fem $BA
+row 0 "plotting element code" shyplot $BA okcol.str
+# -info lists the variables, also when none is given
+row 0 "total number of available variables" shyplot -info $HY
+row 0 "variable to be plotted" shyplot -info -varid 1 $HY
+row 0 "temperature" shyplot -info $FE/two.fem
+row 7 "error stop choose_var: no variable given"               shyplot $HY
+row 7 "error stop choose_var: no variable given"               shyplot $FE/two.fem $BA
+row 7 "error stop choose_var: varnum too big"                  shyplot -varnum 99 $HY
+row 7 "error stop choose_var: no such variable in file"        shyplot -varid 12 $HY
+row 7 "error stop choose_var: no such variable in file"        shyplot -info -varid 12 $HY
+row 7 "error stop choose_var: no such layer"                   shyplot -varid 1 -layer 99 $HY
+row 7 "error stop directional_init: error in variables"        shyplot -varid 21 wind3.fem $BA
+row 7 "error stop plot_lgr_file: varnam error"                 shyplot -varid 99 $LG
+row 7 "error stop plot_fem_file: cannot read header of file"   shyplot $FE/cuthdr.fem $BA
+row 7 "error stop plot_fem_file: cannot change number of variables" shyplot -varnum 1 $FE/nvar.fem $BA
+row 7 "error stop plot_fem_file: strings"                      shyplot -varnum 1 $FE/strings.fem $BA
+row 7 "error stop plot_fem_file: basin"                        shyplot $FE/noreg.fem $BA
+row 7 "error stop plot_fem_file: need basin"                   shyplot $FE/noreg.fem
+row 7 "error stop rdtita: error in section"                    shyplot $BA title.str
+row 7 "error stop nlsa: section not recognized"                shyplot $BA badsec.str
+row 7 "error stop colchk: need one more color than isovalue"   shyplot $BA colors.str
+row 7 "error stop colsetup: colmin/max"                        shyplot $BA colmin.str
+row 7 "error stop colsetup: niso"                              shyplot $BA onecol.str
+row 7 "error stop colsetup: nisomx"                            shyplot $BA niso.str
+row 7 "error stop qsetc: no such color table"                  shyplot $BA coltab.str
+row 7 "error stop mkval: amin <= 0"                            shyplot $BA collog.str
+row 7 "error stop admin_color_table: reading colormap"         shyplot $BA colmap.str
+row 7 "error stop legrd: no keyword found"                     shyplot $BA legnum.str
+row 7 "error stop newleg: read error"                          shyplot $BA legend.str
+row 7 "error stop legdate: impossible value for idate"         shyplot $BA idate.str
+row 7 "error stop plo2vel: value not allowed for ioverl"       shyplot -varid 2 $HY ioverl.str
+row 7 "error stop plot_obs_points: file"                       shyplot $BA obsmis.str
+row 7 "error stop plot_obs_points: read error"                 shyplot $BA obsbad.str
+cd .. || exit 1
 
 echo "=== option errors of clo.f90 (exit 7, message on stdout)"
 long=$(printf '%01100d' 0)

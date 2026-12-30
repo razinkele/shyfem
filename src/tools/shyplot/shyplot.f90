@@ -2070,6 +2070,7 @@
 	  ivar3 = ivars(ivnum)
 	end if
         if( ivar3 == 0 ) then
+	  if( binfo ) stop		!the variables have been listed
           write(6,*) '*** no variable given to be plotted: ',ivar3
 	  write(6,*) 'Please provide one of the following: '
 	  write(6,*) '  -varnum  -varid  -varname'
