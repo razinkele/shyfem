@@ -422,6 +422,7 @@
 	hlv = zdep
 	nz1 = nz
 
+	call check_coord_nan(nz,zdep,zcoord)
 	call check_monotone(nz,zdep,'checking z-coordinates')
 
 	if( nz1 == 1 ) return	!just one layer - hlv not of concern
@@ -547,6 +548,7 @@
         subroutine setup_sealand(ncid,bverb,slmask                      &
      &                  ,nxdim,nydim,nx,ny,slm)
 	use mod_error_stop, only: error_stop
+	use, intrinsic :: ieee_arithmetic, only : ieee_is_nan
 
 	implicit none
 
@@ -564,6 +566,7 @@
 	integer i,ix,iy
 	integer nbx,nby
 	real aux(nxdim*nydim)
+	real, save :: my_flag = -999.
 
 	slm = 1.			!all is sea
 
@@ -602,8 +605,11 @@
 	do iy=1,ny
 	  do ix=1,nx
 	    i = i + 1
-	    slm(ix,iy) = aux(i)
-	    slm(ix,iy) = 1. - aux(i)		! invert
+	    if( ieee_is_nan(aux(i)) ) then
+	      slm(ix,iy) = my_flag
+	    else
+	      slm(ix,iy) = 1. - aux(i)		! invert
+	    end if
 	  end do
 	end do
 
@@ -878,6 +884,28 @@
 
 !*****************************************************************
 
+	subroutine check_coord_nan(n,val,name)
+	use mod_error_stop, only: error_stop
+	use, intrinsic :: ieee_arithmetic, only : ieee_is_nan
+
+! a coordinate without a value cannot be used
+
+	implicit none
+
+	integer, intent(in) :: n
+	real, intent(in) :: val(n)
+	character*(*), intent(in) :: name
+
+	if( .not. any(ieee_is_nan(val)) ) return
+
+	write(6,*) 'coordinate has values that are NaN: ',trim(name)
+	write(6,*) 'number of values, of NaN: ',n,count(ieee_is_nan(val))
+	call error_stop('check_coord_nan','NaN in coordinate')
+
+	end
+
+!*****************************************************************
+
 	subroutine check_monotone(n,val,text)
 	use mod_error_stop, only: error_stop
 
@@ -990,6 +1018,7 @@
 	  if( nx .gt. nxdim .or. ny .gt. nydim ) goto 99
 
 	  call nc_get_var_real(ncid,x_id,aux)
+	  call check_coord_nan(nx,aux,namex)
 	  call check_monotone(nx,aux,'checking x-coordinates')
 
 	  do iy=1,ny
@@ -999,6 +1028,7 @@
 	  end do
 
 	  call nc_get_var_real(ncid,y_id,aux)
+	  call check_coord_nan(ny,aux,namey)
 	  call check_monotone(ny,aux,'checking y-coordinates')
 
 	  do iy=1,ny
@@ -1018,6 +1048,7 @@
 
 	  call nc_get_var_data(ncid,namex,1,ndim,ndims,dims,aux)
 	  !call nc_get_var_real(ncid,x_id,aux)
+	  call check_coord_nan(nx*ny,aux,namex)
 	  if( debug ) write(6,*) 'creating x-coordinates ... ',nx,ny
 	  i = 0
 	  do iy=1,ny
@@ -1029,6 +1060,7 @@
 
 	  call nc_get_var_data(ncid,namey,1,ndim,ndims,dims,aux)
 	  !call nc_get_var_real(ncid,y_id,aux)
+	  call check_coord_nan(nx*ny,aux,namey)
 	  if( debug ) write(6,*) 'creating y-coordinates ... ',nx,ny
 	  i = 0
 	  do iy=1,ny

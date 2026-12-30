@@ -103,7 +103,7 @@
 #  15. check_tool_exit.sh (serial only, no NP): the tools the web UI runs
 #      end with exit 7 and a message on input they cannot use (a missing
 #      or wrong file, an option value or a file name longer than the
-#      program keeps, a damaged file), and
+#      program keeps, a damaged file, a FEM file with NaN), and
 #      shyelab -diff gives 99 (identical), 1 (different) or 7 (error) as
 #      the elaborated records of the two files say, the same in both
 #      orders of the files; PASS line "TOOL EXIT: PASS"
@@ -244,7 +244,7 @@
 #      exit 7 and a message on an option or a file they cannot use, and
 #      nc2fem puts the values of a grid that is not regular at their
 #      places (#570), cuts -domain to the grid (#574), keeps a depth
-#      of 0 (#575) and takes NaN as missing (#576); PASS
+#      of 0 (#575) and takes NaN as missing (#576, #580); PASS
 #      line "NC2FEM EXIT: PASS".  A build without NetCDF has no nc2fem: the
 #      script prints "NC2FEM EXIT: SKIP", which counts as passed
 #   Checks 6 to 36 are separate scripts in this folder; each counts as

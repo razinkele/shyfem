@@ -1096,9 +1096,15 @@
 	  hd = 10000.
 	end if
 
-	call fem_clean_data(nlvddi,np,ilhkv,data)	!delete nans etc..
-
 	string = adjustl(text)
+
+	call fem_check_nan(nlvddi,np,ilhkv,data,k,l)
+	if( k > 0 ) then
+	  write(6,*) 'error reading data record: value is NaN'
+	  write(6,*) 'missing values must have the flag of the file (often -999)'
+	  write(6,*) 'k,l: ',k,l,'  ',trim(string)
+	  ierr = 17
+	end if
 
 	return
    11	continue
@@ -1283,48 +1289,29 @@
 
 !************************************************************
 
-	subroutine fem_clean_data(nlvddi,np,ilhkv,data)
+	subroutine fem_check_nan(nlvddi,np,ilhkv,data,k,l)
 
-! delete nans etc..
+! looks for NaN in data, returns its position, or k = 0 if there is none
+!
+! ieee_is_nan does not trap with -ffpe-trap=invalid, a test with < or > does
+
+	use, intrinsic :: ieee_arithmetic, only : ieee_is_nan
 
 	implicit none
 
-	integer nlvddi,np
-	integer ilhkv(np)
-	real data(nlvddi,np)
-
-	integer k,l,lmax
-	logical fem_is_nan
+	integer, intent(in) :: nlvddi,np
+	integer, intent(in) :: ilhkv(np)
+	real, intent(in) :: data(nlvddi,np)
+	integer, intent(out) :: k,l
 
 	do k=1,np
-	  lmax = ilhkv(k)
-	  do l=1,lmax
-	    if( fem_is_nan(data(l,k)) ) exit
+	  do l=1,ilhkv(k)
+	    if( ieee_is_nan(data(l,k)) ) return
 	  end do
-	  ilhkv(k) = l-1
 	end do
 
-	end
-
-!************************************************************
-
-        function fem_is_nan(val)
-
-! tests val for NaN
-
-        implicit none
-
-        real val
-        logical fem_is_nan
-        integer itot
-
-        itot = 0
-
-        if( val .gt. 0. ) itot = itot + 1
-        if( val .lt. 0. ) itot = itot + 1
-        if( val .eq. 0. ) itot = itot + 1
-
-        fem_is_nan = itot .ne. 1
+	k = 0
+	l = 0
 
 	end
 

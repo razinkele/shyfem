@@ -35,6 +35,8 @@
 #  10. #577, a grid with one column or one row, and -domain limits in the
 #      wrong order: exit 7. Before #577 a floating point exception, and one
 #      point with exit 99
+#  11. #580, NaN in the -slmask variable is written as -999, and NaN in a
+#      coordinate is an error (exit 7; before, a floating point exception)
 #
 # Not reached here: failed allocations, internal errors, and all the stops
 # of elab_nc.f90, netcdf.f90 and netcdf_util.f90 (the library that
@@ -344,6 +346,28 @@ for f in onecol onerow; do
 done
 bad "handle_domain: limits in wrong order"             nc2fem $T -domain 13,45,12.2,46 $G
 bad "handle_domain: limits in wrong order"             nc2fem $T -domain 12,46,13,45 $G
+
+echo "=== 11. NaN in the mask and in the coordinates (#580)"
+variant masknan -e 's/mask = 1,1,1/mask = 1,NaNf,0/'
+for o in "" -invertslm; do
+  good sea_land.fem -slmask mask $o ../masknan.nc
+  v=$(awk 'NR == 5 { print $1+0, $2+0, $3+0 }' run/sea_land.fem 2>/dev/null)
+  w="0 -999 1"; [ -z "$o" ] || w="1 -999 0"
+  [ "$v" = "$w" ] || fail "masknan $o: mask $v, want $w"
+done
+variant lonnan -e 's/lon = 12, 12.5, 13/lon = 12, NaNf, 13/'
+variant latnan -e 's/lat = 45, 45.5, 46/lat = 45, 45.5, NaNf/'
+variant depnan -e 's/depth = 1, 2, 3/depth = 1, NaNf, 3/'
+for f in lonnan latnan depnan; do
+  bad "check_coord_nan: NaN in coordinate"             nc2fem $T ../$f.nc
+done
+# coordinates with two dimensions
+for f in lon lat; do
+  sed "s/^\( *$f = [^,]*\),[^,]*,/\1, NaNf,/" lrot.cdl > ${f}2nan.cdl
+  [ "$(grep -c NaNf ${f}2nan.cdl)" = 1 ] || fail "${f}2nan: no NaN in the file"
+  ncgen -o ${f}2nan.nc ${f}2nan.cdl
+  bad "check_coord_nan: NaN in coordinate"             nc2fem $T ../${f}2nan.nc
+done
 
 echo "$rows rows, $nfail failed"
 if [ "$nfail" = 0 ]; then echo "NC2FEM EXIT: PASS"; exit 0; fi

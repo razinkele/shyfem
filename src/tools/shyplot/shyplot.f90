@@ -1185,6 +1185,7 @@
 
 	subroutine plot_fem_file
 
+	use mod_error_stop, only: tool_error_stop => error_stop
 	use clo
 	!use elabutil
 	use plotutil
@@ -1658,7 +1659,7 @@
    97   continue
         write(6,*) 'record: ',irec
         write(6,*) 'cannot read data record of file'
-        stop 'error stop plot_fem_file'
+        call tool_error_stop('plot_fem_file','cannot read data record of file')
    98   continue
         write(6,*) 'record: ',irec
         write(6,*) 'cannot read second header of file'

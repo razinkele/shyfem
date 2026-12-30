@@ -704,6 +704,8 @@
 
 ! reads grid and returns characteristics
 
+	use mod_error_stop, only : error_stop
+
 	implicit none
 
 	character*(*) file
@@ -742,6 +744,11 @@
         call fem_file_read_data(iformat,iunit,nvers,np,lmax   &
                   &        ,string,ilhkv,hd,nlvddi,zback,ierr)
 
+	if( ierr /= 0 ) then
+	  write(6,*) 'error reading background file: ',ierr
+	  call error_stop('read_background_values','read error')
+	end if
+
 	close(iunit)
 
 	return
@@ -749,7 +756,7 @@
 	write(6,*) 'errors in background file'
 	write(6,*) 'ierr,lmax,nvar: ',ierr,lmax,nvar
 	write(6,*) 'np,nback: ',np,nback
-	stop 'error stop read_background_values: parameter errors'
+	call error_stop('read_background_values','parameter errors')
 	end
 
 !****************************************************************
