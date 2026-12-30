@@ -627,6 +627,7 @@
         subroutine setup_bathymetry(ncid,bverb,binvertdepth,bathy       &
      &                  ,nxdim,nydim,nx,ny,bat)
 	use mod_error_stop, only: error_stop
+	use, intrinsic :: ieee_arithmetic, only : ieee_is_nan
 
 	implicit none
 
@@ -686,7 +687,7 @@
 	  do ix=1,nx
 	    i = i + 1
 	    val = aux(i)
-	    if( bflag .and. val == flag ) then
+	    if( ieee_is_nan(val) .or. bflag .and. val == flag ) then
 	      val = my_flag
 	    else if( binvertdepth ) then
 	      val = -val

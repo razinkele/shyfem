@@ -1041,6 +1041,7 @@
      &                          ,nxnew,nynew,regpar,ilhkv               &
      &                          ,data,femdata,np)
 	use mod_error_stop, only: error_stop
+	use, intrinsic :: ieee_arithmetic, only : ieee_is_nan
 
 	implicit none
 
@@ -1105,7 +1106,10 @@
 	!  stop 'error stop handle_data: no 3d yet'
 	!end if
 
-	where( data == flag ) data = my_flag
+! NaN is missing too: it is the fill value of many files, and it is never
+! equal to flag
+
+	where( data == flag .or. ieee_is_nan(data) ) data = my_flag
 
 	nxx = nx
 	nyy = ny
