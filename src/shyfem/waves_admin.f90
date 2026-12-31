@@ -1329,6 +1329,9 @@
 
         integer ie
         integer nchunk
+        integer nerr		!errors in the tasks
+
+        nerr = 0
 
 !$OMP PARALLEL 
 !$OMP SINGLE
@@ -1337,9 +1340,9 @@
 
         do ie=1,nel
 !$OMP TASK FIRSTPRIVATE(ie) &
-!$OMP&     SHARED(nchunk) &
+!$OMP&     SHARED(nchunk,nerr) &
 !$OMP&     DEFAULT(NONE)
-          call compute_waves_on_element(ie)
+          call compute_waves_on_element(ie,nerr)
 !$OMP END TASK
         end do
 
@@ -1347,11 +1350,17 @@
 !$OMP TASKWAIT  
 !$OMP END PARALLEL      
 
+	! only the main thread may call MPI, so the tasks do not abort (#338)
+
+	if( nerr > 0 ) call shympi_abort_internal('error stop compute_waves_on_element: error in computation')
+
         end
 
 !**************************************************************
 
-	subroutine compute_waves_on_element(ie)
+	subroutine compute_waves_on_element(ie,nerr)
+
+! called in an OpenMP task: an error is counted in nerr, the caller stops
 
 	use basin
 	use mod_meteo
@@ -1360,7 +1369,8 @@
 
 	implicit none
 
-	integer ie
+	integer, intent(in) :: ie
+	integer, intent(inout) :: nerr	!number of errors, shared by the tasks
 
         real ah1,ah2,ah3,eh1,eh2,eh3,eh4
         real at1,at2,at3,et1,et2,et3,et4
@@ -1482,10 +1492,14 @@
 	  if( waeh1 /= waeh(ie) .or. &
      &        waep1 /= waep(ie) .or. &
      &        waed1 /= waed(ie) ) then
-	    write(6,*) waeh1 , waeh(ie)
-	    write(6,*) waep1 , waep(ie)
-	    write(6,*) waed1 , waed(ie)
-	    call shympi_abort_internal('error stop compute_waves_on_element: error in computation')
+!$OMP CRITICAL (wave_err_lock)
+	    nerr = nerr + 1
+	    if( nerr == 1 ) then		!write only the first one
+	      write(6,*) waeh1 , waeh(ie)
+	      write(6,*) waep1 , waep(ie)
+	      write(6,*) waed1 , waed(ie)
+	    end if
+!$OMP END CRITICAL (wave_err_lock)
 	  end if
 
         end
@@ -1560,8 +1574,10 @@
 	real fff,ddd
         real rad,wdir,wid
         integer ie,ierr,nchunk
+        integer nerr		!errors in the tasks
 
         rad = 45. / atan (1.)
+        nerr = 0
 
 ! --- loop over elements
 
@@ -1574,7 +1590,7 @@
           
 !$OMP TASK FIRSTPRIVATE(ie,rad) &
 !$OMP&     PRIVATE(xe,ye,wid,wdir,ierr,fff,ddd) &
-!$OMP&     SHARED(nel,nchunk,windd,fet,daf) &
+!$OMP&     SHARED(nel,nchunk,windd,fet,daf,nerr) &
 !$OMP&     DEFAULT(NONE)
         
           call baric_cart(ie,xe,ye)
@@ -1586,12 +1602,14 @@
 	  call compute_fetch_of_element(ie,xe,ye,wdir,fff,ddd,ierr)
 
 	  if( ierr .ge. 1000 ) then
-	    write(6,*) 'warning: iteration exceeded: ',ie
-            call shympi_abort_internal('error stop compute_fetch: iterations')
+!$OMP CRITICAL (wave_err_lock)
+	    nerr = nerr + 1
+	    if( nerr == 1 ) write(6,*) 'warning: iteration exceeded: ',ie
+!$OMP END CRITICAL (wave_err_lock)
+	  else
+            fet(ie) = fff		!computed fetch
+            daf(ie) = ddd		!computed average depth over fetch
 	  end if
-
-          fet(ie) = fff			!computed fetch
-          daf(ie) = ddd			!computed average depth over fetch
 	  
 !$OMP END TASK
 
@@ -1600,6 +1618,10 @@
 !$OMP END SINGLE
 !$OMP TASKWAIT  
 !$OMP END PARALLEL      
+
+	! only the main thread may call MPI, so the tasks do not abort (#338)
+
+	if( nerr > 0 ) call shympi_abort_internal('error stop compute_fetch: iterations')
 
 	end
 

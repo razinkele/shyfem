@@ -4354,7 +4354,10 @@
         double precision 		:: dtime
         real            		:: sedkpar	!diffusion parameter
 	integer				:: is
+	integer				:: nerr		!tasks that failed
 	logical				:: btask
+
+	nerr = 0
 
 !$OMP PARALLEL
 
@@ -4411,11 +4414,11 @@
 ! !$OMP TASK FIRSTPRIVATE(what,is,sedkpar,difmol)
 ! !$OMP& SHARED(scn,wsink,sload,eps,idsedi) DEFAULT(NONE)
 
-!$OMP TASK IF(btask) DEFAULT(FIRSTPRIVATE) SHARED(idsedi,scn,wsink,sload,eps)
+!$OMP TASK IF(btask) DEFAULT(FIRSTPRIVATE) SHARED(idsedi,scn,wsink,sload,eps,nerr)
           call scn_compute_intern(what &
      &			,is,idsedi,sedkpar,difmol &
      &			,scn(:,:,is),wsink(:,:,is) &
-     &			,sload(:,is),eps(:,:,is))
+     &			,sload(:,is),eps(:,:,is),btask,nerr)
 !$OMP END TASK
 
         end do
@@ -4428,6 +4431,10 @@
 
 !$OMP END PARALLEL
 
+	! only the main thread may call MPI, so a deferred task does not abort (#338)
+
+	if( nerr > 0 ) call shympi_abort_internal('error stop scn_compute_intern: allocation failed')
+
 ! -------------------------------------------------------------
 ! end of routine
 ! -------------------------------------------------------------
@@ -4438,7 +4445,11 @@
 
         subroutine scn_compute_intern(what &
      &			,is,idsedi,sedkpar,difmol &
-     &			,scn,wsink,sload,eps)
+     &			,scn,wsink,sload,eps,btask,nerr)
+
+! a failed allocation is counted in nerr when the task is deferred (btask),
+! as it may run on any thread: the caller stops. If not, the task runs on the
+! main thread and stops at once: other processes may wait in an exchange.
 
         use mod_diff_visc_fric
         use levels, only : nlvdi,nlv,ilhkv
@@ -4453,6 +4464,8 @@
         double precision, intent(in)	:: wsink(0:nlvdi,nkn)
 	double precision, intent(inout)	:: sload(nkn)
         double precision, intent(in)	:: eps(0:nlvdi,nkn)
+	logical, intent(in)		:: btask	!task is deferred
+	integer, intent(inout)		:: nerr		!tasks that failed (shared)
 
         real, allocatable 		:: scal(:,:)
         real, allocatable 		:: epss(:,:)
@@ -4463,16 +4476,14 @@
 	real, parameter :: fact = 1.
 	integer :: ierr
 
-  	allocate(lload(nkn),stat=ierr)
-        if( ierr /= 0 ) call shympi_abort_internal('error stop scn_compute_intern: allocation failed')
-  	allocate(load(nlvdi,nkn),stat=ierr)
-        if( ierr /= 0 ) call shympi_abort_internal('error stop scn_compute_intern: allocation failed')
-	allocate(scal(nlvdi,nkn),stat=ierr)
-        if( ierr /= 0 ) call shympi_abort_internal('error stop scn_compute_intern: allocation failed')
-	allocate(epss(0:nlvdi,nkn),stat=ierr)
-        if( ierr /= 0 ) call shympi_abort_internal('error stop scn_compute_intern: allocation failed')
-	allocate(wsinks(0:nlvdi,nkn),stat=ierr)
-        if( ierr /= 0 ) call shympi_abort_internal('error stop scn_compute_intern: allocation failed')
+	allocate(lload(nkn),load(nlvdi,nkn),scal(nlvdi,nkn)		&
+     &		,epss(0:nlvdi,nkn),wsinks(0:nlvdi,nkn),stat=ierr)
+	if( ierr /= 0 ) then
+	  if( .not. btask ) call shympi_abort_internal('error stop scn_compute_intern: allocation failed')
+!$OMP ATOMIC
+	  nerr = nerr + 1
+	  return
+	end if
 
 	lload(:) = sload(:)
         call load3d(lload,nkn,nlvdi,ilhkv,load)
