@@ -58,6 +58,8 @@
 #          kinds of grid (#450)
 #        shybas    options on a basin, a bathymetry or an index file that they
 #          cannot use, and output files that cannot be opened (#338)
+#        shypre    grids and partitions that it cannot use, also as the
+#          basin of a model run (#338)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -1155,6 +1157,47 @@ row 7 "error stop make_histo: cannot open file"                 shybas -resol ..
 row 7 "error stop gr3_write_grid: cannot open file"             shybas -gr3 ../two.bas
 row 7 "error stop msh_write_grid: cannot open file"             shybas -msh ../two.bas
 cd ../.. || exit 1
+
+echo "=== shypre on a grid it cannot use (exit 7, #338)"
+# exit 0 before, so a script went on without a basin. two.grd (above) is
+# good; each other grid has one fault added to it
+cd bas4 || exit 1
+grid_plus() { cp two.grd "$1.grd" || exit 1; printf '%b' "$2" >> "$1.grd"; }
+grid_plus unused '1 7 0 500 5000 5\n'
+grid_plus dupel  '2 4 0 3 1 2 5\n'
+grid_plus samel  '2 5 0 3 1 2 4\n'
+grid_plus pinch  '1 7 0 -900 0 5\n1 8 0 0 -900 5\n2 5 0 3 7 8 1\n'
+grid_plus split  '1 7 0 9000 0 5\n1 8 0 9900 0 5\n1 9 0 9000 900 5\n2 5 0 3 7 8 9\n'
+grep '^1' two.grd > nodes.grd
+sed 's/^\(1 3 .*\) 5$/\1/' two.grd > nodep.grd
+sed 's/$/ 5/' nod.grd | sed 's/^\(1 [23] .*\) 5$/\1/; s/^\(2 [234] .*\) 5$/\1/' > somedep.grd
+sed 's/^1 1 0/1 1 -1/; s/^1 2 0/1 2 3/' two.grd > negpart.grd
+sed '/^1 6 /d; /^2 4 /d' two.grd > less.grd
+row 0 "" shypre two.grd
+row 0 "" shypre -opti two.grd
+row 0 "" shypre -info two.grd
+row 0 "using area code as partitioning"                         shypre -nepart two.grd
+row 7 "error stop shypre: no nodes or elements in basin"        shypre nodes.grd
+row 7 "(18) error: not used nodes present"                      shypre unused.grd
+row 7 "error stop handle_numbering: error"                      shypre unused.grd
+row 7 "(10) error: no unique definition of elements"            shypre dupel.grd
+row 7 "(40) error: generic error"                               shypre samel.grd
+row 7 "error stop handle_depth: error"                          shypre nodep.grd
+row 7 "error stop grd_to_basin: depth incomplete"               shypre somedep.grd
+row 7 "error stop handle_optimization: (35)"                    shypre pinch.grd
+row 7 "error stop optest: pointers"                             shypre -opti split.grd
+row 7 "error stop handle_partition: options"                    shypre -nepart -partition two.grd two.grd
+row 7 "error stop handle_partition: incompatibility"            shypre -partition less.grd two.grd
+row 7 "error stop renumber_partition: nmin,nmax"                shypre -partition negpart.grd two.grd
+# the output file cannot be opened: a folder has its name (also as root)
+mkdir noout noout/two.bas && cp two.grd noout/ && cd noout || exit 1
+row 7 "error stop shypre: error opening output file"            shypre two.grd
+cd ../.. || exit 1
+# the model reads a .grd as basin through the same routines
+cp bas4/unused.grd . || exit 1
+sed 's#^ *GRID/MM_geo *$#        unused.grd#' mm_lgr.str > mm_grd.str
+grep -q '^ *unused.grd' mm_grd.str || { echo "FAIL: no unused.grd in mm_grd.str"; rc=1; nfail=$((nfail + 1)); }
+row 7 "error stop handle_numbering: error"                      shyfem mm_grd.str
 
 # a model run that asks for an ecology module the build does not link (#338,
 # ecological_dummy.f90, mercury_dummy.f90) must stop with exit 33 (shympi_abort_internal),
