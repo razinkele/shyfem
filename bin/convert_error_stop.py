@@ -301,6 +301,25 @@ def call_text(alias, name, text, abort):
     return "call %s('%s','%s')" % (alias, name, text)
 
 
+def abort_calls(masked):
+    """per line, for each character: is it in a call of shympi_abort_internal?
+    (the call may go on over lines, and over comments between them)"""
+    out, depth, inside = [], 0, False
+    for m in masked:
+        begins = {c.start() for c in
+                  re.finditer(r"\bcall\s+%s\s*(?=\()" % ABORT, m, re.I)}
+        flags = []
+        for i, ch in enumerate(m):
+            if i in begins and not inside:
+                inside, depth = True, 0
+            flags.append(inside)
+            if inside and ch in "()":
+                depth += 1 if ch == "(" else -1
+                inside = depth > 0
+        out.append(flags)
+    return out
+
+
 def load_decisions(path):
     dec = {}
     if not path:
@@ -498,16 +517,13 @@ def convert(path, args, decisions):
             ind = "\t"
         after.setdefault(last, []).append((ind + use, crs[last]))
     # what is left: a line without a stop that still mentions error stop
+    inabort = abort_calls(masked) if args.abort else None
     for i, line in enumerate(lines):
         if is_comment(line, fixed) or re.search(r"\bstop\b", masked[i], re.I):
             continue
         code = line[:len(masked[i])]
-        if args.abort:          # a call of it, on this line or begun before
-            k = i
-            while k > 0 and (goes_on(lines, masked, k - 1, fixed)):
-                k -= 1
-            if re.search(r"\bcall\s+%s\b" % ABORT, masked[k], re.I):
-                continue
+        if args.abort:
+            code = "".join(c for c, a in zip(code, inabort[i]) if not a)
         if re.search(r"error\s+stop", code, re.I):
             say1(i, "mentions error stop, not converted")
     listed.sort()

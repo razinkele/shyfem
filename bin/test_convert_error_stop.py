@@ -584,6 +584,11 @@ class T(unittest.TestCase):
         self.assertIn("call shympi_abort_internal( &\n\t\t\t\t'error stop s: %s')\n" % long, t)
         self.assertNotRegex(t, r"(?m)^\s*(if\(.\) )?stop\b")
         self.assertEqual(run("--abort", "--makefile", "M", p, cwd=self.d.name)[0], 2)
+        # only the statement of the call is left out of the list
+        p = self.w("c.f90", "subroutine s\n\tif(a) call shympi_abort_internal('error stop s: x'); write(6,*) 'error stop s: y'\nend\n")
+        self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 1)
+        p = self.w("d.f90", "subroutine s\n\tcall shympi_abort_internal( &\n! (a comment\n     &\t'error stop s: x')\nend\n")
+        self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 0)
         # an import under that name, without --abort: the call of two arguments
         p = self.w("b.f90", "subroutine s\n\tuse mod_error_stop, only: shympi_abort_internal => error_stop\n"
                    "\tstop 'error stop s: x'\nend\n")
