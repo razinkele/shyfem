@@ -53,6 +53,7 @@
 !==================================================================
 
 	subroutine mod_geom_dynamic_init(nkn,nel)
+	use mod_error_stop, only: error_stop
 
 	integer nkn
 	integer nel
@@ -63,7 +64,7 @@
 	if( nkn > 0 .or. nel > 0 ) then
           if( nkn == 0 .or. nel == 0 ) then
             write(6,*) 'nkn,nel: ',nkn,nel
-            stop 'error stop mod_geom_dynamic_init: incompatible parameters'
+            call error_stop('mod_geom_dynamic_init','incompatible parameters')
           end if
         end if
 
@@ -80,13 +81,13 @@
 	if( nkn == 0 ) return
     	
 	allocate(iwegv(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('mod_geom_dynamic_init','allocation failed')
 	allocate(iwetv(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('mod_geom_dynamic_init','allocation failed')
 	allocate(inodv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('mod_geom_dynamic_init','allocation failed')
 	allocate(inode_static(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('mod_geom_dynamic_init','allocation failed')
 	
 	iwegv = 0
 	iwetv = 0

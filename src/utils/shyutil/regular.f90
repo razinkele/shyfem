@@ -280,6 +280,7 @@
 !******************************************************
 
 	subroutine create_reg(dx,dy,xmin,ymin,xmax,ymax,regpar)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -318,12 +319,12 @@
    95   continue
         write(6,*) x0,xmin,xmax,x1
         write(6,*) y0,ymin,ymax,y1
-        stop 'error stop create_reg: internal error (1)'
+        call error_stop('create_reg','internal error (1)')
    96   continue
         write(6,*) 'dx,dy: ',dx,dy
         write(6,*) 'xmin,xmax: ',xmin,xmax
         write(6,*) 'ymin,ymax: ',ymin,ymax
-        stop 'error stop create_reg: error in input parameters'
+        call error_stop('create_reg','error in input parameters')
 	end
 
 !******************************************************
@@ -417,6 +418,7 @@
 !******************************************************
 
 	subroutine extend_reg_by_one(nx,ny,zreg,nflag)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -433,7 +435,7 @@
 	call getgeoflag(flag)
 
 	allocate(zaux(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('extend_reg_by_one','allocation failed')
 	zaux = zreg
 	nflag = 0
 
@@ -561,6 +563,7 @@
 ! pzlreg                value of z for land points
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -654,7 +657,7 @@
 	write(6,*) a
 	write(6,*) b
 	write(6,*) c
-	stop 'error stop av2amk: area of element'
+	call error_stop('av2amk','area of element')
 	end
 
 !************************************************
@@ -705,6 +708,7 @@
 !	end do
 	        
 	use basin
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -793,7 +797,7 @@
 	write(6,*) a
 	write(6,*) b
 	write(6,*) c
-	stop 'error stop av2fm: area of element'
+	call error_stop('av2fm','area of element')
 	end
 
 !************************************************
@@ -801,6 +805,7 @@
 	subroutine av2fm_single(fm,np,xx,yy)
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -870,7 +875,7 @@
 	write(6,*) a
 	write(6,*) b
 	write(6,*) c
-	stop 'error stop av2fm_single: area of element'
+	call error_stop('av2fm_single','area of element')
 	end
 
 !************************************************
@@ -880,6 +885,7 @@
 ! interpolation 2d of fem values to regular grid using fm matrix
 
 	use basin
+	use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -893,7 +899,7 @@
 	integer, allocatable :: ilhv(:)
 
 	allocate(ilhv(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('fm2am2d','allocation failed')
 
 	nlvdi = 1
 	nlv = 1
@@ -961,6 +967,7 @@
 ! sets up fmextra structure to allow interpolation from fem nodes to reg grid
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1048,7 +1055,7 @@
 	end do
 
 	if( berror ) then
-	  stop 'error stop fm_extra_setup: internal error (3)'
+	  call error_stop('fm_extra_setup','internal error (3)')
 	end if
 
 !	---------------------------------------------------------
@@ -1103,7 +1110,7 @@
 	end do
 
 	if( berror ) then
-	  stop 'error stop fm_extra_setup: internal error (2)'
+	  call error_stop('fm_extra_setup','internal error (2)')
 	end if
 
 !	---------------------------------------------------------
@@ -1506,6 +1513,7 @@
 
 	subroutine intp_reg( nx, ny, x0, y0, dx, dy, flag &
      &			, regval, np, xp, yp, femval, ierr )
+	use mod_error_stop, only: error_stop
 
 ! interpolation of regular array onto fem grid - general routine
 !
@@ -1651,10 +1659,10 @@
 	return
    97	continue
 	write(6,*) 'dx,dy: ',dx,dy
-	stop 'error stop intp_reg: dx or dy are negative'
+	call error_stop('intp_reg','dx or dy are negative')
    99	continue
 	write(6,*) imin,jmin,nx,ny
-	stop 'error stop intp_reg: internal error (1)'
+	call error_stop('intp_reg','internal error (1)')
 	end
 
 !****************************************************************
@@ -1718,6 +1726,7 @@
 ! produces array fr that can be used to interpolate
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1811,12 +1820,13 @@
 	return
    99	continue
 	write(6,*) imin,jmin,nx,ny
-	stop 'error stop intp_reg_setup_fr: internal error (1)'
+	call error_stop('intp_reg_setup_fr','internal error (1)')
 	end
 
 !****************************************************************
 
 	subroutine intp_reg_intp_fr(nx,ny,flag,regval,np,fr,femval,ierr)
+	use mod_error_stop, only: error_stop
 
 ! interpolation of regular array onto fem grid - general routine
 !
@@ -1897,7 +1907,7 @@
 	return
    99	continue
 	write(6,*) imin,jmin,nx,ny
-	stop 'error stop intp_reg_intp_fr: internal error (1)'
+	call error_stop('intp_reg_intp_fr','internal error (1)')
 	end
 
 !****************************************************************
@@ -1935,6 +1945,7 @@
 !******************************************************
 
         subroutine elemintp(x,y,z,xp,yp,zp)
+        use mod_error_stop, only: error_stop
 
 ! interpolation in element (no ev)
 !
@@ -1984,7 +1995,7 @@
         write(6,*) a
         write(6,*) b
         write(6,*) c
-        stop 'error stop elemintp: area of element'
+        call error_stop('elemintp','area of element')
         end
 
 !******************************************************

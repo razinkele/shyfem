@@ -73,6 +73,7 @@
 	use basin
 	use mod_geom
 	use mod_connect
+	use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -112,7 +113,7 @@
 	if( ierr > 0 ) then
 	  if( .not. allocated(kerror) ) then
 	    allocate(kerror(ierr),stat=istat)
-	    if( istat /= 0 ) stop 'error stop: allocation failed'
+	    if( istat /= 0 ) call error_stop('set_geom','allocation failed')
 	  end if
 	  call connect_errors(ierr,kerror)
 	end if
@@ -120,15 +121,15 @@
         call connect_get_grade(ngr_local)
 	if( ngr /= ngr_local ) ngr = ngr_local	!insert new value into basin
 	allocate(nnlist(0:ngr,nkn),stat=istat)
-	if( istat /= 0 ) stop 'error stop: allocation failed'
+	if( istat /= 0 ) call error_stop('set_geom','allocation failed')
 	allocate(eelist(0:ngr,nkn),stat=istat)
-	if( istat /= 0 ) stop 'error stop: allocation failed'
+	if( istat /= 0 ) call error_stop('set_geom','allocation failed')
 	allocate(ecv(3,nel),stat=istat)
-	if( istat /= 0 ) stop 'error stop: allocation failed'
+	if( istat /= 0 ) call error_stop('set_geom','allocation failed')
 	allocate(bound(nkn),stat=istat)
-	if( istat /= 0 ) stop 'error stop: allocation failed'
+	if( istat /= 0 ) call error_stop('set_geom','allocation failed')
 	allocate(kant(2,nkn),stat=istat)
-	if( istat /= 0 ) stop 'error stop: allocation failed'
+	if( istat /= 0 ) call error_stop('set_geom','allocation failed')
         call connect_get_lists(nkn,ngr,nnlist,eelist)
         call connect_get_ecv(nel,ecv)
         call connect_get_bound(nkn,bound)
@@ -170,7 +171,7 @@
 
 	ndim = ngr
 	allocate(neaux(ndim),stat=istat)
-	if( istat /= 0 ) stop 'error stop: allocation failed'
+	if( istat /= 0 ) call error_stop('set_geom','allocation failed')
 
 	do k=1,nkn
 	  nk = nlist(0,k)
@@ -232,7 +233,7 @@
 	if( .not. buselink ) nbn = n
 	if( n /= nbn ) then
 	  write(6,*) n,nbn
-	  stop 'error stop set_geom: n/=nbn'
+	  call error_stop('set_geom','n/=nbn')
 	end if
 
 	nin = nkn - nbn
@@ -272,35 +273,35 @@
 
 	return
    85	continue
-	stop 'error stop set_geom: kant'
+	call error_stop('set_geom','kant')
    86	continue
-	stop 'error stop set_geom: bound'
+	call error_stop('set_geom','bound')
    87	continue
-	stop 'error stop set_geom: ecv'
+	call error_stop('set_geom','ecv')
    88	continue
 	if( belem ) then
 	  write(6,*) elist(1:ne,k)
 	  write(6,*) neaux(1:ne)
-	  stop 'error stop set_geom: elist'
+	  call error_stop('set_geom','elist')
 	else
 	  write(6,*) nlist(1:ne,k)
 	  write(6,*) neaux(1:ne)
-	  stop 'error stop set_geom: nlist'
+	  call error_stop('set_geom','nlist')
 	end if
    89	continue
 	if( belem ) then
 	  write(6,*) ne,ne1,ne2
-	  stop 'error stop set_geom: ne'
+	  call error_stop('set_geom','ne')
 	else
 	  write(6,*) nk,nk1,nk2
-	  stop 'error stop set_geom: nk'
+	  call error_stop('set_geom','nk')
 	end if
    98	continue
 	write(6,*) 'ngr,maxlnk: ',ngr,maxlnk
-	stop 'error stop set_geom: maxlnk'
+	call error_stop('set_geom','maxlnk')
    99	continue
 	write(6,*) ngrd,ngrd1,ngrd2,ierr
-	stop 'error stop set_geom: ngrade'
+	call error_stop('set_geom','ngrade')
 	end
 
 !*****************************************************************
@@ -342,6 +343,7 @@
 
 	use mod_geom
 	use basin, only : nkn,nel,ngr,mbw
+	use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -402,35 +404,35 @@
    86	continue
 	write(6,*) k
 	write(6,*) 'ipf,ipl,ibase,n: ',ipf,ipl,ibase,n
-	stop 'error stop check_subs: extreme base pointers'
+	call error_stop('check_subs','extreme base pointers')
    87	continue
 	write(6,*) k
 	write(6,*) 'k1,k2: ',k1,k2
-	stop 'error stop check_subs: node numbers'
+	call error_stop('check_subs','node numbers')
    88	continue
 	write(6,*) k
 	write(6,*) 'i: ',i,ip,ibase + i
-	stop 'error stop check_subs: base pointer'
+	call error_stop('check_subs','base pointer')
    89	continue
 	write(6,*) k
 	write(6,*) 'n,nn,nl: ',n,nn,nl
-	stop 'error stop check_subs: total number of nodes'
+	call error_stop('check_subs','total number of nodes')
    96	continue
 	write(6,*) k
 	write(6,*) 'ipf,ipl,ibase,n: ',ipf,ipl,ibase,n
-	stop 'error stop check_subs: extreme base pointers'
+	call error_stop('check_subs','extreme base pointers')
    97	continue
 	write(6,*) k
 	write(6,*) 'ie1,ie2: ',ie1,ie2
-	stop 'error stop check_subs: element numbers'
+	call error_stop('check_subs','element numbers')
    98	continue
 	write(6,*) k
 	write(6,*) 'i: ',i,ip,ibase + i
-	stop 'error stop check_subs: base pointer'
+	call error_stop('check_subs','base pointer')
    99	continue
 	write(6,*) k
 	write(6,*) 'n,ne,nl: ',n,ne,nl
-	stop 'error stop check_subs: total number of elements'
+	call error_stop('check_subs','total number of elements')
 	end
 
 !****************************************************************
@@ -440,6 +442,7 @@
         subroutine print_bound_nodes(nkn,aux)
 
 	use mod_geom
+	use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -461,7 +464,7 @@
      &			,status='unknown',iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: bnd_nodes.dat'
-	  stop 'error stop print_bound_nodes: error opening file'
+	  call error_stop('print_bound_nodes','error opening file')
 	end if
         do k=1,nkn
           if( aux(k) .eq. 0. ) then

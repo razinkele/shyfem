@@ -101,11 +101,11 @@
 ! 17.09.2024	ggu	better error check in xy2xi()
 ! 24.09.2024	ggu	new routine femintp_xi()
 ! 26.11.2026	arb	set-up errors exit 7 through mod_error_stop (#333)
+! 31.12.2026	arb	all errors exit 7 through mod_error_stop (#338)
 !
 ! notes :
 !
-! the errors of the set-up routines (ev_init, set_ev, check_ev) end
-! through error_stop of mod_error_stop (exit 7, the message "error stop
+! every error ends through error_stop of mod_error_stop (exit 7, the message "error stop
 ! ROUTINE: TEXT" on stdout), not a bare stop (exit 0, #333). Not
 ! shympi_abort_internal (exit 33): shyproj links evgeom.o without the
 ! shympi library (its link line lists libshympi.a before libshyutil.a
@@ -113,13 +113,11 @@
 ! before MPI is initialized when its basin is a .grd file (shypre_sub),
 ! and after, on every process for its own elements; an exit 7 of one
 ! process or of all ends the job through mpirun with exit 7 (no
-! MPI_Finalize). The other routines keep their bare stops for now
-! (follow-up of #333): xy2xi can run inside the OpenMP tasks of
-! conz3d_omp (femintp_xi, itvd = 2, #317), where nothing may write or
-! stop; adjust_bc runs only in set_ev (set-up, outside OpenMP); xi2xy
-! and xi_dist are called only by a test tool (the model calls their
-! _ierr variants, which never stop); area_elem, aomega_elem and
-! area_node stop only if ev is not set up
+! MPI_Finalize). The per-element routines too since #338 (a bare stop,
+! exit 0, before). Inside an OpenMP region the model calls the _ierr
+! variants of xy2xi, xi2xy, xi_dist and femintp_xi, which never write or
+! stop (#305, #317); the one call of xy2xi left there is in a debug
+! branch of tvd_admin.f90 that is switched off
 !
 !***********************************************************
 
@@ -571,13 +569,14 @@
 !***********************************************************
 
 	subroutine xy2xi(ie,x,y,xi)
+	use mod_error_stop, only: error_stop
 
 ! given x/y returns internal coordinates xi
 !
 ! stops on an error, with the lines it wrote before #294 (xy2xi_ierr,
 ! which does the work, returns the error instead: the particle tracker
 ! calls that one inside its OpenMP loop, where nothing may write or stop;
-! xy2xi_write_error writes the lines). A bare stop (exit code 0): for
+! xy2xi_write_error writes the lines). Exit code 7 (#338): for
 ! the tools; the model calls xy2xi_ierr and stops through
 ! shympi_abort_internal (#305); the upwind value of TVD (itvd = 2) uses
 ! femintp_xi_ierr (#317), which returns the error of xy2xi_ierr
@@ -594,8 +593,8 @@
 	if( ierr == 0 ) return
 
 	call xy2xi_write_error(ie,x,y,ierr)
-	if( ierr < 0 ) stop 'error stop xy2xi: ie<=0'
-	stop 'error stop xy2xi: wrong xi'
+	if( ierr < 0 ) call error_stop('xy2xi','ie<=0')
+	call error_stop('xy2xi','wrong xi')
 
 	end
 
@@ -779,13 +778,14 @@
 !***********************************************************
 
 	subroutine xi2xy(ie,x,y,xi)
+	use mod_error_stop, only: error_stop
 
 ! given internal coordinates xi returns x/y
 !
 ! stops on an error (xi2xy_ierr, which does the work, returns it
 ! instead: the particle tracker calls that one inside its OpenMP loop,
 ! where nothing may write or stop, #294; xi2xy_write_error writes the
-! lines). A bare stop (exit code 0): for the tools; the model calls
+! lines). Exit code 7 (#338): for the tools; the model calls
 ! xi2xy_ierr and stops through shympi_abort_internal (#305; the one
 ! known model caller of an old name is femintp_xi, of xy2xi, issue #317)
 
@@ -801,7 +801,7 @@
 
         if( ierr /= 0 ) then
 	  call xi2xy_write_error(ie,xi)
-	  stop 'error stop xi2xy: det == 0'
+	  call error_stop('xi2xy','det == 0')
 	end if
 
 	end
@@ -887,6 +887,7 @@
 !***********************************************************
 
 	subroutine xi_dist(ie,xia,xib,l)
+	use mod_error_stop, only: error_stop
 
 ! computes distance between two points given in internal coordinates
 !
@@ -916,7 +917,7 @@
 	  write(6,*) 'error in computing distance:'
 	  write(6,*) xia
 	  write(6,*) xib
-	  stop 'error stop xi_dist: generic error'
+	  call error_stop('xi_dist','generic error')
 	end if
 
 	end
@@ -1205,6 +1206,7 @@
 !***********************************************************
 
 	subroutine adjust_bc(v1,v2,v3)
+	use mod_error_stop, only: error_stop
 
 ! adjusts b/c so that sum = 0
 
@@ -1220,15 +1222,15 @@
 
 	if( v1 .eq. 0. .and. v2 .eq. 0. ) then
 	  write(6,*) v1,v2,v3
-	  stop 'error stop adjust_bc: internal error'
+	  call error_stop('adjust_bc','internal error')
 	end if
 	if( v1 .eq. 0. .and. v3 .eq. 0. ) then
 	  write(6,*) v1,v2,v3
-	  stop 'error stop adjust_bc: internal error'
+	  call error_stop('adjust_bc','internal error')
 	end if
 	if( v2 .eq. 0. .and. v3 .eq. 0. ) then
 	  write(6,*) v1,v2,v3
-	  stop 'error stop adjust_bc: internal error'
+	  call error_stop('adjust_bc','internal error')
 	end if
 
 	if( v1 .eq. 0. ) then
@@ -1259,6 +1261,7 @@
 ! returns area of element ie
 
 	use evgeom
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1266,7 +1269,7 @@
 	integer, intent(in) :: ie
 
 	if( .not. binit_ev ) then
-	  stop 'error stop area_elem: ev not set up'
+	  call error_stop('area_elem','ev not set up')
 	end if
 
 	area_elem = 12. * ev(10,ie)
@@ -1280,6 +1283,7 @@
 ! returns aomega of element ie
 
 	use evgeom
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1287,7 +1291,7 @@
 	integer, intent(in) :: ie
 
 	if( .not. binit_ev ) then
-	  stop 'error stop aomega_elem: ev not set up'
+	  call error_stop('aomega_elem','ev not set up')
 	end if
 
 	aomega_elem = ev(10,ie)
@@ -1323,6 +1327,7 @@
 
 	use evgeom
 	use basin
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1333,7 +1338,7 @@
 	double precision accum
 
 	if( .not. binit_ev ) then
-	  stop 'error stop area_elem: ev not set up'
+	  call error_stop('area_elem','ev not set up')
 	end if
 
 	accum = 0.
@@ -1673,13 +1678,14 @@
 ! interpolates in element ie from nodal values z to point xp,yp
 ! result is in zp
 !
-! stops on an error, as xy2xi (a bare stop, exit code 0, after the lines
+! stops on an error, as xy2xi (exit code 7, after the lines
 ! of xy2xi_write_error); the model does not call this routine since #317
 ! (tvd_get_upwind_c calls femintp_xi_ierr inside the OpenMP tasks)
 !
 ! needs array ev
 
         use evgeom
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -1697,8 +1703,8 @@
 	x = xp
 	y = yp
 	call xy2xi_write_error(ie,x,y,ierr)
-	if( ierr < 0 ) stop 'error stop xy2xi: ie<=0'
-	stop 'error stop xy2xi: wrong xi'
+	if( ierr < 0 ) call error_stop('xy2xi','ie<=0')
+	call error_stop('xy2xi','wrong xi')
 
         end
 

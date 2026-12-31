@@ -78,6 +78,7 @@
 !==================================================================
 
         subroutine mod_bnd_init(nb)
+        use mod_error_stop, only: error_stop
 
         integer nb
         integer ierr
@@ -96,15 +97,16 @@
         if( nb == 0 ) return
 
         allocate(bnd(nbvdim,nb),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bnd_init','allocation failed')
         allocate(bnd_file(nbfdim,nb),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bnd_init','allocation failed')
 
         end subroutine mod_bnd_init
 
 !***************************************************************
 
 	subroutine mod_bnd_adjust(nb)
+        use mod_error_stop, only: error_stop
 
         integer nb
 
@@ -120,15 +122,15 @@
         if( ndim == 0 ) then
           ndim = max(10,2*nb)
           allocate(bnd(nbvdim,ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_bnd_adjust','allocation failed')
           allocate(bnd_file(nbfdim,ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_bnd_adjust','allocation failed')
         else if( nb > ndim ) then
           ndim = ndim*2
           allocate(bnd_aux(nbvdim,ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_bnd_adjust','allocation failed')
           allocate(bnd_file_aux(nbfdim,ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_bnd_adjust','allocation failed')
           bnd_aux(:,1:ndim/2) = bnd(:,1:ndim/2)
           bnd_file_aux(:,1:ndim/2) = bnd_file(:,1:ndim/2)
           call move_alloc(bnd_aux,bnd)
@@ -142,6 +144,7 @@
 !***************************************************************
 
         subroutine mod_bnd_reinit(nb)
+        use mod_error_stop, only: error_stop
 
         integer nb
 	integer nbb
@@ -154,7 +157,7 @@
 
 	if( nb > nbc_bnd ) then
 	  write(6,*) 'nb,nbc_bnd: ',nb,nbc_bnd
-	  stop 'error stop mod_bnd_reinit: nb > nbc_bnd'
+	  call error_stop('mod_bnd_reinit','nb > nbc_bnd')
 	end if
 
 	nbb = nb
@@ -162,17 +165,17 @@
 	  nbb = 1
 	  nbc_bnd = nbb
           allocate(bnd(nbvdim,nbb),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_bnd_reinit','allocation failed')
           allocate(bnd_file(nbfdim,nbb),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_bnd_reinit','allocation failed')
 	  bnd = 0
 	  bnd_file = ' '
 	end if
 
 	allocate(bnd_aux(nbvdim,nbb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('mod_bnd_reinit','allocation failed')
 	allocate(bnd_file_aux(nbfdim,nbb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('mod_bnd_reinit','allocation failed')
 	bnd_aux(:,1:nbb) = bnd(:,1:nbb)
 	bnd_file_aux(:,1:nbb) = bnd_file(:,1:nbb)
 

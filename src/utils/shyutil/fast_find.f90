@@ -69,6 +69,7 @@
 
 	use basin
 	use stack
+	use mod_error_stop, only: error_stop
 
 	integer, intent(in) :: nin
 
@@ -140,7 +141,7 @@
 	    if( id /= idback ) then
 	      !this happens because we assumed that no other routine
 	      !has already called stack ... make it more general
-	      stop 'error stop fast_find_initialize: id/=idback'
+	      call error_stop('fast_find_initialize','id/=idback')
 	    end if
 	  end do
 	end do
@@ -174,7 +175,7 @@
 	      id = (iy-1)*nbx + ix
 	      if( id < 1 .or. id > idmax ) then
 		write(6,*) 'id,idmax: ',id,idmax
-		stop 'error stop fast_find_initialize: internal error (1)'
+		call error_stop('fast_find_initialize','internal error (1)')
 	      end if
 	      call stack_push(id,ie)
 	    end do
@@ -204,9 +205,9 @@
 	end if
 
 	allocate(n_elem_list(idmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('fast_find_initialize','allocation failed')
 	allocate(elem_list(nemax,idmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('fast_find_initialize','allocation failed')
 
 	do id=1,idmax
 	  call stack_get_entries(id,ns,elem_list(:,id))
@@ -214,7 +215,7 @@
 	  ne = stack_fill(id)
 	  if( ne /= ns ) then
 	    write(6,*) 'n,ne: ',ns,ne
-	    stop 'error stop fast_find_initialize: internal error (w)'
+	    call error_stop('fast_find_initialize','internal error (w)')
 	  end if
 	end do
 
@@ -254,6 +255,7 @@
 ! finds unique element for x,y - if not found returns ie==0
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	real x,y
 	integer ie
@@ -265,7 +267,7 @@
 
 	logical in_element
 
-	if( idmax == 0 ) stop 'fast_find_search: fast_find not initialized'
+	if( idmax == 0 ) call error_stop('fast_find_search','fast_find not initialized')
 
 	ix = 1 + (x-xbmin)/box_size
 	iy = 1 + (y-ybmin)/box_size
@@ -273,7 +275,7 @@
 
 	if( id < 1 .or. id > idmax ) then
 	  write(6,*) 'id,idmax: ',id,idmax
-	  stop 'error stop fast_find_search: internal error (1)'
+	  call error_stop('fast_find_search','internal error (1)')
 	end if
 	
 	n = n_elem_list(id)
@@ -283,7 +285,7 @@
 	  iee = elem_list(i,id)
 	  if( in_element(iee,x,y) ) then
 	    ifound = ifound + 1
-	    if( ifound > iedim) stop 'error stop fast_find_search: iedim'
+	    if( ifound > iedim) call error_stop('fast_find_search','iedim')
 	    ie_found(ifound) = iee
 	  end if
 	end do

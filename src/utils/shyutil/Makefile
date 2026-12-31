@@ -236,3 +236,31 @@ zadaptutil.o: ../../../lib/mod/basin.mod \
 		../../../lib/mod/levels.mod 
 
 grdutil.o: ../../../lib/mod/mod_error_stop.mod
+bnd_aux.o: ../../../lib/mod/mod_error_stop.mod
+bnd_dynamic.o: ../../../lib/mod/mod_error_stop.mod
+bnd.o: ../../../lib/mod/mod_error_stop.mod
+bnd_geom.o: ../../../lib/mod/mod_error_stop.mod
+defnames.o: ../../../lib/mod/mod_error_stop.mod
+depth.o: ../../../lib/mod/mod_error_stop.mod
+evgeom.o: ../../../lib/mod/mod_error_stop.mod
+expand.o: ../../../lib/mod/mod_error_stop.mod
+fast_find.o: ../../../lib/mod/mod_error_stop.mod
+femfile_util.o: ../../../lib/mod/mod_error_stop.mod
+find.o: ../../../lib/mod/mod_error_stop.mod
+geom_dynamic.o: ../../../lib/mod/mod_error_stop.mod
+geom.o: ../../../lib/mod/mod_error_stop.mod
+io_ext.o: ../../../lib/mod/mod_error_stop.mod
+io_flx.o: ../../../lib/mod/mod_error_stop.mod
+io_lgr.o: ../../../lib/mod/mod_error_stop.mod
+io_shy.o: ../../../lib/mod/mod_error_stop.mod
+levels.o: ../../../lib/mod/mod_error_stop.mod
+line_util.o: ../../../lib/mod/mod_error_stop.mod
+lnku.o: ../../../lib/mod/mod_error_stop.mod
+quad_tree.o: ../../../lib/mod/mod_error_stop.mod
+regular.o: ../../../lib/mod/mod_error_stop.mod
+shyaver.o: ../../../lib/mod/mod_error_stop.mod
+sigma.o: ../../../lib/mod/mod_error_stop.mod
+strings.o: ../../../lib/mod/mod_error_stop.mod
+topological.o: ../../../lib/mod/mod_error_stop.mod
+tvd.o: ../../../lib/mod/mod_error_stop.mod
+zadaptutil.o: ../../../lib/mod/mod_error_stop.mod

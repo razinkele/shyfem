@@ -94,6 +94,7 @@
 
 	use basin
 	use stack
+	use mod_error_stop, only: error_stop
 
 	integer, optional, intent(in) :: iem	!max number of elements in box
 
@@ -131,9 +132,9 @@
 !	------------------------------------------------
 
 	allocate(xemin(nel),yemin(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('quad_tree_initialize','allocation failed')
 	allocate(xemax(nel),yemax(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('quad_tree_initialize','allocation failed')
 
 	do ie=1,nel
           do ii=1,3
@@ -148,7 +149,7 @@
 	end do
 
 	allocate(pentry(idmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('quad_tree_initialize','allocation failed')
 
 !	------------------------------------------------
 !	initialize first box
@@ -257,16 +258,17 @@
 !******************************************************************
 
 	subroutine pentry_extend
+	use mod_error_stop, only: error_stop
 
 	integer ierr
 	type(entry), allocatable :: paux(:)
 
 	allocate(paux(idmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('pentry_extend','allocation failed')
 	paux = pentry
 	deallocate(pentry)
 	allocate(pentry(2*idmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('pentry_extend','allocation failed')
 	pentry(1:idmax) = paux(1:idmax)
 	idmax = 2 * idmax
 
@@ -293,6 +295,7 @@
 !******************************************************************
 
 	subroutine init_box(id,nmax,xmin,ymin,xmax,ymax)
+	use mod_error_stop, only: error_stop
 
 	integer id
 	integer nmax
@@ -303,7 +306,7 @@
 
 	pentry(id)%nfill = 0
 	allocate(pentry(id)%ielems(nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('init_box','allocation failed')
 
 	pentry(id)%xbmin = xmin
 	pentry(id)%ybmin = ymin
@@ -322,6 +325,7 @@
 	subroutine quad_tree_search(x,y,ie)
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	real x,y
 	integer ie
@@ -336,7 +340,7 @@
 	logical in_element
 
 	if( .not. binit ) then
-	  stop 'error stop quad_tree_search: not initialized'
+	  call error_stop('quad_tree_search','not initialized')
 	end if
 
 	id = 1			!istart from root
@@ -376,7 +380,7 @@
 	  if( id == 0 ) return
 
 	  iloop = iloop + 1
-	  if( iloop > 100 ) stop 'error stop quad_tree_search: iloop too high'
+	  if( iloop > 100 ) call error_stop('quad_tree_search','iloop too high')
 	end do
 	
         ifound = 0
@@ -385,7 +389,7 @@
           iee = pentry(id)%ielems(i)
           if( in_element(iee,x,y) ) then
             ifound = ifound + 1
-	    if( ifound > iemax ) stop 'error stop quad_tree_search: iemax'
+	    if( ifound > iemax ) call error_stop('quad_tree_search','iemax')
             ie_found(ifound) = iee
           end if
         end do
@@ -438,6 +442,7 @@
 !******************************************************************
 
 	subroutine quad_tree_plot
+	use mod_error_stop, only: error_stop
 
 ! delete data structure
 
@@ -445,7 +450,7 @@
 	real xmin,ymin,xmax,ymax
 
 	if( .not. binit ) then
-	  stop 'error stop quad_tree_plot: not initialized'
+	  call error_stop('quad_tree_plot','not initialized')
 	end if
 
 	iu = 67
@@ -453,7 +458,7 @@
      &			,iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: quad_tree.grd'
-	  stop 'error stop quad_tree_plot: error opening file'
+	  call error_stop('quad_tree_plot','error opening file')
 	end if
 
 	n = 0

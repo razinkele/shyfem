@@ -291,6 +291,7 @@
 
         subroutine compute_zadaptive_info(ie,nlv,lmin,lmax,hlv,z,htot, &
      &					  nadapt,ladapt,hadapt,hdl)
+        use mod_error_stop, only: error_stop
 
 ! returns z-surface-adaptive layers info. Info is computed by node of element:
 ! number of adaptive layers       by node (3) + by ele (1)
@@ -382,7 +383,7 @@
 	    write(6,*) 'but the weights does not sum to -1 ', check
 	    write(6,*) 'lmin,ladapt,lmax ', lmin(ii),ladapt(ii),lmax
             write(6,*) 'hadapt,htot ', hadapt(ii),htot(ii)	    
-	    stop 'error stop in compute_zadaptive_info'	    
+	    call error_stop('compute_zadaptive_info','weights do not sum to -1')	    
 	  end if
 	  end if
 
@@ -416,15 +417,16 @@
 	use zadapt
 
 	use para
+	use mod_error_stop, only: error_stop
 	implicit none		
 
 	integer lmin,nzadapt,ierr
 	real rzmov, testz
 
         allocate(nadapt_com(4,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('init_zadaptation','allocation failed')
         allocate(hadapt_com(4,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'	
+        if( ierr /= 0 ) call error_stop('init_zadaptation','allocation failed')	
 
         nadapt_com  = 0
 	hadapt_com  = 0.

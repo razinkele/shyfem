@@ -291,6 +291,7 @@
 ! with the highest external number
 
 	use basin, only : nkn,nel,ngr,mbw,ipev
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -318,14 +319,14 @@
 
 	do i=1,n
 	  next = ipev(ielems(i))
-	  if( next <= 0 ) stop 'error stop find_unique_element: internal (1)'
+	  if( next <= 0 ) call error_stop('find_unique_element','internal (1)')
 	  if( next > nmax ) then
 	    nmax = next
 	    imax = i
 	  end if
 	end do
 
-	if( imax == 0 ) stop 'error stop find_unique_element: internal (2)'
+	if( imax == 0 ) call error_stop('find_unique_element','internal (2)')
 	ielem = ielems(imax)
 
 	end
@@ -337,6 +338,7 @@
 ! finds all element for point (xp,yp)
 
 	use basin, only : nkn,nel,ngr,mbw
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -353,7 +355,7 @@
 	do ie=1,nel
 	  if( in_element(ie,xp,yp) ) then
 	    n = n + 1
-	    if( n > ndim ) stop 'error stop find_elements: dimension'
+	    if( n > ndim ) call error_stop('find_elements','dimension')
 	    ielems(n) = ie
 	  end if
 	end do

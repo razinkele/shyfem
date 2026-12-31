@@ -201,6 +201,7 @@
 !*********************************************************
 
 	subroutine ext_peek_record(iunit,nvers,atime,ivar,ierr)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -222,7 +223,7 @@
 	else if(nvers.ge.7.and.nvers.le.8) then
 	  read(iunit,iostat=ierr)  atime,ivar
 	else
-	  stop 'error stop ext_peek_record: internal error (1)'
+	  call error_stop('ext_peek_record','internal error (1)')
 	end if
 
 	backspace(iunit)
@@ -262,6 +263,7 @@
 ! checks version of ext file and returns number of points ( nvers > 6 )
 
 	use extfile
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -289,7 +291,7 @@
 	return
    98	continue
 	write(6,*) 'cannot read old version with new routine...'
-	stop 'error stop ext_check_new_header: internal error (1)'
+	call error_stop('ext_check_new_header','internal error (1)')
 	end
 
 !*********************************************************
@@ -420,6 +422,7 @@
 
 	subroutine ext_read_record(iunit,nvers,atime,knausm,lmax &
      &					,ivar,m,ilhkv,vals,ierr)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -452,7 +455,7 @@
           backspace(iunit)
 	  call count_linear(lm,knausm,m,ilhkv,nlin)
 	  allocate(rlin(nlin),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('ext_read_record','allocation failed')
 	  read(iunit,iostat=ierr) atime,ivar,m,lm,(rlin(i),i=1,nlin)
           call linear2vals(lm,knausm,m,ilhkv,vals,rlin,nlin)
 !	  read(iunit,iostat=ierr) atime,ivar,m,lm
@@ -463,7 +466,7 @@
         else
 	  nlin = knausm*lmax*3
 	  allocate(rlin(nlin),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('ext_read_record','allocation failed')
 	  read(iunit,iostat=ierr) atime,ivar,m,lm,nlin,(rlin(i),i=1,nlin)
           if( ierr /= 0 ) return
 	  if( m > 3 ) goto 99
@@ -473,7 +476,7 @@
 	return
    99	continue
 	write(6,*) 'm = ',m
-	stop 'error stop ext_read_record: m > 3'
+	call error_stop('ext_read_record','m > 3')
 	end
 
 !*********************************************************
@@ -543,6 +546,7 @@
 
 	subroutine ext_write_record(iunit,nvers,atime,knausm,lmax &
      &					,ivar,m,ilhkv,vals,ierr)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -571,7 +575,7 @@
 !     +				,i=1,m)
 	  nlin = lmax*knausm*m
 	  allocate(rlin(nlin),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('ext_write_record','allocation failed')
           call vals2linear(lmax,knausm,m,ilhkv,vals,rlin,nlin)
 	  write(iunit,iostat=ierr) atime,ivar,m,lmax,nlin &
      &                                  ,(rlin(i),i=1,nlin)

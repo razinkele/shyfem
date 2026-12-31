@@ -133,6 +133,7 @@
 !==================================================================
 
         subroutine mod_tvd_init(nel)
+        use mod_error_stop, only: error_stop
 
         integer nel
         integer ierr
@@ -154,19 +155,19 @@
         if( nel == 0 ) return
 
         allocate(xtvdup(3,3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_tvd_init','allocation failed')
         allocate(ytvdup(3,3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_tvd_init','allocation failed')
         allocate(ietvdup(3,3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_tvd_init','allocation failed')
         allocate(ieetvdup(3,3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_tvd_init','allocation failed')
         allocate(iatvdup(3,3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_tvd_init','allocation failed')
         allocate(ltvdup(3,3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_tvd_init','allocation failed')
         allocate(itvdup(3,3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_tvd_init','allocation failed')
 
 	write(6,*) 'mod_tvd_init successfully called ',nel
 

@@ -49,6 +49,7 @@
 !*******************************************************************
 
 	subroutine mod_bnd_aux_init(nkn,nel)
+	use mod_error_stop, only: error_stop
 
 	integer nkn
         integer nel
@@ -59,7 +60,7 @@
         if( nkn > 0 .or. nel > 0 ) then
           if( nkn == 0 .or. nel == 0 ) then
             write(6,*) 'nkn,nel: ',nkn,nel
-            stop 'error stop mod_bnd_aux_init: incompatible params'
+            call error_stop('mod_bnd_aux_init','incompatible params')
           end if
         end if
 
@@ -75,11 +76,11 @@
         if( nkn == 0 .or. nel == 0 ) return
         
         allocate(ruv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bnd_aux_init','allocation failed')
         allocate(rvv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bnd_aux_init','allocation failed')
         allocate(crad(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bnd_aux_init','allocation failed')
         
 	ruv = 0.
 	rvv = 0.

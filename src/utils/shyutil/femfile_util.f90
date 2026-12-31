@@ -166,6 +166,7 @@
 !******************************************************************
 
 	subroutine femutil_alloc_record(frec,np,lmax,nvar)
+	use mod_error_stop, only: error_stop
 
 	type(femrec_type) :: frec
 	integer np,lmax,nvar
@@ -179,21 +180,22 @@
 	frec%nvar = nvar
 
 	allocate(frec%hlv(lmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_alloc_record','allocation failed')
 	allocate(frec%strings(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_alloc_record','allocation failed')
 	allocate(frec%ilhkv(np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_alloc_record','allocation failed')
 	allocate(frec%hd(np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_alloc_record','allocation failed')
 	allocate(frec%data(lmax,np,nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_alloc_record','allocation failed')
 
 	end subroutine
 
 !******************************************************************
 
 	subroutine femutil_alloc_record_np(frec,np)
+	use mod_error_stop, only: error_stop
 
 	type(femrec_type) :: frec
 	integer np
@@ -208,11 +210,11 @@
 	if( allocated(frec%hd) ) deallocate(frec%hd)
 	if( allocated(frec%data) ) deallocate(frec%data)
 	allocate(frec%ilhkv(np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_alloc_record_np','allocation failed')
 	allocate(frec%hd(np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_alloc_record_np','allocation failed')
 	allocate(frec%data(lmax,np,nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_alloc_record_np','allocation failed')
 
 	end subroutine
 
@@ -355,6 +357,7 @@
 	end subroutine
 
 	subroutine femutil_write_record_ff(ffile,frec)
+	use mod_error_stop, only: error_stop
 
 	type(femfile_type) :: ffile
 	type(femrec_type) :: frec
@@ -372,7 +375,7 @@
 	  inquire(unit=iunit, name=file)
 	  write(6,*) 'file name: ',trim(file)
 	  write(6,*) 'file has been opened for read... cannot write'
-	  stop 'error stop femutil_write_record: inconsistency'
+	  call error_stop('femutil_write_record','inconsistency')
 	end if
 
 	lmax = frec%lmax
@@ -416,6 +419,7 @@
 	end subroutine
 
 	subroutine femutil_read_record_ff(ffile,frec,ierr,bskip)
+	use mod_error_stop, only: error_stop
 
 	type(femfile_type) :: ffile
 	type(femrec_type) :: frec
@@ -439,7 +443,7 @@
 	  inquire(unit=iunit, name=file)
 	  write(6,*) 'file name: ',trim(file)
 	  write(6,*) 'file has been opened for write... cannot read'
-	  stop 'error stop femutil_read_record: inconsistency'
+	  call error_stop('femutil_read_record','inconsistency')
 	end if
 
 	call fem_file_read_params(iformat,iunit &
@@ -460,14 +464,14 @@
 	if( lmax /= frec%lmax ) then
 	  if( allocated(frec%hlv) ) deallocate(frec%hlv)
 	  allocate(frec%hlv(lmax),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('femutil_read_record_ff','allocation failed')
 	  frec%lmax = lmax
 	  brealloc = .true.
 	end if
 	if( nvar /= frec%nvar ) then
 	  if( allocated(frec%strings) ) deallocate(frec%strings)
 	  allocate(frec%strings(nvar),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('femutil_read_record_ff','allocation failed')
 	  frec%nvar = nvar
 	  brealloc = .true.
 	end if
@@ -475,16 +479,16 @@
 	  if( allocated(frec%ilhkv) ) deallocate(frec%ilhkv)
 	  if( allocated(frec%hd) ) deallocate(frec%hd)
 	  allocate(frec%ilhkv(np),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('femutil_read_record_ff','allocation failed')
 	  allocate(frec%hd(np),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('femutil_read_record_ff','allocation failed')
 	  frec%np = np
 	  brealloc = .true.
 	end if
 	if( brealloc ) then
 	  if( allocated(frec%data) ) deallocate(frec%data)
 	  allocate(frec%data(lmax,np,nvar),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('femutil_read_record_ff','allocation failed')
 	  frec%bchanged = .true.
 	else
 	  frec%bchanged = .false.
@@ -673,6 +677,7 @@
 !******************************************************************
 
 	subroutine femutil_combine_data_recs(nfile,frec,fout)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -696,9 +701,9 @@
 	deallocate(fout%strings)
 	deallocate(fout%data)
 	allocate(fout%strings(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_combine_data_recs','allocation failed')
 	allocate(fout%data(lmax,np,nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_combine_data_recs','allocation failed')
 
 	ip = 0
 	do i=1,nfile
@@ -713,6 +718,7 @@
 !******************************************************************
 
 	subroutine femutil_add_data_recs(nfile,frec,fout)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -731,7 +737,7 @@
 
 	deallocate(fout%data)
 	allocate(fout%data(lmax,np,nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('femutil_add_data_recs','allocation failed')
 	fout%data = 0.
 
 	do i=1,nfile
@@ -819,6 +825,7 @@
      &			,string &
      &			,dreg &
      &			,data)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -840,7 +847,7 @@
 
         np = nx*ny
         allocate( rdata(np),stat=ierr )
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('write_regular_2d_nodes','allocation failed')
 
         call av2am(data,rdata,nx,ny)
 
@@ -848,7 +855,7 @@
      &			,iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop write_regular_2d_nodes: error opening file'
+	  call error_stop('write_regular_2d_nodes','error opening file')
 	end if
         call write_regular_2d_1var_record(iunit,string,regpar,np,rdata)
         close(iunit)

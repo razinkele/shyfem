@@ -68,6 +68,7 @@
 !==================================================================
 
         subroutine mod_bound_geom_init(nkn,nrb)
+        use mod_error_stop, only: error_stop
 
         integer nkn
         integer nrb
@@ -95,19 +96,19 @@
 	naux = max(1,nrb)
 
         allocate(irv(naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_geom_init','allocation failed')
         allocate(ierv(2,naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_geom_init','allocation failed')
         allocate(rhv(naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_geom_init','allocation failed')
         allocate(rlv(naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_geom_init','allocation failed')
         allocate(rrv(naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_geom_init','allocation failed')
         allocate(rflux(naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_geom_init','allocation failed')
         allocate(iopbnd(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_geom_init','allocation failed')
 
 	irv = 0
 	ierv = 0
@@ -122,6 +123,7 @@
 !***************************************************************
 
         subroutine mod_irv_init(nrb)
+	use mod_error_stop, only: error_stop
 
 	integer nrb
 
@@ -135,11 +137,11 @@
         if( ndim == 0 ) then
           nnew = 10
           allocate(irv(nnew),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_irv_init','allocation failed')
         else if( nrb > ndim ) then
           nnew = max(ndim*2,nrb)
           allocate(irv_aux(nnew),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_irv_init','allocation failed')
           irv_aux(1:ndim) = irv(1:ndim)
           call move_alloc(irv_aux,irv)
         end if
@@ -151,6 +153,7 @@
 !***************************************************************
 
         subroutine mod_bound_geom_reinit(nkn,nrb)
+        use mod_error_stop, only: error_stop
 
         integer nkn
         integer nrb
@@ -160,11 +163,11 @@
 
 	if( nrb > nrb_bound_geom ) then
 	  write(6,*) 'nrb,nrb_bound_geom: ',nrb,nrb_bound_geom
-	  stop 'error stop mod_bound_geom_reinit: nrb > nrb_bound_geom'
+	  call error_stop('mod_bound_geom_reinit','nrb > nrb_bound_geom')
 	end if
 
 	allocate(irv_aux(nrb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('mod_bound_geom_reinit','allocation failed')
 	irv_aux(1:nrb) = irv(1:nrb)
 
 	write(6,*) 'mod_bound_geom_reinit: ',nkn,nrb,nrb_bound_geom
