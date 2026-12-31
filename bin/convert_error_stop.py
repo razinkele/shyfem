@@ -44,6 +44,12 @@ routine got.  A module that re-exports shympi cannot be seen by a text
 scan: for such files pass --rename, which forces the renamed form
 everywhere.  A routine that already imports mod_error_stop keeps its form.
 
+With --abort (code of the model that is only linked with the shympi
+library) the call is
+    call shympi_abort_internal('error stop NAME: text')
+which exits 33 and ends all processes; it is an external routine, so no
+import and no line of --makefile is needed.
+
 Line endings (LF, CRLF or mixed) are kept.  A call that would pass 132
 characters is wrapped with &.  With --makefile FILE a dependency line
 OBJ.o: .../lib/mod/mod_error_stop.mod is appended to FILE for every object
@@ -56,7 +62,7 @@ on in a continuation line ("     +"); a line that is itself longer, or a stop
 whose statement goes on in the next line, is listed.  Columns are counted as
 gfortran does: a tab in the first six goes to column 7, any other is one.
 
-Usage:  convert_error_stop.py [--dry-run] [--check] [--rename]
+Usage:  convert_error_stop.py [--dry-run] [--check] [--rename | --abort]
                               [--decide FILE] [--makefile FILE] [--report]
                               FILE.f90 FILE.f ...
 """
@@ -66,6 +72,7 @@ import re
 import sys
 
 ALIAS = "tool_error_stop"
+ABORT = "shympi_abort_internal"
 MAXLEN = 132
 MAXFIX = 72               # fixed form
 
@@ -288,6 +295,12 @@ def import_form(stack, force_rename):
     return "error_stop", "use mod_error_stop, only: error_stop", "no shympi seen"
 
 
+def call_text(alias, name, text):
+    if alias == ABORT:
+        return "call %s('error stop %s: %s')" % (alias, name, text)
+    return "call %s('%s','%s')" % (alias, name, text)
+
+
 def load_decisions(path):
     dec = {}
     if not path:
@@ -418,7 +431,10 @@ def convert(path, args, decisions):
             if rt is None:
                 say1(i, "no enclosing routine found")
                 continue
-            alias, use, why_form = import_form(stack, args.rename)
+            if args.abort:
+                alias, use, why_form = ABORT, None, "--abort"
+            else:
+                alias, use, why_form = import_form(stack, args.rename)
             if alias is None:
                 say1(i, why_form)
                 continue
@@ -427,7 +443,7 @@ def convert(path, args, decisions):
             continue
         cur = line
         for pos, end, name, text, alias, use, why_form, multi in reversed(edits):
-            cur = cur[:pos] + "call %s('%s','%s')" % (alias, name, text) + cur[end:]
+            cur = cur[:pos] + call_text(alias, name, text) + cur[end:]
         if edits[0][7] is not None:
             if len(edits) > 1 or codewidth(cur, fixed) > maxlen:
                 say1(i, "decided continued stop: call over one line not possible")
@@ -440,7 +456,11 @@ def convert(path, args, decisions):
         else:
             pos, end, name, text, alias, use, why_form, multi = edits[0]
             ind = re.match(r"\s*", line).group(0)
-            if fixed:
+            if alias == ABORT:
+                head = line[:pos] + "call %s(" % alias + ("" if fixed else " &")
+                tail = ("     +\t\t" if fixed else ind + "\t") + \
+                    call_text(alias, name, text)[len("call %s(" % alias):] + line[end:]
+            elif fixed:
                 head = line[:pos] + "call %s('%s'" % (alias, name)
                 tail = "     +\t\t\t,'%s')" % text + line[end:]
             else:
@@ -482,6 +502,12 @@ def convert(path, args, decisions):
         if is_comment(line, fixed) or re.search(r"\bstop\b", masked[i], re.I):
             continue
         code = line[:len(masked[i])]
+        if args.abort:          # a call of it, on this line or begun before
+            k = i
+            while k > 0 and (goes_on(lines, masked, k - 1, fixed)):
+                k -= 1
+            if re.search(r"\bcall\s+%s\b" % ABORT, masked[k], re.I):
+                continue
         if re.search(r"error\s+stop", code, re.I):
             say1(i, "mentions error stop, not converted")
     listed.sort()
@@ -508,7 +534,11 @@ def main():
     ap.add_argument("--makefile")
     ap.add_argument("--report", action="store_true",
                     help="print every old -> new line")
+    ap.add_argument("--abort", action="store_true",
+                    help="call shympi_abort_internal (exit 33)")
     a = ap.parse_args()
+    if a.abort and (a.rename or a.makefile):
+        ap.error("--abort needs no import: not with --rename or --makefile")
     decisions = load_decisions(a.decide)
     ndone = nleft = 0
     objs = []
