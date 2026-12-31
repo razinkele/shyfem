@@ -595,6 +595,12 @@ class T(unittest.TestCase):
         run(p, cwd=self.d.name)
         self.assertIn("call shympi_abort_internal('s','x')", self.r("b.f90"))
 
+    def test_total_counts_other_stops(self):
+        p = self.w("a.f90", "subroutine s\n\tstop\nend\nsubroutine t\n\tstop 'done'\nend\n")
+        r = run(p, "--check", cwd=self.d.name)
+        self.assertIn("total: 0 converted, 0 left for a decision, 2 other stops", r.stdout)
+        self.assertEqual(r.returncode, 0)
+
     def test_import_not_inside_cpp_if(self):
         p = self.w("a.f90", "subroutine s\n#if defined(X)\n\tuse ifposix\n#endif\n\timplicit none\n"
                    "\tstop 'error stop s: a'\nend\n"
