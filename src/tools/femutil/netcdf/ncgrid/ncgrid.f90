@@ -32,6 +32,7 @@
 !--------------------------------------------------------------------------
 
 	program ncgrid
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -47,11 +48,11 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: xdata.txt'
-	  stop 'error stop ncgrid: cannot open xdata.txt'
+	  call error_stop('ncgrid','cannot open xdata.txt')
 	end if
 	read(iu,*) nx,ny
 	allocate(lon(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncgrid','allocation failed')
 	read(iu,*) lon
 	close(iu)
 
@@ -59,24 +60,24 @@
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ydata.txt'
-	  stop 'error stop ncgrid: cannot open ydata.txt'
+	  call error_stop('ncgrid','cannot open ydata.txt')
 	end if
 	read(iu,*) nx,ny
 	allocate(lat(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncgrid','allocation failed')
 	read(iu,*) lat
 	close(iu)
 
 	write(6,*) 'finished reading...'
 
 	allocate(node(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncgrid','allocation failed')
 
 	open(newunit=iu,file='ncgrid.grd',status='unknown',form='formatted' &
      &			,iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ncgrid.grd'
-	  stop 'error stop ncgrid: cannot open ncgrid.grd'
+	  call error_stop('ncgrid','cannot open ncgrid.grd')
 	end if
 
 ! write nodes

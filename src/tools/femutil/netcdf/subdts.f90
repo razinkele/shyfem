@@ -966,6 +966,7 @@
 !************************************************************************
 
         subroutine date2j(year,month,day,jd)
+        use mod_error_stop, only: error_stop
  
 ! converts date to julian days
 
@@ -985,12 +986,12 @@
 	  write(6,*) '*** error in date: impossible month'
 	  write(6,*) 'year,month,day: ',year,month,day
 	  !call divide_by_zero(jd)
-	  stop 'error stop date2j: month'
+	  call error_stop('date2j','month')
         else if( day .lt. 1 .or. day .gt. idmon(year,month) ) then
 	  write(6,*) '*** error in date: impossible day'
 	  write(6,*) 'year,month,day: ',year,month,day
 	  !call divide_by_zero(jd)
-	  stop 'error stop date2j: day'
+	  call error_stop('date2j','day')
 	end if
 
 	jd = day + jdmon(year,month-1)
@@ -1000,6 +1001,7 @@
 !************************************************************************
 
         subroutine j2date(jd,year,month,day)
+        use mod_error_stop, only: error_stop
  
 ! given julian days and year returns month and day
 
@@ -1012,7 +1014,7 @@
  
         if( jd .lt. 1 .or. jd .gt. days_in_year(year) ) then
 	  write(6,*) year,jd,days_in_year(year)
-	  stop 'error stop j2date: jd'
+	  call error_stop('j2date','jd')
         end if
 
 	month = jd / 30
@@ -1116,6 +1118,7 @@
 !************************************************************************
 
         subroutine month_name(im,mname)
+	use mod_error_stop, only: error_stop
  
 ! returns month name with im given (1-12)
  
@@ -1139,7 +1142,7 @@
 
         if( im .lt. 1 .or. im .gt. 12 ) then
           write(6,*) 'error in month : ',im
-          stop 'error stop monthname'
+          call error_stop('monthname','no such month')
         end if
 
         if( lang .eq. 1 ) then
@@ -1922,6 +1925,7 @@
 !************************************************************************
 
 	subroutine test_abs_time
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1960,7 +1964,7 @@
 	  call dts_to_abs_time(date,time,dtimenew)
 	  if( dtime .ne. dtimenew ) then
 	    write(6,*) dtime,dtimenew
-	    stop 'error stop: times are different'
+	    call error_stop('test_abs_time','times are different')
 	  end if
 	end do
 

@@ -92,6 +92,7 @@
 
 	use nc_time
 	use ncf
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -117,7 +118,7 @@
 	if( att_id == 0 ) then
 	  write(6,*) 'no units attribute for time coordinate'
 	  write(6,*) 'cannot parse time'
-	  stop 'error stop: no units'
+	  call error_stop('ncf_init_time','no units')
 	end if
 	call ncf_att_inf(ncid,var_id,att_id,aitem)
 	atext = aitem%string
@@ -125,7 +126,7 @@
 	ndims = vitem%ndims
 	nit = vitem%tlen
 	time_nit = nit
-	if( ndims /= 1 ) stop 'error stop: more than one time dimension'
+	if( ndims /= 1 ) call error_stop('ncf_init_time','more than one time dimension')
 
 	if( bdebug ) then
 	  write(6,*) 'setup_nc_time: debug'
@@ -163,6 +164,7 @@
 
 	use nc_time
 	use ncf
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -180,7 +182,7 @@
           call handle_warf_time(t,atime)
 	else
 	  write(6,*) 'time_type: ',time_type
-	  stop 'error stop ncf_get_time: cannot handle'
+	  call error_stop('ncf_get_time','cannot handle')
 	end if
 
 	call correct_nc_time(ncid,t,atime)
@@ -200,6 +202,7 @@
 ! parses units in time attribute
 
 	use iso8601
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -242,10 +245,10 @@
 	  itype = 0
 	  fact = 1.
 	  write(6,*) 'no units of time coordinate found'
-	  stop 'error stop parse_time_units: no unit'
+	  call error_stop('parse_time_units','no unit')
 	else
 	  write(6,*) 'atext: ',trim(atext)
-	  stop 'error stop parse_time_units: cannot parse'
+	  call error_stop('parse_time_units','cannot parse')
 	end if
 
 	if( itype == 1 ) then
@@ -256,7 +259,7 @@
 	    write(6,*) 'error parsing time reference'
 	    write(6,*) '  original string: ',trim(atext)
 	    write(6,*) '   cleaned string: ',trim(string)
-	    stop 'error stop parse_time_units: parsing time'
+	    call error_stop('parse_time_units','parsing time')
 	  end if
 	end if
 

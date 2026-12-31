@@ -891,6 +891,7 @@
 !		(-1 : no decimal point)
 
 	use iso_fortran_env, only: i4=>int32, i8=>int64
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -907,7 +908,7 @@
 	!write(6,*) 'big = ',big
 	if( abs(value) > big ) then
 	  write(6,*) 'cannot compute digits... value too big: ',value
-	  stop 'error stop idigit: internal error (1)'
+	  call error_stop('idigit','internal error (1)')
 	end if
 
 	istel=0
