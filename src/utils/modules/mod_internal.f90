@@ -76,7 +76,7 @@
         if( nkn > 0 .or. nel > 0 .or. nlv > 0) then
           if( nkn == 0 .or. nel == 0 .or. nlv == 0) then
             write(6,*) 'nkn,nel,nlv: ',nkn,nel,nlv
-            stop 'error stop mod_internal_init: incompatible params'
+            call shympi_abort_internal('error stop mod_internal_init: incompatible params')
           end if
         end if
 
@@ -100,25 +100,25 @@
         if( nkn == 0 ) return
         
         allocate (rcomputev(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_internal_init: allocation failed')
         allocate (rdistv(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_internal_init: allocation failed')
         allocate (fcorv(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_internal_init: allocation failed')
         allocate (fxv(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_internal_init: allocation failed')
         allocate (fyv(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_internal_init: allocation failed')
         allocate (momentxv(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_internal_init: allocation failed')
         allocate (momentyv(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_internal_init: allocation failed')
         allocate (iuvfix(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_internal_init: allocation failed')
         allocate (ddxv(2*nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_internal_init: allocation failed')
         allocate (ddyv(2*nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_internal_init: allocation failed')
         
 	rcomputev = 1.
 	rdistv = 1.

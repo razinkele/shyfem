@@ -66,7 +66,7 @@
         if( nkn > 0 .or. nlv > 0 ) then
           if( nkn == 0 .or. nlv == 0 ) then
             write(6,*) 'nkn,nlv: ',nkn,nlv
-            stop 'error stop mod_nohyd_init: incompatible params'
+            call shympi_abort_internal('error stop mod_nohyd_init: incompatible params')
           end if
         end if
 
@@ -82,11 +82,11 @@
         if( nkn == 0 ) return
         
         allocate (qpnv(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nohyd_init: allocation failed')
         allocate (qpov(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nohyd_init: allocation failed')
         allocate (qdistv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nohyd_init: allocation failed')
 
 	qpnv = 0.
 	qpov = 0.

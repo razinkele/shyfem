@@ -1,0 +1,5 @@
+# decision for bin/convert_error_stop.py --abort on src/utils/modules at
+# 6f0bc4c5 (line number of the original file), #338. The four programs that
+# contain these modules (shyfem, shyplot, rstinf, rst2shy) link libshympi:
+# shympi_abort_internal (exit 33), as mod_meteo.f90 of this folder.
+mod_layer_thickness.f90:65      mod_layer_thickness_init|incompatible params

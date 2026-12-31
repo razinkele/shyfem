@@ -69,7 +69,7 @@
         if( nkn > 0 .or. nlv > 0 ) then
           if( nkn == 0 .or. nlv == 0 ) then
             write(6,*) 'nkn,nlv: ',nkn,nlv
-            stop 'error stop mod_fluidmud_init: incompatible parms'
+            call shympi_abort_internal('error stop mod_fluidmud_init: incompatible parms')
           end if
         end if
 
@@ -91,23 +91,23 @@
         if( nkn == 0 ) return
 
         allocate(z0bkmud(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_fluidmud_init: allocation failed')
         allocate(mudc(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_fluidmud_init: allocation failed')
         allocate(rhomud(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_fluidmud_init: allocation failed')
         allocate(visv_yield(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_fluidmud_init: allocation failed')
         allocate(diff_yield(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_fluidmud_init: allocation failed')
         allocate(lambda(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_fluidmud_init: allocation failed')
         allocate(vts(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_fluidmud_init: allocation failed')
         allocate(dmf_mud(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_fluidmud_init: allocation failed')
         allocate(wprvs(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_fluidmud_init: allocation failed')
 
         end subroutine mod_fluidmud_init
 
@@ -119,7 +119,7 @@
 	integer ierr
 
         allocate(vts(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_fluidmud_dummy_init: allocation failed')
 	vts = 0.
 
         end subroutine mod_fluidmud_dummy_init

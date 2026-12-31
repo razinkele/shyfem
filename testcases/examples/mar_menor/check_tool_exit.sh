@@ -62,6 +62,8 @@
 #          basin of a model run (#338)
 #        shyelab   and shyplot on .shy, .ext and particle files that are cut
 #          or have a wrong header (#338)
+#        convert_error_stop.py --check: no bare error stop is left in the
+#          libraries shyutil, shyutilmpi and modules (#338)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -1274,6 +1276,16 @@ row 7 "option after the file names: -quiet" shyfem mm_lgr.str -quiet
 ROW_TIMEOUT=600    # a full mm_lgr.str run, as the first one above
 row 0 "" shyfem mm_lgr.str -skip_petscrc
 ROW_TIMEOUT=300
+
+echo "=== no bare error stop in the libraries that were converted (#338)"
+# a new  stop 'error stop ...'  there would exit 0 again: use error_stop of
+# mod_error_stop in shyutil, shympi_abort_internal in the other two
+CES="$HERE/../../../bin/convert_error_stop.py"
+UTL="$HERE/../../../src/utils"
+none="total: 0 converted, 0 left for a decision"
+row 0 "$none" python3 "$CES" --check "$UTL"/shyutil/*.f90
+row 0 "$none" python3 "$CES" --check --abort "$UTL"/shyutilmpi/*.f90
+row 0 "$none" python3 "$CES" --check --abort "$UTL"/modules/*.f90
 
 echo "$n rows, $nfail failed"
 verdict $rc

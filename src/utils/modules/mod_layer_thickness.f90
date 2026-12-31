@@ -62,8 +62,7 @@
         if( nkn > 0 .or. nel > 0 .or. nlv > 0 ) then
           if( nkn == 0 .or. nel == 0 .or. nlv == 0 ) then
             write(6,*) 'nkn,nel,nlv: ',nkn,nel,nlv
-            stop 'error stop mod_layer_thickness_init: '//     &
-      &				'incompatible params'
+            call shympi_abort_internal('error stop mod_layer_thickness_init: incompatible params')
           end if
         end if
 
@@ -81,13 +80,13 @@
         if( nkn == 0 ) return
         
         allocate(hdknv(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_layer_thickness_init: allocation failed')
         allocate(hdkov(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_layer_thickness_init: allocation failed')
         allocate(hdenv(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_layer_thickness_init: allocation failed')
         allocate(hdeov(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_layer_thickness_init: allocation failed')
 
 	hdknv = 0.
 	hdkov = 0.

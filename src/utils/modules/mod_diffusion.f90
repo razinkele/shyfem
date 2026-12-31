@@ -70,7 +70,7 @@
         if( nel > 0 .or. nkn > 0 .or. nlv > 0 ) then
           if( nel == 0 .or. nkn == 0 .or. nlv == 0 ) then
             write(6,*) 'nel,nkn,nlv: ',nel,nkn,nlv
-	    stop 'error stop mod_diff_visc_fric_init: incompatible params'
+	    call shympi_abort_internal('error stop mod_diff_visc_fric_init: incompatible params')
           end if
         end if
 
@@ -92,21 +92,21 @@
         if( nkn == 0 ) return
 
         allocate(rfricv(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_diff_visc_fric_init: allocation failed')
         allocate(ifricv(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_diff_visc_fric_init: allocation failed')
         allocate(rcdv(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_diff_visc_fric_init: allocation failed')
         allocate(bnstressv(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_diff_visc_fric_init: allocation failed')
         allocate(czv(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_diff_visc_fric_init: allocation failed')
         allocate(difhv(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_diff_visc_fric_init: allocation failed')
         allocate(visv(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_diff_visc_fric_init: allocation failed')
         allocate(difv(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_diff_visc_fric_init: allocation failed')
 
         visv = 0.
         difv = 0.

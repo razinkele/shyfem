@@ -67,7 +67,7 @@
 	if( nkn > 0 .or. nlv > 0 ) then
 	  if( nkn == 0 .or. nlv == 0 ) then
 	    write(6,*) 'nkn,nlv: ',nkn,nlv
-	    stop 'error stop mod_ts_init: incompatible parameters'
+	    call shympi_abort_internal('error stop mod_ts_init: incompatible parameters')
 	  end if
 	end if
 
@@ -87,19 +87,19 @@
         if( nkn == 0 ) return
 
           allocate(rhov(nlv,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop mod_ts_init: allocation failed')
           allocate(saltv(nlv,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop mod_ts_init: allocation failed')
           allocate(tempv(nlv,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop mod_ts_init: allocation failed')
           allocate(sobsv(nlv,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop mod_ts_init: allocation failed')
           allocate(tobsv(nlv,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop mod_ts_init: allocation failed')
           allocate(stauv(nlv,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop mod_ts_init: allocation failed')
           allocate(ttauv(nlv,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop mod_ts_init: allocation failed')
 
 	rhov = 0.
 	saltv = 0.
