@@ -17,10 +17,11 @@ ncgrid: compile
 	./ncgrid.sh
 
 compile:
-	gfortran -o ncgrid ncgrid.f
+	gfortran -o ncgrid ../../../../utils/generic/errorstop.f90 ncgrid.f90
 
 clean:
 	-rm -f $(EXES)
+	-rm -f *.o *.mod
 	-rm -f [xy]data.txt
 	-rm -f [xy]header.txt
 	-rm -f header.txt

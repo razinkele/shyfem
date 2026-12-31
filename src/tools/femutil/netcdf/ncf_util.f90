@@ -135,6 +135,7 @@
 !==================================================================
 
 	subroutine ncf_insert_ncid(ncid)
+	use mod_error_stop, only: error_stop
 
 	integer ncid
 
@@ -144,14 +145,14 @@
 	  if( ncids(i) == ncid ) then
 	    write(6,*) i,ncids(i),ncid
 	    write(6,*) 'ncid already present in list... cannot insert'
-	    stop 'error stop ncf_insert_ncid: ncid present'
+	    call error_stop('ncf_insert_ncid','ncid present')
 	  end if
 	end do
 
 	nfill = nfill + 1
 	if( nfill > MAX_NITEMS ) then
 	  write(6,*) nfill
-	  stop 'error stop ncf_insert_ncid: nfill > MAX_NITEMS'
+	  call error_stop('ncf_insert_ncid','nfill > MAX_NITEMS')
 	end if
 
 	ncids(nfill) = ncid
@@ -175,6 +176,7 @@
 !*****************************************************************
 
 	function ncf_find_ncid(ncid)
+	use mod_error_stop, only: error_stop
 
 	integer ncf_find_ncid
 	integer ncid
@@ -191,7 +193,7 @@
 	write(6,*) ncid,nfill
 	write(6,*) ncids
 	write(6,*) 'cannot find ncid'
-	stop 'error stop ncf_find: no such ncid'
+	call error_stop('ncf_find','no such ncid')
 
 	end function ncf_find_ncid
 
@@ -433,6 +435,7 @@
 !*****************************************************************
 
 	subroutine ncf_check_dims(ndim,dims,vitem)
+	use mod_error_stop, only: error_stop
 
 	integer ndim
 	integer dims(ndim)
@@ -449,8 +452,8 @@
 	  write(6,*) 'start: ',vitem%start
 	end if
 
-	if( ndim /= vitem%ndims ) stop 'error stop: wrong ndim'
-	if( any(dims/=vitem%dims) ) stop 'error stop: wrong dims'
+	if( ndim /= vitem%ndims ) call error_stop('ncf_check_dims','wrong ndim')
+	if( any(dims/=vitem%dims) ) call error_stop('ncf_check_dims','wrong dims')
 
 	end subroutine ncf_check_dims
 
@@ -463,6 +466,7 @@
 !*****************************************************************
 
 	subroutine ncf_open_read(file,ncid)
+	use mod_error_stop, only: error_stop
 
 ! reads file into ncf structure
 
@@ -497,9 +501,9 @@
 	if( allocated(ditem%len) ) deallocate(ditem%len)
 	if( allocated(ditem%name) ) deallocate(ditem%name)
 	allocate(ditem%len(ndims),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncf_open_read','allocation failed')
 	allocate(ditem%name(ndims),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncf_open_read','allocation failed')
 
 	do id=1,ndims
 	  retval = NF_INQ_DIM(ncid,id,ditem%name(id),ditem%len(id))
@@ -511,7 +515,7 @@
 	nitem%ngatts = ngatts
 	if( allocated(nitem%gitems) ) deallocate(nitem%gitems)
 	allocate(nitem%gitems(nitem%ngatts),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncf_open_read','allocation failed')
 	do id=1,ngatts
 	  call ncf_att_inf(ncid,NF_GLOBAL,id,nitem%gitems(id))
 	end do
@@ -572,6 +576,7 @@
 !*****************************************************************
 
 	subroutine ncf_make_dim(ncid,ndims,len,name)
+	use mod_error_stop, only: error_stop
 
 ! makes dimensions for output file
 
@@ -588,7 +593,7 @@
           retval = nf_def_dim(ncid,name(id),len(id),dim_id)
 	  call ncf_handle_err(retval)
 	  if( id /= dim_id ) then
-	    stop 'error stop: id /= dim_id'
+	    call error_stop('ncf_make_dim','id /= dim_id')
 	  end if
 	end do
 
@@ -713,6 +718,7 @@
 !*****************************************************************
 
 	subroutine ncf_var_inf(ncid,varid,vitem)
+	use mod_error_stop, only: error_stop
 
 ! retrieves variable info from variable id and returns it in vitem
 
@@ -738,13 +744,13 @@
 	  deallocate(vitem%count)
 	end if
 	allocate(vitem%dimids(ndims),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncf_var_inf','allocation failed')
 	allocate(vitem%dims(ndims),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncf_var_inf','allocation failed')
 	allocate(vitem%start(ndims),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncf_var_inf','allocation failed')
 	allocate(vitem%count(ndims),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncf_var_inf','allocation failed')
 
 	retval = NF_INQ_VAR(ncid,varid,vitem%name,vitem%xtype &
      &			,vitem%ndims,vitem%dimids,vitem%natts)
@@ -783,6 +789,7 @@
 !*****************************************************************
 
 	subroutine ncf_var_get(ncid,vitem)
+	use mod_error_stop, only: error_stop
 
 ! gets data for variable vitem
 
@@ -796,11 +803,11 @@
 	id = vitem%id
 
 	if( vitem%is_string ) then
-	  stop 'error stop ncf_var_get: cannot handle char array'
+	  call error_stop('ncf_var_get','cannot handle char array')
 	else
 	  if( allocated(vitem%value) ) deallocate(vitem%value)
 	  allocate(vitem%value(vitem%len),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('ncf_var_get','allocation failed')
 	  retval = NF_GET_VAR_DOUBLE(ncid,id,vitem%value)
 	end if
 	call ncf_handle_err(retval)
@@ -810,6 +817,7 @@
 !*****************************************************************
 
 	subroutine ncf_var_get_record(ncid,irec,vitem)
+	use mod_error_stop, only: error_stop
 
 ! gets record for variable vitem
 
@@ -828,15 +836,15 @@
 	if( irec < 1 .or. irec > tlen ) then
 	  write(6,*) 'no such time record: ',irec
 	  write(6,*) 'maximum time record: ',tlen
-	  stop 'error stop ncf_var_get_record: no such time'
+	  call error_stop('ncf_var_get_record','no such time')
 	end if
 
 	if( vitem%is_string ) then
-	  stop 'error stop ncf_var_get: cannot handle char array'
+	  call error_stop('ncf_var_get','cannot handle char array')
 	else
 	  if( allocated(vitem%value) ) deallocate(vitem%value)
 	  allocate(vitem%value(vitem%rlen),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('ncf_var_get_record','allocation failed')
 	  vitem%start(idtime) = irec
 	  vitem%count(idtime) = 1
 	  retval = NF_GET_VARA_DOUBLE(ncid,id &
@@ -849,6 +857,7 @@
 !*****************************************************************
 
 	subroutine ncf_var_make(ncid,vitem)
+	use mod_error_stop, only: error_stop
 
 ! makes new variable structure vitem
 
@@ -866,7 +875,7 @@
 	if( vitem%id == 0 ) then
 	  vitem%id = varid
 	else if( vitem%id /= varid ) then
-	  stop 'error stop: id /= varid'
+	  call error_stop('ncf_var_make','id /= varid')
 	end if
 
 	end
@@ -874,6 +883,7 @@
 !*****************************************************************
 
 	subroutine ncf_var_put(ncid,vitem)
+	use mod_error_stop, only: error_stop
 
 ! writes variable data to file
 
@@ -887,7 +897,7 @@
 	varid = vitem%id
 
 	if( vitem%is_string ) then
-	  stop 'error stop: cannot handle char array'
+	  call error_stop('ncf_var_put','cannot handle char array')
 	else
 	  retval = NF_PUT_VAR_DOUBLE(ncid,varid,vitem%value)
 	  call ncf_handle_err(retval)
@@ -1005,6 +1015,7 @@
 !*****************************************************************
 
 	subroutine ncf_att_inf(ncid,varid,attid,aitem)
+	use mod_error_stop, only: error_stop
 
 ! retrieves attribute with attid of variable varid and stores info in aitem
 
@@ -1030,13 +1041,13 @@
 
 	if( aitem%is_string ) then
 	  if( aitem%len > NF_MAX_STRLEN ) then
-	    stop 'error stop: len > NF_MAX_STRLEN'
+	    call error_stop('ncf_att_inf','len > NF_MAX_STRLEN')
 	  end if
 	  retval = NF_GET_ATT_TEXT(ncid,varid,name,aitem%string)
 	else
 	  if( allocated(aitem%value) ) deallocate(aitem%value)
 	  allocate(aitem%value(aitem%len),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('ncf_att_inf','allocation failed')
 	  retval = NF_GET_ATT_DOUBLE(ncid,varid,name,aitem%value)
 	end if
 	call ncf_handle_err(retval)
@@ -1412,6 +1423,7 @@
 !*****************************************************************
 
         subroutine ncf_handle_err(errcode)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1421,7 +1433,7 @@
 
         write(6,*) 'Error: ', nf_strerror(errcode)
 
-        stop 'error stop nc_handle_err'
+        call error_stop('ncf_handle_err','netcdf error')
         end
 
 !*****************************************************************

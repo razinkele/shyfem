@@ -58,19 +58,31 @@ LIBFS      = $(LIBF_NETCDF)
 
 # nc_dim_coords.f90 should be converted to ncf_dim_coords.f90
 
-OBJS = ncf_util.o subclo.o ncf_dim_coords.o convert.o
-OBJS_BASE = ncf_util.o ncf_dim_coords.o subclo.o convert.o
-OBJS_INFO = ncf_util.o subclo.o
-OBJS_ELAB = ncf_util.o subclo.o
-OBJS_BGC = ncf_util.o ncf_dim_coords.o subclo.o convert.o bgc_util.o subgeo.o
-OBJS_GR = ncf_util.o subclo.o
+# the rules for the objects come before "default"
+.DEFAULT_GOAL := default
+
+OBJS = ncf_util.o clo.o ncf_dim_coords.o convert.o
+OBJS_BASE = ncf_util.o ncf_dim_coords.o clo.o convert.o
+OBJS_INFO = ncf_util.o clo.o errorstop.o
+OBJS_ELAB = ncf_util.o clo.o errorstop.o
+OBJS_BGC = ncf_util.o ncf_dim_coords.o clo.o convert.o bgc_util.o subgeo.o errorstop.o
+OBJS_GR = ncf_util.o clo.o errorstop.o
 OBJS_TIME = ncf_tutil.o iso8601.o subdts.o
 
 # Build iso8601.o from the canonical source in src/utils/generic/
 # (was a local subiso8601.f90 copy; deduplicated 2026-04-19).
 iso8601.o: ../../../utils/generic/iso8601.f90
 	$(F77) -c $(FFLAGS) $< -o $@
-OBJS_BGC += $(OBJS_TIME)
+OBJS_BGC += $(OBJS_TIME) mod_physical_constants.o
+
+# taken from the libraries: no copies here
+GENERIC = ../../../utils/generic
+clo.o: $(GENERIC)/clo.f90 mod_error_stop.mod
+	$(F77) -c $(FFLAGS) $< -o $@
+errorstop.o: $(GENERIC)/errorstop.f90
+	$(F77) -c $(FFLAGS) $< -o $@
+mod_physical_constants.o: $(GENERIC)/mod_physical_constants.f90
+	$(F77) -c $(FFLAGS) $< -o $@
 
 EXES = gr gw ncinfo ncelab
 EXES = ncinfo ncbgc ncelab
@@ -147,7 +159,7 @@ save: clean
 # DO NOT DELETE THIS LINE -- make depend depends on it.
 
 bgc_util.o: ncf.mod
-clo.mod: subclo.o
+clo.mod: clo.o
 dts.mod: subdts.o
 gr.o: ncf.mod
 iso8601.mod: iso8601.o
@@ -164,4 +176,8 @@ ncf_util.o: netcdf.inc
 ncinfo.o: clo.mod ncf.mod
 ncnames.mod: ncf_dim_coords.o
 scan_string.mod: convert.o
-
+mod_error_stop.mod: errorstop.o
+mod_physical_constants.mod: mod_physical_constants.o
+subgeo.o: mod_physical_constants.mod
+ncf_util.o ncf_dim_coords.o ncf_tutil.o bgc_util.o: mod_error_stop.mod
+convert.o subdts.o subgeo.o ncbgc.o: mod_error_stop.mod

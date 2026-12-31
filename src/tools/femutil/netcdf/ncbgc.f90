@@ -39,6 +39,7 @@
 
 	use ncf
 	use mod_ncbgc
+	use mod_error_stop, only: error_stop
 
         implicit none
         !include 'netcdf.inc'
@@ -85,25 +86,25 @@
 	write(6,*) 'dimesions found: ',nx,ny,nz
 
 	allocate(xx(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncbgc','allocation failed')
 	allocate(yy(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncbgc','allocation failed')
 	allocate(bathy(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncbgc','allocation failed')
 	allocate(mask(nx,ny,nz),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncbgc','allocation failed')
 	allocate(smask(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncbgc','allocation failed')
 	allocate(layers(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncbgc','allocation failed')
 	allocate(boxes(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncbgc','allocation failed')
 	allocate(daver(nz),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncbgc','allocation failed')
 	allocate(dbottom(nz),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncbgc','allocation failed')
 	allocate(dlayer(nz),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('ncbgc','allocation failed')
 
 	call read_mask(nitem,nx,ny,nz,xx,yy,mask,smask,daver)
 	call ncf_close(ncid)

@@ -1,0 +1,23 @@
+# decisions for bin/convert_error_stop.py on src/tools/femutil/netcdf at
+# 472ff37e (line numbers of the original files), #338. Not converted:
+# gr.f90 (does not compile) and nc_dim_coords.f90 (no program uses it).
+# subclo.f90 is replaced by src/utils/generic/clo.f90.
+# Stays a bare stop, the end of a good run: ncgrid.f90:115.
+bgc_util.f90:116        read_mask|dimension error
+bgc_util.f90:117        read_mask|dimension error
+bgc_util.f90:118        read_mask|dimension error
+bgc_util.f90:225        read_tmask|dimension error
+bgc_util.f90:226        read_tmask|dimension error
+bgc_util.f90:227        read_tmask|dimension error
+bgc_util.f90:318        read_bathy|dimension error
+bgc_util.f90:319        read_bathy|dimension error
+bgc_util.f90:491        make_boxes|lines read mismatch (1)
+bgc_util.f90:496        make_boxes|lines read mismatch (2)
+bgc_util.f90:514        make_boxes|internal error (5)
+bgc_util.f90:515        make_boxes|internal error (5)
+bgc_util.f90:526        make_boxes|internal error (5)
+bgc_util.f90:527        make_boxes|internal error (5)
+ncf_dim_coords.f90:280  ncnames_get|empty string
+ncf_dim_coords.f90:683  nc_dim_coords_test_open|no file given
+ncf_util.f90:1424       ncf_handle_err|netcdf error
+subdts.f90:1142         monthname|no such month

@@ -68,6 +68,7 @@
 ! handle mask
 
 	use ncf
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -113,14 +114,14 @@
 	!write(6,*) 'horizontal dimensions: ',idx,idy
 	!write(6,*) 'vertical dimensions: ',idz
 
-	if( idx /= nx ) stop 'dimension error'
-	if( idy /= ny ) stop 'dimension error'
-	if( idz /= nz ) stop 'dimension error'
+	if( idx /= nx ) call error_stop('read_mask','dimension error')
+	if( idy /= ny ) call error_stop('read_mask','dimension error')
+	if( idz /= nz ) call error_stop('read_mask','dimension error')
 
 	allocate(xlon(idx),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('read_mask','allocation failed')
 	allocate(ylat(idy),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('read_mask','allocation failed')
 
         nvars = nitem%nvars
         !write(6,*) 'variables: ',nvars
@@ -183,6 +184,7 @@
 ! handle mask
 
 	use ncf
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -222,9 +224,9 @@
 	!write(6,*) 'horizontal dimensions: ',idx,idy
 	!write(6,*) 'vertical dimensions: ',idz
 
-	if( idx /= nx ) stop 'dimension error'
-	if( idy /= ny ) stop 'dimension error'
-	if( idz /= nz ) stop 'dimension error'
+	if( idx /= nx ) call error_stop('read_tmask','dimension error')
+	if( idy /= ny ) call error_stop('read_tmask','dimension error')
+	if( idz /= nz ) call error_stop('read_tmask','dimension error')
 
         nvars = nitem%nvars
         !write(6,*) 'variables: ',nvars
@@ -274,6 +276,7 @@
 ! handle bathymetry
 
 	use ncf
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -315,8 +318,8 @@
 	!write(6,*) 'horizontal dimensions: ',idx,idy
 	!mask(ix,iy,1)write(6,*) 'vertical dimensions: ',idz
 
-	if( idx /= nx ) stop 'dimension error'
-	if( idy /= ny ) stop 'dimension error'
+	if( idx /= nx ) call error_stop('read_bathy','dimension error')
+	if( idy /= ny ) call error_stop('read_bathy','dimension error')
 
         nvars = nitem%nvars
         !write(6,*) 'variables: ',nvars
@@ -348,6 +351,7 @@
 ! makes depth values
 
 	use ncf
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -378,7 +382,7 @@
 	open(iu,file=file,status='unknown',form='formatted',iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop make_depth: cannot open file'
+	  call error_stop('make_depth','cannot open file')
 	end if
 
 	write(6,*) 'maximum number of layers: ',nz
@@ -403,6 +407,7 @@
 ! makes layers
 
 	use ncf
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -428,7 +433,7 @@
 	end do
 
 	allocate(aux(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('make_layers','allocation failed')
 	aux = layers
 	where( layers == 0 ) aux = flag
 
@@ -445,6 +450,7 @@
 ! makes box information
 
 	use ncf
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -478,7 +484,7 @@
 	open(iu,file=file,status='unknown',form='formatted',iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop make_boxes: cannot open file'
+	  call error_stop('make_boxes','cannot open file')
 	end if
 	read(iu,*) nbox
 	write(6,*) 'nbox = ',nbox
@@ -488,12 +494,12 @@
 	do ibox=1,nbox
 	  read(iu,*) i,n
 	  !write(6,*) 'box,points:',i,n
-	  if( i /= ibox ) stop 'lines read mismatch (1)'
+	  if( i /= ibox ) call error_stop('make_boxes','lines read mismatch (1)')
 	  allocate(xp(n),yp(n),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('make_boxes','allocation failed')
 	  do j=1,n
 	    read(iu,*) i,xp(j),yp(j)
-	    if( i /= j ) stop 'lines read mismatch (2)'
+	    if( i /= j ) call error_stop('make_boxes','lines read mismatch (2)')
 	  end do
 
 	  xmax = maxval(xp)
@@ -511,8 +517,8 @@
 	    if( iymax == 0 .and. y > ymax ) iymax = iy
 	  end do
 	  iymin = max(1,iymin-1)
-	  if( yy(1,iymin) > ymin ) stop 'internal error (5)'
-	  if( yy(1,iymax) < ymax ) stop 'internal error (5)'
+	  if( yy(1,iymin) > ymin ) call error_stop('make_boxes','internal error (5)')
+	  if( yy(1,iymax) < ymax ) call error_stop('make_boxes','internal error (5)')
 	  if( bdebug ) write(6,*) iymin,iymax,yy(1,iymin),yy(1,iymax)
 	
 	  ixmin = 0
@@ -523,8 +529,8 @@
 	    if( ixmax == 0 .and. x > xmax ) ixmax = ix
 	  end do
 	  ixmin = max(1,ixmin-1)
-	  if( xx(ixmin,1) > xmin ) stop 'internal error (5)'
-	  if( xx(ixmax,1) < xmax ) stop 'internal error (5)'
+	  if( xx(ixmin,1) > xmin ) call error_stop('make_boxes','internal error (5)')
+	  if( xx(ixmax,1) < xmax ) call error_stop('make_boxes','internal error (5)')
 	  if( bdebug ) write(6,*) ixmin,ixmax,xx(ixmin,1),xx(ixmax,1)
 
 	  ifound = 0
@@ -548,7 +554,7 @@
 	close(iu)
 
 	allocate(npoints(0:nbox),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('make_boxes','allocation failed')
 	npoints = 0
 
 	do iy=1,ny
@@ -559,7 +565,7 @@
 	end do
 
 	allocate(aux(nx,ny),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('make_boxes','allocation failed')
 	aux = boxes
 	where( boxes == 0 ) aux = flag
 
@@ -612,6 +618,7 @@
 ! handle interpolation
 
 	use ncf
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -655,12 +662,12 @@
 	end do
 
 	write(6,*) 'coordinate dimensions: ',idx,idy,idz,idt
-	if( nx /= idx .or. ny /= idy ) stop 'error stop internal (9)'
-	if( nz /= idz ) stop 'error stop internal (19)'
-	if( idt == 0 ) stop 'error stop: no time dimension'
+	if( nx /= idx .or. ny /= idy ) call error_stop('internal','(9)')
+	if( nz /= idz ) call error_stop('internal','(19)')
+	if( idt == 0 ) call error_stop('handle_intp','no time dimension')
 
 	allocate(record(idx,idy,idz),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('handle_intp','allocation failed')
 
 	call make_box_layers(nbox,nx,ny,boxes,layers,lmaxs)
 
@@ -671,12 +678,12 @@
           call ncf_var_inf(ncid,varid,vitem)
 	  if( vitem%name == 'time_counter' ) ivt = varid
 	end do
-	if( ivt == 0 ) stop 'error stop: no time variable found'
+	if( ivt == 0 ) call error_stop('handle_intp','no time variable found')
 	write(6,*) 'time variable found: ',ivt
 
 	call ncf_init_time(ncid,ivt,nit)
 	write(6,*) 'idt,nit: ',idt,nit
-	if( idt /= nit ) stop 'error stop: idt /= nit'
+	if( idt /= nit ) call error_stop('handle_intp','idt /= nit')
 
         nvars = nitem%nvars
         write(6,*) 'total number of variables: ',nvars
@@ -861,6 +868,7 @@
 !*************************************************************************
 
 	subroutine make_file_units(name,nbox,ius)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -883,7 +891,7 @@
 	  open(iu,file=file,status='unknown',form='formatted',iostat=ios)
 	  if( ios /= 0 ) then
 	    write(6,*) 'error opening file: ',trim(file)
-	    stop 'error stop make_file_units: cannot open file'
+	    call error_stop('make_file_units','cannot open file')
 	  end if
 	  ius(ibox) = iu
 	end do
@@ -962,6 +970,7 @@
 !*************************************************************************
 
 	subroutine write_grid(file,itype,nx,ny,xx,yy,value)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -982,7 +991,7 @@
 	open(iu,file=file,status='unknown',form='formatted',iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop write_grid: cannot open file'
+	  call error_stop('write_grid','cannot open file')
 	end if
 	do iy=1,ny
 	  do ix=1,nx
