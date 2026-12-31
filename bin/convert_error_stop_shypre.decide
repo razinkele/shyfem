@@ -1,0 +1,6 @@
+# decisions for bin/convert_error_stop.py at 83f817fe (line numbers of the
+# original files), #338. Run with --rename: these files are linked into
+# the model too, where shympi has an error_stop of its own (exit 33).
+# Stays a bare stop, the end of a good run: shypre_subs.f90:216 (-info).
+shypre_opti.f90:591     rosen|m too big
+shypre_opti.f90:679     rosen|dimension kvert

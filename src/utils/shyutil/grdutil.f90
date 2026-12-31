@@ -72,6 +72,7 @@
 
 	use grd
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -121,7 +122,7 @@
 	  if( n .ne. 3 ) then
 	    !write(6,*) (ipntev(i),i=0,10)
 	    write(6,*) 'element is not triangle: ',ie,ippev(ie)
-	    stop 'error stop grd_to_basin: not a triangle'
+	    call tool_error_stop('grd_to_basin','not a triangle')
 	  end if
 	  do ii=1,3
 	    nen3v(ii,ie) = inodev(ibase+ii)
@@ -166,7 +167,7 @@
 	  else
 	    write(6,*) 'depth values are incomplete...'
 	    if( bcdepth ) then
-	      stop 'error stop grd_to_basin: depth incomplete'
+	      call tool_error_stop('grd_to_basin','depth incomplete')
 	    end if
 	  end if
 	end if
@@ -445,6 +446,7 @@
 	subroutine grd_set_coords(n,x,y)
 
 	use grd
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -454,7 +456,7 @@
 
 	if( nk_grd /= n ) then
 	  write(6,*) nk_grd,n
-	  stop 'error stop grd_set_coords: nkn is different'
+	  call tool_error_stop('grd_set_coords','nkn is different')
 	end if
 
 	xv = x

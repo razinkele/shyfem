@@ -91,6 +91,7 @@
 
 	use basin
 	use evgeom
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -173,7 +174,7 @@
 
 	if( nk == 0 .or. ne == 0 ) then
 	  write(6,*) 'nk,ne: ',nk,ne
-	  stop 'error stop shypre: no nodes or elements in basin'
+	  call tool_error_stop('shypre','no nodes or elements in basin')
 	end if
 
 	call grd_to_basin
@@ -191,19 +192,19 @@
 !--------------------------------------------------------
 
 	allocate(ipdex(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('shypre_sub','allocation failed')
 	allocate(iedex(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('shypre_sub','allocation failed')
 	allocate(kphv(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('shypre_sub','allocation failed')
 	allocate(hev(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('shypre_sub','allocation failed')
 	allocate(hkv(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('shypre_sub','allocation failed')
 	allocate(ierank(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('shypre_sub','allocation failed')
 	allocate(ng(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('shypre_sub','allocation failed')
 
 !--------------------------------------------------------
 ! handle depth - checks how depth can be processed
@@ -220,7 +221,7 @@
 !--------------------------------------------------------
 
 	nbout=idefbas(basnam,'new')
-        if(nbout.le.0) stop 'error stop shypre: error opening output file'
+        if(nbout.le.0) call tool_error_stop('shypre','error opening output file')
 
 !--------------------------------------------------------
 ! start processing - checks nodes and elements - no rearranging
@@ -317,6 +318,7 @@
 ! checks numbering of nodes and elements - does not rearrange nodes or elements
 
 	use mod_sort
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -340,7 +342,7 @@
         nknddi = nkn
         nelddi = nel
 	allocate(iaux(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('handle_shypre_numbering','allocation failed')
 
         call gtest(bdebug,'start numbering',nelddi,nkn,nel,nen3v)
 
@@ -353,14 +355,14 @@
         call uniqn(bwrite,nkn,ipv,ipdex,bstop)
         if(bstop) then
           write(6,*)' (09) error: no unique definition of nodes'
-          stop 'error stop handle_numbering: error'
+          call tool_error_stop('handle_numbering','error')
         end if
 
         if( bwrite ) write(6,*) ' ...controlling uniqueness of element numbers'
         call uniqn(bwrite,nel,ipev,iedex,bstop)
         if(bstop) then
           write(6,*)' (10) error: no unique definition of elements'
-          stop 'error stop handle_numbering: error'
+          call tool_error_stop('handle_numbering','error')
         end if
 
         call gtest(bdebug,'end uniqn',nelddi,nkn,nel,nen3v)
@@ -374,7 +376,7 @@
           call uniqe(bwrite,nel,nen3v,ipev,bstop)
           if(bstop) then
             write(6,*)' (15) error: no unique definition of elements'
-            stop 'error stop handle_numbering: error'
+            call tool_error_stop('handle_numbering','error')
           end if
         end if
 
@@ -382,7 +384,7 @@
         call needn(nkn,nel,nen3v,ipv,iaux,bstop)
         if(bstop) then
           write(6,*)' (18) error: not used nodes present'
-          stop 'error stop handle_numbering: error'
+          call tool_error_stop('handle_numbering','error')
         end if
 
         call gtest(bdebug,'end sense',nelddi,nkn,nel,nen3v)
@@ -396,7 +398,7 @@
           call clockw(nkn,nel,nen3v,ipev,xgv,ygv,bstop)
           if(bstop) then
             write(6,*)' (30) error: elements with clockwise nodes'
-            stop 'error stop handle_numbering: error'
+            call tool_error_stop('handle_numbering','error')
           end if
         end if
 
@@ -404,12 +406,12 @@
         call areaz(bwrite,eps_area,nkn,nel,nen3v,ipev,xgv,ygv,bstop)
         if(bstop) then
           write(6,*)' (31) error: zero area elements'
-          stop 'error stop handle_numbering: error'
+          call tool_error_stop('handle_numbering','error')
         end if
 
         if( bstopall ) then
           write(6,*)' (40) error: generic error'
-          stop 'error stop handle_numbering: error'
+          call tool_error_stop('handle_numbering','error')
         end if
 
 	end
@@ -418,6 +420,7 @@
 
 	subroutine process_shypre_depth(bwrite,bww,nkn,nel,hkv,hev,hflag &
      &				,nknh,nelh,itief)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 ! checks how depth can be processed
 
@@ -450,7 +453,7 @@
         if(nkn.le.0 .or. nel.le.0) then
           write(6,*) ' Nothing to process'
           write(6,*)' (99) error: no grid in grd file'
-          stop 'error stop process_depth: no grid'
+          call tool_error_stop('process_depth','no grid')
         end if
 
         itief=0
@@ -492,6 +495,7 @@
      &				,ipdex,iedex &
      &				,ipv,ipev &
      &				,itief,hflag,hkv,hev,hm3v)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 ! handles renumbering of depth values
 
@@ -515,7 +519,7 @@
 	bstop = .false.
 	nmax = max(nkn,nel)
 	allocate(iaux(nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('handle_shypre_depth','allocation failed')
 
         if( bwrite ) write(6,*) ' ...handling depths'
 
@@ -540,7 +544,7 @@
 
         if( bstop ) then
           write(6,*)' (32) error: handling depth'
-          stop 'error stop handle_depth: error'
+          call tool_error_stop('handle_depth','error')
         end if
 
         call check_hm3v(nel,hm3v,hflag)
@@ -1096,6 +1100,7 @@
 !**********************************************************
 
         subroutine icopy(n,iv,irank)
+        use mod_error_stop, only: tool_error_stop => error_stop
 
 ! copy one array to itself exchanging elements as in irank
 
@@ -1110,7 +1115,7 @@
 	integer, allocatable :: iauxv(:)
 
 	allocate(iauxv(n),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('icopy','allocation failed')
 
         do i=1,n
           iauxv(i)=iv(i)
@@ -1126,6 +1131,7 @@
 !**********************************************************
 
         subroutine rcopy(n,rv,irank)
+        use mod_error_stop, only: tool_error_stop => error_stop
 
 ! copy one array to itself exchanging elements as in irank
 
@@ -1140,7 +1146,7 @@
 	real, allocatable :: rauxv(:)
 
 	allocate(rauxv(n),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('rcopy','allocation failed')
 
         do i=1,n
           rauxv(i)=rv(i)
@@ -1281,6 +1287,7 @@
 ! depth by elements
 
 	use mod_sort
+	use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -1297,7 +1304,7 @@
 
         iaux = 0
 	allocate(iphev(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('helem','allocation failed')
 	iphev = ipev
 
         call sort(nel,ipev,iedex)
@@ -1345,6 +1352,7 @@
 ! depth by nodes
 
 	use mod_sort
+	use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -1364,7 +1372,7 @@
 	hflag = -999.
         iaux = 0
 	allocate(iphv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('hnode','allocation failed')
 	iphv = ipv
 
         call sort(nkn,ipv,ipdex)
@@ -1397,9 +1405,9 @@
         do ie=1,nel
           do ii=1,3
             kn=nen3v(ii,ie)
-            h = hkv(iaux(kn))
-            if( iaux(kn) .gt. 0 .and. h .ne. hflag ) then
-              hm3v(ii,ie) = h
+            if( iaux(kn) .gt. 0 ) then		!0: no depth for node
+              h = hkv(iaux(kn))
+              if( h .ne. hflag ) hm3v(ii,ie) = h
             end if
           end do
 	end do
@@ -1410,6 +1418,7 @@
 !**********************************************************
 
 	subroutine gtest(bdebug,text,nelddi,nkn,nel,nen3v)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -1447,7 +1456,7 @@
 	if( berror ) then
 	  write(6,*) 'testing has found errors...'
 	  write(6,*) trim(text)
-	  stop 'error stop gtest: error'
+	  call tool_error_stop('gtest','error')
 	end if
 
 	end
