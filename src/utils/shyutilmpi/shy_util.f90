@@ -191,13 +191,13 @@
 	!write(6,*) 'shy_copy_basin_to_shy: ',my_id,ne,nk,nl
 
 	allocate(hm3(3,ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shy_copy_basin_to_shy: allocation failed')
 	allocate(xg(nk),yg(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shy_copy_basin_to_shy: allocation failed')
 	allocate(ie(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shy_copy_basin_to_shy: allocation failed')
 	allocate(in(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shy_copy_basin_to_shy: allocation failed')
 
 	call shy_set_elemindex(id,nen3v_global)
 
@@ -323,7 +323,7 @@
 	!get parameters - nk,ne,nl are global values
 	call shy_get_params(id,nk,ne,np,nl,nvar)
 	allocate(ile(ne),ilk(nk),stat=ierr)	!is global size
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shy_copy_levels_to_shy: allocation failed')
 
 	if( nl > 1 ) then
 	  call shy_set_layers(id,hlv_global)
@@ -366,11 +366,11 @@
 	!get parameters - nk,ne,nl are global values
 	call shy_get_params(id,nk,ne,np,nl,nvar)
 	allocate(ile(ne),ilk(nk),stat=ierr)	!is global size
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shy_set_levels_in_shy: allocation failed')
 
 	if( nl /= nl0 ) then
 	  write(6,*) 'nl,nl0: ',nl,nl0
-	  stop 'error stop shy_set_levels_in_shy: nl /= nl0'
+	  call shympi_abort_internal('error stop shy_set_levels_in_shy: nl /= nl0')
 	end if
 
 	ile = nl
@@ -739,7 +739,7 @@
 	if( id == 0 ) then
 	  write(6,*) 'error opening file'
 	  write(6,*) 'file name: ',trim(file)
-	  stop 'error stop shy_open_output_file: opening file'
+	  call shympi_abort_internal('error stop shy_open_output_file: opening file')
 	end if
 
 !-----------------------------------------------------
@@ -797,7 +797,7 @@
 	  write(6,*) 'id: ',id
 	  call shy_get_filename(id,file)
 	  write(6,*) 'file name: ',trim(file)
-	  stop 'error stop shy_make_header: writing header'
+	  call shympi_abort_internal('error stop shy_make_header: writing header')
 	end if
 
 !-----------------------------------------------------
@@ -865,11 +865,11 @@
 
 	return
    97	continue
-	stop 'error stop shy_get_string_descriptions:: backspacing'
+	call shympi_abort_internal('error stop shy_get_string_descriptions: backspacing')
    99	continue
 	write(6,*) irec,nrec,nvar,ierr
 	if( nrec == 0 ) write(6,*) 'no valid records in file'
-	stop 'error stop shy_get_string_descriptions: reading record'
+	call shympi_abort_internal('error stop shy_get_string_descriptions: reading record')
 	end
 
 !****************************************************************
@@ -898,7 +898,7 @@
 	  if( nvar /= 4 ) then
 	    write(6,*) 'nvar = ',nvar
 	    write(6,*) 'nvar incompatible with ftype==1'
-	    stop 'error stop shy_check_nvar: nvar/=4'
+	    call shympi_abort_internal('error stop shy_check_nvar: nvar/=4')
 	  end if
 	  return
 	end if
@@ -943,10 +943,10 @@
 
 	return
    97	continue
-	stop 'error stop shy_check_nvar: backspacing'
+	call shympi_abort_internal('error stop shy_check_nvar: backspacing')
    99	continue
 	write(6,*) irec,nrec,nvar,ierr
-	stop 'error stop shy_check_nvar: internal error (1)'
+	call shympi_abort_internal('error stop shy_check_nvar: internal error (1)')
 	end
 
 !****************************************************************
@@ -1044,16 +1044,16 @@
 
         if( lmax > 1 .and. m > 1 ) then         !$BUGNLV
           call shy_info(id)
-          stop 'error stop shy_write_output_record: nlvdi>1 & m>1'
+          call shympi_abort_internal('error stop shy_write_output_record: nlvdi>1 & m>1')
 	end if
 
 	if( nlvdi > lmax .and. lmax > 1 ) then
 	  write(6,*) 'error in vertical structure: ',nlvdi,lmax
-	  stop 'error stop shy_write_output_record: nlvdi>lmax'
+	  call shympi_abort_internal('error stop shy_write_output_record: nlvdi>lmax')
 	else if( lmax > 1 .and. nlvdi > lmax ) then		!$BUGNLV
 	  call shy_info(id)
 	  write(6,*) 'lmax = ',lmax,'  nlvdi = ',nlvdi
-	  stop 'error stop shy_write_output_record: nlvdi>lmax>1'
+	  call shympi_abort_internal('error stop shy_write_output_record: nlvdi>lmax>1')
 	end if
 
 	if(bdebug) write(6,*) 'shy_write_output_record: ' &
@@ -1063,19 +1063,19 @@
 	if( m > 1 ) then
 	  nl = 1
 	  allocate(cl(m,n),cg(m,nn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop shy_write_output_record: allocation failed')
 	  cl = reshape(c(1,:),(/m,n/))
 	  cg = 0.
 	else if( b2d ) then
 	  nl = 1
 	  allocate(cl2d(n),cg2d(nn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop shy_write_output_record: allocation failed')
 	  cl2d(:) = c(1,:)
 	  cg2d = 0.
 	else
 	  nl = nlvdi
 	  allocate(cl(nl,n),cg(ng,nn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop shy_write_output_record: allocation failed')
 	  cl = c
 	  cg = 0.
 	end if
@@ -1083,7 +1083,7 @@
 	call shy_get_status(id,bopen)
 	if( bopen .and. .not. bmpi_master ) then
 	  write(6,*) 'debug shyfile ',dtime,bopen,id,my_id
-	  stop 'error stop shy_write_output_record: file opened and no master'
+	  call shympi_abort_internal('error stop shy_write_output_record: file opened and no master')
 	end if
 
 	call trace_point('before shy_write_record')
@@ -1122,7 +1122,7 @@
 	  write(6,*) dtime
 	  write(6,*) ivar,n,m,lmax,nlvdi
 	  call shy_info(id)
-	  stop 'error stop shy_write_output_file: writing record'
+	  call shympi_abort_internal('error stop shy_write_output_file: writing record')
 	end if
 
 	end
@@ -1366,7 +1366,7 @@
 	    ip = ie/16
 	if( ip > ntot ) then
 	  write(6,*) i,ie,ip
-	  stop 'error stop write_debug_vel2: ip > ntot'
+	  call shympi_abort_internal('error stop write_debug_vel2: ip > ntot')
 	end if
 	    ug(ip) = uv(i)
 	  end if

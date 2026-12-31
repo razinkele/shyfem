@@ -435,7 +435,7 @@
 	if( nkn_fem == 0 ) then
 	  write(6,*) 'iff routines have not been initialized'
 	  write(6,*) 'iff_init_global() must be called first'
-	  stop 'error stop iff_init_entry: no initialization'
+	  call shympi_abort_internal('error stop iff_init_entry: no initialization')
 	end if
 
 	pinfo(id)%iunit = 0
@@ -464,7 +464,7 @@
 	write(6,*) 'error in parameter'
 	write(6,*) 'ivar,nvar: ',ivar,nvar
 	call iff_print_file_info(id)
-	stop 'error stop iff_get_var_description'
+	call shympi_abort_internal('error stop iff_get_var_description: variable number out of range')
 	end subroutine iff_get_var_description
 
 !****************************************************************
@@ -491,7 +491,7 @@
    99	continue
 	write(6,*) 'error in parameter'
 	write(6,*) 'ivar,nvar: ',ivar,nvar
-	stop 'error stop iff_set_var_description'
+	call shympi_abort_internal('error stop iff_set_var_description: variable number out of range')
 	end subroutine iff_set_var_description
 
 !****************************************************************
@@ -585,7 +585,7 @@
 
 	if( .not. allocated(pinfo) ) then
 	  allocate(pinfo(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_init_global: allocation failed')
 	end if
 
 	if( nkn /= nkn_fem .or. nel /= nel_fem .or. nlv /= nlv_fem ) then
@@ -595,11 +595,11 @@
 	    deallocate(hlv_fem)
 	  end if
 	  allocate(ilhkv_fem(nkn),hk_fem(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_init_global: allocation failed')
 	  allocate(ilhv_fem(nel),he_fem(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_init_global: allocation failed')
 	  allocate(hlv_fem(nlv),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_init_global: allocation failed')
 	end if
 
 	nkn_fem = nkn
@@ -669,7 +669,7 @@
 	  write(6,*) 'too many files opened: ',ndim
 	  write(6,*) 'please increase value of ndim'
 	  write(6,*) 'file to change: intp_fem_file.f90'
-	  stop 'error stop iff_init: too many files opened'
+	  call shympi_abort_internal('error stop iff_init: too many files opened')
 	end if
 	id = idlast
 
@@ -687,7 +687,7 @@
 	  write(6,*) 'nintp: ',nintp
 	  write(6,*) 'nkn_fem: ',nkn_fem
 	  call iff_print_file_info(id)
-	  stop 'error stop iff_init'
+	  call shympi_abort_internal('error stop iff_init: error in input parameters')
 	end if
 
 	!---------------------------------------------------------
@@ -728,12 +728,12 @@
 	if( ( file /= ' ' .and. bnofile ) .or. bnosuchfile ) then
 	  write(6,*) '*** no such file: ',trim(file)
 	  write(6,*) 'iformat = ',iformat
-	  stop 'error stop iff_init'
+	  call shympi_abort_internal('error stop iff_init: no such file')
 	end if
 	if( bfile .and. berror ) then
 	  write(6,*) '*** error in file: ',trim(file)
 	  write(6,*) 'iformat = ',iformat
-	  stop 'error stop iff_init'
+	  call shympi_abort_internal('error stop iff_init: error in file')
 	end if
 	if( bfile .and. boperr ) then
 	  write(6,*) '*** error opening file: ',trim(file)
@@ -744,21 +744,21 @@
 	  else
 	    write(6,*) 'iformat = ',iformat
 	  end if
-	  stop 'error stop iff_init'
+	  call shympi_abort_internal('error stop iff_init: error opening file')
 	end if
 	if( bfile .and. np < 1 ) then
 	  write(6,*) '*** file does not contain expected data size'
 	  write(6,*) 'expected number of points in shyfem: ',nexp
 	  write(6,*) 'provided number of points in file  : ',np
 	  call iff_print_file_info(id)
-	  stop 'error stop iff_init'
+	  call shympi_abort_internal('error stop iff_init: file has no data points')
 	end if
 	if( .not. breg .and. np > 1 .and. np /= nexp ) then
 	  write(6,*) '*** file does not contain expected data size'
 	  write(6,*) 'expected number of points in shyfem: ',nexp
 	  write(6,*) 'provided number of points in file  : ',np
 	  call iff_print_file_info(id)
-	  stop 'error stop iff_init'
+	  call shympi_abort_internal('error stop iff_init: wrong number of data points in file')
 	end if
 
 	if( bfile ) then
@@ -767,7 +767,7 @@
 	    write(6,*) 'file does not contain correct number of variables'
 	    write(6,*) 'nvar file = ',nvar_read
 	    write(6,*) 'nvar expected = ',nvar_orig
-	    stop 'error stop iff_init'
+	    call shympi_abort_internal('error stop iff_init: wrong number of variables in file')
 	  end if
 	end if
 	nvar = nvar_orig
@@ -798,7 +798,7 @@
 	pinfo(id)%ireg = itype(2)
 
 	if( p%nexp /= nexp ) then	!dummy test - delete later
-	  stop 'error stop iff_init: internal error (99)'
+	  call shympi_abort_internal('error stop iff_init: internal error (99)')
 	end if
 
 	!---------------------------------------------------------
@@ -809,14 +809,14 @@
 
 	if( nexp > 0 .and. nexp /= nkn_fem .and. nexp /= nel_fem) then
 	  allocate(pinfo(id)%nodes(nexp),stat=ierr)	!lateral BC
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_init: allocation failed')
 	  pinfo(id)%nodes = nodes
 	end if
 
 	allocate(pinfo(id)%strings_file(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_init: allocation failed')
 	allocate(pinfo(id)%vconst(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_init: allocation failed')
         pinfo(id)%vconst(:) = vconst(:)		!used also as default values
 
 	if( id0 > 0 ) then
@@ -827,7 +827,7 @@
 	  if( ierr /= 0 ) then
 	    write(6,*) '*** error reading data description of file: ',trim(file)
 	    call iff_print_file_info(id)
-	    stop 'error stop iff_init'
+	    call shympi_abort_internal('error stop iff_init: error reading data description')
 	  end if
 	else if( bts ) then
 	  pinfo(id)%bonepoint = .true.
@@ -843,7 +843,7 @@
             pinfo(id)%data(1,1,i,1) = vconst(i)
 	  end do
 	else
-	  stop 'error stop iff_init: internal error (3)'
+	  call shympi_abort_internal('error stop iff_init: internal error (3)')
 	end if
 
 	!---------------------------------------------------------
@@ -859,7 +859,7 @@
 	  call ts_open_file(file,nvar,datetime,varline,iunit)
 	  pinfo(id)%datetime = datetime
 	else
-	  stop 'error stop iff_init: internal error (3)'
+	  call shympi_abort_internal('error stop iff_init: internal error (3)')
 	end if
 
 	if( bdebug ) then
@@ -871,12 +871,12 @@
 	if( iunit < 0 ) then
 	  write(6,*) '*** no such file: ',trim(file)
 	  write(6,*) 'iformat = ',iformat
-	  stop 'error stop iff_init'
+	  call shympi_abort_internal('error stop iff_init: no such file')
 	end if
 	if( iunit == 0 ) then
 	  write(6,*) '*** error in opening file: ',trim(file)
 	  write(6,*) 'iformat = ',iformat
-	  stop 'error stop iff_init'
+	  call shympi_abort_internal('error stop iff_init: error opening file')
 	end if
 	pinfo(id)%iunit = iunit
 
@@ -1134,27 +1134,27 @@
 	write(6,*) 'cannot find time records'
 	call iff_write_dtime('looking for time = ',dtime0)
 	call iff_write_dtime('first time found = ',dtimefirst)
-	stop 'error stop iff_populate_records: no time record found'
+	call shympi_abort_internal('error stop iff_populate_records: no time record found')
    96	continue
 	call iff_print_file_info(id)
 	write(6,*) 'cannot find enough time records'
 	write(6,*) 'would need at least ',nintp
-	stop 'error stop iff_populate_records: not enough records'
+	call shympi_abort_internal('error stop iff_populate_records: not enough records')
    97	continue
 	call iff_print_file_info(id)
 	write(6,*) 'cannot find time records'
 	call iff_write_dtime('looking for time = ',dtime0)
 	call iff_write_dtime('last time found = ',dtime)
-	stop 'error stop iff_populate_records: not enough records'
+	call shympi_abort_internal('error stop iff_populate_records: not enough records')
    98	continue
 	call iff_print_file_info(id)
 	write(6,*) 'time step less than 0'
 	call iff_write_dtime('this happens at time = ',dtime)
-	stop 'error stop iff_populate_records: time step <= 0'
+	call shympi_abort_internal('error stop iff_populate_records: time step <= 0')
    99	continue
 	call iff_print_file_info(id)
 	write(6,*) 'error reading first record of file'
-	stop 'error stop iff_populate_records: read error'
+	call shympi_abort_internal('error stop iff_populate_records: read error')
 	end  subroutine iff_populate_records
 
 !****************************************************************
@@ -1175,14 +1175,14 @@
 
 	if( bonepoint ) then	! time series or constant - store only one point
 	  allocate(pinfo(id)%time(nintp),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_allocate_fem_data_structure: allocation failed')
 	  allocate(pinfo(id)%data(1,1,nvar,nintp),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_allocate_fem_data_structure: allocation failed')
 	else
 	  allocate(pinfo(id)%time(nintp),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_allocate_fem_data_structure: allocation failed')
 	  allocate(pinfo(id)%data(lexp,nexp,nvar,nintp),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_allocate_fem_data_structure: allocation failed')
 	end if
 
 	pinfo(id)%bfemdata = .true.
@@ -1264,7 +1264,7 @@
    99	continue
 	write(6,*) 'read error in reading file header: ',ierr
 	call iff_print_file_info(id)
-	stop 'error stop iff_peek_next_record'
+	call shympi_abort_internal('error stop iff_peek_next_record: error reading file header')
         end function iff_peek_next_record
 
 !****************************************************************
@@ -1337,16 +1337,16 @@
    97	continue
 	write(6,*) 'read error in reading hlv header'
 	call iff_print_file_info(id)
-	stop 'error stop iff_read_header'
+	call shympi_abort_internal('error stop iff_read_header: error reading hlv header')
    98	continue
 	write(6,*) 'cannot change number of variables'
 	call iff_print_file_info(id)
 	write(6,*) 'nvar_old: ',pinfo(id)%nvar,' nvar_new: ',nvar
-	stop 'error stop iff_read_header'
+	call shympi_abort_internal('error stop iff_read_header: number of variables has changed')
    99	continue
 	write(6,*) 'read error in reading file header'
 	call iff_print_file_info(id)
-	stop 'error stop iff_read_header'
+	call shympi_abort_internal('error stop iff_read_header: error reading file header')
 	end function iff_read_header
 
 !****************************************************************
@@ -1411,13 +1411,13 @@
 
 	if( np > 0 .or. lmax > 0 ) then
 	  allocate(pinfo(id)%hlv_file(lmax),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_allocate_file_arrays: allocation failed')
 	  allocate(pinfo(id)%data_file(lmax,np,nvar),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_allocate_file_arrays: allocation failed')
 	  allocate(pinfo(id)%ilhkv_file(np),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_allocate_file_arrays: allocation failed')
 	  allocate(pinfo(id)%hd_file(np),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop iff_allocate_file_arrays: allocation failed')
 	end if
 
 	pinfo(id)%bfiledata = .true.
@@ -1438,11 +1438,11 @@
 	write(6,*) 'np = ',pinfo(id)%np,' lmax = ',pinfo(id)%lmax
 	write(6,*) 'requested parameters: '
 	write(6,*) 'np = ',np,' lmax = ',lmax
-	stop 'error stop iff_allocate_file_arrays: internal error (1)'
+	call shympi_abort_internal('error stop iff_allocate_file_arrays: internal error (1)')
    99	continue
 	write(6,*) 'error in parameters: '
 	write(6,*) 'np = ',np,' lmax = ',lmax
-	stop 'error stop iff_allocate_file_arrays'
+	call shympi_abort_internal('error stop iff_allocate_file_arrays: error in parameters')
 	end subroutine iff_allocate_file_arrays
 
 !****************************************************************
@@ -1628,7 +1628,7 @@
 	else if( np /= nexp ) then
 	  goto 98
 	else
-	  stop 'error stop iff_space_interpolate: internal error (1)'
+	  call shympi_abort_internal('error stop iff_space_interpolate: internal error (1)')
 	end if
 
 	if( bdebug ) then
@@ -1660,19 +1660,19 @@
 	write(6,*) 'regular grid only for 2d field'
 	write(6,*) 'ireg,lexp: ',ireg,lexp
 	!call iff_print_file_info(id)
-	stop 'error stop iff_space_interpolate'
+	call shympi_abort_internal('error stop iff_space_interpolate: regular grid only for 2d field')
    97	continue
 	write(6,*) 'cannot yet handle ntype > 0'
 	!call iff_print_file_info(id)
-	stop 'error stop iff_space_interpolate'
+	call shympi_abort_internal('error stop iff_space_interpolate: cannot yet handle ntype > 0')
    98	continue
 	write(6,*) 'error in number of points: ',np,nexp
 	!call iff_print_file_info(id)
-	stop 'error stop iff_space_interpolate'
+	call shympi_abort_internal('error stop iff_space_interpolate: error in number of points')
    99	continue
 	write(6,*) 'error in parameters: ',iintp,nintp
 	!call iff_print_file_info(id)
-	stop 'error stop iff_space_interpolate'
+	call shympi_abort_internal('error stop iff_space_interpolate: error in parameters')
 	end subroutine iff_space_interpolate
 
 !****************************************************************
@@ -1718,9 +1718,9 @@
 	if( lexp == 0 ) lexp = 1
 	np = nx * ny
 	allocate(data2dreg(np),data2dfem(nexp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_handle_regular_grid_2d: allocation failed')
 	allocate(data(lexp,nexp,nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_handle_regular_grid_2d: allocation failed')
 
 	if( nexp == nkn_fem ) then
 	  imode = 1
@@ -1754,7 +1754,7 @@
 	else
 	  write(6,*) 'nexp,nkn,nel: ',nexp,nkn_fem,nel_fem
 	  write(6,*) 'Cannot handle... nodes should be given'
-	  stop 'error stop iff_handle_regular_grid_2d: nexp'
+	  call shympi_abort_internal('error stop iff_handle_regular_grid_2d: nexp')
 	end if
 
 	!if( ierr /= 0 ) stop
@@ -1774,7 +1774,7 @@
 	return
    98	continue
 	write(6,*) 'size mismatch: ',size(pinfo(id)%nodes),nexp
-	stop 'error stop iff_handle_regular_grid_2d: internal error (1)'
+	call shympi_abort_internal('error stop iff_handle_regular_grid_2d: internal error (1)')
    99	continue
 	write(6,*) 'error interpolating from regular grid: '
 	write(6,*) 'ierr =  ',ierr
@@ -1789,7 +1789,7 @@
 	write(6,*) 'nexp =  ',nexp,nkn_fem,nel_fem
 	write(6,*) 'string =  ',trim(pinfo(id)%strings_file(ivar))
 	write(6,*) 'bneedall =  ',bneedall
-	stop 'error stop iff_handle_regular_grid_2d: reg interpolate'
+	call shympi_abort_internal('error stop iff_handle_regular_grid_2d: reg interpolate')
 	end subroutine iff_handle_regular_grid_2d
 
 !****************************************************************
@@ -1853,21 +1853,21 @@
 	if( lexp == 0 ) lexp = 1
 
 	allocate(fr(4,nexp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_handle_regular_grid_3d: allocation failed')
 	allocate(data(lmax,nexp,nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_handle_regular_grid_3d: allocation failed')
 	allocate(data_aux(lmax,nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_handle_regular_grid_3d: allocation failed')
 	allocate(data2dreg(np),data2dfem(nexp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_handle_regular_grid_3d: allocation failed')
 	allocate(hfem(nexp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_handle_regular_grid_3d: allocation failed')
 	allocate(xp(nexp),yp(nexp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_handle_regular_grid_3d: allocation failed')
 	allocate(nodesc(nexp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_handle_regular_grid_3d: allocation failed')
 	allocate(ipg(nexp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop iff_handle_regular_grid_3d: allocation failed')
 
 	norig = nexp
 	if( nexp == nkn_fem ) then
@@ -1889,7 +1889,7 @@
 	call intp_reg_setup_fr(nx,ny,x0,y0,dx,dy,nexp,xp,yp,fr,ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'intp_reg_setup_fr: ',nexp,nkn_fem,nel_fem,ierr
-	  stop 'error stop intp_reg_setup_fr: depth'
+	  call shympi_abort_internal('error stop intp_reg_setup_fr: depth')
 	end if
 
 	ierr = 0
@@ -1901,7 +1901,7 @@
 	ierr = 0	!ignore error from depth interpolation
 	if( ierr /= 0 ) then
 	  write(6,*) 'intp_reg_intp_fr for depth: ',ierr
-	  stop 'error stop iff_handle_regular_grid_3d: depth flag values'
+	  call shympi_abort_internal('error stop iff_handle_regular_grid_3d: depth flag values')
 	end if
 
 	do ivar=1,nvar
@@ -1966,11 +1966,11 @@
 	return
    95	continue
 	write(6,*) 'np,nx*ny: ',np,nx*ny
-	stop 'error stop iff_handle_regular_grid_3d: internal error (1)'
+	call shympi_abort_internal('error stop iff_handle_regular_grid_3d: internal error (1)')
    98	continue
 	write(6,*) 'nexp,nkn,nel: ',nexp,nkn_fem,nel_fem
 	write(6,*) 'Cannot handle...'
-	stop 'error stop iff_handle_regular_grid_3d: nexp'
+	call shympi_abort_internal('error stop iff_handle_regular_grid_3d: nexp')
    99	continue
 	write(6,*) 'error interpolating from regular grid: '
 	write(6,*) '(probably not enough data)'
@@ -1978,7 +1978,7 @@
 	write(6,*) 'ivar,l: ',ivar,l
 	write(6,*) 'ierr =  ',ierr
 	write(6,*) 'bneedall =  ',bneedall
-	stop 'error stop iff_handle_regular_grid_3d: reg interpolate'
+	call shympi_abort_internal('error stop iff_handle_regular_grid_3d: reg interpolate')
 	end subroutine iff_handle_regular_grid_3d
 
 !****************************************************************
@@ -2010,7 +2010,7 @@
    99	continue
 	write(6,*) 'applying 3D data to 2D field'
 	call iff_print_file_info(id)
-	stop 'error stop iff_handle_vertical'
+	call shympi_abort_internal('error stop iff_handle_vertical: applying 3D data to 2D field')
 	end subroutine iff_handle_vertical
 
 !****************************************************************
@@ -2367,7 +2367,7 @@
 	if( iff_must_read(id,t) ) then
 	  write(6,*) 'warning: reading data in iff_time_interpolate'
 	  write(6,*) 'this is a problem with OMP'
-	  stop 'error stop iff_time_interpolate: internal error (1)'
+	  call shympi_abort_internal('error stop iff_time_interpolate: internal error (1)')
 	  !call iff_read_and_interpolate(id,t)
 	end if
 
@@ -2418,21 +2418,21 @@
 	write(6,*) 'record has not been populated with data'
 	write(6,*) 't,itlast: ',t,ilast
 	call iff_print_file_info(id)
-	stop 'error stop iff_time_interpolate'
+	call shympi_abort_internal('error stop iff_time_interpolate: record not populated with data')
    95	continue
 	write(6,*) 'id out of range: ',id,idlast
 	call iff_print_file_info(0)
-	stop 'error stop iff_time_interpolate: internal error (1)'
+	call shympi_abort_internal('error stop iff_time_interpolate: internal error (1)')
    96	continue
 	write(6,*) 'file is closed... cannot interpolate anymore'
 	call iff_print_file_info(id)
-	stop 'error stop iff_time_interpolate: internal error (2)'
+	call shympi_abort_internal('error stop iff_time_interpolate: internal error (2)')
    97	continue
 	write(6,*) 'incompatible dimensions'
 	write(6,*) 'ldim,lexp: ',ldim,lexp
 	write(6,*) 'ndim,nexp: ',ndim,nexp
 	call iff_print_file_info(id)
-	stop 'error stop iff_time_interpolate'
+	call shympi_abort_internal('error stop iff_time_interpolate: incompatible dimensions')
    98	continue
 	write(6,*) 'file does not contain needed time value'
 	atime = itact + atime0_fem
@@ -2446,7 +2446,7 @@
 	write(6,*) 'last time available: ',itlast,aline
 	call iff_print_file_info(id)
 	write(6,*) 'extra debug: ',ilast,pinfo(id)%time
-	stop 'error stop iff_time_interpolate: time out of range'
+	call shympi_abort_internal('error stop iff_time_interpolate: time out of range')
 	end subroutine iff_time_interpolate
 
 !****************************************************************
@@ -2499,12 +2499,12 @@
 	write(6,*) 'record has not been populated with data'
 	write(6,*) 't,ilast: ',t,ilast
 	call iff_print_file_info(id)
-	stop 'error stop iff_file_has_data'
+	call shympi_abort_internal('error stop iff_file_has_data: record not populated with data')
    99	continue
 	write(6,*) 'time record not in increasing sequence'
 	write(6,*) 'it,tlast: ',tt,tlast
 	call iff_print_file_info(id)
-	stop 'error stop iff_file_has_data'
+	call shympi_abort_internal('error stop iff_file_has_data: time not in increasing sequence')
 	end function iff_file_has_data
 
 !****************************************************************
@@ -2536,7 +2536,7 @@
 	write(6,*) 'record has not been populated with data'
 	write(6,*) 't,itlast: ',t,ilast
 	call iff_print_file_info(id)
-	stop 'error stop iff_must_read'
+	call shympi_abort_internal('error stop iff_must_read: record not populated with data')
 	end function iff_must_read
 
 !****************************************************************
@@ -2593,12 +2593,12 @@
 	write(6,*) 'record has not been populated with data'
 	write(6,*) 't,ilast: ',t,ilast
 	call iff_print_file_info(id)
-	stop 'error stop iff_read_and_interpolate'
+	call shympi_abort_internal('error stop iff_read_and_interpolate: record not populated with data')
    99	continue
 	write(6,*) 'time record not in increasing sequence'
 	write(6,*) 'it,itlast: ',it,itlast
 	call iff_print_file_info(id)
-	stop 'error stop iff_read_and_interpolate'
+	call shympi_abort_internal('error stop iff_read_and_interpolate: time not in increasing sequence')
 	end subroutine iff_read_and_interpolate
 
 !****************************************************************
@@ -2768,7 +2768,7 @@
 	  call iff_print_file_info(id)
 	  write(6,*) 'we need all values for interpolation'
 	  call iff_flag_info(id,ndim,ldim,nexp,lexp,flag,value)
-	  stop 'error stop iff_final_time_interpolate: iflag'
+	  call shympi_abort_internal('error stop iff_final_time_interpolate: iflag')
 	end if
 
 	end subroutine iff_final_time_interpolate
@@ -2799,7 +2799,7 @@
 	write(6,*) time(2) - time(1)
 	write(6,*) time(3) - time(2)
 	write(6,*) time(4) - time(3)
-	stop 'error stop compute_relative_time: time spacing not uniform'
+	call shympi_abort_internal('error stop compute_relative_time: time spacing not uniform')
 	end
 
 !****************************************************************
@@ -2899,7 +2899,7 @@
 	  write(6,*) 'file has absolute date but simulation has not'
 	  write(6,*) 'please set the date variable in the STR file'
 	  call iff_print_file_info(id)
-	  stop 'error stop iff_adjust_datetime: date'
+	  call shympi_abort_internal('error stop iff_adjust_datetime: date')
 	end if
 
 	if( dts_is_atime(dtime) ) then
@@ -2982,7 +2982,7 @@
 	  if( .not. bval ) then
 	    write(6,*) 'assertion violated'
 	    write(6,*) text
-	    stop 'error stop iff_assert: assertion violated'
+	    call shympi_abort_internal('error stop iff_assert: assertion violated')
 	  end if
 	end if
 
@@ -3101,7 +3101,7 @@
 
 	if( nv .ne. nvar ) then
 	  write(6,*) 'nvar,nv: ',nvar,nv
-	  stop 'error stop iff_ts_init: parameter mismatch'
+	  call shympi_abort_internal('error stop iff_ts_init: parameter mismatch')
 	end if
 
 	end 
@@ -3127,7 +3127,7 @@
 
 	if( nvar > nsize ) then
 	  write(6,*) 'nvar,nsize: ',nvar,nsize
-	  stop 'error stop iff_ts_intp: nvar>nsize'
+	  call shympi_abort_internal('error stop iff_ts_intp: nvar>nsize')
 	end if
 
 	ldim = 1
@@ -3209,14 +3209,14 @@
 	vconst = 0.
 	nodes = 0
 	nv = nvar
-	if( ndim < 2 ) stop 'error stop exffil: ndim'
+	if( ndim < 2 ) call shympi_abort_internal('error stop exffil: ndim')
 	
 	call iff_init(dtime,file,nvar,nexp,lexp,nintp,nodes,vconst,id)
 	call iff_set_description(id,0,'timeseries')
 
 	if( nv .ne. nvar ) then
 	  write(6,*) 'nvar,nv: ',nvar,nv
-	  stop 'error stop exffil: parameter mismatch'
+	  call shympi_abort_internal('error stop exffil: parameter mismatch')
 	end if
 
 	array(1) = id

@@ -171,7 +171,7 @@
         if( nk > 0 .or. ne > 0 .or. nl > 0 ) then
           if( nk == 0 .or. ne == 0 .or. nl == 0 ) then
             write(6,*) 'nk,ne,nl: ',nk,ne,nl
-            stop 'error stop mod_offline_init: incompatible parameters'
+            call shympi_abort_internal('error stop mod_offline_init: incompatible parameters')
           end if
         end if
 
@@ -194,27 +194,27 @@
 	nlv_off = nl
 
 	allocate(ut(nl,ne,nintp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 	allocate(vt(nl,ne,nintp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 	allocate(ze(3,ne,nintp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 	allocate(wn(0:nl,nk,nintp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 	allocate(zn(nk,nintp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 	allocate(sn(nl,nk,nintp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 	allocate(tn(nl,nk,nintp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 	allocate(vd(0:nl,nk,nintp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 	allocate(dd(0:nl,nk,nintp),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 	allocate(ile(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 	allocate(ilk(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_offline_init: allocation failed')
 
 	ut = 0.
 	vt = 0.
@@ -265,9 +265,9 @@
 	double precision, save, allocatable :: dkzg(:)
 
 	if( .not. bvinit ) then
-	  stop 'error stop off_write_record: bvinit is false'
+	  call shympi_abort_internal('error stop off_write_record: bvinit is false')
 	else if( nkn_off <= 0  ) then
-	  stop 'error stop off_write_record: offline not initialized'
+	  call shympi_abort_internal('error stop off_write_record: offline not initialized')
 	end if
 
 !----------------------------------------------------------
@@ -294,7 +294,7 @@
 !----------------------------------------------------------
 
 	allocate(ilkg(nkng),ileg(nelg),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop off_write_record: allocation failed')
 	call shympi_l2g_array(ilk,ilkg)
 	call shympi_l2g_array(ile,ileg)
         call count_linear(nlvg,nkng,1,ilkg,nlink)
@@ -303,27 +303,27 @@
 
         if( .not. allocated(dlin) ) then
           allocate(dlin(nlin),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_write_record: allocation failed')
         end if
         if( .not. allocated(dnodeg) ) then
           allocate(dnodeg(nlvg,nkng),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_write_record: allocation failed')
         end if
         if( .not. allocated(delemg) ) then
           allocate(delemg(nlvg,nelg),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_write_record: allocation failed')
         end if
         if( .not. allocated(dezg) ) then
           allocate(dezg(3,nelg),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_write_record: allocation failed')
         end if
         if( .not. allocated(dkzg) ) then
           allocate(dkzg(nkng),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_write_record: allocation failed')
         end if
         if( .not. allocated(wnaux) ) then
           allocate(wnaux(nlv,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_write_record: allocation failed')
         end if
 
 !----------------------------------------------------------
@@ -461,7 +461,7 @@
 	logical off_has_record
 
 	if( nkn_off <= 0  ) then
-	  stop 'error stop off_read_record: offline not initialized'
+	  call shympi_abort_internal('error stop off_read_record: offline not initialized')
 	end if
 
 !----------------------------------------------------------
@@ -493,19 +493,19 @@
 
 	if( .not. allocated(ileg) ) then
 	  allocate(ileg(nelg),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_record: allocation failed')
 	end if
 	if( .not. allocated(ilkg) ) then
 	  allocate(ilkg(nkng),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_record: allocation failed')
 	end if
 	if( .not. allocated(ileaux) ) then
 	  allocate(ileaux(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_record: allocation failed')
 	end if
 	if( .not. allocated(ilkaux) ) then
 	  allocate(ilkaux(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_record: allocation failed')
 	end if
 	read(iunit,iostat=ierr) (ileg(ie),ie=1,nelg)
 	call off_error(ierr,it,'reading ile')
@@ -533,27 +533,27 @@
 
         if( .not. allocated(dlin) ) then
           allocate(dlin(nlin),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_record: allocation failed')
         end if
         if( .not. allocated(dnodeg) ) then
           allocate(dnodeg(nlvg,nkng),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_record: allocation failed')
         end if
         if( .not. allocated(delemg) ) then
           allocate(delemg(nlvg,nelg),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_record: allocation failed')
         end if
         if( .not. allocated(dezg) ) then
           allocate(dezg(3,nelg),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_record: allocation failed')
         end if
         if( .not. allocated(dkzg) ) then
           allocate(dkzg(nkng),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_record: allocation failed')
         end if
         if( .not. allocated(wnaux) ) then
           allocate(wnaux(nlv,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_record: allocation failed')
         end if
 
 !----------------------------------------------------------
@@ -661,14 +661,14 @@
    91	continue
 	write(6,*) 'nlink: ',nlink,nlinkaux
 	write(6,*) 'nline: ',nline,nlineaux
-	stop 'error stop off_read: inconsistency in nlink/nline'
+	call shympi_abort_internal('error stop off_read: inconsistency in nlink/nline')
    95	continue
-	stop 'error stop off_read: read error'
+	call shympi_abort_internal('error stop off_read: read error')
    97	continue
 	write(6,*) 'nkng,nkn_global: ',nkng,nkn_global
 	write(6,*) 'nelg,nel_global: ',nelg,nel_global
 	write(6,*) 'nlvg,nlv_global: ',nlvg,nlv_global
-	stop 'error stop off_read: parameter mismatch'
+	call shympi_abort_internal('error stop off_read: parameter mismatch')
    98	continue
 	!write(6,*) 'EOF encountered: ',iu,ig
 	ierr = -1
@@ -676,7 +676,7 @@
 	!stop 'error stop off_read: EOF encountered'
    99	continue
 	write(6,*) iu,ig
-	stop 'error stop off_read: error reading record'
+	call shympi_abort_internal('error stop off_read: error reading record')
 	end
 
 !****************************************************************
@@ -728,7 +728,7 @@
 
 	n = max(nkn,nel)
 	allocate(il(n),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop off_read_header: allocation failed')
 	read(iu,iostat=ierr) (il(ie),ie=1,nel)
 	call off_error(ierr,it,'off_read_header: reading file')
 	nlve = maxval(il(1:nel))
@@ -748,17 +748,17 @@
    96	continue
 	write(6,*) 'nvers: ',nvers
 	write(6,*) 'allowed nvers: >= 3 and <= ',nvers_max
-	stop 'error stop off_read_header: nvers'
+	call shympi_abort_internal('error stop off_read_header: nvers')
    97	continue
 	write(6,*) iu
-	stop 'error stop off_read_header: error reading second header'
+	call shympi_abort_internal('error stop off_read_header: error reading second header')
    98	continue
 	write(6,*) 'EOF encountered: ',iu
 	ierr = -1
 	return
    99	continue
 	write(6,*) iu
-	stop 'error stop off_read_header: error reading header'
+	call shympi_abort_internal('error stop off_read_header: error reading header')
 	end
 
 !****************************************************************
@@ -814,14 +814,14 @@
 	return
    97	continue
 	write(6,*) iu,nv
-	stop 'error stop off_peek_next_record: error reading 2 record'
+	call shympi_abort_internal('error stop off_peek_next_record: error reading 2 record')
    98	continue
 	it = 0
 	ierr = -1
 	return
    99	continue
 	write(6,*) iu
-	stop 'error stop off_peek_next_record: error reading record'
+	call shympi_abort_internal('error stop off_peek_next_record: error reading record')
 	end
 
 !****************************************************************
@@ -850,7 +850,7 @@
    99	continue
 	write(6,*) 'nkn,nel: ',nkn,nel
 	write(6,*) 'nkn_off,nel_off: ',nkn_off,nel_off
-	stop 'error stop off_init_vertical: non compatible'
+	call shympi_abort_internal('error stop off_init_vertical: non compatible')
 	end
 
 !****************************************************************
@@ -879,7 +879,7 @@
 	write(6,*) 'different number of layers found in'
 	write(6,*) trim(text),i,' (internal number)'
 	write(6,*) 'layers: ',il(i),ilaux(i)
-	stop 'error stop off_check_vertical: not compatible'
+	call shympi_abort_internal('error stop off_check_vertical: not compatible')
 	end 
 
 !****************************************************************
@@ -912,7 +912,7 @@
 	  write(6,*) 'iitime: ',it,iitime
 	  if( count( iitime==it ) == 0 ) return
 	else
-	  stop 'error stop is_time_for_offline: ioff_mode'
+	  call shympi_abort_internal('error stop is_time_for_offline: ioff_mode')
 	end if
 
 	is_time_for_offline = .true.
@@ -998,7 +998,7 @@
         write(6,*) 'iread = ',iread,'  iwant = ',iwant
         write(6,*) 'type = ',i
         write(6,*) 'offline data requested has not been read'
-        stop 'error stop can_do_offline: no such data'
+        call shympi_abort_internal('error stop can_do_offline: no such data')
         end
 
 !****************************************************************
@@ -1041,13 +1041,13 @@
 	if( icall_local == 0 ) then
 
 	  allocate(ies(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop off_debug_var: allocation failed')
 	  allocate(iks(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop off_debug_var: allocation failed')
 	  allocate(iue(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop off_debug_var: allocation failed')
 	  allocate(iuk(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop off_debug_var: allocation failed')
 
 	  iu = 300
 
@@ -1063,7 +1063,7 @@
      &				,iostat=ios)
 	      if( ios /= 0 ) then
 	        write(6,*) 'error opening file: ',trim(name)
-	        stop 'error stop off_debug_var: error opening file'
+	        call shympi_abort_internal('error stop off_debug_var: error opening file')
 	      end if
 	    end if
 	  end do
@@ -1080,7 +1080,7 @@
      &				,iostat=ios)
 	      if( ios /= 0 ) then
 	        write(6,*) 'error opening file: ',trim(name)
-	        stop 'error stop off_debug_var: error opening file'
+	        call shympi_abort_internal('error stop off_debug_var: error opening file')
 	      end if
 	    end if
 	  end do
@@ -1136,7 +1136,7 @@
 	write(6,*) 'ierr = ',ierr
 	write(6,*) 'it = ',it
 	write(6,*) trim(text)
-	stop 'error stop off_error'
+	call shympi_abort_internal('error stop off_error: error in offline file')
 
 	end
 

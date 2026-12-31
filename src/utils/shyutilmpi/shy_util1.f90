@@ -100,24 +100,24 @@
 	integer ierr
 
 	allocate(vol3e(nlv,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init: allocation failed')
 	allocate(vol3k(nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init: allocation failed')
 	allocate(vol2e(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init: allocation failed')
 	allocate(vol2k(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init: allocation failed')
 	allocate(areae(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init: allocation failed')
 	allocate(areak(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init: allocation failed')
 
 	allocate(shy_znv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init: allocation failed')
 	allocate(shy_zenv(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init: allocation failed')
 	allocate(shy_zeta(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init: allocation failed')
 
 	vol3e = 1.
 	vol3k = 1.
@@ -141,11 +141,11 @@
 	integer ierr
 
         allocate(naccu(0:nvar,istep),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init_accum: allocation failed')
         allocate(accum(nlv,nn,0:nvar,istep),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init_accum: allocation failed')
         allocate(std(nlv,nn,0:nvar,istep),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shyutil_init_accum: allocation failed')
 
 	if( avermode == 3 ) then	!min
 	  accum_init = accum_high
@@ -256,13 +256,13 @@
         nn = idims(1) * idims(2)
 
 	if( nndim/=nkn ) then
-	  stop 'error stop: shy_make_basin_aver: nndim/=nkn'
+	  call shympi_abort_internal('error stop shy_make_basin_aver: shy_make_basin_aver: nndim/=nkn')
 	end if
 
 	if( abs(ivar) == 1 ) then		! water level - 2D
 	  if( lmax /= 1 .or. nlvddi /= 1 ) then
 	    write(6,*) ivar,nn,lmax,nkn,nel,nlvddi
-	    stop 'error stop shy_make_basin_aver: level must have lmax=1'
+	    call shympi_abort_internal('error stop shy_make_basin_aver: level must have lmax=1')
 	  end if
 	  if( nn == nkn ) then		!#386: nlvddi (1), not the file's nlvdi
 	    call make_aver_2d(nlvddi,nn,cv3,areak,iflag,perc &
@@ -280,7 +280,7 @@
 	    vtot = sum(vol2e,mask=iflag>0)
 	  else
 	    write(6,*) ivar,nn,nkn,nel
-	    stop 'error stop shy_make_basin_aver: not possible'
+	    call shympi_abort_internal('error stop shy_make_basin_aver: not possible')
 	  end if
 	else if( lmax == 1 .and. nlvddi > 1 ) then	! 2D record, 3D file
 	  ! only layer 1 holds data, layers 2..nlvddi are the zeros of
@@ -290,11 +290,11 @@
 	  ! nndim == nkn (checked above): no element record gets here.
 	  if( nlvddi /= nlvdi ) then
 	    write(6,*) ivar,nn,lmax,nkn,nel,nlvddi,nlvdi
-	    stop 'error stop shy_make_basin_aver: nlvdi/=nlvddi'
+	    call shympi_abort_internal('error stop shy_make_basin_aver: nlvdi/=nlvddi')
 	  end if
 	  if( nn /= nkn ) then
 	    write(6,*) ivar,nn,nkn,nel
-	    stop 'error stop shy_make_basin_aver: not possible'
+	    call shympi_abort_internal('error stop shy_make_basin_aver: not possible')
 	  end if
 	  call make_aver_2d(nlvddi,nn,cv3,areak,iflag,perc &
      &				,cmin,cmax,cmed,cstd,atot,vtot)
@@ -302,7 +302,7 @@
 	else
 	  if( nlvddi /= nlvdi ) then
 	    write(6,*) ivar,nn,lmax,nkn,nel,nlvddi,nlvdi
-	    stop 'error stop shy_make_basin_aver: nlvdi/=nlvddi'
+	    call shympi_abort_internal('error stop shy_make_basin_aver: nlvdi/=nlvddi')
 	  end if
 	  if( nn == nkn ) then
 	    call make_aver_3d(nlvddi,nn,cv3,areak,vol3k,ilhkv,iflag,perc &
@@ -312,7 +312,7 @@
      &				,cmin,cmax,cmed,cstd,atot,vtot,cv2)
 	  else
 	    write(6,*) ivar,nn,nkn,nel
-	    stop 'error stop shy_make_basin_aver: not possible'
+	    call shympi_abort_internal('error stop shy_make_basin_aver: not possible')
 	  end if
 	end if
 
@@ -350,7 +350,7 @@
 	bpercentile = ( perc > 0. )	!#380: was set only if true
 	if( bpercentile ) then
 	  allocate(cperc(nn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop make_aver_2d: allocation failed')
 	end if
 	np = 0				!#382: only the nodes of the area
 
@@ -421,7 +421,7 @@
 	bpercentile = ( perc > 0. )	!#380: was set only if true
 	if( bpercentile ) then
 	  allocate(cperc(nn*nlvddi),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop make_aver_3d: allocation failed')
 	end if
 	np = 0
 
@@ -557,7 +557,7 @@
 
 	call is_init_ev(binit)
 	if( .not. binit ) then
-	  stop 'error stop shy_make_area: ev not initialized'
+	  call shympi_abort_internal('error stop shy_make_area: ev not initialized')
 	end if
 
 	areak = 0.
@@ -607,9 +607,9 @@
 	vol3e = 0.
 	vol3k = 0.
 	allocate(vole(nlvdi,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shy_make_volume: allocation failed')
 	allocate(volk(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shy_make_volume: allocation failed')
 	vole = 0.
 	volk = 0.
 
@@ -706,7 +706,7 @@
 
 	if( istep < 1 .or. istep > 1 .and. ifreq > 0 ) then
 	  write(6,*) 'istep,ifreq: ',istep,ifreq
-	  stop 'error stop shy_time_aver: error in parameters'
+	  call shympi_abort_internal('error stop shy_time_aver: error in parameters')
 	end if
 
 	ip = mod(nread,istep)

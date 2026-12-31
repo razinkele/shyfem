@@ -560,6 +560,41 @@ class T(unittest.TestCase):
                            cwd=self.d.name, capture_output=True, text=True)
         self.assertEqual(c.returncode, 0, c.stderr)
 
+    def test_abort_form(self):
+        """--abort: shympi_abort_internal, no import; its calls are not listed"""
+        long = "x" * 90
+        src = ("subroutine s\n\tuse shympi\n\timplicit none\n"
+               "\tif(a) stop 'error stop s: it''s'\n"
+               "\tif(b) stop 'error stop: noname'\n"
+               "\tstop 'error stop s'\n"
+               "\t\t\tstop 'error stop s: %s'\n"
+               "\tcall shympi_abort_internal('error stop s: old')\n"
+               "\tcall shympi_abort_internal( &\n     &\t'error stop s: old2')\n"
+               "\twrite(6,*) 'error stop s: text'\n"
+               "end\n") % long
+        p = self.w("a.f90", src); d = self.w("dec", "a.f90:6 s|decided\n")
+        rc, out = run("--abort", "--decide", d, p, cwd=self.d.name)
+        self.assertEqual(rc, 1, out)                    # the write is listed
+        self.assertIn("4 converted, 1 left", out)
+        t = self.r("a.f90")
+        self.assertNotIn("mod_error_stop", t)
+        self.assertIn("if(a) call shympi_abort_internal('error stop s: it''s')\n", t)
+        self.assertIn("if(b) call shympi_abort_internal('error stop s: noname')\n", t)
+        self.assertIn("\tcall shympi_abort_internal('error stop s: decided')\n", t)
+        self.assertIn("call shympi_abort_internal( &\n\t\t\t\t'error stop s: %s')\n" % long, t)
+        self.assertNotRegex(t, r"(?m)^\s*(if\(.\) )?stop\b")
+        self.assertEqual(run("--abort", "--makefile", "M", p, cwd=self.d.name)[0], 2)
+        # only the statement of the call is left out of the list
+        p = self.w("c.f90", "subroutine s\n\tif(a) call shympi_abort_internal('error stop s: x'); write(6,*) 'error stop s: y'\nend\n")
+        self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 1)
+        p = self.w("d.f90", "subroutine s\n\tcall shympi_abort_internal( &\n! (a comment\n     &\t'error stop s: x')\nend\n")
+        self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 0)
+        # an import under that name, without --abort: the call of two arguments
+        p = self.w("b.f90", "subroutine s\n\tuse mod_error_stop, only: shympi_abort_internal => error_stop\n"
+                   "\tstop 'error stop s: x'\nend\n")
+        run(p, cwd=self.d.name)
+        self.assertIn("call shympi_abort_internal('s','x')", self.r("b.f90"))
+
     def test_makefile_name_in_other_name(self):
         """find.o gets a line of its own beside the one of fast_find.o"""
         self.w("Rules.make", ""); mk = self.w("Makefile", "all:\n")

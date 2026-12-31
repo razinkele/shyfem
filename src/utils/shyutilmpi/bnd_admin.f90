@@ -1096,7 +1096,7 @@
 
         if( i .gt. nrb ) then
             write(6,*) 'i, nrb, nbc : ',i,nrb,nbc
-            stop 'error stop kbnd: i out of bounds'
+            call shympi_abort_internal('error stop kbnd: i out of bounds')
         end if
 
 	kbnd = irv(i)
@@ -1163,7 +1163,7 @@
 
 	if( i .lt. 1 .or. i .gt. n ) then
 	    write(6,*) 'i, imax, ibc : ',i,n,ibc
-	    stop 'error stop kbndind: i out of bounds'
+	    call shympi_abort_internal('error stop kbndind: i out of bounds')
 	end if
 
 	kbndind = kranf + i - 1
@@ -1195,7 +1195,7 @@
 
 	if( i .lt. 1 .or. i .gt. n ) then
 	    write(6,*) 'i, imax, ibc : ',i,n,ibc
-	    stop 'error stop kbnds: i out of bounds'
+	    call shympi_abort_internal('error stop kbnds: i out of bounds')
 	end if
 
 	kbnds = irv(kranf+i-1)
@@ -1385,7 +1385,7 @@
 
         if( ientry < 1 .or. ientry > nbvdim ) then
           write(6,*) 'no such entry: ',ientry,ibc,name
-	  stop 'error stop setget_bnd_par: no such entry'
+	  call shympi_abort_internal('error stop setget_bnd_par: no such entry')
         end if
 
         if( bset ) then
@@ -1530,7 +1530,7 @@
 
 	if( berror ) then
           write(6,*) 'unknown parameter name for boundary: ',name
-          stop 'error stop iget_bnd_par_id: name'
+          call shympi_abort_internal('error stop iget_bnd_par_id: name')
 	end if
 
 	iget_bnd_par_id = 0
@@ -1630,7 +1630,7 @@
 
         if( ientry < 1 .or. ientry > nbfdim ) then
           write(6,*) 'no such entry: ',ientry,ibc,name
-	  stop 'error stop setget_bnd_file: no such entry'
+	  call shympi_abort_internal('error stop setget_bnd_file: no such entry')
         end if
 
         if( bset ) then
@@ -1745,7 +1745,7 @@
 
 	if( berror ) then
           write(6,*) 'unknown file name for boundary: ',name
-          stop 'error stop iget_bnd_file_id: name'
+          call shympi_abort_internal('error stop iget_bnd_file_id: name')
 	end if
 
 	iget_bnd_file_id = 0
@@ -1851,7 +1851,7 @@
 	  else
             write(6,*) 'keyword not recognized: ',what
             write(6,*) 'boundary: ',ibc
-            stop 'error stop get_boundary_file'
+            call shympi_abort_internal('error stop get_boundary_file: keyword not recognized')
 	  end if
         end if
 

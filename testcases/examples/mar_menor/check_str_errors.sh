@@ -6,7 +6,7 @@
 # refuses what the STR asks for (#388).
 #
 # Usage:  ./check_str_errors.sh [NP]   (NP: processes of rows 0, 6, 22, 23,
-#                                       60 and 61; 4)
+#                                       60, 61, 76, 80 and 87; 4)
 #
 # Before #378 the STR reader (src/utils/generic/nls.f90) ended on every
 # error with a bare  stop 'error stop ...': the message, then exit status
@@ -182,6 +182,19 @@
 #  76. row 75 on NP processes (mpirun)
 #  77. the wind file ends inside its second record   iff_read_data (0 before)
 #  78. another variable in the second record         iff_read_data (0 before)
+#  Files that are missing, wrong or cannot be opened (#391, #338; exit 0
+#  before, 1 on several processes):
+#  79. a wind file that does not exist            iff_init
+#  80. row 79 on NP processes (mpirun)
+#  81. a wind file that is no forcing file        iff_init
+#  82. a boundary level file with four variables  iff_init
+#  83. a wind file (FEM file) whose times go back     iff_read_and_interpolate
+#  84. its second record has one variable, not two    iff_read_header
+#  85. its last time is before the end of the run     iff_time_interpolate
+#  86. the .hydro.shy file cannot be opened (a folder has its name)
+#      shy_open_output_file
+#  87. row 86 on NP processes (mpirun)
+#  88. idtoff = -1 and a file that is no offline file   off_read_header
 #  The files a stop leaves (#409), on one process:
 #  73. the .inf and .ext files of row 53 (a stop in the first time step)
 #      are not empty
@@ -194,17 +207,15 @@
 #  they read the files of rows 53 and 54, which stay until the end.  On
 #  several processes only the process that stops flushes its own units: in
 #  row 61 another process holds the .inf file, and it stays empty.
-# Not covered here, among others: a forcing file that is missing or of the
-# wrong format (iff_init, which shyplot calls too: #391) and a gotmpa file
-# that is missing (GOTM's own stop) still end with 0, and 1 on several
-# processes.  So do other stops of the model that no row reaches (#388).
+# Not covered here, among others: a gotmpa file that is missing (GOTM's own
+# stop) still ends with 0, and 1 on several processes.  So do other stops of the model that no row reaches (#388).
 #
-# A run that ends in MPI_Abort (rows 21, 23, 28 to 54, 61, 63 to 72, and 75 to 78)
+# A run that ends in MPI_Abort (rows 21, 23, 28 to 54, 61, 63 to 72 and 75 to 88)
 # leaves two small pmix-gds-shmem files of Open MPI in $TMPDIR, as any
 # such run does.  The runs of this script get a TMPDIR inside its scratch
 # folder, which is removed at the end if every row passed.
 #
-# The rows on NP processes that bad() runs (6, 22, 23, 60 and 61) read the
+# The rows on NP processes that bad() runs (6, 22, 23, 60, 61, 76, 80 and 87) read the
 # stdout of each process from a file of its own: mpirun starts
 #   sh -c 'exec shyfem RUN.str > DIR/stdout.$$'
 # In the joint stdout that mpirun writes, the output of the other
@@ -242,7 +253,9 @@ export TMPDIR="$SCR/tmp"
 TAG="se$$_"			# the _ ends the PID: the cleanup glob of PID 123 misses PID 1234
 cleanup() {
   local f
-  for f in "$HERE/${TAG}"*; do [ -e "$f" ] && rm -f "$f"; done
+  for f in "$HERE/${TAG}"*; do
+    if [ -d "$f" ]; then rmdir "$f"; elif [ -e "$f" ]; then rm -f "$f"; fi
+  done
 }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT TERM
@@ -603,6 +616,37 @@ bad 77 "s/wind='INPUT\/wind09.txt'/wind='${TAG}c.fem'/" "wind='${TAG}c.fem'" \
 sed -e 's/NaN/3./' -e '13s/.*/salinity/' "${TAG}w.fem" > "${TAG}v.fem"
 bad 78 "s/wind='INPUT\/wind09.txt'/wind='${TAG}v.fem'/" "wind='${TAG}v.fem'" \
        "string description has changed for var" "error stop iff_read_data: variable has changed" 33
+
+echo "=== 79 to 88. a file that is missing, wrong or cannot be opened (#391, #338): exit 33"
+WIND="s/wind='INPUT\/wind09.txt'/wind='"
+bad 79 "${WIND}INPUT\/no_such_wind.dat'/" "wind='INPUT/no_such_wind.dat'" \
+       "*** no such file: INPUT/no_such_wind.dat" "error stop iff_init: no such file" 33
+bad 80 "${WIND}INPUT\/no_such_wind.dat'/" "wind='INPUT/no_such_wind.dat'" \
+       "*** no such file: INPUT/no_such_wind.dat" "error stop iff_init: no such file" mpi
+printf 'hello\nworld\n' > "${TAG}j.txt"
+bad 81 "${WIND}${TAG}j.txt'/" "wind='${TAG}j.txt'" \
+       "*** error in file: ${TAG}j.txt" "error stop iff_init: error in file" 33
+bad 82 "s/boundn = 'INPUT\/level_Mar_Menor.dat'/boundn = 'INPUT\/qflux09.txt'/" "boundn = 'INPUT/qflux09.txt'" \
+       "file does not contain correct number of variables" "error stop iff_init: wrong number of variables in file" 33
+# the good wind file of row 75, with other times or a second record of one variable
+sed 's/NaN/3./' "${TAG}w.fem" > "${TAG}g.fem"
+sed -e 's/^3600 3 /600 3 /' -e 's/^7200 3 /300 3 /' "${TAG}g.fem" > "${TAG}b.fem"
+bad 83 "${WIND}${TAG}b.fem'/" "wind='${TAG}b.fem'" \
+       "time record not in increasing sequence" "error stop iff_read_and_interpolate: time not in increasing sequence" 33
+{ head -n 9 "${TAG}g.fem"; printf '600 3 957839 4 1 1 11\n'; sed -n '11,15p' "${TAG}g.fem"; } > "${TAG}n.fem"
+bad 84 "${WIND}${TAG}n.fem'/" "wind='${TAG}n.fem'" \
+       "cannot change number of variables" "error stop iff_read_header: number of variables has changed" 33
+sed 's/^3600 3 /600 3 /' "${TAG}g.fem" | head -n 18 > "${TAG}e.fem"
+bad 85 "${WIND}${TAG}e.fem'/" "wind='${TAG}e.fem'" \
+       "file does not contain needed time value" "error stop iff_time_interpolate: time out of range" 33
+for n in 86 87; do
+  mkdir "${TAG}r$n.hydro.shy" || fail "row $n: cannot make the folder ${TAG}r$n.hydro.shy"
+  [ "$n" = 86 ] && want=33 || want=mpi
+  bad $n "s/idtout = '[^']*'/idtout = '300s'/" "idtout = '300s'" \
+         "file name: ${TAG}r$n.hydro.shy" "error stop shy_open_output_file: opening file" $want
+done
+bad 88 "s/ilin = 1/ilin = 1  idtoff = -1/; s/^\\\$name/\$name\n        offlin = '${TAG}j.txt'/" "offlin = '${TAG}j.txt'" \
+       "reading offline from file: ${TAG}j.txt" "error stop off_read_header: error reading header" 33
 
 if [ "$rc" = 0 ]; then
   echo "STR ERRORS CHECK: PASS"
