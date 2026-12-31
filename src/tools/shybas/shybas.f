@@ -293,7 +293,7 @@ c info on node number
 	integer ipext,ipint
 	logical bloop
 
-	real area_node
+	real area,area_node
 
 	bnode = .false.
 	bloop = .true.
@@ -324,7 +324,9 @@ c look for node and give info
            write(6,*) '(intern : ',kext,' extern : ',ipext(kext),')'
            write(6,*) ' (x,y)  : ',xgv(kint),ygv(kint)
            write(6,*) ' depth  : ',hkv(kint)
-           write(6,*) ' area   : ',area_node(kint)
+c          not inside the write: an error stop in there hangs
+           area = area_node(kint)
+           write(6,*) ' area   : ',area
            write(6,2200)
 
            do ie=1,nel
@@ -366,7 +368,7 @@ c info on element number
 	integer eext,eint
 	integer ipext,ieext,ieint
 	logical bloop
-	real area_elem
+	real area,area_elem
 
 	belem = .false.
 	bloop = .true.
@@ -399,11 +401,12 @@ c info on element number
               write(6,*) ' (x,y) : ',xgv(k),ygv(k)
 	   end do
 
+           area = area_elem(ie)	!not inside the write (hangs)
            write(6,3200)
            write(6,3000) ieext(ie)
      +                  ,(ipext(nen3v(ii,ie)),ii=1,3)
      +                  ,(hm3v(ii,ie),ii=1,3)
-     +                  ,area_elem(ie)
+     +                  ,area
      +                  ,iarv(ie)
            write(6,*)
 	end if
@@ -1965,7 +1968,8 @@ c****************************************************************
 	  ind = index(i)
 	  iext = ipev(ind)
 	  ie = ieint(iext)
-	  write(iu,2400) i,iext,hm3v(:,ie),area_elem(ie)
+	  area = area_elem(ie)
+	  write(iu,2400) i,iext,hm3v(:,ie),area
 	end do
 
 !-------------------------------------------------------
