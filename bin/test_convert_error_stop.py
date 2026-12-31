@@ -595,6 +595,15 @@ class T(unittest.TestCase):
         run(p, cwd=self.d.name)
         self.assertIn("call shympi_abort_internal('s','x')", self.r("b.f90"))
 
+    def test_import_not_inside_cpp_if(self):
+        p = self.w("a.f90", "subroutine s\n#if defined(X)\n\tuse ifposix\n#endif\n\timplicit none\n"
+                   "\tstop 'error stop s: a'\nend\n"
+                   "subroutine t\n\tuse m\n#ifdef X\n\tuse ifposix\n#endif\n\tstop 'error stop t: a'\nend\n")
+        run(p, cwd=self.d.name)
+        t = self.r("a.f90")
+        self.assertIn("subroutine s\n\tuse mod_error_stop, only: error_stop\n#if", t)
+        self.assertIn("\tuse m\n\tuse mod_error_stop, only: error_stop\n#ifdef", t)
+
     def test_makefile_name_in_other_name(self):
         """find.o gets a line of its own beside the one of fast_find.o"""
         self.w("Rules.make", ""); mk = self.w("Makefile", "all:\n")

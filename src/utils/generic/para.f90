@@ -140,6 +140,7 @@
 !==================================================================
 
 	function para_get_id(name,section)
+	use mod_error_stop, only: error_stop
 
 	integer para_get_id
 	character*(*) name,section
@@ -160,7 +161,7 @@
 	  !ls = 0
 	  !ifound = ln/ls
 	  !write(6,*) ln,ls,ifound
-	  stop 'error stop para_get_id: name or section too long'
+	  call error_stop('para_get_id','name or section too long')
 	end if
 
         namarg=trim(name)
@@ -190,6 +191,7 @@
 !******************************************************************
 
 	function para_get_id_with_error(name,section,routine)
+	use mod_error_stop, only: error_stop
 
 	integer para_get_id_with_error
 
@@ -203,7 +205,7 @@
 	if( id .eq. 0 ) then
 	  write(6,*) 'Parameter not found: ',trim(name)
 	  write(6,*) 'Calling routine: ',routine
-	  stop 'error stop para_get_id_with_error: no such name'
+	  call error_stop('para_get_id_with_error','no such name')
 	else
 	  itype = pentry(id)%itype
 	  if( itype == type_deprecated ) then
@@ -215,7 +217,7 @@
 	      write(6,*) 'A new parameter might have substituted it.'
 	      write(6,*) 'Please have a look at this parameter: ',trim(string)
 	    end if
-	  stop 'error stop para_get_id_with_error: parameter deprecated'
+	  call error_stop('para_get_id_with_error','parameter deprecated')
 	  end if
 	end if
 
@@ -228,6 +230,7 @@
 !******************************************************************
 
         subroutine para_init_alloc
+        use mod_error_stop, only: error_stop
 
         type(entry), allocatable :: paux(:)
         integer ierr
@@ -235,12 +238,12 @@
         if( ndim == 0 ) then
           ndim = 10
           allocate(pentry(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('para_init_alloc','allocation failed')
           return
         else
           ndim = ndim*2
           allocate(paux(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('para_init_alloc','allocation failed')
           paux(1:ndim/2) = pentry(1:ndim/2)
           call move_alloc(paux,pentry)
         end if
@@ -266,11 +269,12 @@
 !******************************************************************
 
 	subroutine para_init_id(id)
+	use mod_error_stop, only: error_stop
 
 	integer id
 
 	if( id > ndim ) then
-	  stop 'error stop para_init_id: ndim'
+	  call error_stop('para_init_id','ndim')
 	end if
 
 	pentry(id)%name = ' '
@@ -508,6 +512,7 @@
 !******************************************************************
 
 	subroutine para_check_type(id,it_expect,routine)
+	use mod_error_stop, only: error_stop
 
 	integer id
 	integer it_expect
@@ -518,7 +523,7 @@
 	  write(6,*) 'itype = ',pentry(id)%itype
 	  write(6,*) 'looking for itype = ',it_expect
 	  write(6,*) 'Calling routine: ',routine
-	  stop 'error stop para_check_type: itype'
+	  call error_stop('para_check_type','itype')
 	end if
 
 	end subroutine para_check_type
@@ -561,6 +566,7 @@
 !******************************************************************
 
 	subroutine para_add_value(name,value)
+	use mod_error_stop, only: error_stop
 
 	character*(*) name
 	double precision value
@@ -572,7 +578,7 @@
 	if( id > 0 ) then
 	  write(6,*) 'name is already existing: ',name
 	  call para_info(id)
-	  stop 'error stop para_add_value: name existing'
+	  call error_stop('para_add_value','name existing')
 	end if
 
 	if( id .eq. 0 ) call para_init_new_id(id)
@@ -609,6 +615,7 @@
 !******************************************************************
 
 	subroutine para_add_scalar(name,value)
+	use mod_error_stop, only: error_stop
 
 	character*(*) name
 	double precision value
@@ -620,7 +627,7 @@
 	if( id > 0 ) then
 	  write(6,*) 'name is already existing: ',name
 	  call para_info(id)
-	  stop 'error stop para_add_scalar: name existing'
+	  call error_stop('para_add_scalar','name existing')
 	end if
 
 	if( id .eq. 0 ) call para_init_new_id(id)
@@ -679,6 +686,7 @@
 !******************************************************************
 
 	subroutine para_add_array_value_d(name,value)
+	use mod_error_stop, only: error_stop
 
 	character*(*) name
 	double precision value
@@ -690,7 +698,7 @@
 	if( id > 0 ) then
 	  write(6,*) 'name is already existing: ',name
 	  call para_info(id)
-	  stop 'error stop para_add_array_value: name existing'
+	  call error_stop('para_add_array_value','name existing')
 	end if
 
 	if( id .eq. 0 ) call para_init_new_id(id)
@@ -786,6 +794,7 @@
 !******************************************************************
 
 	subroutine para_get_array_value_d(name,ndim,n,values)
+	use mod_error_stop, only: error_stop
 
 	character*(*) name
 	integer ndim,n
@@ -808,7 +817,7 @@
 	if( ndim < n ) then
 	  write(6,*) 'size of array is too big'
 	  write(6,*) ndim,n
-	  stop 'error stop para_get_array_value: size too big'
+	  call error_stop('para_get_array_value','size too big')
 	end if
 
 	if( n == 0 ) then
@@ -853,6 +862,7 @@
 !******************************************************************
 
 	subroutine para_set_array_value_d(name,ndim,values)
+	use mod_error_stop, only: error_stop
 
 ! returns ndim values for parameter name: a single given value is
 ! broadcast to all ndim entries, ndim given values are copied through
@@ -869,7 +879,7 @@
 	  write(6,*) 'size of array is not compatible: ',n
 	  write(6,*) 'name = ',trim(name)
 	  write(6,*) 'values given must be 1 or ',ndim
-	  stop 'error stop para_set_array_value: incompatible size'
+	  call error_stop('para_set_array_value','incompatible size')
 	end if
 
 	call para_get_array_value_d(name,ndim,n,values)
@@ -880,6 +890,7 @@
 !******************************************************************
 
 	subroutine para_alloc_array_value(id,isize)
+	use mod_error_stop, only: error_stop
 
 	integer id
 	integer isize
@@ -890,14 +901,14 @@
 	if( .not. allocated(pentry(id)%array) ) then
           ndim = 10
           allocate(pentry(id)%array(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('para_alloc_array_value','allocation failed')
 	end if
 
 	ndim = size(pentry(id)%array)
 
         if( isize > ndim ) then
           allocate(paux(2*ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('para_alloc_array_value','allocation failed')
           paux(1:ndim) = pentry(id)%array(1:ndim)
           call move_alloc(paux,pentry(id)%array)
         end if
@@ -926,6 +937,7 @@
 !******************************************************************
 
 	subroutine para_add_string(name,string)
+	use mod_error_stop, only: error_stop
 
 	character*(*) name
 	character*(*) string
@@ -937,7 +949,7 @@
 	if( id > 0 ) then
 	  write(6,*) 'name is already existing: ',name
 	  call para_info(id)
-	  stop 'error stop para_add_string: name existing'
+	  call error_stop('para_add_string','name existing')
 	end if
 
 	if( id .eq. 0 ) call para_init_new_id(id)
@@ -1371,6 +1383,7 @@
 	subroutine chkparam(iunit)
 
 	use para
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1397,7 +1410,7 @@
 	  else
 	    write(6,*) 'error itype...'
             write(iunit,2345) id,name,section,itype,value
-	    stop 'error stop chkparam'
+	    call error_stop('chkparam','error itype')
           end if
         end do
 

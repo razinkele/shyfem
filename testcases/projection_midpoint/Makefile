@@ -19,7 +19,9 @@
 FC     = gfortran
 # projection.f90 is the unit under test; convert.f90 supplies to_upper()
 # referenced by projection's s2i_proj (unused here, but needed to link)
-SRC    = ../../src/utils/generic/projection.f90 \
+# errorstop.f90 comes first: both use its module (#338)
+SRC    = ../../src/utils/generic/errorstop.f90 \
+	 ../../src/utils/generic/projection.f90 \
 	 ../../src/utils/generic/convert.f90
 DRIVER = test_projection_midpoint.f90
 EXE    = test_projection_midpoint

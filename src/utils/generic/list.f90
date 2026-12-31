@@ -105,6 +105,7 @@
 !===============================================================
 
         subroutine list_init_alloc
+        use mod_error_stop, only: error_stop
 
         type(entry), allocatable :: paux(:)
         integer ierr
@@ -112,11 +113,11 @@
         if( ndim == 0 ) then
           ndim = ndim_first
           allocate(pentry(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('list_init_alloc','allocation failed')
         else
           ndim = ndim*2
           allocate(paux(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('list_init_alloc','allocation failed')
           paux(1:ndim/2) = pentry(1:ndim/2)
           call move_alloc(paux,pentry)
         end if
@@ -142,11 +143,12 @@
 !******************************************************************
 
         subroutine list_init_id(id)
+        use mod_error_stop, only: error_stop
 
         integer id
 
         if( id > ndim ) then
-          stop 'error stop list_init_id: ndim'
+          call error_stop('list_init_id','ndim')
         end if
 
         pentry(id)%top = 0
@@ -161,22 +163,23 @@
 !******************************************************************
 
 	subroutine list_error(id,error)
+	use mod_error_stop, only: error_stop
 
 	integer id,error
 
 	if( error == empty_error ) then
 	  write(6,*) 'list: ',id
-	  stop 'error stop list: list is empty'
+	  call error_stop('list','list is empty')
 	else if( error == type_error ) then
 	  write(6,*) 'list: ',id
 	  write(6,*) 'type: ',pentry(id)%type
-	  stop 'error stop list: variable is of wrong type'
+	  call error_stop('list','variable is of wrong type')
 	else if( error == size_error ) then
 	  write(6,*) 'list: ',id
 	  write(6,*) 'nfill: ',pentry(id)%top
-	  stop 'error stop list: list holds more entries than array size'
+	  call error_stop('list','list holds more entries than array size')
 	else
-	  stop 'error stop list: internal error (1)'
+	  call error_stop('list','internal error (1)')
 	end if
 
 	end subroutine list_error
@@ -184,6 +187,7 @@
 !******************************************************************
 
 	subroutine realloc_double(n,value)
+	use mod_error_stop, only: error_stop
 
 	integer n
 	double precision, allocatable :: value(:)
@@ -194,11 +198,11 @@
 	if( n == 0 ) then
 	  n = 10
 	  allocate(value(n),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('realloc_double','allocation failed')
 	else
 	  nsize = min(n,size(value))
           allocate(daux(n),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('realloc_double','allocation failed')
           daux(1:nsize) = value(1:nsize)
           call move_alloc(daux,value)
 	end if
@@ -318,6 +322,7 @@
 !--------------------
 
 	subroutine list_get_entries_i(id,n,values)
+	use mod_error_stop, only: error_stop
 	integer id
 	integer n
 	integer values(:)
@@ -327,12 +332,13 @@
 	n = pentry(id)%top
 	if( n > nsize ) call list_error(id,size_error)
 	allocate(dvalues(n),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('list_get_entries_i','allocation failed')
 	call list_get_entries_d(id,n,dvalues)
 	values(1:n) = nint(dvalues(1:n))
 	end subroutine list_get_entries_i
 
 	subroutine list_get_entries_r(id,n,values)
+	use mod_error_stop, only: error_stop
 	integer id
 	integer n
 	real values(:)
@@ -342,7 +348,7 @@
 	n = pentry(id)%top
 	if( n > nsize ) call list_error(id,size_error)
 	allocate(dvalues(n),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('list_get_entries_r','allocation failed')
 	call list_get_entries_d(id,n,dvalues)
 	values(1:n) = real(dvalues(1:n))
 	end subroutine list_get_entries_r
@@ -418,6 +424,7 @@
 	subroutine list_test
 
 	use list
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -435,7 +442,7 @@
 
 	call list_init(id)
 	allocate(vals(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('list_test','allocation failed')
 
 	call random_seed
 	val = 0
@@ -468,7 +475,7 @@
 	      if( bverb ) write(6,*) 'value not removed: ',value
 	      if( list_has_entry(id,value) ) then
 		write(6,*) '*** value not removed: ',value
-		stop 'error stop list_test: did not remove value'
+		call error_stop('list_test','did not remove value')
 	      end if
 	    end if
 	    nfill = list_fill(id)
@@ -476,14 +483,14 @@
 	      deallocate(vals)
 	      ndim = max(ndim*2,nfill)
 	      allocate(vals(ndim),stat=ierr)
-	      if( ierr /= 0 ) stop 'error stop: allocation failed'
+	      if( ierr /= 0 ) call error_stop('list_test','allocation failed')
 	    end if
 	    call list_get_entries(id,ne,vals)
 	    if( bverb ) write(6,'(20i5)') vals(1:ne)
 	  end do
 	  nfill = list_fill(id)
 	  if( nfill /= ind ) then
-	    stop 'error stop list_test: nfill/=ind'
+	    call error_stop('list_test','nfill/=ind')
 	  end if
 	  if( bwrite ) then
 	    if( mod(nl,nloop/100) == 0 ) then
@@ -503,6 +510,7 @@
 
         subroutine list_assert(bcheck,text,id)
         use list
+        use mod_error_stop, only: error_stop
         implicit none
         logical bcheck
         character*(*) text
@@ -510,7 +518,7 @@
         if( .not. bcheck ) then
           write(6,*) 'list_assertion: ',trim(text)
           call list_info(id)
-          stop 'assertion failed'
+          call error_stop('list_assert','assertion failed')
         end if
         end
 

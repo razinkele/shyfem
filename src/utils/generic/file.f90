@@ -430,6 +430,7 @@
 !*******************************************************
 
 	subroutine file_sync(iu)
+	use mod_error_stop, only: error_stop
 
 #if defined(__INTEL_COMPILER)
         use ifposix
@@ -467,7 +468,7 @@
         if( ierr /= 0 ) then   
           call filna(iu,name)
           write(6,*) iu,'  ',trim(name)
-          stop 'error stop file_sync: error syncing file'
+          call error_stop('file_sync','error syncing file')
         end if
 
 	end

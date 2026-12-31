@@ -622,19 +622,20 @@
 !***************************************************************
 
 	subroutine check_array_with_crc_internal(ip,text,crc)
+	use mod_error_stop, only: error_stop
 	implicit none
 	integer ip
 	character*(*) text
 	integer crc
 	!write(iucrc,*) trim(text),ip,crc,crcs(ip)
 	if( ip > ndim ) then
-	  stop 'error stop check_array_with_crc: ip>ndim'
+	  call error_stop('check_array_with_crc','ip>ndim')
 	!else if( crc_texts(ip) == ' ' ) then
 	else if( crcs(ip) == -1 ) then
 	  crc_texts(ip) = text
 	else if ( crc_texts(ip) /= text ) then
 	  write(6,*) trim(text),' /= ',trim(crc_texts(ip))
-	  stop 'error stop check_array_with_crc: incompatible arrays'
+	  call error_stop('check_array_with_crc','incompatible arrays')
 	else if( crcs(ip) /= crc ) then
 	  write(6,*) 'array has changed: ',trim(text)
 	  write(iucrc,*) 'array has changed: ',trim(text)
@@ -660,6 +661,7 @@
 ! tests array for nan
 
 	use mod_debug
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -677,7 +679,7 @@
    99	continue
 	write(6,*) 'NAN found while testing ',text
 	write(6,*) n,i,a(i)
-	stop 'error stop nantest: NAN found'
+	call error_stop('nantest','NAN found')
 	end
 
 !***************************************************************
@@ -706,6 +708,7 @@
 ! tests array for nan and strange values
 
 	use mod_debug
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -742,7 +745,7 @@
 	  write(6,*) 'total number of Nan found:       ',inan
 	  write(6,*) 'total number out of range found: ',iout
 	  write(6,*) 'full list can be found in file fort.999'
-          stop 'error stop check1Dr'
+          call error_stop('check1Dr','NaN or value out of range')
 	end if
 
 	end
@@ -754,6 +757,7 @@
 ! tests array for nan and strange values
 
 	use mod_debug
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -790,7 +794,7 @@
 	  write(6,*) 'total number of Nan found:       ',inan
 	  write(6,*) 'total number out of range found: ',iout
 	  write(6,*) 'full list can be found in file fort.999'
-          stop 'error stop check1Dd'
+          call error_stop('check1Dd','NaN or value out of range')
 	end if
 
 	end
@@ -802,6 +806,7 @@
 ! tests array for nan and strange values
 
 	use mod_debug
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -840,7 +845,7 @@
 	  write(6,*) 'total number of Nan found:       ',inan
 	  write(6,*) 'total number out of range found: ',iout
 	  write(6,*) 'full list can be found in file fort.999'
-          stop 'error stop check2Dr'
+          call error_stop('check2Dr','NaN or value out of range')
 	end if
 
 	end

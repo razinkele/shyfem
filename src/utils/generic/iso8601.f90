@@ -307,6 +307,7 @@
 !*********************************************************************
 
 	subroutine datetime2dt(datetime,dt)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -331,11 +332,11 @@
 
 	if( date /= 10000*dt(1) + 100*dt(2) + dt(3) ) then
 	  write(6,*) date,dt(1:3)
-	  stop 'error stop datetime2dt: internal error (1)'
+	  call error_stop('datetime2dt','internal error (1)')
 	end if
 	if( time /= 10000*dt(4) + 100*dt(5) + dt(6) ) then
 	  write(6,*) time,dt(4:6)
-	  stop 'error stop datetime2dt: internal error (2)'
+	  call error_stop('datetime2dt','internal error (2)')
 	end if
 
 	end subroutine

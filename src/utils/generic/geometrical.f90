@@ -398,6 +398,7 @@
 !**************************************************************
 
 	function segsegint(x1r,y1r,x2r,y2r,x3r,y3r,x4r,y4r,xi,yi)
+	use mod_error_stop, only: error_stop
 
 ! intersects two lines ( 1-2 and 3-4 ) and returns intersection in (xi,yi)
 !
@@ -473,7 +474,7 @@
 	  segsegint = 0
 	else
 	  if( segsegint .ne. 3 ) then
-		stop 'error stop segsegint: internal error'
+		call error_stop('segsegint','internal error')
 	  end if
 	end if
 

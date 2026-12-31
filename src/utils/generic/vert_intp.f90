@@ -40,6 +40,7 @@
 !*****************************************************************
 
 	subroutine intp_vert(bcons,nl1,zb1,var1,nl2,zb2,var2)
+	use mod_error_stop, only: error_stop
 
 ! vertical interpolation of variables from one grid to another
 
@@ -81,7 +82,7 @@
 
 	if( nl1 < 1 .or. nl2 < 1 ) then
 	  write(6,*) 'nl1,nl2: ',nl1,nl2
-	  stop 'error stop intp_vert: nl1,nl2 < 1'
+	  call error_stop('intp_vert','nl1,nl2 < 1')
 	else if( nl1 == 1 ) then	!only one layer in input
 	  var2 = var1(1)
 	  return
@@ -194,11 +195,11 @@
 
 	return
    98	continue
-	stop 'error stop intp_vert: missing value not possible'
+	call error_stop('intp_vert','missing value not possible')
    99	continue
 	write(6,*) ztop1,ztop2
 	write(6,*) zbot1,zbot2
-	stop 'error stop intp_vert: interval in (1) must include (2)'
+	call error_stop('intp_vert','interval in (1) must include (2)')
 	end
 
 !*****************************************************************

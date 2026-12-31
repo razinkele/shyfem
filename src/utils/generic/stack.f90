@@ -104,6 +104,7 @@
 !===============================================================
 
         subroutine stack_init_alloc
+        use mod_error_stop, only: error_stop
 
         type(entry), allocatable :: paux(:)
         integer ierr
@@ -111,11 +112,11 @@
         if( ndim == 0 ) then
           ndim = ndim_first
           allocate(pentry(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('stack_init_alloc','allocation failed')
         else
           ndim = ndim*2
           allocate(paux(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('stack_init_alloc','allocation failed')
           paux(1:ndim/2) = pentry(1:ndim/2)
           call move_alloc(paux,pentry)
         end if
@@ -141,11 +142,12 @@
 !******************************************************************
 
         subroutine stack_init_id(id)
+        use mod_error_stop, only: error_stop
 
         integer id
 
         if( id > ndim ) then
-          stop 'error stop stack_init_id: ndim'
+          call error_stop('stack_init_id','ndim')
         end if
 
         pentry(id)%top = 0
@@ -160,22 +162,23 @@
 !******************************************************************
 
 	subroutine stack_error(id,error)
+	use mod_error_stop, only: error_stop
 
 	integer id,error
 
 	if( error == empty_error ) then
 	  write(6,*) 'stack: ',id
-	  stop 'error stop stack: stack is empty'
+	  call error_stop('stack','stack is empty')
 	else if( error == type_error ) then
 	  write(6,*) 'stack: ',id
 	  write(6,*) 'type: ',pentry(id)%type
-	  stop 'error stop stack: variable is of wrong type'
+	  call error_stop('stack','variable is of wrong type')
 	else if( error == size_error ) then
 	  write(6,*) 'stack: ',id
 	  write(6,*) 'nfill: ',pentry(id)%top
-	  stop 'error stop stack: stack holds more entries than array size'
+	  call error_stop('stack','stack holds more entries than array size')
 	else
-	  stop 'error stop stack: internal error (1)'
+	  call error_stop('stack','internal error (1)')
 	end if
 
 	end subroutine stack_error
@@ -183,6 +186,7 @@
 !******************************************************************
 
 	subroutine realloc_double(n,value)
+	use mod_error_stop, only: error_stop
 
 	integer n
 	double precision, allocatable :: value(:)
@@ -193,11 +197,11 @@
 	if( n == 0 ) then
 	  n = 10
 	  allocate(value(n),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('realloc_double','allocation failed')
 	else
 	  nsize = min(n,size(value))
           allocate(daux(n),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('realloc_double','allocation failed')
           daux(1:nsize) = value(1:nsize)
           call move_alloc(daux,value)
 	end if
@@ -311,6 +315,7 @@
 !--------------------
 
 	subroutine stack_get_entries_i(id,n,values)
+	use mod_error_stop, only: error_stop
 	integer id
 	integer n
 	integer values(:)
@@ -320,12 +325,13 @@
 	n = pentry(id)%top
 	if( n > nsize ) call stack_error(id,size_error)
 	allocate(dvalues(n),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('stack_get_entries_i','allocation failed')
 	call stack_get_entries_d(id,n,dvalues)
 	values(1:n) = nint(dvalues(1:n))
 	end subroutine stack_get_entries_i
 
 	subroutine stack_get_entries_r(id,n,values)
+	use mod_error_stop, only: error_stop
 	integer id
 	integer n
 	real values(:)
@@ -335,7 +341,7 @@
 	n = pentry(id)%top
 	if( n > nsize ) call stack_error(id,size_error)
 	allocate(dvalues(n),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('stack_get_entries_r','allocation failed')
 	call stack_get_entries_d(id,n,dvalues)
 	values(1:n) = real(dvalues(1:n))
 	end subroutine stack_get_entries_r
@@ -380,6 +386,7 @@
 	subroutine stack_test
 
 	use stack
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -394,7 +401,7 @@
 
 	call stack_init(id)
 	allocate(vals(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('stack_test','allocation failed')
 
 	call random_seed
 	val = 0
@@ -440,6 +447,7 @@
 
         subroutine stack_assert(bcheck,text,id)
         use stack
+        use mod_error_stop, only: error_stop
         implicit none
         logical bcheck
         character*(*) text
@@ -447,7 +455,7 @@
         if( .not. bcheck ) then
           write(6,*) 'stack_assertion: ',trim(text)
           call stack_info(id)
-          stop 'assertion failed'
+          call error_stop('stack_assert','assertion failed')
         end if
         end
 

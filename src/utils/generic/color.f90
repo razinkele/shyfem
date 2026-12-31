@@ -38,6 +38,7 @@
 !==================================================================
 
 	subroutine make_node_matrix(nel,nen3v,nkn,ids,nmax,matrix)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -53,7 +54,7 @@
 
 	nmax = maxval(ids)
 	allocate( matrix(0:nmax,0:nmax),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('make_node_matrix','allocation failed')
 	matrix = 0
 
 	do ie=1,nel
@@ -75,6 +76,7 @@
 !*****************************************************************
 
 	subroutine make_elem_matrix(nel,ecv,ids,nmax,matrix)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -89,7 +91,7 @@
 
 	nmax = maxval(ids)
 	allocate( matrix(0:nmax,0:nmax),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('make_elem_matrix','allocation failed')
 	matrix = 0
 
 	do ie1=1,nel
@@ -123,6 +125,7 @@
 !*****************************************************************
 
 	subroutine color_graph(n,ids,nmax,matrix,ncol,color)
+	use mod_error_stop, only: error_stop
 
 ! from partitioning on nodes create colors
 !
@@ -148,7 +151,7 @@
 	nmin = minval(ids)
 
 	allocate(colors(0:nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('color_graph','allocation failed')
 	colors = 0
 	ncol = 1
 	colors(nmin) = ncol
@@ -167,6 +170,7 @@
 	contains
 
 	subroutine get_color(id1,col)
+	use mod_error_stop, only: error_stop
 	integer id1,col
 	integer cols(1:nmax)
 	integer id2,c
@@ -183,7 +187,7 @@
 	    return
 	  end if
 	end do
-	stop 'error stop get_color: no color found'
+	call error_stop('get_color','no color found')
 	end
 	    
 	end
@@ -197,6 +201,7 @@
 !*****************************************************************
 
 	subroutine color_nodes(nel,nen3v,nkn,ids,ncol,color)
+	use mod_error_stop, only: error_stop
 
 ! from partitioning on nodes create colors
 !
@@ -224,7 +229,7 @@
 	nmax = maxval(ids)
 
 	allocate( list(0:nmax,0:nmax),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('color_nodes','allocation failed')
 	list = 0
 
 	do ie=1,nel
@@ -242,7 +247,7 @@
 	end do
 
 	allocate(colors(0:nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('color_nodes','allocation failed')
 	colors = 0
 	ncol = 1
 	colors(nmin) = ncol
@@ -261,6 +266,7 @@
 	contains
 
 	subroutine get_color(id1,col)
+	use mod_error_stop, only: error_stop
 	integer id1,col
 	integer cols(1:nmax)
 	integer id2,c
@@ -277,7 +283,7 @@
 	    return
 	  end if
 	end do
-	stop 'error stop get_color: no color found'
+	call error_stop('get_color','no color found')
 	end
 	    
 	end
@@ -285,6 +291,7 @@
 !*****************************************************************
 
 	subroutine color_elems(nel,nen3v,ecv,ids,ncol,color)
+	use mod_error_stop, only: error_stop
 
 ! from partitioning on elems create colors
 !
@@ -312,7 +319,7 @@
 	nmax = maxval(ids)
 
 	allocate( list(0:nmax,0:nmax),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('color_elems','allocation failed')
 	list = 0
 
 	do ie1=1,nel
@@ -328,7 +335,7 @@
 	end do
 
 	allocate(colors(0:nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('color_elems','allocation failed')
 	colors = 0
 	ncol = 1
 	colors(nmin) = ncol
@@ -347,6 +354,7 @@
 	contains
 
 	subroutine get_color(id1,col)
+	use mod_error_stop, only: error_stop
 	integer id1,col
 	integer cols(1:nmax)
 	integer id2,c
@@ -363,7 +371,7 @@
 	    return
 	  end if
 	end do
-	stop 'error stop get_color: no color found'
+	call error_stop('get_color','no color found')
 	end
 	    
 	end
@@ -371,6 +379,7 @@
 !*****************************************************************
 
 	subroutine make_translation_table(n,ids,color,nmax,tt)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -390,7 +399,7 @@
 	  if( tt(id) < 0 ) tt(id) = c
 	  if( tt(id) /= c ) then
 	    write(6,*) i,id,c
-	    stop 'error stop make_translation_table: inconsistency'
+	    call error_stop('make_translation_table','inconsistency')
 	  end if
 	end do
 

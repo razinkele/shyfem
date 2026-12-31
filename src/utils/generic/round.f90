@@ -436,6 +436,7 @@
 !*****************************************************************
 
 	function rnextsub(r)
+	use mod_error_stop, only: error_stop
 
 ! finds best subdivision for value r
 !
@@ -487,15 +488,16 @@
 	return
    98	continue
 	write(6,*) 'r,rr: ',r,rr
-	stop 'error stop rnextsub: rr out of range [1-10]'
+	call error_stop('rnextsub','rr out of range [1-10]')
    99	continue
 	write(6,*) r,rr,fact,i
-	stop 'error stop rnextsub: internal error'
+	call error_stop('rnextsub','internal error')
 	end
 
 !************************************************************
 
         subroutine logvals(amin,amax,idiv,ntk,ntks,rval,aval)
+        use mod_error_stop, only: error_stop
 
 ! computes log scale values
 
@@ -608,14 +610,14 @@
         return
    97   continue
         write(6,*) 'amin,amax: ',amin,amax
-        stop 'error stop logval_adjust: amin,amax'
+        call error_stop('logval_adjust','amin,amax')
    98   continue
         write(6,*) 'ndim = ',ndim
         write(6,*) (aval(i),i=1,ndim)
-        stop 'error stop logval_adjust: ndim'
+        call error_stop('logval_adjust','ndim')
    99   continue
         write(6,*) 'idiv = ',idiv
-        stop 'error stop logval_adjust: idiv'
+        call error_stop('logval_adjust','idiv')
         end
 
 !************************************************************

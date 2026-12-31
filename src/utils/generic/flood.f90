@@ -85,6 +85,7 @@
 
 	use queue
 	use mod_connect
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -103,7 +104,7 @@
 	call queue_enqueue(id,ie)
 
 	allocate(ecv(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('fill_elem_area','allocation failed')
 	call connect_get_ecv(nel,ecv)
 
 	do
@@ -151,6 +152,7 @@
 !******************************************************************
 
 	subroutine floodfill_node_info(nkn,acode,ac,iareas,ainfo)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -193,7 +195,7 @@
 
 	return
    99	continue
-	stop 'error stop floodfill_node_info: iareas>ndim'
+	call error_stop('floodfill_node_info','iareas>ndim')
 	end
 
 !******************************************************************
@@ -224,6 +226,7 @@
 
 	use queue
 	use mod_connect
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -246,9 +249,9 @@
 
 	call connect_get_grade(ngr)
 	allocate(nlist(0:ngr,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('fill_node_area','allocation failed')
 	allocate(elist(0:ngr,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('fill_node_area','allocation failed')
 	call connect_get_lists(nkn,ngr,nlist,elist)
 
 	do

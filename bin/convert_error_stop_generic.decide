@@ -1,0 +1,34 @@
+# decisions for bin/convert_error_stop.py on src/utils/generic at 85f49d94
+# (line numbers of the original files), #338. mod_error_stop (exit 7): most
+# tools link this library without libshympi. The four stops that are left
+# are normal ends (clo_version, clo_usage, clo_fullusage and
+# sub_test_compatibility).
+chk_NaN.f90:745         check1Dr|NaN or value out of range
+chk_NaN.f90:793         check1Dd|NaN or value out of range
+chk_NaN.f90:843         check2Dr|NaN or value out of range
+color_utils.f90:379     test_ct|colors differ after conversion
+dts.f90:1157            monthname|error in month
+heat_util.f90:179       PSDBWB|WB greater than DB
+heat_util.f90:185       PSDBWB|temperatures not compatible
+heat_util.f90:209       PSDBDP|DP greater than DB
+heat_util.f90:229       PSDBRH|relative humidity not compatible
+heat_util.f90:262       PSDPH|data not compatible
+heat_util.f90:280       PSDBW|specific humidity not compatible
+heat_util.f90:284       PSDBW|specific humidity not compatible
+heat_util.f90:838       test_relative|wet bulb conversion
+heat_util.f90:843       test_relative|dew point conversion
+heat_util.f90:848       test_relative|specific humidity conversion
+intp.f90:149            intp_lsqr|dimension error
+intp.f90:154            intp_lsqr|ndiff must be greater than 0
+intp.f90:159            intp_lsqr|nn must be greater than ndiff
+intp.f90:252            matinv0|matrix singular
+list.f90:513            list_assert|assertion failed
+mat_util.f90:141        dmatinv|matrix singular
+mat_util.f90:233        matinv|matrix singular
+mat_util.f90:657        lsolvd|error in sorting
+mat_util.f90:782        lsqua|system not solvable
+mat_util.f90:785        lsqua|dimension error
+para.f90:1400           chkparam|error itype
+queue.f90:411           queue_test|error dequeuing
+stack.f90:450           stack_assert|assertion failed
+time_util.f90:412       convert_to_atime|error converting date

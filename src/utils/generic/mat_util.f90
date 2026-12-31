@@ -50,6 +50,7 @@
 !************************************************
 
 	subroutine dmatinv(a,ip,hv,n,nd)
+	use mod_error_stop, only: error_stop
 
 ! inversion of square matrix (no band matrix)
 !
@@ -138,12 +139,13 @@
    99	continue
 	write(6,*) 'matrix singular. cannot invert matrix'
 	write(6,*) 'i,j,amax(i,j) :',ir,j,amax
-	stop 'error stop : matinv'
+	call error_stop('dmatinv','matrix singular')
 	end
 
 !**********************************************
 
 	subroutine matinv(a,ip,hv,n,nd)
+	use mod_error_stop, only: error_stop
 !
 ! inversion of square matrix (no band matrix)
 !
@@ -230,7 +232,7 @@
    99	continue
 	write(6,*) 'matrix singular. cannot invert matrix'
 	write(6,*) 'i,j,amax(i,j) :',ir,j,amax
-	stop 'error stop : matinv'
+	call error_stop('matinv','matrix singular')
 
 	end
 
@@ -600,6 +602,7 @@
 !************************************************
 !
 	subroutine lsolvd(a,b,ip,n,m,nd,md)
+	use mod_error_stop, only: error_stop
 !
 ! solves linear system that is already diagonalizied
 !
@@ -654,12 +657,13 @@
 	return
    99	continue
 	write(6,*) 'error in sorting'
-	stop 'error stop : lsolvd'
+	call error_stop('lsolvd','error in sorting')
 	end
 !
 !************************************************
 !
 	function lsqua(a,b,ip,hv,ah,bh,iph,n,m,nd,md,nmdh)
+	use mod_error_stop, only: error_stop
 !
 ! minimum distance to origin of point on plane
 !
@@ -779,10 +783,10 @@
 	return
    99	continue
 	write(6,*) 'system not solvable'
-	stop 'error stop : lsqua'
+	call error_stop('lsqua','system not solvable')
    98	continue
 	write(6,*) 'dimension error m-lll,nmdh :',m-lll,nmdh
-	stop 'error stop : lsqua'
+	call error_stop('lsqua','dimension error')
    97	continue
 	do i=1,m
 	  b(i)=0.

@@ -67,6 +67,7 @@
 !***********************************************************
 
 	subroutine xit2xy(xx,yy,x,y,xi)
+	use mod_error_stop, only: error_stop
 
 ! given internal coordinates xi returns x/y
 
@@ -120,7 +121,7 @@
 	write(6,*) a
 	write(6,*) b
 	write(6,*) c
-	stop 'error stop xi2xy: det == 0'
+	call error_stop('xi2xy','det == 0')
 	end
 	
 !***********************************************************
@@ -210,6 +211,7 @@
 !***********************************************************
 
 	subroutine xit_start_end(iflux,alpha,xip,xis,xie,s)
+	use mod_error_stop, only: error_stop
 
 ! find start and end point of line through point xip
 !
@@ -235,14 +237,14 @@
 	if( ierr == 2 ) then
 	  write(6,*) iflux,alpha
 	  write(6,*) xip
-	  stop 'error stop xit_start_end: internal error (2)'
+	  call error_stop('xit_start_end','internal error (2)')
 	else if( ierr /= 0 ) then
 	  write(6,*) 'error computing s: ',s
 	  write(6,*) iflux,alpha
 	  write(6,*) xip
 	  write(6,*) xis
 	  write(6,*) xie
-	  stop 'error stop xit_start_end: internal error (1)'
+	  call error_stop('xit_start_end','internal error (1)')
 	end if
 
 	end

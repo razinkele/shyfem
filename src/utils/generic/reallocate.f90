@@ -44,6 +44,7 @@
 !===============================================================
 
 	subroutine mem_reallocate_i(nnew,array)
+	use mod_error_stop, only: error_stop
 
 	integer nnew
 	integer, allocatable :: array(:)
@@ -54,7 +55,7 @@
 	nold = size(array)
 
 	allocate(aux(nnew),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('mem_reallocate_i','allocation failed')
 	aux(1:nold) = array(1:nold)
         call move_alloc(aux,array)
 
@@ -63,6 +64,7 @@
 !***************************************************************
 
 	subroutine mem_extend_i(array,extend)
+	use mod_error_stop, only: error_stop
 
 	integer, allocatable :: array(:)
 	integer, allocatable ::  extend(:)
@@ -75,7 +77,7 @@
 	ntot = nold + nnew
 
 	allocate(aux(ntot),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('mem_extend_i','allocation failed')
 	aux(1:nold) = array(1:nold)
         call move_alloc(aux,array)
 	array(nold+1:ntot) = extend(1:nnew)

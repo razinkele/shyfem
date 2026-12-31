@@ -63,7 +63,8 @@
 #        shyelab   and shyplot on .shy, .ext and particle files that are cut
 #          or have a wrong header (#338)
 #        convert_error_stop.py --check: no bare error stop is left in the
-#          libraries shyutil, shyutilmpi and modules (#338)
+#          libraries generic, shyutil, shyutilmpi and modules (#338)
+#        femelab   with a month 13, with -1 layers in a record (#338)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -1277,13 +1278,25 @@ ROW_TIMEOUT=600    # a full mm_lgr.str run, as the first one above
 row 0 "" shyfem mm_lgr.str -skip_petscrc
 ROW_TIMEOUT=300
 
+echo "=== errors of src/utils/generic (exit 7, #338; exit 0 before)"
+printf '%s\n' "0 3 957839 4 1 1 11" "20090101 0" "2 2 0. 0. 1. 1. -999." \
+  "salinity" "4 1" "1. 2. 3. 4." "3600 3 957839 4 1 1 11" "20090101 0" \
+  "2 2 0. 0. 1. 1. -999." "salinity" "4 -1" "1. 2. 3. 4."  > gen_lmax.fem
+sed 's/^4 -1$/4 1/' gen_lmax.fem                    > gen_good.fem
+row 0 "time records read" femelab -tmin 2009-01-01 gen_good.fem
+row 7 "error stop date2j: month" femelab -tmin 2009-13-45 gen_good.fem
+row 0 "" femelab -split gen_good.fem
+row 7 "error stop fem_file_write_header: lmax < 1" femelab -split gen_lmax.fem
+
 echo "=== no bare error stop in the libraries that were converted (#338)"
 # a new  stop 'error stop ...'  there would exit 0 again: use error_stop of
-# mod_error_stop in shyutil, shympi_abort_internal in the other two
+# mod_error_stop in shyutil and generic, shympi_abort_internal in the
+# other two (errorstop.f90 holds the routine itself and its texts)
 CES="$HERE/../../../bin/convert_error_stop.py"
 UTL="$HERE/../../../src/utils"
 none="total: 0 converted, 0 left for a decision"
 row 0 "$none" python3 "$CES" --check "$UTL"/shyutil/*.f90
+row 0 "$none" python3 "$CES" --check $(ls "$UTL"/generic/*.f90 | grep -v '/errorstop.f90$')
 row 0 "$none" python3 "$CES" --check --abort "$UTL"/shyutilmpi/*.f90
 row 0 "$none" python3 "$CES" --check --abort "$UTL"/modules/*.f90
 

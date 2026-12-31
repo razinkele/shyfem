@@ -301,6 +301,18 @@ def call_text(alias, name, text, abort):
     return "call %s('%s','%s')" % (alias, name, text)
 
 
+def cpp_depth(lines):
+    """per line: how many #if blocks of the preprocessor it is in"""
+    out, d = [], 0
+    for l in lines:
+        if re.match(r"#\s*endif\b", l):
+            d -= 1
+        out.append(d)
+        if re.match(r"#\s*if", l):
+            d += 1
+    return out
+
+
 def abort_calls(masked):
     """per line, for each character: is it in a call of shympi_abort_internal?
     (the call may go on over lines, and over comments between them)"""
@@ -499,11 +511,15 @@ def convert(path, args, decisions):
         if fn == base and (fn, ln) not in used:
             listed.append((ln, "", "decision not applied: no stop on this line"))
     # the import lines
+    cpp = cpp_depth(lines)
     for hs, (sc, use) in inserted.items():
         j = sc.start
         j = last_line(lines, masked, j, fixed)
-        if sc.uses:
-            last = max(u[0] for u in sc.uses)
+        # a use inside an #if of the routine does not count: the import
+        # would be compiled only with it
+        uses = [u[0] for u in sc.uses if cpp[u[0]] <= cpp[sc.start]]
+        if uses:
+            last = max(uses)
             ind = re.match(r"[ \t]*", lines[last]).group(0) or "\t"
             last = last_line(lines, masked, last, fixed)        # continued use
         else:

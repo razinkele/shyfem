@@ -160,6 +160,7 @@
 ! example: PSDBWB uses DB and WB to compute DP,PV,W,H,V,RH
 
       SUBROUTINE PSDBWB(DB,WB,DP,PB,PV,W,H,V,RH)
+      use mod_error_stop, only: error_stop
       implicit none
       real DB,WB,DP,PB,PV,W,H,V,RH
       real PVP,HDB0,WB1,WSTAR,HL,CH,EX
@@ -176,13 +177,13 @@
 	  END IF
     1 WRITE(*,10)DB,WB
    10 FORMAT(5X,'ERROR IN PSDBWB : DB=',F6.2,'  WB=',F6.2,'   WB greater than DB')
-      STOP
+      call error_stop('PSDBWB','WB greater than DB')
     7 HDB0=1.006*DB
       WB1=WBFF(0.0,DB)
       IF (WB .GE. WB1) GO TO 5
       WRITE(*,11)DB,WB
    11 FORMAT(5X,'ERROR IN PSDBWB : DB=',F6.2,'  WB=',F6.2,'   temperatures not compatible')
-      STOP
+      call error_stop('PSDBWB','temperatures not compatible')
     4 PV=PVP
       GO TO 3
     5 WSTAR=0.62198*PVP/(PB-PVP)
@@ -199,6 +200,7 @@
       END
       
       SUBROUTINE PSDBDP(DB,WB,DP,PB,PV,W,H,V,RH)
+      use mod_error_stop, only: error_stop
       implicit none
       real DB,WB,DP,PB,PV,W,H,V,RH
       real PVS
@@ -206,7 +208,7 @@
       IF(DP .LE. DB) GO TO 1
       WRITE(*,10)DB,DP
    10 FORMAT(5X,'ERROR IN PSDBDP : DB=',F6.2,'  DP=',F6.2,'   DP greater than DB')
-      STOP
+      call error_stop('PSDBDP','DP greater than DB')
     1 PV=PVSF(DP)
       PVS=PVSF(DB)
       RH=PV/PVS*100.
@@ -218,6 +220,7 @@
       END
       
       SUBROUTINE PSDBRH(DB,WB,DP,PB,PV,W,H,V,RH)
+      use mod_error_stop, only: error_stop
       implicit none
       real DB,WB,DP,PB,PV,W,H,V,RH
       real PVS,X
@@ -226,7 +229,7 @@
       IF (RH .GE. 0.001 .AND. RH .LE. 100) GO TO 1
       WRITE(*,11)DB,RH
    11 FORMAT(5X,'ERROR IN PSDBRH : DB=',F6.2,'  RH=',F6.2,'   relative humidity not compatible')
-      STOP
+      call error_stop('PSDBRH','relative humidity not compatible')
     1 PVS=PVSF(DB)
       X=RH-100.
 	  !      IF (ABS(X)-0.09)10,10,20 !ARITHMETIC IF
@@ -249,6 +252,7 @@
       END
       
       SUBROUTINE PSDPH(DB,WB,DP,PB,PV,W,H,V,RH)
+      use mod_error_stop, only: error_stop
       implicit none
       real DB,WB,DP,PB,PV,W,H,V,RH
       real H2,PWS
@@ -259,7 +263,7 @@
       IF(H .GE. H2)GO TO 1
       WRITE(*,10)DP,H
    10 FORMAT(5X,'ERROR IN PSDPH : DP=',F6.2,'  H=',F6.3,'   data not compatible')
-      STOP
+      call error_stop('PSDPH','data not compatible')
     1 DB=(H-2501*W)/(1.006+1.83*W)
       WB=WBFF(W,DB)
       V=8314.32/28.9645*(DB+273.16)*(1.+1.6078*W)/PB
@@ -269,6 +273,7 @@
       END
       
       SUBROUTINE PSDBW(DB,WB,DP,PB,PV,W,H,V,RH)
+      use mod_error_stop, only: error_stop
       implicit none
       real DB,WB,DP,PB,PV,W,H,V,RH
       real XS
@@ -277,11 +282,11 @@
       IF(W .GE. 1.E-07)GO TO 2
       WRITE(*,11)DB,W
    11 FORMAT(5X,'ERROR IN PSDBW : DB=',F6.2,' W=',E10.3,'   specific humidity not compatible')
-      STOP
+      call error_stop('PSDBW','specific humidity not compatible')
     2 XS=0.62198*PVSF(DB)/(PB-PVSF(DB))
       IF (W .LE. XS)GO TO 3
       WRITE(*,11)DB,W
-      STOP
+      call error_stop('PSDBW','specific humidity not compatible')
     3 H=1.006*DB+(2501.+1.83*DB)*W
       V=8314.32/28.9645*(DB+273.16)*(1.+1.6078*W)/PB
       PV=W*PB/(0.62198+W)
@@ -604,6 +609,7 @@
 !***********************************************************************
 
 	subroutine sh2rh(t,pp,sh,rh)
+	use mod_error_stop, only: error_stop
 
 ! compute rel. hum from specific hum.
 
@@ -619,7 +625,7 @@
 
         real p,taux,es,e,lne,gamma,delta,ed,w,ws
 
-	if( pp < 800 .or. pp > 1200 ) stop 'error stop sh2rh: pressure'
+	if( pp < 800 .or. pp > 1200 ) call error_stop('sh2rh','pressure')
 
 	p = 101.3
 	p = pp / 10.
@@ -634,6 +640,7 @@
 !***********************************************************************
 
 	subroutine rh2sh(t,pp,rh,sh)
+	use mod_error_stop, only: error_stop
 
 ! compute specific hum from rel. hum.
 
@@ -649,7 +656,7 @@
 
         real p,taux,es,e,lne,gamma,delta,ed,w,ws
 
-	if( pp < 800 .or. pp > 1200 ) stop 'error stop sh2rh: pressure'
+	if( pp < 800 .or. pp > 1200 ) call error_stop('sh2rh','pressure')
 
 	p = 101.3
 	p = pp / 10.
@@ -816,6 +823,7 @@
 !***********************************************************************
 
 	subroutine test_relative
+	use mod_error_stop, only: error_stop
 
 ! for rh >= 14 error in rh is less than 1 %
 
@@ -835,17 +843,17 @@
 	  call wb2rh(ta,pp,val,rh1)
 	  diff = abs(rh-rh1)
 	  write(6,*) i,val,rh,diff
-	  if( diff > eps ) stop
+	  if( diff > eps ) call error_stop('test_relative','wet bulb conversion')
 	  call rh2dp(ta,pp,rh,val)
 	  call dp2rh(ta,pp,val,rh1)
 	  diff = abs(rh-rh1)
 	  write(6,*) i,val,rh,diff
-	  if( diff > eps ) stop
+	  if( diff > eps ) call error_stop('test_relative','dew point conversion')
 	  call rh2sh(ta,pp,rh,val)
 	  call sh2rh(ta,pp,val,rh1)
 	  diff = abs(rh-rh1)
 	  write(6,*) i,val,rh,diff
-	  if( diff > eps ) stop
+	  if( diff > eps ) call error_stop('test_relative','specific humidity conversion')
 	end do
 
 	end

@@ -66,13 +66,14 @@
 !================================================================
 
 	subroutine histo_alloc(nbin)
+	use mod_error_stop, only: error_stop
 
 	integer nbin
 	integer ierr
 
 	if( ncbin /= 0 ) deallocate(icount,abin)
 	allocate(icount(ncbin+1),abin(ncbin),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('histo_alloc','allocation failed')
 	ncbin = nbin
 	icount = 0
 

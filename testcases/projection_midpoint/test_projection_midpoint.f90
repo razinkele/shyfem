@@ -21,7 +21,8 @@
 ! Build + run:
 !   cd testcases/projection_midpoint && make check
 ! or directly:
-!   gfortran ../../src/utils/generic/projection.f90 \
+!   gfortran ../../src/utils/generic/errorstop.f90 \
+!            ../../src/utils/generic/projection.f90 \
 !            test_projection_midpoint.f90 -o test_projection_midpoint
 !   ./test_projection_midpoint      (exit code 0 = all passed, 1 = failure)
 !

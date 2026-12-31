@@ -95,6 +95,7 @@
 !==================================================================
 
 	subroutine connect_internal_allocate(nkn_l,nel_l,ngr_l,nen3v_l)
+	use mod_error_stop, only: error_stop
 
 	integer nkn_l,nel_l,ngr_l
 	integer nen3v_l(3,nel_l)
@@ -117,23 +118,23 @@
 	ngr = ngr_l
 
 	allocate(nen3v(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('connect_internal_allocate','allocation failed')
 	allocate(nlist(0:ngr,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('connect_internal_allocate','allocation failed')
 	allocate(elist(0:ngr,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('connect_internal_allocate','allocation failed')
 	allocate(bound(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('connect_internal_allocate','allocation failed')
 	allocate(ecv(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('connect_internal_allocate','allocation failed')
 	allocate(kant(2,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('connect_internal_allocate','allocation failed')
 
 	ierrors = 0
 	allocate(kerrors(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('connect_internal_allocate','allocation failed')
 	allocate(iperrors(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('connect_internal_allocate','allocation failed')
 	kerrors = 0
 	iperrors = 0
 
@@ -203,6 +204,7 @@
 !******************************************************************
 
 	subroutine connect_internal_check(text,nkn_l,nel_l,ngr_l)
+	use mod_error_stop, only: error_stop
 
 	character*(*) text
 	integer nkn_l,nel_l,ngr_l
@@ -211,7 +213,7 @@
 
 	if( ngr == 0 ) then
 	  write(6,*) trim(text)
-	  stop 'error stop connect_internal_check: no initialization'
+	  call error_stop('connect_internal_check','no initialization')
 	end if
 
 	berror = .false.
@@ -225,7 +227,7 @@
 	  write(6,*) 'nkn: ',nkn_l,nkn
 	  write(6,*) 'nel: ',nel_l,nel
 	  write(6,*) 'ngr: ',ngr_l,ngr
-	  stop 'error stop connect_internal_check: incompatible parameters'
+	  call error_stop('connect_internal_check','incompatible parameters')
 	end if
 
 	end
@@ -265,6 +267,7 @@
 !******************************************************************
 
 	subroutine make_grade(nkn,nel,nen3v,ngr,ierr)
+	use mod_error_stop, only: error_stop
 
 ! makes grade ngr - also computes ngrade and egrade
 
@@ -284,9 +287,9 @@
 	ierr = 0
 
 	allocate(ngrade(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('make_grade','allocation failed')
 	allocate(egrade(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('make_grade','allocation failed')
 
 	egrade = 0
 
@@ -299,7 +302,7 @@
 
 	ngr = 1 + maxval(egrade)
 	allocate(nalist(2*ngr,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('make_grade','allocation failed')
 	!write(6,*) 'ngr estimate: ',ngr
 	
 	ngrade = 0
@@ -332,12 +335,13 @@
 	contains
 
 	subroutine insert_in_list(k1,k2)
+	use mod_error_stop, only: error_stop
 	integer k1,k2
 	integer n,i
 	n = ngrade(k1)
 	if( any( nalist(1:n,k1) == k2 ) ) return
 	n = n + 1
-	if( n > 2*ngr ) stop 'error stop make_grade: ngr'
+	if( n > 2*ngr ) call error_stop('make_grade','ngr')
 	nalist(n,k1) = k2
 	ngrade(k1) = n
 	end subroutine insert_in_list
@@ -371,6 +375,7 @@
 !*******************************************************************
 
 	subroutine sort_ne_lists
+	use mod_error_stop, only: error_stop
 
 ! sorts element and node list
 !
@@ -530,29 +535,29 @@
 	write(6,*) elist(0,k),nlist(0,k)
 	write(6,*) elist(1:ne,k)
 	write(6,*) nlist(1:nn,k)
-	stop 'error stop sort_ne_lists: inconsistency'
+	call error_stop('sort_ne_lists','inconsistency')
    92	continue
 	write(6,*) 'inconsistency in node list: ',k,nn,ne
 	write(6,*) nlaux(1:ne)
-	stop 'error stop sort_ne_lists: inconsistency'
+	call error_stop('sort_ne_lists','inconsistency')
    97	continue
 	write(6,*) 'phase: ',trim(text)
 	write(6,*) 'zeros in list: ',k
 	write(6,*) nn,ne,naux
 	call info('checking nodes',k)
-	stop 'error stop sort_ne_lists: zeros'
+	call error_stop('sort_ne_lists','zeros')
    98	continue
 	write(6,*) 'phase: ',trim(text)
 	write(6,*) 'k,i: ',k,i
 	write(6,*) 'kn,kb not consistent: ',ie,iee,kn,kb
 	call info('checking nodes',k)
-	stop 'error stop sort_ne_lists: inconsistency'
+	call error_stop('sort_ne_lists','inconsistency')
    99	continue
 	write(6,*) 'phase: ',trim(text)
 	write(6,*) 'error in list'
 	write(6,*)  'ie,iee: ',ie,iee
 	call info('on error',k)
-	stop 'error stop sort_ne_lists: generic'
+	call error_stop('sort_ne_lists','generic')
 
 	contains
 
@@ -579,6 +584,7 @@
 !*******************************************************************
 
 	subroutine make_bound
+	use mod_error_stop, only: error_stop
 
 ! makes bound - indicator of boundary nodes
 
@@ -595,7 +601,7 @@
 	    bound(k) = 1
 	  else if( n /= 0 ) then
 	    write(6,*) k,n
-	    stop 'error stop make_bound: error in connectivity'
+	    call error_stop('make_bound','error in connectivity')
 	  end if
 	end do
 
@@ -626,6 +632,7 @@
 !*******************************************************************
 
 	subroutine make_ecv
+	use mod_error_stop, only: error_stop
 
 ! makes neighbor information of elements
 
@@ -662,7 +669,7 @@
 	    write(6,*) ie,ii,iee,bbound
 	    write(6,*) ie,ecv(:,ie)
 	    if( iee > 0 ) write(6,*) iee,ecv(:,iee)
-	    stop 'error stop make_ecv: checking ecv'
+	    call error_stop('make_ecv','checking ecv')
 	  end do
 	end do
 
@@ -760,58 +767,63 @@
 	end
 
 	function kbhnd(ie,k)
+	use mod_error_stop, only: error_stop
 	integer kbhnd
 	integer ie,k
 	integer ii
-	if( ie == 0 ) stop 'error stop kbhnd: ie==0'
+	if( ie == 0 ) call error_stop('kbhnd','ie==0')
 	do ii=1,3
 	  if( nen3v(ii,ie) == k ) exit
 	end do
-	if( ii > 3 ) stop 'error stop kbhnd: node not found'
+	if( ii > 3 ) call error_stop('kbhnd','node not found')
 	ii = 1 + mod(ii+1,3)
 	kbhnd = nen3v(ii,ie)
 	end
 
 	function knext(ie,k)
+	use mod_error_stop, only: error_stop
 	integer knext
 	integer ie,k
 	integer ii
-	if( ie == 0 ) stop 'error stop knext: ie==0'
+	if( ie == 0 ) call error_stop('knext','ie==0')
 	do ii=1,3
 	  if( nen3v(ii,ie) == k ) exit
 	end do
-	if( ii > 3 ) stop 'error stop knext: node not found'
+	if( ii > 3 ) call error_stop('knext','node not found')
 	ii = 1 + mod(ii,3)
 	knext = nen3v(ii,ie)
 	end
 	
 	function ibhnd(ie,k)
+	use mod_error_stop, only: error_stop
 	integer ibhnd
 	integer ie,k
 	integer ii
-	if( ie == 0 ) stop 'error stop ibhnd: ie==0'
+	if( ie == 0 ) call error_stop('ibhnd','ie==0')
 	do ii=1,3
 	  if( nen3v(ii,ie) == k ) exit
 	end do
-	if( ii > 3 ) stop 'error stop ibhnd: node not found'
+	if( ii > 3 ) call error_stop('ibhnd','node not found')
 	ii = 1 + mod(ii+1,3)
 	ibhnd = ii
 	end
 
 	function inext(ie,k)
+	use mod_error_stop, only: error_stop
 	integer inext
 	integer ie,k
 	integer ii
-	if( ie == 0 ) stop 'error stop inext: ie==0'
+	if( ie == 0 ) call error_stop('inext','ie==0')
 	do ii=1,3
 	  if( nen3v(ii,ie) == k ) exit
 	end do
-	if( ii > 3 ) stop 'error stop inext: node not found'
+	if( ii > 3 ) call error_stop('inext','node not found')
 	ii = 1 + mod(ii,3)
 	inext = ii
 	end
 
 	subroutine exchange_item(k,item,jp,list)
+	use mod_error_stop, only: error_stop
 	integer k,item,jp
 	integer list(ngr)
 	integer j,iaux
@@ -819,7 +831,7 @@
 	if( j == 0 ) then
 	  write(6,*) 'looking for: ',item
 	  call info('looking for item in exchange_item',k)
-	  stop 'error stop exchange_item: cannot find item'
+	  call error_stop('exchange_item','cannot find item')
 	end if
 	if( j == jp ) return
 	iaux = list(j)
@@ -840,6 +852,7 @@
 	end
 
 	subroutine insert_item_in_list(k,item,list)
+	use mod_error_stop, only: error_stop
 	integer k,item
 	integer list(0:ngr,nkn)
 	integer n,i
@@ -852,7 +865,7 @@
 	if( n > ngr ) then
 	  write(6,*) n,ngr,k,item
 	  write(6,*) list(0:ngr,k)
-	  stop 'error stop insert_item_in_list: n>ngr'
+	  call error_stop('insert_item_in_list','n>ngr')
 	end if
 	list(n,k) = item
 	list(0,k) = n

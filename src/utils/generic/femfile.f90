@@ -240,6 +240,7 @@
 ! writes first header of fem file
 
 	use fem_file
+	use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -285,10 +286,10 @@
  1000	format(i20,i4,i8,i12,i6,i4,i6)
    98	continue
 	write(6,*) 'lmax = ',lmax
-	stop 'error stop fem_file_write_header: lmax < 1'
+	call error_stop('fem_file_write_header','lmax < 1')
    99	continue
 	write(6,*) 'nvers = ',nvers
-	stop 'error stop fem_file_write_header: nvers'
+	call error_stop('fem_file_write_header','nvers')
 	end
 
 !************************************************************
@@ -766,6 +767,7 @@
 
 	subroutine fem_file_read_params(iformat,iunit,dtime,nvers,np,lmax    &
                            &              ,nvar,ntype,datetime,ierr)
+        use mod_error_stop, only: error_stop
 
 ! reads and checks params of next header
 
@@ -834,10 +836,10 @@
 	return
    98	continue
 	write(6,*) 'impossible combination: nvers,ntype: ',nvers,ntype
-	stop 'error stop fem_file_read_params: nvers and ntype'
+	call error_stop('fem_file_read_params','nvers and ntype')
    99	continue
 	write(6,*) 'impossible unit number: ',iunit
-	stop 'error stop fem_file_read_params: iunit'
+	call error_stop('fem_file_read_params','iunit')
 	end
 
 !************************************************************
@@ -1257,6 +1259,7 @@
 !************************************************************
 
 	subroutine fem_get_first_and_last(iformat,iunit,nrec,afirst,alast)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1280,7 +1283,7 @@
 
 	if( ierr > 0 ) then
 	  write(6,*) 'ierr = ',ierr,'  nrec = ',nrec
-	  stop 'error stop fem_get_first_and_last: read error'
+	  call error_stop('fem_get_first_and_last','read error')
 	end if
 
 	rewind(iunit)
@@ -1324,6 +1327,7 @@
 !************************************************************
 
 	subroutine fem_file_string2time0(string,atime)
+	use mod_error_stop, only: error_stop
 
 ! converts string to time stamp
 !
@@ -1356,7 +1360,7 @@
         write(6,*) '    format should be YYYY-MM-DD::hh:mm:ss'
         write(6,*) '    possible also YYYY-MM-DD[::hh[:mm[:ss]]]'
         write(6,*) '    or it should be an integer (relative time)'
-	stop 'error stop fem_file_string2time: conversion error'
+	call error_stop('fem_file_string2time','conversion error')
 	end
 
 !************************************************************
@@ -1464,6 +1468,7 @@
 !************************************************************
 
         subroutine fem_file_set_ntype(ntype,ipos,ival)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1477,7 +1482,7 @@
         imax = nint(log10(float(ntype)))
         imax = max(imax+2,ipos)
         allocate(itype(imax),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('fem_file_set_ntype','allocation failed')
 	call fem_file_to_itype(ntype,imax,itype)
         itype(ipos) = ival
 	call fem_file_from_itype(ntype,imax,itype)

@@ -49,6 +49,7 @@
 !==============================================================
 
 	subroutine custom_dates_init(atime,file)
+	use mod_error_stop, only: error_stop
 
 	double precision atime
 	character*(*) file
@@ -64,7 +65,7 @@
 
 	call get_custom_dates(file,0,ndim,restime)
 	allocate(restime(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('custom_dates_init','allocation failed')
 	call get_custom_dates(file,ndim,ndate,restime)
 
 	write(6,*) 'custom dates used: ',ndate,'  ',trim(file)
@@ -128,6 +129,7 @@
 ! gets dates from file and converts them to absolute time
 
 	use iso8601
+	use mod_error_stop, only: error_stop
 
 	character*(*) file
 	integer ndim		!ndim==0 => check how many dates are given
@@ -153,7 +155,7 @@
 
 	if( ios /= 0 ) then
 	  write(6,*) 'cannot open custom reset file: ',trim(file)
-	  stop 'error stop get_custom_dates: opening file'
+	  call error_stop('get_custom_dates','opening file')
 	else if( .not. bcheck ) then
 	  write(6,*) 'reading custom reset file: ',trim(file)
 	end if
@@ -177,7 +179,7 @@
               write(6,*) 'parse error in date string:'
               write(6,*) 'line: ',trim(line)
               write(6,*) 'file: ',trim(file)
-	      stop 'error stop get_custom_dates: parse error'
+	      call error_stop('get_custom_dates','parse error')
             end if
 	  end if
 
@@ -185,7 +187,7 @@
 	  if( bcheck ) cycle
 	  if( n > ndim ) then
 	    write(6,*) 'n,ndim: ',n,ndim
-	    stop 'error stop get_custom_dates: dimension error ndim'
+	    call error_stop('get_custom_dates','dimension error ndim')
 	  end if
 
 	  call dts_to_abs_time(date,time,atime)
@@ -196,7 +198,7 @@
 	  write(6,*) 'read error...'
 	  write(6,*) 'file: ',trim(file)
 	  write(6,*) 'line number: ',nline
-	  stop 'error stop get_custom_dates: read error'
+	  call error_stop('get_custom_dates','read error')
 	end if
 
 	close(iu)
@@ -212,7 +214,7 @@
 	    write(6,*) trim(line)
 	    if( atime <= atime_old ) then
 	      write(6,*) 'times in custom reset must be ascending...'
-	      stop 'error stop get_custom_dates: wrong order'
+	      call error_stop('get_custom_dates','wrong order')
 	    end if
 	  end do
 	end if
