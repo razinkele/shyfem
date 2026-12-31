@@ -71,7 +71,7 @@ OBJS_TIME = ncf_tutil.o iso8601.o subdts.o
 
 # Build iso8601.o from the canonical source in src/utils/generic/
 # (was a local subiso8601.f90 copy; deduplicated 2026-04-19).
-iso8601.o: ../../../utils/generic/iso8601.f90
+iso8601.o: ../../../utils/generic/iso8601.f90 mod_error_stop.mod
 	$(F77) -c $(FFLAGS) $< -o $@
 OBJS_BGC += $(OBJS_TIME) mod_physical_constants.o
 

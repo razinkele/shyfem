@@ -484,6 +484,7 @@
 !**********************************************************************
 
         subroutine gb_init(fuse)
+        use mod_error_stop, only: error_stop
 
 ! intializes gaus-boaga routines
 !
@@ -506,7 +507,7 @@
             lambda0 = 15.
             x0 = 2520000.
           case default
-            stop 'error stop gb_init: fuse'
+            call error_stop('gb_init','fuse')
         end select
 
         xtrans0 = 0.		! change origin of gb coordinates
@@ -879,6 +880,7 @@
 !**********************************************************************
 
         subroutine utm_set_zone(zone)
+        use mod_error_stop, only: error_stop
 
 ! changes zone of UTM - must have already been initialized
 
@@ -888,7 +890,7 @@
 
         if( zone < 1 .OR. zone > 60 ) then
             write(6,*) 'zone = ',zone
-            stop 'error stop utm_set_zone: zone out of bounds [1-60]'
+            call error_stop('utm_set_zone','zone out of bounds [1-60]')
         end if
 
         utm_zone = zone
@@ -914,6 +916,7 @@
 !**********************************************************************
 
         subroutine utm_compute_zone(lon,zone)
+        use mod_error_stop, only: error_stop
 
 ! computes and sets zone of UTM given longitude
 
@@ -926,7 +929,7 @@
 
         if( lon < -180. .OR. lon > 180. ) then
             write(6,*) 'lon = ',lon
-            stop 'error stop utm_compute_zone: lon out of bounds'
+            call error_stop('utm_compute_zone','lon out of bounds')
         end if
 
         long = 180 + lon
@@ -939,6 +942,7 @@
 !**********************************************************************
 
         subroutine utm_compute_band(lat,band)
+        use mod_error_stop, only: error_stop
 
 ! computes band of UTM given latitude (no exceptions)
 
@@ -953,7 +957,7 @@
 
         if( lat < -80. .OR. lat > 84. ) then
             write(6,*) 'lat = ',lat
-            stop 'error stop utm_compute_band: lat out of bounds'
+            call error_stop('utm_compute_band','lat out of bounds')
         end if
 
         lati = 80 + lat
@@ -1132,6 +1136,7 @@
 !*******************************************************************
 
         subroutine proj_set_ellipse(a,aux)
+        use mod_error_stop, only: error_stop
 
 ! sets parameters for ellipse
 !
@@ -1165,7 +1170,7 @@
             phi = sqrt( 1. - aux*aux )
         else
             write(6,*) 'second variable: ',aux
-            stop 'error stop proj_set_ellipse: 2. var out of range'
+            call error_stop('proj_set_ellipse','2. var out of range')
         end if
 
 ! now compute all parameters
@@ -1187,7 +1192,7 @@
 
         if( rflat < 290. .OR. rflat > 310. ) then
             write(6,*) 'inverse flattening: ',rflat
-            stop 'error stop proj_set_ellipse: variable out of range'
+            call error_stop('proj_set_ellipse','variable out of range')
         end if
         	
         end subroutine proj_set_ellipse
@@ -1256,6 +1261,7 @@
 !*******************************************************************
 
         function phi2(ts)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -1282,7 +1288,7 @@
             end if
         end do
 
-        stop 'error stop phi2: could not converge'
+        call error_stop('phi2','could not converge')
 
         end function phi2
 
@@ -1453,6 +1459,7 @@
 ! UTM: Venice is in zone 33, central meridian is 15
 
         use projection
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -1503,7 +1510,7 @@
             call lcc_trans(xtrans,ytrans)
           case default
             write(6,*) 'iproj = ',iproj
-            stop 'error stop init_coords: unknown projection'
+            call error_stop('init_coords','unknown projection')
         end select
 
         proj = iproj
@@ -1517,6 +1524,7 @@
 ! conversion of coordinates
 
         use projection
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -1546,7 +1554,7 @@
                 call apply_coords(n,xc,yc,xg,yg,lcc_c2g)
               case default
                 write(6,*) 'proj = ',proj
-		stop 'error stop convert_coords: no such projection'
+		call error_stop('convert_coords','no such projection')
             end select
 
           case ( -1 )              	!geo to cart
@@ -1567,11 +1575,11 @@
                 call apply_coords(n,xg,yg,xc,yc,lcc_g2c)
               case default
                 write(6,*) 'proj = ',proj
-		stop 'error stop convert_coords: no such projection'
+		call error_stop('convert_coords','no such projection')
             end select
 
           case default
-            stop 'error stop convert_coords: unknown mode'
+            call error_stop('convert_coords','unknown mode')
         end select
 
         end subroutine convert_coords
@@ -1609,6 +1617,7 @@
 !*******************************************************************
         	
         function proj_ran1(idum)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -1649,7 +1658,7 @@
         j=1+(ndim*ix3)/m3
         if(j > ndim .OR. j < 1) then
             write(6,*) j
-            stop 'error stop proj_ran1: internal error'
+            call error_stop('proj_ran1','internal error')
         end if
 
         proj_ran1=r(j)

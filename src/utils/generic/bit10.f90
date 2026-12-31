@@ -35,6 +35,7 @@
 !*******************************************************************
 
         function bit10_internal(iflag,ipos,inew)
+        use mod_error_stop, only: error_stop
 
 ! internal routine - do not call directly
 
@@ -56,7 +57,7 @@
 	bit10_internal = ibit
 
 	if( inew < 0 ) return
-	if( inew > 9 ) stop 'error stop bit10_internal: inew'
+	if( inew > 9 ) call error_stop('bit10_internal','inew')
 
 	iflag = iflag + ifact * ( inew - ibit )
 

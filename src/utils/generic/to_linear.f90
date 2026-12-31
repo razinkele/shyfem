@@ -74,6 +74,7 @@
 !************************************************************************
 
         subroutine vals2linear(nlvddi,n,m,il,vals,rlin,nlin)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -102,12 +103,13 @@
 	return
    99	continue
 	write(6,*) nl,ne,nlin
-	stop 'error stop vals2linear: nl>nlin'
+	call error_stop('vals2linear','nl>nlin')
         end
 
 !************************************************************************
 
         subroutine linear2vals(nlvddi,n,m,il,vals,rlin,nlin)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -132,17 +134,18 @@
           end do
         end do
 
-	if( nl /= nlin ) stop 'error stop linear2vals: nl/=nlin'
+	if( nl /= nlin ) call error_stop('linear2vals','nl/=nlin')
 
 	return
    99	continue
 	write(6,*) nl,ne,nlin
-	stop 'error stop linear2vals: nl>nlin'
+	call error_stop('linear2vals','nl>nlin')
         end
 
 !************************************************************************
 
         subroutine dvals2linear(nlvddi,n,m,il,vals,rlin,nlin)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -171,12 +174,13 @@
 	return
    99	continue
 	write(6,*) nl,ne,nlin
-	stop 'error stop dvals2linear: nl>nlin'
+	call error_stop('dvals2linear','nl>nlin')
         end
 
 !************************************************************************
 
         subroutine dlinear2vals(nlvddi,n,m,il,vals,rlin,nlin)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -201,17 +205,18 @@
           end do
         end do
 
-	if( nl /= nlin ) stop 'error stop dlinear2vals: nl/=nlin'
+	if( nl /= nlin ) call error_stop('dlinear2vals','nl/=nlin')
 
 	return
    99	continue
 	write(6,*) nl,ne,nlin
-	stop 'error stop dlinear2vals: nl>nlin'
+	call error_stop('dlinear2vals','nl>nlin')
         end
 
 !************************************************************************
 
         subroutine linear2read(iunit,nlvddi,n,il,vals,ierr)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -228,7 +233,7 @@
 
         call count_linear(nlvddi,n,m,il,nlin)
         allocate(rlin(nlin),stat=ierr_alloc)
-        if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+        if( ierr_alloc /= 0 ) call error_stop('linear2read','allocation failed')
         read(iunit,iostat=ierr) (rlin(i),i=1,nlin)
         call linear2vals(nlvddi,n,m,il,vals,rlin,nlin)
 
@@ -237,6 +242,7 @@
 !************************************************************************
 
         subroutine linear2write(iunit,nlvddi,n,il,vals,ierr)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -253,7 +259,7 @@
 
         call count_linear(nlvddi,n,m,il,nlin)
         allocate(rlin(nlin),stat=ierr_alloc)
-        if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+        if( ierr_alloc /= 0 ) call error_stop('linear2write','allocation failed')
         call vals2linear(nlvddi,n,m,il,vals,rlin,nlin)
         write(iunit,iostat=ierr) (rlin(i),i=1,nlin)
 

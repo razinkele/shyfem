@@ -81,6 +81,7 @@
 !*************************************************************
 
 	subroutine ts_get_file_info(file,nvar)
+	use mod_error_stop, only: error_stop
 
 ! get info on number of variables in time series file (TS)
 !
@@ -105,7 +106,7 @@
 	if( iunit <= 0 ) return
 
 	allocate(f(nvar),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call error_stop('ts_get_file_info','allocation failed')
 
 	do i=1,3
 	  call ts_read_next_record(iunit,nvar,dtime,f,datetime,ierr)
@@ -514,6 +515,7 @@
 !*************************************************************
 
 	subroutine ts_parse_keyword(iunit,line,datetime,info)
+	use mod_error_stop, only: error_stop
 
 ! parses keyword
 
@@ -542,7 +544,7 @@
 	  write(6,*) 'not recognized keyword: ',key
 	  write(6,*) 'file open at unit: ',iunit
 	  write(6,*) 'file name: ',file
-	  stop 'error stop ts_parse_keyword: not recognized keyword'
+	  call error_stop('ts_parse_keyword','not recognized keyword')
 	end if
 
 	end

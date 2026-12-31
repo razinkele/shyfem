@@ -493,6 +493,7 @@
 !**********************************************************
 
 	subroutine create_permutation(n,index)
+	use mod_error_stop, only: error_stop
 
 ! creates permuted index
 
@@ -524,7 +525,7 @@
 ! from here test routines
 
 	if( .not. is_permutation(n,index) ) then
-	  stop 'error stop create_permutation: index'
+	  call error_stop('create_permutation','index')
 	end if
 
 	!do i=1,n
@@ -616,6 +617,7 @@
 !**********************************************************
 
 	subroutine test_sort_real_indirect(n)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -641,7 +643,7 @@
 	  n2 = index(i)
 	  if( ra(n2) < ra(n1) ) then
 	    write(6,*) i,ra(n1),ra(n2)
-	    stop 'error stop test_int_direct: not sorted'
+	    call error_stop('test_int_direct','not sorted')
 	  end if
 	  if( bwrite ) write(6,*) i,ra(n2)
 	end do
@@ -653,6 +655,7 @@
 !**********************************************************
 
 	subroutine test_sort_int_indirect(n)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -678,7 +681,7 @@
 	  n2 = index(i)
 	  if( ra(n2) < ra(n1) ) then
 	    write(6,*) i,ra(n1),ra(n2)
-	    stop 'error stop test_int_direct: not sorted'
+	    call error_stop('test_int_direct','not sorted')
 	  end if
 	  if( bwrite ) write(6,*) i,ra(n2)
 	end do
@@ -690,6 +693,7 @@
 !**********************************************************
 
 	subroutine test_sort_int_direct(n)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -712,7 +716,7 @@
 	do i=2,n
 	  if( ra(i) < ra(i-1) ) then
 	    write(6,*) i,ra(i-1),ra(i)
-	    stop 'error stop test_int_direct: not sorted'
+	    call error_stop('test_int_direct','not sorted')
 	  end if
 	  if( bwrite ) write(6,*) i,ra(i)
 	end do
@@ -724,6 +728,7 @@
 !**********************************************************
 
 	subroutine test_sort_real_direct(n)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -746,7 +751,7 @@
 	do i=2,n
 	  if( ra(i) < ra(i-1) ) then
 	    write(6,*) i,ra(i-1),ra(i)
-	    stop 'error stop test_int_direct: not sorted'
+	    call error_stop('test_int_direct','not sorted')
 	  end if
 	  if( bwrite ) write(6,*) i,ra(i)
 	end do

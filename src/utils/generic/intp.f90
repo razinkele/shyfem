@@ -66,6 +66,7 @@
 !**************************************************
 !
 	subroutine intp_lsqr(nn,ndiff,xx,xee)
+	use mod_error_stop, only: error_stop
 !
 ! interpolation by least square method
 !
@@ -146,23 +147,24 @@
    97	continue
 	write(6,*) 'dimension error'
 	write(6,*) 'iexpmx,nn :',iexpmx,nn
-	stop 'error stop : intp_lsqr'
+	call error_stop('intp_lsqr','dimension error')
 !
    98	continue
 	write(6,*) 'ndiff must be greater than 0'
 	write(6,*) 'ndiff =',ndiff
-	stop 'error stop : intp_lsqr'
+	call error_stop('intp_lsqr','ndiff must be greater than 0')
 !
    99	continue
 	write(6,*) 'nn must be greater than ndiff'
 	write(6,*) 'nn,ndiff =',nn,ndiff
-	stop 'error stop : intp_lsqr'
+	call error_stop('intp_lsqr','nn must be greater than ndiff')
 !
 	end
 
 !**********************************************
 
         subroutine matinv0(a,ip,hv,n,nd)
+        use mod_error_stop, only: error_stop
 
 ! inversion of square matrix (no band matrix) (original in subssm.f)
 !
@@ -249,7 +251,7 @@
    99   continue
         write(6,*) 'matrix singular. cannot invert matrix'
         write(6,*) 'i,j,amax(i,j) :',ir,j,amax
-        stop 'error stop : matinv0'
+        call error_stop('matinv0','matrix singular')
 
         end
 

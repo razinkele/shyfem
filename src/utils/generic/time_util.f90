@@ -400,6 +400,7 @@
 	subroutine convert_to_atime(aline,atime)
 
 	use iso8601
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -409,7 +410,7 @@
 	integer date,time,ierr
 
         call string2date(aline,date,time,ierr)
-        if( ierr /= 0 ) stop 'error converting date'
+        if( ierr /= 0 ) call error_stop('convert_to_atime','error converting date')
         call dts_to_abs_time(date,time,atime)
 
 	end subroutine convert_to_atime
@@ -460,6 +461,7 @@
         subroutine cpu_time_start(itime)
 
 	use femtime
+	use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -467,8 +469,8 @@
 
 	real time
 
-	if( itime < 1 ) stop 'error stop cpu_time_accum: itime'
-	if( itime > ncpu ) stop 'error stop cpu_time_accum: itime'
+	if( itime < 1 ) call error_stop('cpu_time_accum','itime')
+	if( itime > ncpu ) call error_stop('cpu_time_accum','itime')
 
 	call cpu_time(time)
 	cputime(itime) = time
@@ -480,6 +482,7 @@
         subroutine cpu_time_end(itime)
 
 	use femtime
+	use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -488,8 +491,8 @@
 	real time
 	double precision dtime
 
-	if( itime < 1 ) stop 'error stop cpu_time_accum: itime'
-	if( itime > ncpu ) stop 'error stop cpu_time_accum: itime'
+	if( itime < 1 ) call error_stop('cpu_time_accum','itime')
+	if( itime > ncpu ) call error_stop('cpu_time_accum','itime')
 
 	call cpu_time(time)
 	dtime = time - cputime(itime)
@@ -502,14 +505,15 @@
         subroutine cpu_time_get(itime,time)
 
 	use femtime
+	use mod_error_stop, only: error_stop
 
         implicit none
 
 	integer itime
 	real time
 
-	if( itime < 1 ) stop 'error stop cpu_time_accum: itime'
-	if( itime > ncpu ) stop 'error stop cpu_time_accum: itime'
+	if( itime < 1 ) call error_stop('cpu_time_accum','itime')
+	if( itime > ncpu ) call error_stop('cpu_time_accum','itime')
 
 	time = acutime(itime)
 

@@ -153,6 +153,7 @@
 ! ****************************************************************
 
 	subroutine rgb2hsv(r,g,b,h,s,v)
+	use mod_error_stop, only: error_stop
 
 !  rgb -> hsv		note: h is not [0-360] but [0-1]
 
@@ -194,7 +195,7 @@
 	  else if( b .eq. maxv ) then
 	    h = 4. + gdist - rdist
 	  else
-	    stop 'error stop rgb2hsv: internal error (1)'
+	    call error_stop('rgb2hsv','internal error (1)')
 	  end if
 	  h = h * hconv
 	  if( h .lt. 0. ) h = h + hmax
@@ -205,6 +206,7 @@
 ! ****************************************************************
 
 	subroutine hsv2rgb(h,s,v,r,g,b)
+	use mod_error_stop, only: error_stop
 
 !  hsv -> rgb		note: h is not [0-360] but [0-1]
 
@@ -252,7 +254,7 @@
 	    g=0
 	    b=q
 	else
-	    stop 'error stop hsv2rgb: internal error (1)'
+	    call error_stop('hsv2rgb','internal error (1)')
 	end if
 
 	r = v + (r-v) * s
@@ -270,6 +272,7 @@
 ! ****************************************************************
 
       function randomtb(idum)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 	real randomtb
@@ -293,7 +296,7 @@
         iy=idum
       endif
       j=1+(97*iy)/m
-      if(j.gt.97.or.j.lt.1) stop 'error stop randomtb: internal error'
+      if(j.gt.97.or.j.lt.1) call error_stop('randomtb','internal error')
       iy=ir(j)
       randomtb=iy*rm
       idum=mod(ia*idum+ic,m)
@@ -304,6 +307,7 @@
 ! ****************************************************************
 
 	subroutine test_ct
+	use mod_error_stop, only: error_stop
 
 !  testst conversion routine
 
@@ -376,7 +380,7 @@
    99	continue
 	write(6,*) r,g,b
 	write(6,*) h,s,v
-	stop 'error stop...'
+	call error_stop('test_ct','colors differ after conversion')
  1000	format(9f8.3)
 	end
 

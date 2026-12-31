@@ -73,6 +73,7 @@
 !***************************************************************
 
 	subroutine list_split_blocks(ns,n,nn,llist,slist)
+	use mod_error_stop, only: error_stop
 
 ! separates linear list into single blocks
 !
@@ -114,12 +115,13 @@
 	return
    99	continue
 	write(6,*) 'nodes in block higher than dimension: ',nt,nn
-	stop 'error stop list_split_blocks: nt>nn'
+	call error_stop('list_split_blocks','nt>nn')
 	end
 
 !***************************************************************
 
 	subroutine list_join_blocks(ns,n,nn,slist,llist)
+	use mod_error_stop, only: error_stop
 
 ! joins single blocks into linear list
 !
@@ -151,7 +153,7 @@
 	return
    99	continue
 	write(6,*) 'nodes in block higher than dimension: ',i+nt,n
-	stop 'error stop list_join_blocks: number of nodes too high'
+	call error_stop('list_join_blocks','number of nodes too high')
 	end
 
 !***************************************************************
@@ -163,6 +165,7 @@
 !***************************************************************
 
 	subroutine test_single_list(n,llist)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -181,7 +184,7 @@
 	write(6,1000) llist(1:n)
 
 	allocate(slist(0:nn,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('test_single_list','allocation failed')
 	call list_split_blocks(ns,n,nn,llist,slist)
 
 	write(6,*) 'separated list:'

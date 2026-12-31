@@ -50,6 +50,7 @@
 !============================================================
 
 	    subroutine init_random_seed()
+            use mod_error_stop, only: error_stop
             !use iso_fortran_env, only: int64
             implicit none
             integer, allocatable :: seed(:)
@@ -62,7 +63,7 @@
 
             call random_seed(size = n)
             allocate(seed(n),stat=ierr)
-            if( ierr /= 0 ) stop 'error stop: allocation failed'
+            if( ierr /= 0 ) call error_stop('init_random_seed','allocation failed')
 
             ! First try if the OS provides a random number generator
 

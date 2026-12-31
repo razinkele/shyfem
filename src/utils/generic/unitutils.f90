@@ -125,6 +125,7 @@
 	subroutine make_iunit_name(short,modi,dim,j,iu)
 
 	use shyelab_unit
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -172,16 +173,16 @@
         open(iu,file=name,form='formatted',status='unknown',iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(name)
-	  stop 'error stop make_iunit_name: error opening file'
+	  call error_stop('make_iunit_name','error opening file')
 	end if
 
 	return
    99	continue
 	write(6,*) 'file already open: ',trim(name)
-	stop 'error stop make_iunit_name: internal error (1)'
+	call error_stop('make_iunit_name','internal error (1)')
    98	continue
 	write(6,*) 'unit already open: ',iu
-	stop 'error stop make_iunit_name: internal error (2)'
+	call error_stop('make_iunit_name','internal error (2)')
 	end
 
 !***************************************************************

@@ -97,6 +97,7 @@
 !===============================================================
 
         subroutine queue_init_alloc
+        use mod_error_stop, only: error_stop
 
         type(entry), allocatable :: paux(:)
         integer ierr
@@ -104,11 +105,11 @@
         if( ndim == 0 ) then
           ndim = ndim_first
           allocate(pentry(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('queue_init_alloc','allocation failed')
         else
           ndim = ndim*2
           allocate(paux(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('queue_init_alloc','allocation failed')
           paux(1:ndim/2) = pentry(1:ndim/2)
           call move_alloc(paux,pentry)
         end if
@@ -134,11 +135,12 @@
 !******************************************************************
 
         subroutine queue_init_id(id)
+        use mod_error_stop, only: error_stop
 
         integer id
 
         if( id > ndim ) then
-          stop 'error stop queue_init_id: ndim'
+          call error_stop('queue_init_id','ndim')
         end if
 
         pentry(id)%front = 1
@@ -155,18 +157,19 @@
 !******************************************************************
 
 	subroutine queue_error(id,error)
+	use mod_error_stop, only: error_stop
 
 	integer id,error
 
 	if( error == empty_error ) then
 	  write(6,*) 'queue: ',id
-	  stop 'error stop queue: queue is empty'
+	  call error_stop('queue','queue is empty')
 	else if( error == type_error ) then
 	  write(6,*) 'queue: ',id
 	  write(6,*) 'type: ',pentry(id)%type
-	  stop 'error stop queue: variable is of wrong type'
+	  call error_stop('queue','variable is of wrong type')
 	else
-	  stop 'error stop queue: internal error (1)'
+	  call error_stop('queue','internal error (1)')
 	end if
 
 	end subroutine queue_error
@@ -203,6 +206,7 @@
 !******************************************************************
 
 	subroutine realloc_double(n,value)
+	use mod_error_stop, only: error_stop
 
 	integer n
 	double precision, allocatable :: value(:)
@@ -213,11 +217,11 @@
 	if( n == 0 ) then
 	  n = 10
 	  allocate(value(n),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('realloc_double','allocation failed')
 	else
 	  nsize = min(n,size(value))
           allocate(daux(n),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('realloc_double','allocation failed')
           daux(1:nsize) = value(1:nsize)
           call move_alloc(daux,value)
 	end if
@@ -375,6 +379,7 @@
 	subroutine queue_test
 
 	use queue
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -408,7 +413,7 @@
 	      if( bdebug ) write(6,*) 'dequeue: ',value
 	      if( value /= valold ) then
 	        write(6,*) 'error dequeuing: ',value,valold
-	        stop 'error stop'
+	        call error_stop('queue_test','error dequeuing')
 	      end if
 	    else
 	      if( bdebug ) write(6,*) 'nothing to dequeue'

@@ -102,6 +102,7 @@
 !******************************************************
 
       function shyran0(idum)
+      use mod_error_stop, only: error_stop
       implicit none
       real shyran0
       integer idum
@@ -123,7 +124,7 @@
         y=ran(iseed)
       endif
       j=1+int(97.*y)
-      if(j.gt.97.or.j.lt.1) stop 'error stop shyran0: internal error'
+      if(j.gt.97.or.j.lt.1) call error_stop('shyran0','internal error')
       y=v(j)
       shyran0=y
       v(j)=ran(iseed)
@@ -133,6 +134,7 @@
 !******************************************************
 
       function shyran1(idum)
+      use mod_error_stop, only: error_stop
       implicit none
       real shyran1
       integer idum
@@ -163,7 +165,7 @@
       ix2=mod(ia2*ix2+ic2,m2)
       ix3=mod(ia3*ix3+ic3,m3)
       j=1+(97*ix3)/m3
-      if(j.gt.97.or.j.lt.1) stop 'error stop shyran1: internal error'
+      if(j.gt.97.or.j.lt.1) call error_stop('shyran1','internal error')
       shyran1=r(j)
       r(j)=(float(ix1)+float(ix2)*rm2)*rm1
       return
@@ -172,6 +174,7 @@
 !******************************************************
 
       function shyran2(idum)
+      use mod_error_stop, only: error_stop
       implicit none
       real shyran2
       integer idum
@@ -193,7 +196,7 @@
         iy=idum
       endif
       j=1+(97*iy)/m
-      if(j.gt.97.or.j.lt.1) stop 'error stop shyran2: internal error'
+      if(j.gt.97.or.j.lt.1) call error_stop('shyran2','internal error')
       iy=ir(j)
       shyran2=iy*rm
       idum=mod(ia*idum+ic,m)
