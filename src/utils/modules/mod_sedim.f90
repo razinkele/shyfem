@@ -186,7 +186,7 @@
       if( nlv > 0 .or. nkn > 0 ) then
         if( nlv == 0 .or. nkn == 0 ) then
           write(6,*) 'nlv,nkn: ',nlv,nkn
-          stop 'error stop mod_sedim_init: incompatible parameters'
+          call shympi_abort_internal('error stop mod_sedim_init: incompatible parameters')
         end if
       end if
 
@@ -204,15 +204,15 @@
       if( nkn == 0 ) return
 
       allocate(tcn(nlv,nkn),stat=ierr)
-      if( ierr /= 0 ) stop 'error stop: allocation failed'
+      if( ierr /= 0 ) call shympi_abort_internal('error stop mod_sedim_init: allocation failed')
       allocate(tmsus(nkn),stat=ierr)
-      if( ierr /= 0 ) stop 'error stop: allocation failed'
+      if( ierr /= 0 ) call shympi_abort_internal('error stop mod_sedim_init: allocation failed')
       allocate(bdens(nlbdim,nkn),stat=ierr)
-      if( ierr /= 0 ) stop 'error stop: allocation failed'
+      if( ierr /= 0 ) call shympi_abort_internal('error stop mod_sedim_init: allocation failed')
       allocate(bleve(nlbdim,nkn),stat=ierr)
-      if( ierr /= 0 ) stop 'error stop: allocation failed'
+      if( ierr /= 0 ) call shympi_abort_internal('error stop mod_sedim_init: allocation failed')
       allocate(bh_morph(nkn),stat=ierr)
-      if( ierr /= 0 ) stop 'error stop: allocation failed'
+      if( ierr /= 0 ) call shympi_abort_internal('error stop mod_sedim_init: allocation failed')
 
       tcn = 0.
       tmsus = 0.

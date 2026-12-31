@@ -61,7 +61,7 @@
         if( nlv > 0 .or. nel > 0 .or. nkn > 0 ) then
           if( nlv == 0 .or. nel == 0 .or. nkn == 0 ) then
             write(6,*) 'nlv,nel,nkn: ',nlv,nel,nkn
-            stop 'error stop mod_bclfix_init: incompatible parameters'
+            call shympi_abort_internal('error stop mod_bclfix_init: incompatible parameters')
           end if
         end if
 
@@ -79,13 +79,13 @@
         if( nkn == 0 ) return
 
         allocate(ielfix(0:3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bclfix_init: allocation failed')
         allocate(tnudgev(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bclfix_init: allocation failed')
         allocate(ubound(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bclfix_init: allocation failed')
         allocate(vbound(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bclfix_init: allocation failed')
 
         end subroutine mod_bclfix_init
 

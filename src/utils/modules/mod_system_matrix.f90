@@ -172,7 +172,7 @@
         if( mbw > 0 .or. nel > 0 .or. nkn > 0 .or. ngr > 0) then
           if( mbw == 0 .or. nel == 0 .or. nkn == 0 .or. ngr == 0) then
             write(6,*) 'mbw,ngr,nel,nkn: ',mbw,ngr,nel,nkn
-            stop 'error stop mod_system_init: incompatible parameters'
+            call shympi_abort_internal('error stop mod_system_init: incompatible parameters')
           end if
         end if
 
@@ -229,57 +229,57 @@
         if( nkn == 0 ) return
 
         allocate(matrix%nen3v_system(3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
 
         allocate(matrix%vs1v(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%vs3v(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%is2v(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
 
         allocate(matrix%rvec2d(ngl2d),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%raux2d(ngl2d),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%rvec3d(ngl3d),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%raux3d(ngl3d),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
 
         allocate(matrix%ng(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%ntg(0:nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%n3g(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%nt3g(0:nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%diag(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%iorder(ngr+1,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%ijp_ie(3,3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
 
         allocate(matrix%i2coo(n2max),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%j2coo(n2max),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%c2coo(n2max),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
 	matrix%i2coo = 0
 	matrix%j2coo = 0
 	matrix%c2coo = 0
 
         allocate(matrix%i3coo(n3max),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%j3coo(n3max),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%c3coo(n3max),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
         allocate(matrix%back3coo(4,n3max),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_init: allocation failed')
 
         end subroutine mod_system_init
 
@@ -299,7 +299,7 @@
 
 	n = matrix%n2max
 	allocate(iaux(n2zero),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_realloc2d: allocation failed')
 	ncopy = min(n2zero,size(matrix%i2coo))
 
 	if( bdebug ) then
@@ -315,19 +315,19 @@
 	iaux(1:ncopy) = matrix%i2coo(1:ncopy)
         deallocate(matrix%i2coo)
         allocate(matrix%i2coo(n2zero),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_realloc2d: allocation failed')
 	matrix%i2coo = iaux
 
 	iaux = 0.
 	iaux(1:ncopy) = matrix%j2coo(1:ncopy)
         deallocate(matrix%j2coo)
         allocate(matrix%j2coo(n2zero),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_realloc2d: allocation failed')
 	matrix%j2coo = iaux
 
         deallocate(matrix%c2coo)
         allocate(matrix%c2coo(n2zero),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_realloc2d: allocation failed')
 
 	matrix%n2max = n2zero
 	!stop
@@ -350,7 +350,7 @@
         if( mbw > 0 .or. nkn > 0 ) then
           if( mbw == 0 .or. nkn == 0 ) then
             write(6,*) 'mbw,nkn: ',mbw,nkn
-            stop 'error stop mod_system_amat_init: incompatible params'
+            call shympi_abort_internal('error stop mod_system_amat_init: incompatible params')
           end if
         end if
 
@@ -366,7 +366,7 @@
 	if( nkn == 0 ) return
 
         allocate(matrix%amat(mat),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_system_amat_init: allocation failed')
 
 	end subroutine mod_system_amat_init
 
@@ -380,7 +380,7 @@
 
 	if( nel /= matrix%nel_system ) then
 	  write(6,*) 'nel,nel_system: ',nel,matrix%nel_system
-	  stop 'error stop mod_system_insert_elem_index: dimensions'
+	  call shympi_abort_internal('error stop mod_system_insert_elem_index: dimensions')
 	end if
 
 	matrix%nen3v_system = nen3v

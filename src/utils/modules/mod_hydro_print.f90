@@ -63,7 +63,7 @@
         if( nlv > 0 .or. nkn > 0 ) then
           if( nlv == 0 .or. nkn == 0 ) then
             write(6,*) 'nlv,nkn: ',nlv,nkn
-            stop 'error stop mod_hydro_print_init: incompatible params'
+            call shympi_abort_internal('error stop mod_hydro_print_init: incompatible params')
           end if
         end if
 
@@ -86,23 +86,23 @@
         if( nkn == 0 ) return
 
         allocate(uprv(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_print_init: allocation failed')
         allocate(vprv(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_print_init: allocation failed')
         allocate(upro(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_print_init: allocation failed')
         allocate(vpro(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_print_init: allocation failed')
         allocate(wprv(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_print_init: allocation failed')
 
 	allocate(up0v(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_print_init: allocation failed')
 	allocate(vp0v(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_print_init: allocation failed')
 
 	allocate(xv(3,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_print_init: allocation failed')
 
         end subroutine mod_hydro_print_init
 

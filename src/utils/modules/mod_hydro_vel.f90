@@ -65,7 +65,7 @@
         if( nel > 0 .or. nkn > 0 .or. nlv > 0 ) then
           if( nel == 0 .or. nkn == 0 .or. nlv == 0 ) then
             write(6,*) 'nel,nkn,nlv: ',nel,nkn,nlv
-            stop 'error stop mod_hydro_vel_init: incompatible params'
+            call shympi_abort_internal('error stop mod_hydro_vel_init: incompatible params')
           end if
         end if
 
@@ -85,17 +85,17 @@
         if( nkn == 0 ) return
 
         allocate(ulov(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_vel_init: allocation failed')
         allocate(ulnv(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_vel_init: allocation failed')
         allocate(vlov(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_vel_init: allocation failed')
         allocate(vlnv(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_vel_init: allocation failed')
         allocate(wlov(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_vel_init: allocation failed')
         allocate(wlnv(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_vel_init: allocation failed')
 
 	!ulnv = -999.
 	!vlnv = -999.

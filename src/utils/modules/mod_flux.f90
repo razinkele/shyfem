@@ -143,7 +143,7 @@
         if( nl > 0 .or. ns > 0 ) then
           if( nl == 0 .or. ns == 0 ) then
             write(6,*) 'nl,ns: ',nl,ns
-            stop 'error stop flx_alloc_arrays: incompatible parameters'
+            call shympi_abort_internal('error stop flx_alloc_arrays: incompatible parameters')
           end if
         end if
 
@@ -168,26 +168,26 @@
         if( ns == 0 ) return
 
         allocate(nlayers(ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays: allocation failed')
         allocate(nlayers_global(ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays: allocation failed')
         allocate(fluxes(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays: allocation failed')
         allocate(fluxes_r(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays: allocation failed')
         allocate(flux0d(ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays: allocation failed')
 
         allocate(masst(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays: allocation failed')
         allocate(saltt(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays: allocation failed')
         allocate(tempt(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays: allocation failed')
         allocate(conzt(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays: allocation failed')
         allocate(ssctt(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays: allocation failed')
 
         flux0d = 0.
 

@@ -58,7 +58,7 @@
         if( nkn > 0 .or. nlv > 0 ) then
           if( nkn == 0 .or. nlv == 0 ) then
             write(6,*) 'nkn,nlv: ',nkn,nlv
-            stop 'error stop mod_sinking_init: incompatible parameters'
+            call shympi_abort_internal('error stop mod_sinking_init: incompatible parameters')
           end if
         end if
 
@@ -72,7 +72,7 @@
         if( nkn == 0 ) return
 
         allocate(wsinkv(0:nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_sinking_init: allocation failed')
 
         end subroutine mod_sinking_init
 

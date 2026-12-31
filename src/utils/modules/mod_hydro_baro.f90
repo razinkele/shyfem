@@ -65,14 +65,14 @@
         if( nel == 0 ) return
 
         allocate(uov(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_baro_init: allocation failed')
         allocate(vov(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_baro_init: allocation failed')
 
         allocate(unv(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_baro_init: allocation failed')
         allocate(vnv(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_baro_init: allocation failed')
 
         end subroutine mod_hydro_baro_init
 

@@ -72,9 +72,9 @@
 	if( nkn == 0 ) return
 
 	allocate(z0bk(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_roughness_init: allocation failed')
 	allocate(z0sk(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_roughness_init: allocation failed')
 
 	z0bk = z0bini
 	z0sk = z0sini

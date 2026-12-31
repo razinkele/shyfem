@@ -65,7 +65,7 @@
         if( nel > 0 .or. nkn > 0 .or. nlv > 0 ) then
           if( nel == 0 .or. nkn == 0 .or. nlv == 0 ) then
             write(6,*) 'nel,nkn,nlv: ',nel,nkn,nlv
-            stop 'error stop mod_hydro_init: incompatible parameters'
+            call shympi_abort_internal('error stop mod_hydro_init: incompatible parameters')
           end if
         end if
 
@@ -89,23 +89,23 @@
         if( nkn == 0 ) return
 
         allocate(zov(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_init: allocation failed')
         allocate(znv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_init: allocation failed')
 
         allocate(zeov(3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_init: allocation failed')
         allocate(zenv(3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_init: allocation failed')
 
         allocate(utlov(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_init: allocation failed')
         allocate(utlnv(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_init: allocation failed')
         allocate(vtlov(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_init: allocation failed')
         allocate(vtlnv(nlv,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_hydro_init: allocation failed')
 
 	zov = 0.
 	znv = 0.
