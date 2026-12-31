@@ -249,6 +249,7 @@ intp.o: ../../../lib/mod/mod_error_stop.mod
 int_to_cart.o: ../../../lib/mod/mod_error_stop.mod
 iso8601.o: ../../../lib/mod/mod_error_stop.mod
 mat_util.o: ../../../lib/mod/mod_error_stop.mod
+list.o: ../../../lib/mod/mod_error_stop.mod
 nodelist.o: ../../../lib/mod/mod_error_stop.mod
 para.o: ../../../lib/mod/mod_error_stop.mod
 projection.o: ../../../lib/mod/mod_error_stop.mod
