@@ -5,6 +5,7 @@
      &				,nkn,nel,nen3v,ng,ipv &
      &				,kphv,iarnv &
      &				,xgv,ygv,hkv,mbw,ngr)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -29,9 +30,9 @@
 	nelddi = nel
 
 	allocate(iphv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('handle_shypre_optimization','allocation failed')
 	allocate(kvert(2,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('handle_shypre_optimization','allocation failed')
 
 	call ininum(nkn,iphv,kphv)
 
@@ -43,17 +44,17 @@
 
         call estimate_grade(nkn,nel,nen3v,ng,ngr1)
         allocate(iknot(ngr1,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('handle_shypre_optimization','allocation failed')
 
         call sidei(nkn,nel,nen3v,ng,iknot,ngr1,ngr,bstop)
         if(bstop) then
           write(6,*)' (34) error: ngr1 is wrong (internal error'
-          stop 'error stop handle_optimization: (34)'
+          call tool_error_stop('handle_optimization','(34)')
         end if
         call check_sidei(nkn,nel,nen3v,ipv,ng,ngr1,bstop)
         if(bstop) then
           write(6,*)' (35) error: irregular connections'
-          stop 'error stop handle_optimization: (35)'
+          call tool_error_stop('handle_optimization','(35)')
         end if
 
         call gtest(bdebug,'bandwidth',nelddi,nkn,nel,nen3v)

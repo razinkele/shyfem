@@ -5,6 +5,7 @@
      &				,nkn,nel,nen3v,ng,ipv &
      &				,kphv,iarnv &
      &				,xgv,ygv,hkv,mbw,ngr)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -29,9 +30,9 @@
 	nelddi = nel
 
 	allocate(iphv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('handle_shypre_optimization','allocation failed')
 	allocate(kvert(2,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('handle_shypre_optimization','allocation failed')
 
 	call ininum(nkn,iphv,kphv)
 
@@ -43,17 +44,17 @@
 
         call estimate_grade(nkn,nel,nen3v,ng,ngr1)
         allocate(iknot(ngr1,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('handle_shypre_optimization','allocation failed')
 
         call sidei(nkn,nel,nen3v,ng,iknot,ngr1,ngr,bstop)
         if(bstop) then
           write(6,*)' (34) error: ngr1 is wrong (internal error'
-          stop 'error stop handle_optimization: (34)'
+          call tool_error_stop('handle_optimization','(34)')
         end if
         call check_sidei(nkn,nel,nen3v,ipv,ng,ngr1,bstop)
         if(bstop) then
           write(6,*)' (35) error: irregular connections'
-          stop 'error stop handle_optimization: (35)'
+          call tool_error_stop('handle_optimization','(35)')
         end if
         call knscr(nkn,ngr,ngr1,iknot)
 
@@ -235,6 +236,7 @@
 !**********************************************************
 
         subroutine optest(text,nkn,ipv,iphv,kphv)
+        use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -259,7 +261,7 @@
             write(6,*) iphv(i),kphv(i)
             write(6,*) iphv(kphv(i)),kphv(iphv(i))
             write(6,*) 'maybe the domain is not connected...'
-            stop 'error stop optest: pointers'
+            call tool_error_stop('optest','pointers')
           end if
         end do
 
@@ -296,6 +298,7 @@
 
         use grd
         use basin
+        use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -321,13 +324,13 @@
 
         if( bnepart .and. bgrd ) then
           write(6,*) 'only one of -partition and -nepart can be given'
-          stop 'error stop handle_partition: options'
+          call tool_error_stop('handle_partition','options')
         end if
 
         allocate(area_node(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('handle_shypre_partition','allocation failed')
         allocate(area_elem(ne),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('handle_shypre_partition','allocation failed')
 
         if( bgrd ) then
           write(6,*) 'reading partitioning file ',trim(grdpart)
@@ -335,7 +338,7 @@
           if( nk_grd /= nn .or. ne_grd /= ne ) then
             write(6,*) nk_grd,nn
             write(6,*) ne_grd,ne
-            stop 'error stop handle_partition: incompatibility'
+            call tool_error_stop('handle_partition','incompatibility')
           end if
           area_node = ianv
           area_elem = iaev
@@ -360,6 +363,7 @@
 !**********************************************************
 
         subroutine renumber_partition(n,area,npart)
+        use mod_error_stop, only: tool_error_stop => error_stop
 
         implicit none
 
@@ -383,11 +387,11 @@
 
         if( nmin < 0 .or. nmax < 0 ) then
           write(6,*) nmin,nmax
-          stop 'error stop renumber_partition: nmin,nmax'
+          call tool_error_stop('renumber_partition','nmin,nmax')
         end if
 
         allocate(table_in(0:nmax),table_out(0:nmax),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call tool_error_stop('renumber_partition','allocation failed')
 
         table_in = 0
         table_out = 0
@@ -456,6 +460,7 @@
 !*********************************************************************
 
 	subroutine rosen(nkn,ngrddi,iphv,kphv,ng,iknot,kvert,bwrite)
+	use mod_error_stop, only: tool_error_stop => error_stop
 !
 ! rosen algorithmus
 !
@@ -588,7 +593,7 @@
         end if
 	mh=kn2-kn1			!bandbreite
 	if(mh.lt.m) cycle		!naechstes paar
-	if(mh.gt.m) stop 'error stop : m to big'
+	if(mh.gt.m) call tool_error_stop('rosen','m too big')
 !
 ! groesseren index kn2 mit einem kleineren vertauschen
 !
@@ -676,7 +681,7 @@
 !
 ! bandbreite kann nicht erniedrigt werden
 !
-	if(nvert.ge.nkn) stop 'error stop :dimension kvert'
+	if(nvert.ge.nkn) call tool_error_stop('rosen','dimension kvert')
 !
 	do i=1,nhil		!ueberpruefen ob es noch
 	  do ii=1,nvert		!...indizes gibt auf nhil

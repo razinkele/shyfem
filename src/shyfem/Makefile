@@ -1222,3 +1222,6 @@ ww3.o: ../../lib/mod/basin.mod ../../lib/mod/evgeom.mod \
 		../../lib/mod/yowdatapool.mod \
 		../../lib/mod/yownodepool.mod 
 
+shypre_subs.o: ../../lib/mod/mod_error_stop.mod
+shypre_opti.o: ../../lib/mod/mod_error_stop.mod
+shypre_noopti.o: ../../lib/mod/mod_error_stop.mod

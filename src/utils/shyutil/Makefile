@@ -235,3 +235,4 @@ topological.o: ../../../lib/mod/basin.mod \
 zadaptutil.o: ../../../lib/mod/basin.mod \
 		../../../lib/mod/levels.mod 
 
+grdutil.o: ../../../lib/mod/mod_error_stop.mod
