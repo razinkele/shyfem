@@ -134,25 +134,25 @@
 	if( nkn == 0 ) return
 
 	allocate(andg_data(ndgdatdim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nudge_init: allocation failed')
 	allocate(ndg_nodelist(ndgdim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nudge_init: allocation failed')
 	allocate(ndg_use(ndgdim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nudge_init: allocation failed')
 	allocate(ndg_names(ndgdim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nudge_init: allocation failed')
 	allocate(andg_dist(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nudge_init: allocation failed')
 	allocate(andg_weight(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nudge_init: allocation failed')
 	allocate(andg_obs(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nudge_init: allocation failed')
 	allocate(ndg_nodes(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nudge_init: allocation failed')
 	allocate(ndg_area(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nudge_init: allocation failed')
 	allocate(ndg_info(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_nudge_init: allocation failed')
 	
 	end subroutine mod_nudge_init
 
@@ -197,12 +197,12 @@
 
 	andgzv = 0.
 
-	if( nvars .gt. ndgdim ) stop 'error stop nudge_init: ndgdim'
+	if( nvars .gt. ndgdim ) call shympi_abort_internal('error stop nudge_init: ndgdim')
 
 	if( nvars .le. 0 ) return
 
 	if( shympi_is_parallel() ) then
-	  stop 'error stop init_velocity_nudging: no mpi yet'
+	  call shympi_abort_internal('error stop init_velocity_nudging: no mpi yet')
 	end if
 
 	call mod_nudge_init(nkn)
@@ -221,7 +221,7 @@
      &		,iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file_stations)
-	  stop 'error stop: error opening file'
+	  call shympi_abort_internal('error stop init_zeta_nudging: error opening file')
 	end if
 	write(6,*) 'initializing zeta nudging... nvars = ',nvars
 	do i=1,nvars
@@ -231,7 +231,7 @@
 	  k = ipint(node)
 	  if( k .le. 0 ) then
 	    write(6,*) 'Cannot find internal node: ',node
-	    stop 'error stop nudge_init: no internal node'
+	    call shympi_abort_internal('error stop nudge_init: no internal node')
 	  end if
 	  ndg_names(i) = cname
 	  ndg_nodelist(i) = k
@@ -393,9 +393,9 @@
 	  end do
 	  if( ns == 0 ) cycle	!nothing to be done
 	  allocate(ndg_info(k)%stations(ns),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop nudge_setup_multi: allocation failed')
 	  allocate(ndg_info(k)%weights(ns),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop nudge_setup_multi: allocation failed')
 	  ndg_info(k)%nstations = ns
 	  ndg_info(k)%stations(1:ns) = stats(1:ns)
 	  ndg_info(k)%weights(1:ns) = weight(1:ns)/ns
@@ -563,7 +563,7 @@
 	if( surffile == ' ' ) return
 
 	if( shympi_is_parallel() ) then
-	  stop 'error stop init_velocity_nudging: no mpi yet'
+	  call shympi_abort_internal('error stop init_velocity_nudging: no mpi yet')
 	end if
 
 	taudefvel = getpar('tauvel')
@@ -693,7 +693,7 @@
 
         if( nvar /= 2 ) then
           write(6,*) 'no support for nvar = ',nvar
-          stop 'error stop velocity_nudging_check_data'
+          call shympi_abort_internal('error stop velocity_nudging_check_data: nvar must be 2')
         end if
 
 !       ---------------------------------------------------------
@@ -722,7 +722,7 @@
             write(6,*) 'description string for velocity not recognized:'
             write(6,*) trim(string1)
             write(6,*) trim(string2)
-            stop 'error stop velocity_nudging_check_data: description'
+            call shympi_abort_internal('error stop velocity_nudging_check_data: description')
           end if
         end if
 

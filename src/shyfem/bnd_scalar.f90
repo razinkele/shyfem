@@ -148,7 +148,7 @@
 	    write(6,*) 'number of boundary: ',ibc
 	    write(6,*) 'file name: ',trim(file)
 	    call iff_print_info(id)
-	    stop 'error stop bnds_init_new: wrong number of variables'
+	    call shympi_abort_internal('error stop bnds_init_new: wrong number of variables')
 	  end if
 	  call iff_set_description(id,ibc,what)
 	  call iff_flag_ok(id)		!can deal with ambient value

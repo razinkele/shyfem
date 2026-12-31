@@ -123,13 +123,13 @@
         if( nkn == 0 ) return
 
         allocate(zeqv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop tide_init: allocation failed')
         allocate(vvk(ntd,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop tide_init: allocation failed')
         allocate(uvk(ntd,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop tide_init: allocation failed')
         allocate(fvk(ntd,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop tide_init: allocation failed')
 
         end subroutine tide_init
 
@@ -155,7 +155,7 @@
      &      (/-259.183275, 0.0529539222, -0.0001557, -0.000000050/)
 
 	allocate(astc(4,5),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tidepar_init: allocation failed')
 
         astc(:,1) = hcp
         astc(:,2) = ppc
@@ -165,7 +165,7 @@
 
 ! intitalize tidal constituent parameters
 	allocate(const_ar(ntd),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tidepar_init: allocation failed')
 
         const_ar%name = (/ &
      &		'M2 ','S2 ','N2 ','K2 ','NU2','MU2','L2 ','T2 ', &
@@ -242,7 +242,7 @@
 ! intitalize satellite parameters
 	nsat = sum(const_ar%nj)
 	allocate(sat_ar(nsat),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tidepar_init: allocation failed')
 
         sat_ar(:)%ddel(1) = (/ &
      &		-1,-1, 0, 0, 1, 1, 1, 2, 2, &
@@ -351,7 +351,7 @@
 ! shallow constituents - NOT YET IMPLEMENTED
         nshal = 0
 	allocate(shall_ar(nshal),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tidepar_init: allocation failed')
 
         end subroutine tidepar_init
 
@@ -588,27 +588,27 @@
 	double precision, allocatable :: c(:)
 
 	allocate(a(nequ,nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 	allocate(acovl(nequ,nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 	allocate(usvd(nequ,nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 	allocate(vsvd(nequ,nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 	allocate(wsvd(nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 	allocate(e(nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 	allocate(tmpsvd(nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 	allocate(b(nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 	allocate(b1(nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 	allocate(c1(nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 	allocate(c(nequ),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tda_solve: allocation failed')
 
 	dndat  = dble(ndat)
         nequm1 = nequ-1

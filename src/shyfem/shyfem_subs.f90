@@ -790,7 +790,7 @@
      &		,form='formatted',iostat=ios)
         if( ios /= 0 ) then
           write(6,*) 'error opening file: SHYFEM_FINISHED'
-          stop 'error stop: error opening file'
+          call shympi_abort_internal('error stop shyfem_finished: error opening file')
         end if
         write(iu,*) 'SHYFEM has finished successfully the simulation'
         close(iu)
@@ -1159,7 +1159,7 @@
               open(newunit=iunit,file=file,status='unknown',form='unformatted'  &
      &                          ,iostat=ios)
               if( ios /= 0 ) then
-                stop 'error stop handle_debug_output: cannot open file'
+                call shympi_abort_internal('error stop handle_debug_output: cannot open file')
               end if
 	      call set_debug_unit(iunit)
 	      call shympi_write_debug_unit(iunit)
@@ -1292,7 +1292,7 @@
 	!call shympi_write_debug_node('momentyv',momentyv)
 
 	allocate(aux3d(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_debug_output: allocation failed')
 	aux3d(:,:) = visv(1:nlvdi,:)
 	call shympi_write_debug_node('visv',aux3d)
 	aux3d(:,:) = difv(1:nlvdi,:)
@@ -1330,9 +1330,9 @@
 	integer ipext,ieext
 
 	allocate(ian(nlvdi,nkn),ran(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_write_debug_special: allocation failed')
 	allocate(iae(nlvdi,nel),rae(nlvdi,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_write_debug_special: allocation failed')
 	ian = 0
 	iae = 0
 	ran = 0.
@@ -1713,11 +1713,11 @@
 	nn = nkn_global
 	ne = nel_global
 	allocate(ipglob(nn),ieglob(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mpi_debug: allocation failed')
 	allocate(rpglob(nn),reglob(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mpi_debug: allocation failed')
 	allocate(rp(nkn),re(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mpi_debug: allocation failed')
 
 	rp = ipv
 	re = ipev
@@ -1854,7 +1854,7 @@
 	if( dtime > 3700. ) return
 
 	allocate(rauxg(nlv_global,nkn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop test_scalar_debug: allocation failed')
 
 	call shympi_l2g_array(scal,rauxg)
 	
@@ -1923,13 +1923,13 @@
         if( icall_local == 0 ) then
 
           allocate(ies(nmax+1),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop print_debug_var: allocation failed')
           allocate(iks(nmax+1),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop print_debug_var: allocation failed')
           allocate(iue(nmax+1),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop print_debug_var: allocation failed')
           allocate(iuk(nmax+1),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop print_debug_var: allocation failed')
           iu = iubase
 
           do ie=1,nelg,nelg/nmax
@@ -1937,7 +1937,7 @@
             ie_int = ieint(ie_ext)
             if( ie_int > 0 .and. shympi_is_unique_elem(ie_int) ) then
               nie = nie + 1
-              if( nie > nmax+1 ) stop 'error stop off_print_debug_var: nie>nmax'
+              if( nie > nmax+1 ) call shympi_abort_internal('error stop off_print_debug_var: nie>nmax')
               ies(nie) = ie_int
               iu = iu + 1
               iue(nie) = iu
@@ -1946,7 +1946,7 @@
      &				,iostat=ios)
               if( ios /= 0 ) then
                 write(6,*) 'error opening file: ',trim(name)
-                stop 'error stop: error opening file'
+                call shympi_abort_internal('error stop print_debug_var: error opening file')
               end if
             end if
           end do
@@ -1956,7 +1956,7 @@
             ik_int = ipint(ik_ext)
             if( ik_int > 0 .and. shympi_is_unique_node(ik_int) ) then
               nik = nik + 1
-              if( nik > nmax+1 ) stop 'error stop off_print_debug_var: nik>nmax'
+              if( nik > nmax+1 ) call shympi_abort_internal('error stop off_print_debug_var: nik>nmax')
               iks(nik) = ik_int
               iu = iu + 1
               iuk(nik) = iu
@@ -1965,7 +1965,7 @@
      &				,iostat=ios)
               if( ios /= 0 ) then
                 write(6,*) 'error opening file: ',trim(name)
-                stop 'error stop: error opening file'
+                call shympi_abort_internal('error stop print_debug_var: error opening file')
               end if
             end if
           end do
@@ -2087,7 +2087,7 @@
 	end if
 
 	allocate(aux3d(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop check_arrays_with_crc: allocation failed')
 	aux3d(:,:) = visv(1:nlvdi,:)
 	call check_array_with_crc(ip,'visv',aux3d)
 	aux3d(:,:) = difv(1:nlvdi,:)

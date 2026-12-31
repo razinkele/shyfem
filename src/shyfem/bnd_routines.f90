@@ -262,7 +262,7 @@
 
 	if( mode /= 1 .and. mode /= 2 ) then
 	  write(6,*) 'mode = ',mode
-	  stop 'error stop: internal error sp111: mode'
+	  call shympi_abort_internal('error stop sp111: internal error sp111: mode')
 	end if
 
 	if( mode == 1 ) then
@@ -277,9 +277,9 @@
 
 	nbc = nbnds()
 	allocate(ids(nbc),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop sp111: allocation failed')
 	allocate(dzbav(nbc),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop sp111: allocation failed')
 	ids = 0
 	dzbav = zflag
 	
@@ -408,7 +408,7 @@
 	write(6,*) 'zconst = ',zconst,flag,zflag
 
 	if( zconst == flag .or. zconst == zflag ) then
-	  stop 'error stop sp111: error in zconst'
+	  call shympi_abort_internal('error stop sp111: error in zconst')
 	end if
 
 	call putpar('zconst',zconst)
@@ -572,7 +572,7 @@
 !               kranf,krend not available...
 !	       call zspeci(ibtyp,kranf,krend,rw)	!for radiation...
 	       write(6,*) 'boundary = ',ibc,'   type = ',ibtyp
-	       stop 'error stop sp111: Unknown boundary type'
+	       call shympi_abort_internal('error stop sp111: Unknown boundary type')
 	     end if
 
 	  end do
@@ -641,7 +641,7 @@
 
 	if( icall == 0 ) then
 	  allocate(dzb(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop z_ramp: allocation failed')
 	  dzb = flag
 	  icall = 1
 	end if
@@ -655,7 +655,7 @@
 	else if ( nint(alpha) == -2 ) then
 	  ! subtract the initial bias between the averages from z-file records
 	  if( nint(bav) == flag )  &
-     &      stop 'error stop z_ramp: error in average boundary value.'
+     &      call shympi_abort_internal('error stop z_ramp: error in average boundary value.')
 	  rw = rw + bav
         end if
 
@@ -970,7 +970,7 @@
 	    write(6,*) 'node 1,node 2 :',ipext(k1),ipext(k2)
 	    write(6,*) '(Are you sure that boundary nodes are given'
 	    write(6,*) '   in anti-clockwise sense ?)'
-	    stop 'error stop init_flux: no node'
+	    call shympi_abort_internal('error stop init_flux: no node')
 	  end if
 
 	  dx=xgv(k1)-xgv(k2)
@@ -1122,7 +1122,7 @@
 	      write(6,*) 'lmin = ',lmin
 	      write(6,*) 'lmax = ',lmax
 	      write(6,*) 'nlv = ',nlv
-	      stop 'error stop set_mass_flux: voltot = 0'
+	      call shympi_abort_internal('error stop set_mass_flux: voltot = 0')
 	    end if
 
 	    dvoltot = 0.
@@ -1142,7 +1142,7 @@
 	      write(6,*) 'lmin = ',lmin
 	      write(6,*) 'lmax = ',lmax
 	      write(6,*) 'nlv = ',nlv
-	      stop 'error stop set_mass_flux: voltot = 0'
+	      call shympi_abort_internal('error stop set_mass_flux: voltot = 0')
 	    end if
 	    drvols = dvols / dvoltot		!INTEL_BUG
 
@@ -1277,7 +1277,7 @@
 	        write(6,*) 'what: ',what
 	        write(6,*) 'k,l: ',k,l
 	        write(6,*) 'flux,conz: ',flux,conz
-	        stop 'error stop make_scal_flux: boundary condition mismatch'
+	        call shympi_abort_internal('error stop make_scal_flux: boundary condition mismatch')
 	      end if
 	      if( conz .le. -990. ) conz = scal(l,k)	!ambient value
 	      if( conz .le. -5555. ) conz = scal(l,ks) - 10000. - conz !diff
@@ -1627,7 +1627,7 @@
 	  write(134,*) dtime,z,rw
 	else
 	  write(6,*) 'levflx = ',levflx
-	  stop 'error stop level_flux: levflx'
+	  call shympi_abort_internal('error stop level_flux: levflx')
 	end if
 
 	end
@@ -1792,7 +1792,7 @@
 	      write(6,*) 'levmax = ',levmax
 	      write(6,*) 'lmin = ',lmin
 	      write(6,*) 'lmax = ',lmax
-	      stop 'error stop get_discharge_3d: voltot = 0'
+	      call shympi_abort_internal('error stop get_discharge_3d: voltot = 0')
 	    end if
 
 	    voltot = 0.
@@ -1811,7 +1811,7 @@
 	      write(6,*) 'levmax = ',levmax
 	      write(6,*) 'lmin = ',lmin
 	      write(6,*) 'lmax = ',lmax
-	      stop 'error stop get_discharge_3d: voltot = 0'
+	      call shympi_abort_internal('error stop get_discharge_3d: voltot = 0')
 	    end if
 
 	    flux = rflux(kindex)

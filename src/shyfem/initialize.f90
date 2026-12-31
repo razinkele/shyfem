@@ -180,7 +180,7 @@
 
 	if( nlv > 0 ) then
 	  allocate(hlv_aux(nlv),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop init_vertical: allocation failed')
 	  hlv_aux(1:nlv) = hlv(1:nlv)
 	  call levels_hlv_init(0)
 	end if
@@ -320,7 +320,7 @@
 	    if( v .lt. 0. .or. v .gt. 1.e+5 .or.                       &
      &          d .lt. 0. .or. d .gt. 1.e+5 ) then
 	      write(6,*) k,l,v,d
-	      stop 'error stop check_eddy: error in values'
+	      call shympi_abort_internal('error stop check_eddy: error in values')
 	    end if
 	  end do
 	end do
@@ -383,7 +383,7 @@
 
 	write(6,*) 'check_nlv : ',nlvdi,nlv
 
-	if(nlv.gt.nlvdi) stop 'error stop check_nlv: level dimension'
+	if(nlv.gt.nlvdi) call shympi_abort_internal('error stop check_nlv: level dimension')
 
 	end
 
@@ -810,7 +810,7 @@
 	      write(6,*) 'maximum basin depth: ',hmax
 	      write(6,*) 'maximum layer depth: ',hlv(nlv)
 	      write(6,'(5g14.6)') (hlv(l),l=1,nlv)
-	      stop 'error stop set_ilhv: not enough layers'
+	      call shympi_abort_internal('error stop set_ilhv: not enough layers')
 	    end if
 	  end if
 
@@ -899,7 +899,7 @@
 	  lmin = ilmkv(k)
 	  lmax = ilhkv(k)
 	  if( lmin .gt. lmax .or. lmin .le. 0 ) then
-	    stop 'error stop set_min_levels: lmin'
+	    call shympi_abort_internal('error stop set_min_levels: lmin')
 	  end if
 	end do
 
@@ -953,8 +953,8 @@
 	  lmax = ilhv(ie)
 	  if( lmax .le. 0 ) then
 	    write(6,*) ie,lmax
-	    stop 'error stop check_ilevels: error in vertical'       &
-     &          //' structure (1)'
+	    call shympi_abort_internal( &
+     &      'error stop check_ilevels: error in vertical structure (1)')
 	  end if
 	  do ii=1,3
 	    hmax = max(hmax,hm3v(ii,ie))
@@ -970,15 +970,15 @@
 	    lk = ilhkv(k)
 	    if( lk .le. 0 .or. lk .lt. lmax ) then
 	      write(6,*) ie,lmax,k,lk
-	      stop 'error stop check_ilevels: error in vertical'     &
-     &            //' structure (2)'
+	      call shympi_abort_internal( &
+     &      'error stop check_ilevels: error in vertical structure (2)')
 	    end if
 	  end do
 	  if( (bspure .and. lmax .ne. nsigma) .or.                    &
      &        (bsigma .and. lmax .lt. nsigma) ) then
 	    write(6,*) ie,k,lmax,nsigma
-	    stop 'error stop check_ilevels: error in vertical'       &
-     &          //' structure (4)'
+	    call shympi_abort_internal( &
+     &      'error stop check_ilevels: error in vertical structure (4)')
 	  end if
 	end do
 
@@ -986,14 +986,14 @@
 	  lmax=ilhkv(k)
 	  if( lmax .le. 0 ) then
 	    write(6,*) k,lmax
-	    stop 'error stop check_ilevels: error in vertical'       &
-     &          //' structure (3)'
+	    call shympi_abort_internal( &
+     &      'error stop check_ilevels: error in vertical structure (3)')
 	  end if
 	  if( (bspure .and. lmax .ne. nsigma) .or.                    &
      &        (bsigma .and. lmax .lt. nsigma) ) then
 	    write(6,*) ie,k,lmax,nsigma
-	    stop 'error stop check_ilevels: error in vertical'       &
-     &          //' structure (4)'
+	    call shympi_abort_internal( &
+     &      'error stop check_ilevels: error in vertical structure (4)')
 	  end if
 	end do
 
@@ -1106,8 +1106,8 @@
 	      write(6,*) 'cannot yet handle salt marshes'               &
      &                //' with sigma layers'
 	    end if
-	    stop 'error stop set_last_layer: layer depth <=0'           &
-     &          //' (internal error)'
+	    call shympi_abort_internal( &
+     &      'error stop set_last_layer: layer depth <=0 (internal error)')
 	  end if
 
 	  bdepth = .false.			!adjust depth? (implies blayer)
@@ -1300,7 +1300,7 @@
 	  else
 	    write(6,*) 'isphe = ',isphe
 	    if( isphe .eq. -1 ) write(6,*) '...not initialized'
-	    stop 'error stop init_coriolis: value for isphe not allowed'
+	    call shympi_abort_internal('error stop init_coriolis: value for isphe not allowed')
 	  end if
 	end do
 
@@ -1330,7 +1330,7 @@
 	  f = fcorv(ie)
 	  if( fmax - abs(f) .lt. 0. ) then
 	    write(6,*) ie,f,fmax
-	    stop 'error stop check_coriolis: f too big'
+	    call shympi_abort_internal('error stop check_coriolis: f too big')
 	  end if
 	end do
 
@@ -1363,7 +1363,7 @@
 	write(6,*) name
 	write(6,*) file
 	write(6,*) 'please use tracer_file_init()'
-	stop 'error stop inicfil: internal error - unsupported call'
+	call shympi_abort_internal('error stop inicfil: internal error - unsupported call')
 
 	end
 
@@ -1392,7 +1392,7 @@
 	write(6,*) name
 	write(6,*) file
 	write(6,*) 'please use tracer_file_init()'
-	stop 'error stop inic2fil: internal error - unsupported call'
+	call shympi_abort_internal('error stop inic2fil: internal error - unsupported call')
 
 	end
 
@@ -1609,7 +1609,7 @@
 	else if( nvar /= 2 ) then
 	  write(6,*) 'expecting 2 variables, found ',nvar
 	  write(6,*) 'read error from file ',trim(name)
-	  stop 'error stop init_file_uv: nvar'
+	  call shympi_abort_internal('error stop init_file_uv: nvar')
 	end if
 	if( fem_file_regular(ntype) > 0 ) then
 	  !np = nel
@@ -1618,7 +1618,7 @@
 	  write(6,*) 'unexpected value for np found ',np
 	  write(6,*) 'possible values: ',nkn,nel
 	  write(6,*) 'read error from file ',trim(name)
-	  stop 'error stop init_file_uv: np'
+	  call shympi_abort_internal('error stop init_file_uv: np')
 	end if
 
         np = nkn		!velocities must be on node - relax later

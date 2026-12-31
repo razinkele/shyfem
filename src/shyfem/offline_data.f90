@@ -164,7 +164,7 @@
             iu = ifemop('.off','unform','new')
             if( iu .le. 0 ) then
               write(6,*) 'iu = ',iu
-              stop 'error stop handle_offline: cannot open output file'
+              call shympi_abort_internal('error stop handle_offline: cannot open output file')
             end if
 	    iuoff = iu
 	    if( bwrite ) write(6,*) 'Start writing offline file'
@@ -176,13 +176,13 @@
 	    if( name == ' ' ) then
               write(6,*) '*** No offline file given'
               write(6,*) '*** please specify offlin in section $name'
-              stop 'error stop handle_offline: cannot open input file'
+              call shympi_abort_internal('error stop handle_offline: cannot open input file')
 	    end if
             iu = ifileo(0,name,'unformatted','old')
             if( iu .le. 0 ) then
               write(6,*) '*** Cannot find offline file: '
               write(6,*) trim(name)
-              stop 'error stop handle_offline: cannot open input file'
+              call shympi_abort_internal('error stop handle_offline: cannot open input file')
             end if
 	    iuoff = iu
 	    if( bwrite ) then
@@ -249,14 +249,14 @@
 	      if( ierr .ne. 0 ) then
 	        write(6,*) iitime
 	        write(6,*) nintp,ig
-	        stop 'error stop handle_offline: read error at start'
+	        call shympi_abort_internal('error stop handle_offline: read error at start')
 	      end if
 	    end do
 	    call can_do_offline
 	    itime_first = iitime(1)		!first time available in file
 	    if( it .lt. itime_first ) then
 	      write(6,*) it,iitime
-	      stop 'error stop handle_offline: no time available'
+	      call shympi_abort_internal('error stop handle_offline: no time available')
 	    end if
 	    call get_timestep(dt)
 	    if( it .eq. itmoff ) then
@@ -280,7 +280,7 @@
 !	  -------------------------------------------------------------
 
 	  write(6,*) 'mode = ',mode,'  iwhat = ',iwhat
-	  stop 'error stop handle_offline: value for mode not allowed'
+	  call shympi_abort_internal('error stop handle_offline: value for mode not allowed')
 
 	end if
 
@@ -381,7 +381,7 @@
 	  write(6,*) 'time to interpolate: it = ',it
 	  write(6,*) 'time values available in time(): '
 	  write(6,*) (iitime(i),i=1,nintp)
-	  stop 'error stop off_intp_all: no such time'
+	  call shympi_abort_internal('error stop off_intp_all: no such time')
 	end if
 
 	!write(67,*) it,(iitime(i),i=1,nintp)
@@ -466,7 +466,7 @@
 
 	if( nintp .lt. 2 .or. nintp .gt. 4 ) then
 	  write(6,*) 'nintp = ',nintp
-	  stop 'error stop off_intp: nintp not possible'
+	  call shympi_abort_internal('error stop off_intp: nintp not possible')
 	end if
 
 	t = it
@@ -851,7 +851,7 @@
 	if( ierr .gt. 0 ) then
 	  write(6,*) 'errors checking variables read from file'
 	  write(6,*) iitime(ig),ig,ierr
-	  stop 'error stop off_check: out of range'
+	  call shympi_abort_internal('error stop off_check: out of range')
 	else
 	  !write(6,*) 'finished offline error check... ok... ',it
 	end if

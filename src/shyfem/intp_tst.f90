@@ -215,11 +215,11 @@
 
 	if( n .eq. 0 ) then
 	  allocate(itime(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop get_prev: allocation failed')
 	  allocate(ifill(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop get_prev: allocation failed')
 	  allocate(pp(nfore,ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop get_prev: allocation failed')
 	  if( bps ) then
 	    call init_ps(ndim,nfore,n,itime,ifill,pp,paux)
 	  else
@@ -244,11 +244,11 @@
 	if( i .lt. 1 .or. i .gt. n ) then
 	  write(6,*) i,n
 	  write(6,*) it,itanf,itaux
-	  stop 'error stop get_prev: (1)'
+	  call shympi_abort_internal('error stop get_prev: (1)')
 	end if
 	if( itime(i) .ne. itaux ) then
 	  write(6,*) it,itanf,itaux,itime(i),i
-	  stop 'error stop get_prev: (2)'
+	  call shympi_abort_internal('error stop get_prev: (2)')
 	end if
 
 	if = ifill(i)
@@ -256,7 +256,7 @@
 	  write(6,*) i,n
 	  write(6,*) it,itanf,itaux
 	  write(6,*) if,nvdim
-	  stop 'error stop get_prev: (3)'
+	  call shympi_abort_internal('error stop get_prev: (3)')
 	end if
 
 	do j=1,if
@@ -290,7 +290,7 @@
         iunit = 55
 	file = 'psref.dat'
         iunit = ifileo(iunit,file,'form','old')
-	if( iunit .le. 0 ) stop 'error stop init_ps'
+	if( iunit .le. 0 ) call shympi_abort_internal('error stop init_ps: cannot open file psref.dat')
 
 	if = 10
 	n = 0
@@ -299,8 +299,8 @@
 	  if( ios /= 0 ) exit
 
 	  n = n + 1
-	  if( if .gt. nfore ) stop 'error stop init_prev: nfore'
-	  if( n .gt. ndim ) stop 'error stop init_prev: ndim'
+	  if( if .gt. nfore ) call shympi_abort_internal('error stop init_prev: nfore')
+	  if( n .gt. ndim ) call shympi_abort_internal('error stop init_prev: ndim')
 
 	  itime(n) = it
 	  ifill(n) = if
@@ -347,7 +347,7 @@
         iunit = 55
 	file = 'prev.dat'
         iunit = ifileo(iunit,file,'form','old')
-	if( iunit .le. 0 ) stop 'error stop init_prev'
+	if( iunit .le. 0 ) call shympi_abort_internal('error stop init_prev: cannot open file prev.dat')
 
 ! it	fem time (secs)
 ! i1	day
@@ -363,8 +363,8 @@
 	  if( ios /= 0 ) exit
 
 	  n = n + 1
-	  if( if .gt. nfore ) stop 'error stop init_prev: nfore'
-	  if( n .gt. ndim ) stop 'error stop init_prev: ndim'
+	  if( if .gt. nfore ) call shympi_abort_internal('error stop init_prev: nfore')
+	  if( n .gt. ndim ) call shympi_abort_internal('error stop init_prev: ndim')
 
 	  itime(n) = it
 	  ifill(n) = if
@@ -592,7 +592,7 @@
             ih = ih6
             vmax = vmax6c
         else
-            stop 'error stop: internal error'
+            call shympi_abort_internal('error stop class12new: internal error')
         end if
 
 	zmax = vmax
@@ -628,13 +628,13 @@
 
 	if( nwind .eq. 0 ) then
 	  allocate(itwind(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop get_max: allocation failed')
 	  allocate(itrain(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop get_max: allocation failed')
 	  allocate(wind(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop get_max: allocation failed')
 	  allocate(rain(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop get_max: allocation failed')
 	  nvar = 1
 	  call read_ts('wind.dat',ndim,nvar,nwind,itwind,wind)
 	  call read_ts('rain.dat',ndim,nvar,nrain,itrain,rain)
@@ -801,7 +801,8 @@
 	real vals(ndim)
 	integer icl,nbcc,iclose,n,ih,iclass,itcl
 	integer itotal,ittot,iclose_old
-	integer nbc
+	integer nbc,ierr
+	integer, allocatable :: itypes(:)
 	integer it
 	real psv,dsv,zrise,zextra,zsalv,zbound,zfranco
 	real zmax,wmax,rmax
@@ -840,9 +841,9 @@
 	  ittot = 0
 	  iclose_old = 0
 	  kpsint = ipint(kpsext)
-	  if( kpsint == 0 ) stop 'error stop close: no node for PS'
+	  if( kpsint == 0 ) call shympi_abort_internal('error stop close: no node for PS')
 	  kdslint = ipint(kdslext)
-	  if( kdslint == 0 ) stop 'error stop close: no node for DSL'
+	  if( kdslint == 0 ) call shympi_abort_internal('error stop close: no node for DSL')
 	end if
 
 !------------------------------------------------------------------
@@ -913,9 +914,14 @@
 	  zlevel = 0
 	  if( ih .gt. 0 ) zlevel = zrise+vals(ih)       !level at time ih
 	  zbound = zvbnds(1)                            !level outside
+	  allocate(itypes(nbc),stat=ierr)
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop close_inlets2: allocation failed')
+	  do ibc=1,nbc
+	    itypes(ibc) = itybnd(ibc)			!may stop: not inside a write
+	  end do
           write(i66,2300) it,iclass,class,icl,ih &
      &          ,icm(zmax),icm(zlevel),icm(psv),icm(dsv) &
-     &		,icm(zbound),icm(zdate),(itybnd(ibc),ibc=1,nbc)
+     &		,icm(zbound),icm(zdate),itypes
 
 !------------------------------------------------------------------
 ! statistics of closures
@@ -932,7 +938,7 @@
 	iclose_old = iclose
 
 	write(iunit,*) it,dzmmh,zdate &
-     &			,(itybnd(ibc),ibc=1,nbc),itotal,ittot
+     &			,itypes,itotal,ittot
 	
 !------------------------------------------------------------------
 ! end of routine

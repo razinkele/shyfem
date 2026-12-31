@@ -67,7 +67,7 @@
 	if( shympi_is_master() ) then
 	  if( any(vals/=isphe) ) then
 	    write(6,*) 'error in isphe: ',isphe,vals
-	    stop 'error stop shympi_assert_coriolis: isphe'
+	    call shympi_abort_internal('error stop shympi_assert_coriolis: isphe')
 	  end if
 	end if
 

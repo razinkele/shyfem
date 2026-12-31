@@ -144,12 +144,12 @@
         if( ndim == 0 ) then
           ndim = 10
           allocate(pentry(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop close_init_alloc: allocation failed')
           return
         else
           ndim = ndim*2
           allocate(paux(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop close_init_alloc: allocation failed')
           paux(1:ndim/2) = pentry(1:ndim/2)
           call move_alloc(paux,pentry)
         end if
@@ -179,7 +179,7 @@
         integer id
 
         if( id > ndim ) then
-          stop 'error stop close_init_id: ndim'
+          call shympi_abort_internal('error stop close_init_id: ndim')
         end if
 
         pentry(id)%isc = 0
@@ -268,7 +268,7 @@
 	  call init_array(pentry(id)%kboc,nkboc)
 	  call irbnds(ibnd,nkboc,idim,pentry(id)%kboc)
 	  if( idim /= nkboc ) then
-	    stop 'error stop close_init: internal error (1)'
+	    call shympi_abort_internal('error stop close_init: internal error (1)')
 	  end if
 	end if
 
@@ -310,7 +310,7 @@
 
 	do ie=1,nel
 	  call nindex(ie,nvert,kvert)
-	  if( nvert > 3 ) stop 'error stop close_init: internal error (2)'
+	  if( nvert > 3 ) call shympi_abort_internal('error stop close_init: internal error (2)')
 	  belem = .false.
 	  do i=1,nvert
 	    k = kvert(i)
@@ -347,7 +347,7 @@
 
 	if(ibnd.gt.nbc .or. ibndz.gt.nbc) then
 	  write(6,*) 'ibnd,ibndz,nbc: ',ibnd,ibndz,nbc
-	  stop 'error stop close_init: parameters'
+	  call shympi_abort_internal('error stop close_init: parameters')
 	end if
 	if(ibndz.le.0.and.ibnd.gt.0) pentry(id)%ibndz = ibnd
 
@@ -411,7 +411,7 @@
         if( nb13 == 0 ) then        !open file
           nb13=ideffi('datdir','runnam','.cls','form','new')
           if( nb13 .le. 0 ) then
-            stop 'error stop close_info : Cannot open CLS file'
+            call shympi_abort_internal('error stop close_info: cannot open CLS file')
           end if
         end if
 
@@ -536,7 +536,7 @@
 	if(iclose.le.0) return		!no closing enabled
 
 	if( shympi_is_parallel() ) then
-	  stop 'error stop sp136: cannot run in mpi mode'
+	  call shympi_abort_internal('error stop sp136: cannot run in mpi mode')
 	end if
 
 !	----------------------------------------------
@@ -707,7 +707,7 @@
 
 	if( bclos .and. bopen ) then
 	  write(6,*) 'both closing and opening: ',bclos,bopen
-	  stop 'error stop sp136: internal error (1)'
+	  call shympi_abort_internal('error stop sp136: internal error (1)')
 	else if( .not. bclos .and. .not. bopen ) then	!out of operation
 	  if( ioper == is_closed ) then			!inlet is closed
 	    call set_geyer(id,0.)			!keep closed
@@ -810,7 +810,7 @@
 		if(zref.gt.zdate.and.scal.gt.0.) bclose=.true.
         else
 		write(6,*) 'icl = ',icl
-		stop 'error stop closing: no such code for icl'
+		call shympi_abort_internal('error stop closing: no such code for icl')
         end if
 
 	pentry(id)%scal = scal
@@ -869,7 +869,7 @@
                 if(zout.lt.zdate) bopen=.true.
         else
 		write(6,*) 'iop = ',iop
-		stop 'error stop opening: no such code for iop'
+		call shympi_abort_internal('error stop opening: no such code for iop')
         end if
 
 	end
@@ -1513,7 +1513,7 @@
 
 	if( maxval(check) > 1 ) then
 	  write(6,*) 'barriers are too close for chosen value of ndist'
-	  stop 'error stop check_dist: ndist too big'
+	  call shympi_abort_internal('error stop check_dist: ndist too big')
 	end if
 
 	call basin_to_grd

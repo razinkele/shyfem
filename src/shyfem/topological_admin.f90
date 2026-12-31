@@ -310,7 +310,7 @@
         do ie=1,nel
           if(iwegv(ie).lt.3) then
             write(6,*) 'we forgot something : ',ie,iwegv(ie)
-            stop 'error stop setnar'
+            call shympi_abort_internal('error stop setnar: element not visited')
           end if
           iwegv(ie)=iwegv(ie)-3
         end do
