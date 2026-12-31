@@ -1206,6 +1206,16 @@ sed 's#^ *GRID/MM_geo *$#        unused.grd#' mm_lgr.str > mm_grd.str
 grep -q '^ *unused.grd' mm_grd.str || { echo "FAIL: no unused.grd in mm_grd.str"; rc=1; nfail=$((nfail + 1)); }
 row 7 "error stop handle_numbering: error"                      shyfem mm_grd.str
 
+# an error of src/utils/shyutil in the model, after MPI is initialized: the
+# output file of icust = 26 cannot be opened (a folder has its name). It
+# exited 0 on one process and 1 on several (from mpirun)
+sed '0,/^\$para/s//$para\n        icust = 26/' mm_lgr.str > mm_cust.str
+grep -q '^        icust = 26' mm_cust.str || { echo "FAIL: cannot set icust in mm_cust.str"; rc=1; nfail=$((nfail + 1)); }
+mkdir mm_lgr.o3d || exit 1
+row 7 "error stop ifemopa: cannot open file" shyfem mm_cust.str
+row 7 "error stop ifemopa: cannot open file" mpirun --oversubscribe -np 2 shyfem mm_cust.str
+rmdir mm_lgr.o3d
+
 echo "=== output files that are cut or have a wrong header (exit 7, #338)"
 # errors of src/utils/shyutil, exit 0 before. The third record of a .shy
 # file has nkn, nel, npr, nlv (bytes 32 to 47), the first of an .ext file
