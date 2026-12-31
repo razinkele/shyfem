@@ -98,7 +98,10 @@
 #      ihtype, iheat, a boundary of one node, a saltin file that does
 #      not exist, lines of $close and $sedtr) ends with exit 33 and the
 #      message, also on NP processes when only one of them meets the
-#      stop (before the second batch of #388: exit 0); PASS line
+#      stop (before the second batch of #388: exit 0); a forcing file
+#      that is missing, wrong or ends too early, an output file that
+#      cannot be opened and a file that is no offline file end with exit
+#      33 and the message (#391, #338); PASS line
 #      "STR ERRORS CHECK: PASS"
 #  15. check_tool_exit.sh (serial only, no NP): the tools the web UI runs
 #      end with exit 7 and a message on input they cannot use (a missing
