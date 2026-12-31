@@ -1,0 +1,12 @@
+# decisions for bin/convert_error_stop.py --abort on the wave and sediment
+# files of src/shyfem at 637e8de7 (line numbers of the original files), #338.
+# shympi_abort_internal (exit 33). No stop is left.
+sedim_admin.f90:1638    vmixcoef|unknown dtype
+sedim_admin.f90:3131    bedman|average grain size out of range
+sedim_admin.f90:3267    bedact|sum of the sediment fractions
+sedim_admin.f90:3307    bedact|layer depths in bedcha
+sedim_admin.f90:3390    unilayer|sum of the sediment fractions in layer 2
+sedim_admin.f90:3430    unilayer|layer depths in bedcha
+sedim_admin.f90:3516    checkbed|sum of the sediment fractions
+sedim_admin.f90:3542    checkbed|layer depths in bedcha
+sedim_admin.f90:3710    newlayer|layer depths in bedcha

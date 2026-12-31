@@ -117,15 +117,15 @@
         if( nkn == 0 ) return
 
 	allocate(conzs(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop simple_sediments_init: allocation failed')
 	allocate(conza(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop simple_sediments_init: allocation failed')
 	allocate(conzh(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop simple_sediments_init: allocation failed')
 	allocate(sedflux(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop simple_sediments_init: allocation failed')
 	allocate(inarea(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop simple_sediments_init: allocation failed')
 
 	conzs = 0.
 	conza = 0.
@@ -185,7 +185,7 @@
 	call get_act_dtime(dtime)
 	call get_timeline(dtime,aline)
 
-	if( tce < tcd ) stop 'error stop simple_sedi: tce < tcd'
+	if( tce < tcd ) call shympi_abort_internal('error stop simple_sedi: tce < tcd')
 
 !------------------------------------------------------------
 ! initialization
@@ -203,7 +203,7 @@
 	  if( iconz /= 1 ) then
 	    write(6,*) 'cannot run simple sediment module'
 	    write(6,*) 'iconz must be == 1'
-	    stop 'error stop simple_sedi: iconz /= 1'
+	    call shympi_abort_internal('error stop simple_sedi: iconz /= 1')
 	  end if
 
 	  call simple_sediments_init(nkn)
@@ -593,7 +593,7 @@
 
 	if( .not. bssedi ) then
 	  write(6,*) 'bssedi: ',bssedi
-	  stop 'error stop get_sediment_values: sediments not running'
+	  call shympi_abort_internal('error stop get_sediment_values: sediments not running')
 	end if
 
 	flux = sedflux(k)

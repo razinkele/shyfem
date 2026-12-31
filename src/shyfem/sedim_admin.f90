@@ -292,63 +292,63 @@
 !	  Allocate arrays
 !         --------------------------------------------------
           allocate(bh(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(gskm(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(sbound(nscls),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(scn(nlvdi,nkn,nscls),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(eps(0:nlvdi,nkn,nscls),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(wsink(0:nlvdi,nkn,nscls),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(gdx(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(gdy(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(tao(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(totbed(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(v1v(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(sload(nkn,nscls),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(bdh(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(bedk(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(gs(nscls),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(riph(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(ripl(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(sflx(nscls,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(sedx(nscls,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(sedy(nscls,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(bflx(nscls,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(bload(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(percbd(nlbdim,nscls,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(bedn(nlbdim,3,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(percc(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
           allocate(percs(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
 	  allocate(krocks(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
 
 	  nbc = nbnds()
 	  allocate(idsedi(nbc),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
 
 !         --------------------------------------------------
 !	  Initialize arrays
@@ -386,7 +386,7 @@
 !         Initialize SEDTRANS05 arrays WSI
 !         --------------------------------------------------
           allocate(WSI(nbcc),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop sedi: allocation failed')
 	  WSI = 0.d0
 
 !         --------------------------------------------------
@@ -770,7 +770,7 @@
 	  call shympi_abort_internal('error stop readsed: no sediment class')
 	end if
 	allocate(gsc(nrs),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop readsed: allocation failed')
 	call para_get_array_value('sedgrs',nrs,nrs,gsc)
 	if( nint(dgetpar('isedi')) > 0 .and. any( gsc <= 0. ) ) then
 	  write(6,*) 'The sediment module is on (isedi > 0), but a grain'
@@ -797,7 +797,7 @@
 	  call shympi_abort_internal('error stop readsed: no critical shear stress')
 	end if
 	allocate(tue(nrst),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop readsed: allocation failed')
 	call para_get_array_value('tauin',nrst,nrst,tue)
 	if( nrst == 1 ) tue = tue(1)
 
@@ -817,9 +817,9 @@
 	  end if
 	end if
 	allocate(pppp(nps),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop readsed: allocation failed')
 	allocate(prin(npi,nrs),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop readsed: allocation failed')
         call para_get_array_value('percin',nps,nps,pppp)
 	if( nps == 1 ) then
 	  prin = pppp(1)
@@ -987,7 +987,7 @@
            write(6,*)'Sediment constants initialized from file: ', file(1:40)
            if( iunit .le. 0 ) then
             write(6,'(a,a)') 'filename: ',file(1:65)
-            stop 'error stop readcon: Cannot open file'
+            call shympi_abort_internal('error stop readcon: Cannot open file')
            end if
 
 !         --------------------------------------------------------
@@ -1006,7 +1006,7 @@
 	  do
 	    iw = nrdnxt(name,dvalue,text)
 	    if( iw .le. 0 ) exit
-	    if( iw .ne. 1 ) stop 'error stop readsedconst: wrong item'
+	    if( iw .ne. 1 ) call shympi_abort_internal('error stop readsedconst: wrong item')
             do j = 1,nc
               if (name .eq. cname(j)) cvalue(j) = dvalue
             end do
@@ -1282,14 +1282,14 @@
 	open(newunit=iu,file=file,form='formatted',iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop init_file_txt: cannot open file'
+	  call shympi_abort_internal('error stop init_file_txt: cannot open file')
 	end if
 
 	do k = 1,nkn
   	  read(iu,*,iostat=ios) (var(k,j),j=1,nvar)
 	  if( ios /= 0 ) then
 	    write(6,*) 'error reading file: ',trim(file),' at k = ',k
-	    stop 'error stop init_file_txt: read error'
+	    call shympi_abort_internal('error stop init_file_txt: read error')
 	  end if
 	end do
 
@@ -1635,7 +1635,7 @@
 
 	else
 	  write(6,*) 'unknown dtype : ',dtype
-          stop 'error stop vmixcoef'
+          call shympi_abort_internal('error stop vmixcoef: unknown dtype')
 	end if
 
         end
@@ -3128,7 +3128,7 @@
            do is = 1,nscls
              write(6,*)'classnumber:',is,'grainsize:',gs(is)
            enddo
-           stop 'error stop : gsaver'
+           call shympi_abort_internal('error stop bedman: average grain size out of range')
          end if
 
 !       -------------------------------------------------------------------
@@ -3264,7 +3264,7 @@
           do is = 1,nscls
             write(6,*) 'classnumber:',is,'percentage:',PERCS(1,is)
           enddo
-          stop 'error stop : PERCS'
+          call shympi_abort_internal('error stop bedact: sum of the sediment fractions')
         end if
 
         do is = 1,nscls
@@ -3304,7 +3304,7 @@
           do ib = 1,nlbd
             write(6,*) 'number:',ib,'depth:',bedcha(ib,1)
           enddo
-          stop 'error stop : bedcha'
+          call shympi_abort_internal('error stop bedact: layer depths in bedcha')
         end if
 
         return
@@ -3387,7 +3387,7 @@
           do is = 1,nscls
             write(6,*) 'classnumber:',is,'percentage:',PERCS(2,is)
           enddo
-          stop 'error stop : PERCS'
+          call shympi_abort_internal('error stop unilayer: sum of the sediment fractions in layer 2')
         end if
 
         do is = 1,nscls
@@ -3427,7 +3427,7 @@
           do ib = 1,nlbd
             write(6,*) 'number:',ib,'depth:',bedcha(ib,1)
           enddo
-          stop 'error stop : bedcha'
+          call shympi_abort_internal('error stop unilayer: layer depths in bedcha')
         end if
 
         return
@@ -3513,7 +3513,7 @@
           do is = 1,nscls
             write(6,*) 'classnumber:',is,'percentage:',PERCS(1,is)
           enddo
-          stop 'error stop : PERCS'
+          call shympi_abort_internal('error stop checkbed: sum of the sediment fractions')
         end if
 
         do is = 1,nscls
@@ -3539,7 +3539,7 @@
           do ib = 1,nlbd
             write(6,*) ib,bedcha(ib,1),bedcha(ib,2),bedcha(ib,3)
           enddo
-          stop 'error stop : bedcha'
+          call shympi_abort_internal('error stop checkbed: layer depths in bedcha')
         end if
 
         return
@@ -3707,7 +3707,7 @@
           do ib = 1,nlbd
             write(6,*) 'number:',ib,'depth:',bedcha(ib,1)
           enddo
-          stop 'error stop : bedcha'
+          call shympi_abort_internal('error stop newlayer: layer depths in bedcha')
         end if
 
 	return
@@ -3875,7 +3875,7 @@
               conc = scn(l,k,is)
 	      if (conc < 0.d0 ) then
                 write(6,*) 'l,k,is,scn: ',l,k,is,scn(l,k,is)
-                stop 'error stop totcon: negative concentration'
+                call shympi_abort_internal('error stop totcon: negative concentration')
               end if
   
   	      if (is .le. nbcc) then
@@ -3942,17 +3942,17 @@
           open(newunit=iu,file=name,form='unformatted',iostat=ios)
 	  if( ios /= 0 ) then
 	    write(6,*) 'error opening file: ',trim(name)
-	    stop 'error stop upedepth: cannot open file'
+	    call shympi_abort_internal('error stop upedepth: cannot open file')
 	  end if
           read(iu,iostat=ios) nkk,nv,iv
 	  if( ios /= 0 ) then
 	    write(6,*) 'error reading file: ',trim(name)
-	    stop 'error stop upedepth: read error'
+	    call shympi_abort_internal('error stop upedepth: read error')
 	  end if
           read(iu,iostat=ios) (bdhrst(k),k=1,nkk)
 	  if( ios /= 0 ) then
 	    write(6,*) 'error reading file: ',trim(name)
-	    stop 'error stop upedepth: read error'
+	    call shympi_abort_internal('error stop upedepth: read error')
 	  end if
 	  close(iu)
  	  write(*,*)'Initialize bed elevation change from file:',name
@@ -4263,7 +4263,7 @@
         integer ierr
 
 	allocate(WWS(nbcc),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop set_settling: allocation failed')
 
 	do k = 1,nkn
           lmax = ilhkv(k)
@@ -4354,7 +4354,10 @@
         double precision 		:: dtime
         real            		:: sedkpar	!diffusion parameter
 	integer				:: is
+	integer				:: nerr		!tasks that failed
 	logical				:: btask
+
+	nerr = 0
 
 !$OMP PARALLEL
 
@@ -4411,11 +4414,11 @@
 ! !$OMP TASK FIRSTPRIVATE(what,is,sedkpar,difmol)
 ! !$OMP& SHARED(scn,wsink,sload,eps,idsedi) DEFAULT(NONE)
 
-!$OMP TASK IF(btask) DEFAULT(FIRSTPRIVATE) SHARED(idsedi,scn,wsink,sload,eps)
+!$OMP TASK IF(btask) DEFAULT(FIRSTPRIVATE) SHARED(idsedi,scn,wsink,sload,eps,nerr)
           call scn_compute_intern(what &
      &			,is,idsedi,sedkpar,difmol &
      &			,scn(:,:,is),wsink(:,:,is) &
-     &			,sload(:,is),eps(:,:,is))
+     &			,sload(:,is),eps(:,:,is),btask,nerr)
 !$OMP END TASK
 
         end do
@@ -4428,6 +4431,10 @@
 
 !$OMP END PARALLEL
 
+	! only the main thread may call MPI, so a deferred task does not abort (#338)
+
+	if( nerr > 0 ) call shympi_abort_internal('error stop scn_compute_intern: allocation failed')
+
 ! -------------------------------------------------------------
 ! end of routine
 ! -------------------------------------------------------------
@@ -4438,7 +4445,11 @@
 
         subroutine scn_compute_intern(what &
      &			,is,idsedi,sedkpar,difmol &
-     &			,scn,wsink,sload,eps)
+     &			,scn,wsink,sload,eps,btask,nerr)
+
+! a failed allocation is counted in nerr when the task is deferred (btask),
+! as it may run on any thread: the caller stops. If not, the task runs on the
+! main thread and stops at once: other processes may wait in an exchange.
 
         use mod_diff_visc_fric
         use levels, only : nlvdi,nlv,ilhkv
@@ -4453,6 +4464,8 @@
         double precision, intent(in)	:: wsink(0:nlvdi,nkn)
 	double precision, intent(inout)	:: sload(nkn)
         double precision, intent(in)	:: eps(0:nlvdi,nkn)
+	logical, intent(in)		:: btask	!task is deferred
+	integer, intent(inout)		:: nerr		!tasks that failed (shared)
 
         real, allocatable 		:: scal(:,:)
         real, allocatable 		:: epss(:,:)
@@ -4463,16 +4476,14 @@
 	real, parameter :: fact = 1.
 	integer :: ierr
 
-  	allocate(lload(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
-  	allocate(load(nlvdi,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
-	allocate(scal(nlvdi,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
-	allocate(epss(0:nlvdi,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
-	allocate(wsinks(0:nlvdi,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+	allocate(lload(nkn),load(nlvdi,nkn),scal(nlvdi,nkn)		&
+     &		,epss(0:nlvdi,nkn),wsinks(0:nlvdi,nkn),stat=ierr)
+	if( ierr /= 0 ) then
+	  if( .not. btask ) call shympi_abort_internal('error stop scn_compute_intern: allocation failed')
+!$OMP ATOMIC
+	  nerr = nerr + 1
+	  return
+	end if
 
 	lload(:) = sload(:)
         call load3d(lload,nkn,nlvdi,ilhkv,load)
