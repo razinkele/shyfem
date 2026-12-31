@@ -295,8 +295,8 @@ def import_form(stack, force_rename):
     return "error_stop", "use mod_error_stop, only: error_stop", "no shympi seen"
 
 
-def call_text(alias, name, text):
-    if alias == ABORT:
+def call_text(alias, name, text, abort):
+    if abort:
         return "call %s('error stop %s: %s')" % (alias, name, text)
     return "call %s('%s','%s')" % (alias, name, text)
 
@@ -443,7 +443,7 @@ def convert(path, args, decisions):
             continue
         cur = line
         for pos, end, name, text, alias, use, why_form, multi in reversed(edits):
-            cur = cur[:pos] + call_text(alias, name, text) + cur[end:]
+            cur = cur[:pos] + call_text(alias, name, text, args.abort) + cur[end:]
         if edits[0][7] is not None:
             if len(edits) > 1 or codewidth(cur, fixed) > maxlen:
                 say1(i, "decided continued stop: call over one line not possible")
@@ -456,10 +456,10 @@ def convert(path, args, decisions):
         else:
             pos, end, name, text, alias, use, why_form, multi = edits[0]
             ind = re.match(r"\s*", line).group(0)
-            if alias == ABORT:
+            if args.abort:
                 head = line[:pos] + "call %s(" % alias + ("" if fixed else " &")
                 tail = ("     +\t\t" if fixed else ind + "\t") + \
-                    call_text(alias, name, text)[len("call %s(" % alias):] + line[end:]
+                    call_text(alias, name, text, True)[len("call %s(" % alias):] + line[end:]
             elif fixed:
                 head = line[:pos] + "call %s('%s'" % (alias, name)
                 tail = "     +\t\t\t,'%s')" % text + line[end:]
