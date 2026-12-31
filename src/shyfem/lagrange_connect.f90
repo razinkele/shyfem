@@ -101,7 +101,8 @@
 
 	use para
 	implicit none
-	
+
+	double precision didtcnn
 
         call sctpar('connect')          !sets default section
         call sctfnm('connect')
@@ -138,7 +139,8 @@
 	end if
 
 	if( lagr_connect_itout <= 0 ) then	!divisor of the output step
-	  write(6,*) 'connectivity: idtcnn = ',dgetpar('idtcnn')
+	  didtcnn = dgetpar('idtcnn')	!not in the write: it can stop
+	  write(6,*) 'connectivity: idtcnn = ',didtcnn
 	  write(6,*) 'the output interval idtcnn must be greater than 0'
 	  call shympi_abort_internal(					&
      &		'error stop lagr_connect_read_params: idtcnn')

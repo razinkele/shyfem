@@ -1706,6 +1706,7 @@
 	integer, intent(in) :: iunit	!unit of the restart file
 	logical, intent(in) :: bwant	!hydro is wanted (flgrst)
 
+	integer itoff		!idtoff
 	logical bheat		!qflux3d runs in this run
 	logical bskip		!read the seven records past
 	logical bwind		!apply the file's windcd (itdrag = 3)
@@ -1754,8 +1755,9 @@
 	if( bheat ) then
 	  if( offline_reads_ts() ) then	!barocl returns before qflux3d
 	    bheat = .false.
+	    itoff = nint(dgetpar('idtoff'))	!not in the write: it can stop
 	    write(6,*) 'restart: T/S from the offline file (idtoff = ' &
-     &			,nint(dgetpar('idtoff')),'): qflux3d does not run'
+     &			,itoff,'): qflux3d does not run'
 	  end if
 	end if
 

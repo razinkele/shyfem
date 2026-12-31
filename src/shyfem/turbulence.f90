@@ -780,6 +780,7 @@
 	integer, save :: icall = 0
 
 	real h(10)
+	logical brst
 	logical rst_use_restart
 
 	if( icall > 0 ) return
@@ -787,10 +788,11 @@
 
 	bdebug = ( iudbg > 0 )
 
-	write(6,*) 'handle_gotm_init: ',rst_use_restart(8)
+	brst = rst_use_restart(8)	!not in the write: it can stop
+	write(6,*) 'handle_gotm_init: ',brst
 
 	if( bdebug ) then
-	  write(iudbg,*) 'handle_gotm_init: ',rst_use_restart(8)
+	  write(iudbg,*) 'handle_gotm_init: ',brst
 	  write(iudbg,*) 'init: ',numv_gotm(:,1)
 	end if
 
