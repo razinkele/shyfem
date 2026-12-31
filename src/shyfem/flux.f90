@@ -194,15 +194,15 @@
 
         if( n > 0 ) then
           allocate(kflux(n),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop flx_read_section: allocation failed')
           allocate(kflux_ext(n),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop flx_read_section: allocation failed')
           allocate(iflux(3,n),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop flx_read_section: allocation failed')
           allocate(itable(2,ns),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop flx_read_section: allocation failed')
           allocate(chflx(ns),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop flx_read_section: allocation failed')
 	  chflx = ' '
 	  call nls_copy_isctable(n,ns,kflux,itable,chflx)
 	  kflux_ext = kflux
@@ -230,7 +230,7 @@
 	if( nl > 0 .or. ns > 0 ) then
 	  if( nl == 0 .or. ns == 0 ) then
             write(6,*) 'nl,ns: ',nl,ns
-            stop 'error stop flx_alloc_arrays: incompatible parameters'
+            call shympi_abort_internal('error stop flx_alloc_arrays: incompatible parameters')
 	  end if
 	end if
 
@@ -254,24 +254,24 @@
 	if( ns == 0 ) return
 
         allocate(nlayers(ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays0: allocation failed')
         allocate(fluxes(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays0: allocation failed')
         allocate(fluxes_r(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays0: allocation failed')
         allocate(flux0d(ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays0: allocation failed')
 
         allocate(masst(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays0: allocation failed')
         allocate(saltt(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays0: allocation failed')
         allocate(tempt(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays0: allocation failed')
         allocate(conzt(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays0: allocation failed')
         allocate(ssctt(0:nl,3,ns),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop flx_alloc_arrays0: allocation failed')
 
 	flux0d = 0.
 
@@ -309,7 +309,7 @@
            ! nothing
         else
            write(6,*) 'unknown mode : ', mode
-           stop 'error stop mod_flx'
+           call shympi_abort_internal('error stop mod_flx: unknown mode')
         end if
  
         end
@@ -330,7 +330,7 @@
 
         if( n .lt. 0 ) then
           write(6,*) 'read error in section $flux'
-          stop 'error stop rdflxa'
+          call shympi_abort_internal('error stop rdflxa: read error in section $flux')
         end if
 
         end
@@ -515,7 +515,7 @@
 		if( any(nlayers_global /= nlayers) ) then
 		  write(6,'(10i5)') nlmax,nlayers
 		  write(6,'(10i5)') nlmax,nlayers_global
-		  stop 'error stop wrflxa: nlayers_global /= nlayers'
+		  call shympi_abort_internal('error stop wrflxa: nlayers_global /= nlayers')
 		end if
 
 		call fluxes_init_d(nlvdi,nsect,nlayers,trm,masst)
@@ -535,13 +535,13 @@
 		call flx_file_open(nvar)
 
 		allocate(ivinfo(3,nvar),stat=ierr)
-		if( ierr /= 0 ) stop 'error stop: allocation failed'
+		if( ierr /= 0 ) call shympi_abort_internal('error stop wrflxa: allocation failed')
 		allocate(array((nlv_global+1)*3*ns_flux*nvar),stat=ierr)
-		if( ierr /= 0 ) stop 'error stop: allocation failed'
+		if( ierr /= 0 ) call shympi_abort_internal('error stop wrflxa: allocation failed')
 		allocate(flux_global(0:nlv_global,3*ns_flux,nvar),stat=ierr)
-		if( ierr /= 0 ) stop 'error stop: allocation failed'
+		if( ierr /= 0 ) call shympi_abort_internal('error stop wrflxa: allocation failed')
 		allocate(fluxes_global(0:nlv_global,3*ns_flux),stat=ierr)
-		if( ierr /= 0 ) stop 'error stop: allocation failed'
+		if( ierr /= 0 ) call shympi_abort_internal('error stop wrflxa: allocation failed')
 		ivinfo = 0
 		array = 0.
 		flux_global = 0.
@@ -664,7 +664,7 @@
 	if( iv /= nvar ) then
 	  write(6,*) 'iv,nvar: ',iv,nvar
 	  write(6,*) 'iv is different from nvar'
-	  stop 'error stop wrflxa: internal error (1)'
+	  call shympi_abort_internal('error stop wrflxa: internal error (1)')
 	end if
 
 !	-------------------------------------------------------
@@ -788,13 +788,13 @@
 
 		if( .not. bflxinit ) then
 		  write(6,*) 'Flux section has not been initialized'
-		  stop 'error stop fluxes_template: no initialization'
+		  call shympi_abort_internal('error stop fluxes_template: no initialization')
 		end if
 
         	allocate(trs(nscal),stat=ierr)
-        	if( ierr /= 0 ) stop 'error stop: allocation failed'
+        	if( ierr /= 0 ) call shympi_abort_internal('error stop fluxes_generic: allocation failed')
         	allocate(scalt(0:nlvdi,3,nsect,nscal),stat=ierr)
-        	if( ierr /= 0 ) stop 'error stop: allocation failed'
+        	if( ierr /= 0 ) call shympi_abort_internal('error stop fluxes_generic: allocation failed')
 
         	call flx_alloc_arrays(nlvdi,nsect)
 		call get_nlayers(kfluxm,kflux,nsect,nlayers,nlmax)
@@ -807,7 +807,7 @@
                 nbflx = ifemop(ext,'unform','new')
                 if( nbflx .le. 0 ) then
                   write(6,*) 'extension: ',ext
-                  stop 'error stop fluxes_template: cannot open flx file'
+                  call shympi_abort_internal('error stop fluxes_template: cannot open flx file')
                 end if
 		write(6,*) 'flux file opened: ',nbflx,' ',ext
 		da_out(4) = nbflx
@@ -820,7 +820,7 @@
                 if( ierr /= 0 ) then
                   write(6,*) 'Error writing headers of FLX file'
                   write(6,*) 'unit,ierr :',nbflx,ierr
-                  stop 'error stop fluxes_template: writing flx header'
+                  call shympi_abort_internal('error stop fluxes_template: writing flx header')
                 end if
 
                 title = descrp
@@ -837,7 +837,7 @@
                 if( ierr /= 0 ) then
                   write(6,*) 'Error writing headers of FLX file'
                   write(6,*) 'unit,ierr :',nbflx,ierr
-                  stop 'error stop fluxes_template: writing flx header'
+                  call shympi_abort_internal('error stop fluxes_template: writing flx header')
                 end if
 
         end if
@@ -884,7 +884,7 @@
           if( ierr /= 0 ) then
             write(6,*) 'Error writing data record of FLX file'
             write(6,*) 'unit,ierr :',nbflx,ierr
-            stop 'error stop fluxes_template: writing flx record'
+            call shympi_abort_internal('error stop fluxes_template: writing flx record')
           end if
 	end do
 
@@ -1004,7 +1004,7 @@
 	  end do
 	end do
 
-	if( nend /= ip ) stop 'error stop add_to_flx_array: internal error'
+	if( nend /= ip ) call shympi_abort_internal('error stop add_to_flx_array: internal error')
 
         end
 
@@ -1027,7 +1027,7 @@
           ip = ip + nlg + 1
         end do
 
-	if( ip /= np ) stop 'error stop flx_array_to_vals: internal'
+	if( ip /= np ) call shympi_abort_internal('error stop flx_array_to_vals: internal')
 
         end
 

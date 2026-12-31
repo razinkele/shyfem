@@ -103,11 +103,11 @@
 
 	if( n > 0 ) then
 	  allocate(knaus(n),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop extra_read_section: allocation failed')
 	  allocate(knext(n),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop extra_read_section: allocation failed')
 	  allocate(chext(n),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop extra_read_section: allocation failed')
 	  !call nls_copy_int_vect(n,knaus)
 	  call nls_copy_ictable(n,knaus,chext)
 	  knext = knaus
@@ -147,7 +147,7 @@
 !	   nothing
 	else
 	   write(6,*) 'unknown mode : ', mode
-	   stop 'error stop mod_ext'
+	   call shympi_abort_internal('error stop mod_ext: unknown mode')
 	end if
 
 	end
@@ -342,25 +342,25 @@
 	    nbext=ideffi('datdir','runnam','.ext','unform','new')
             if(nbext.le.0) then
 	      write(6,*) 'Error opening EXT file :'
-	      stop 'error stop wrexta: opening ext file'
+	      call shympi_abort_internal('error stop wrexta: opening ext file')
 	    end if
 	    da_out(4) = nbext
             call ext_write_header(nbext,0,knausm,nlv_global,nvar,ierr)
             if( ierr /= 0 ) then
 	      write(6,*) 'Error writing first header of EXT file'
 	      write(6,*) 'unit,ierr :',nbext,ierr
-	      stop 'error stop wrexta: writing first ext header'
+	      call shympi_abort_internal('error stop wrexta: writing first ext header')
 	    end if
 	  end if
 
 	  allocate(il(knausm),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop wrexta: allocation failed')
 	  allocate(kind(2,knausm),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop wrexta: allocation failed')
 	  allocate(array(nlv_global*knausm*mmax*nvar),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop wrexta: allocation failed')
 	  allocate(ivinfo(6,nvar),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop wrexta: allocation failed')
 	  array = 0.
 	  ivinfo = 0
 
@@ -386,7 +386,7 @@
             if( ierr /= 0 ) then
 	      write(6,*) 'Error writing second header of EXT file'
 	      write(6,*) 'unit,ierr :',nbext,ierr
-	      stop 'error stop wrexta: writing second ext header'
+	      call shympi_abort_internal('error stop wrexta: writing second ext header')
 	    end if
 	  end if
         end if
@@ -422,7 +422,7 @@
 	if( iv > nvar .or. m > mmax ) then
 	  write(6,*) 'm,mmax: ',m,mmax
 	  write(6,*) 'iv,nvar: ',iv,nvar
-	  stop 'error stop wrexta: incompatible parameters'
+	  call shympi_abort_internal('error stop wrexta: incompatible parameters')
 	end if
 	nl = 1
 	ipstart = ip
@@ -444,7 +444,7 @@
 	if( iv > nvar .or. m > mmax ) then
 	  write(6,*) 'm,mmax: ',m,mmax
 	  write(6,*) 'iv,nvar: ',iv,nvar
-	  stop 'error stop wrexta: incompatible parameters'
+	  call shympi_abort_internal('error stop wrexta: incompatible parameters')
 	end if
 	nl = nlv
 	ipstart = ip
@@ -463,7 +463,7 @@
 	if( m > mmax ) then
 	  write(6,*) 'm,mmax: ',m,mmax
 	  write(6,*) 'iv,nvar: ',iv,nvar
-	  stop 'error stop wrexta: incompatible parameters'
+	  call shympi_abort_internal('error stop wrexta: incompatible parameters')
 	end if
 	nl = nlv
 
@@ -474,7 +474,7 @@
 	  if( iv > nvar ) then
 	    write(6,*) 'm,mmax: ',m,mmax
 	    write(6,*) 'iv,nvar: ',iv,nvar
-	    stop 'error stop wrexta: incompatible parameters'
+	    call shympi_abort_internal('error stop wrexta: incompatible parameters')
 	  end if
 	  do j=1,knausm
 	    k = knaus(j)
@@ -494,7 +494,7 @@
 	  if( iv > nvar ) then
 	    write(6,*) 'm,mmax: ',m,mmax
 	    write(6,*) 'iv,nvar: ',iv,nvar
-	    stop 'error stop wrexta: incompatible parameters'
+	    call shympi_abort_internal('error stop wrexta: incompatible parameters')
 	  end if
 	  do j=1,knausm
 	    k = knaus(j)
@@ -514,7 +514,7 @@
 	  if( iv > nvar ) then
 	    write(6,*) 'm,mmax: ',m,mmax
 	    write(6,*) 'iv,nvar: ',iv,nvar
-	    stop 'error stop wrexta: incompatible parameters'
+	    call shympi_abort_internal('error stop wrexta: incompatible parameters')
 	  end if
           do j=1,knausm
             k = knaus(j)
@@ -534,7 +534,7 @@
 	  if( iv > nvar ) then
 	    write(6,*) 'm,mmax: ',m,mmax
 	    write(6,*) 'iv,nvar: ',iv,nvar
-	    stop 'error stop wrexta: incompatible parameters'
+	    call shympi_abort_internal('error stop wrexta: incompatible parameters')
 	  end if
 	  do j=1,knausm
 	    k = knaus(j)
@@ -554,7 +554,7 @@
 	  if( iv > nvar ) then
 	    write(6,*) 'm,mmax: ',m,mmax
 	    write(6,*) 'iv,nvar: ',iv,nvar
-	    stop 'error stop wrexta: incompatible parameters'
+	    call shympi_abort_internal('error stop wrexta: incompatible parameters')
 	  end if
 	  do j=1,knausm
 	    k = knaus(j)
@@ -575,7 +575,7 @@
 	  if( iv > nvar .or. m > mmax ) then
 	    write(6,*) 'm,mmax: ',m,mmax
 	    write(6,*) 'iv,nvar: ',iv,nvar
-	    stop 'error stop wrexta: incompatible parameters'
+	    call shympi_abort_internal('error stop wrexta: incompatible parameters')
 	  end if
 	  nl = 1
           do j=1,knausm
@@ -594,7 +594,7 @@
 	if( iv /= nvar ) then
 	  write(6,*) 'iv,nvar: ',iv,nvar
 	  write(6,*) 'iv is different from nvar'
-	  stop 'error stop wrexta: internal error (1)'
+	  call shympi_abort_internal('error stop wrexta: internal error (1)')
 	end if
 
 !--------------------------------------------------------------
@@ -625,7 +625,7 @@
 	      write(6,*) 'Error writing record of EXT file'
 	      write(6,*) 'unit,iv,ierr :',nbext,iv,ierr
 	      write(6,*) btemp,bsalt,brho,bconz,bwave,bsedi
-	      stop 'error stop wrexta: writing ext record'
+	      call shympi_abort_internal('error stop wrexta: writing ext record')
 	    end if
 	  end do
 	end if
@@ -669,7 +669,7 @@
 
 	integer j,k,ke,ki,id
 
-	if( n /= knausm ) stop 'error stop collect_header: internal error'
+	if( n /= knausm ) call shympi_abort_internal('error stop collect_header: internal error')
 
 	do j=1,knausm
 	  ke = knext(j)

@@ -261,20 +261,20 @@
 	integer ierr
 
 	allocate(kflux(nn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_alloc: allocation failed')
 	allocate(kflux_ext(nn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_alloc: allocation failed')
 
 	allocate(iflux(3,nn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_alloc: allocation failed')
 	allocate(iboxes(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_alloc: allocation failed')
 	allocate(ikboxes(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_alloc: allocation failed')
 	allocate(isects(5,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_alloc: allocation failed')
 	allocate(iscbnd(5,nbc),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_alloc: allocation failed')
 
 	end subroutine box_alloc
 
@@ -353,88 +353,88 @@
 
 	if( nbc > ns ) then
 	  write(6,*) 'nbc,ns: ',nbc,ns
-	  stop 'error stop box_arrays_alloc: nbc>ns'
+	  call shympi_abort_internal('error stop box_arrays_alloc: nbc>ns')
 	end if
 
 	allocate(fluxes(0:nlv,3,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(aux2d(nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(aux3d(0:nlv,nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 
 	allocate(nslayers(ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(masst(0:nlv,3,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(saltt(0:nlv,3,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(tempt(0:nlv,3,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(conzt(0:nlv,3,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 
 	allocate(nslayers_ob(ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(fluxes_ob(0:nlv,3,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(masst_ob(0:nlv,3,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 
 	allocate(nblayers(nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(bvol2d(nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(bdepth(nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 
 	allocate(barea(nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(bdtarea(nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 
 	allocate(barea3d(0:nlv,nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(bdtarea3d(0:nlv,nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 
 	allocate(bvol3d(0:nlv,nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(btdvol3d(0:nlv,nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 
 	allocate(val3d(0:nlv,nb,nv3d),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(valv3d(0:nlv,nb,nvv3d),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(val2d(nb,nv2d),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(valmet(nb,nvmet),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 
 	allocate(fluxesg(0:nlvg,3,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(fluxesg_m(0:nlvg,3,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(fluxesg_ob(0:nlvg,3,ns),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(aux3dg(0:nlvg,nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(val3dg(0:nlvg,nb,nv3d),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(valv3dg(0:nlvg,nb,nvv3d),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(bvol3dg(0:nlvg,nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(bvol3dg_new(0:nlvg,nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(bvol3dg_old(0:nlvg,nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 
 	allocate(eta_old(nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 	allocate(eta_act(nb),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_arrays_alloc: allocation failed')
 
 	end subroutine box_arrays_alloc
 
@@ -538,9 +538,9 @@
                 call box_arrays_alloc(nlv,nlv_global,nbc_ob,nbox        &
      &                                  ,nscboxdim,nfxboxdim)
 		allocate(wlaux(nlv,nkn),stat=ierr)
-		if( ierr /= 0 ) stop 'error stop: allocation failed'
+		if( ierr /= 0 ) call shympi_abort_internal('error stop wrboxa: allocation failed')
 		allocate(wl0aux(0:nlv,nkn),stat=ierr)
-		if( ierr /= 0 ) stop 'error stop: allocation failed'
+		if( ierr /= 0 ) call shympi_abort_internal('error stop wrboxa: allocation failed')
 
 		!------------------------------------------------------
 		! call to box_init() reads boxfile and sets up nslayers
@@ -558,7 +558,7 @@
 		call finalize_nslayers
 
                 if( nsect .gt. nscboxdim ) then
-                  stop 'error stop wrboxa: dimension nscboxdim'
+                  call shympi_abort_internal('error stop wrboxa: dimension nscboxdim')
                 end if
 
 		if( shympi_is_parallel() ) then
@@ -619,7 +619,7 @@
      &                                  ,bextra)
 
 		allocate(taubot(nkn),stat=ierr)
-		if( ierr /= 0 ) stop 'error stop: allocation failed'
+		if( ierr /= 0 ) call shympi_abort_internal('error stop wrboxa: allocation failed')
 
 		!call write_section_info
 		call write_matrix_boxes
@@ -968,7 +968,7 @@
      &		,iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'file: ',trim(boxfile)
-	  stop 'error stop box_check: cannot read file'
+	  call shympi_abort_internal('error stop box_check: cannot read file')
 	end if
 
 	read(iu,*) id,ftype,nvers
@@ -991,7 +991,7 @@
 	  nsct = nsct + 1
 	  if( id .ne. nsct ) then
 	    write(6,*) id,nsect
-	    stop 'error stop box_check: id'
+	    call shympi_abort_internal('error stop box_check: id')
 	  end if
 	  kflxm = kflxm + n + 1
 	end do
@@ -1042,7 +1042,7 @@
      &		,iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'file: ',trim(boxfile)
-	  stop 'error stop box_read: cannot read file'
+	  call shympi_abort_internal('error stop box_read: cannot read file')
 	end if
 
 	read(iu,*) id,ftype,nvers
@@ -1053,18 +1053,18 @@
 	  nb = nvers
 	  if( nelbox .ne. nel_global ) then
 	    write(6,*) nel,nelbox
-	    stop 'error stop box_read: nel/=nelbox'
+	    call shympi_abort_internal('error stop box_read: nel/=nelbox')
 	  end if
 	  read(iu,*) (iboxes(ie),ie=1,nel)
 	else					!new read: id,ftype,nvers
 	  if( nvers /= 3 ) then
 	    write(6,*) 'nvers = ',nvers
-	    stop 'error stop box_read: cannot read this version'
+	    call shympi_abort_internal('error stop box_read: cannot read this version')
 	  end if
 	  read(iu,*) nelbox,nbox,nb
 	  if( nelbox .ne. nel_global ) then
 	    write(6,*) nel,nelbox
-	    stop 'error stop box_read: nel/=nelbox'
+	    call shympi_abort_internal('error stop box_read: nel/=nelbox')
 	  end if
 	  iboxes = -1
 	  do ie=1,nelbox
@@ -1075,12 +1075,12 @@
 	  ic = count( iboxes == -1 )
 	  if( ic > 0 ) then
 	    write(6,*) 'some elements are not part of a box: ',ic
-	    stop 'error stop box_read: incomplete box information'
+	    call shympi_abort_internal('error stop box_read: incomplete box information')
 	  end if
 	end if
 	if( nbox .gt. nbxdim ) then
 	  write(6,*) nbox,nbxdim
-	  stop 'error stop box_read: nbox>nbxdim'
+	  call shympi_abort_internal('error stop box_read: nbox>nbxdim')
 	end if
 
 	itype = 99		!internal sections
@@ -1092,20 +1092,20 @@
 	  nsect = nsect + 1
 	  if( id .ne. nsect ) then
 	    write(6,*) id,nsect
-	    stop 'error stop box_read: id'
+	    call shympi_abort_internal('error stop box_read: id')
 	  end if
 	  if( nsect .gt. nscboxdim ) then
 	    write(6,*) nsect,nscboxdim
-	    stop 'error stop box_read: nscboxdim'
+	    call shympi_abort_internal('error stop box_read: nscboxdim')
 	  end if
 	  call box_insert_section(id,n,itype,ib1,ib2,iauxv,ierr)
 	  if( kfluxm .gt. nfxboxdim ) then
 	    write(6,*) kfluxm,nfxboxdim
-	    stop 'error stop box_read: nfxboxdim'
+	    call shympi_abort_internal('error stop box_read: nfxboxdim')
 	  end if
 	  if( ierr .gt. 0 ) then
 	    write(6,*) ierr
-	    stop 'error stop box_read: unspecified error'
+	    call shympi_abort_internal('error stop box_read: unspecified error')
 	  end if
 	  if( iudeb > 0 ) then
 	    write(iudeb,*) id,n,ib1,ib2
@@ -1223,7 +1223,7 @@
 
 	if( nb+nl .ne. nkn ) then
 	  write(6,*) nb,nl,nb+nl,nkn
-	  stop 'error stop box_elab: internal error'
+	  call shympi_abort_internal('error stop box_elab: internal error')
 	end if
 
 	write(6,*) 'box nodes: ',nb,nl,nb+nl,nkn
@@ -1363,7 +1363,7 @@
 	file = 'boxes_stats.txt'
 	if( shympi_is_master() ) then
 	  iu = ifileo(0,file,'formatted','new')
-	  if( iu <= 0 ) stop 'error stop boxes: opening file'
+	  if( iu <= 0 ) call shympi_abort_internal('error stop boxes: opening file')
 	  bw = .true.
 	else
 	  iu = 987
@@ -1419,10 +1419,10 @@
 
 	ndim = maxval(nsbox)
 	allocate(kbox(0:ndim,nbox),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_write_stats: allocation failed')
 	kbox = 0
 	allocate(kaux(kfluxm),xxx(kfluxm),yyy(kfluxm),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_write_stats: allocation failed')
 	kaux(1:kfluxm) = kflux(1:kfluxm)
 	call make_kexy(kfluxm,kaux,xxx,yyy,ns)
 
@@ -1487,7 +1487,7 @@
 	file = 'boxes_geom.txt'
 	if( shympi_is_master() ) then
 	  iu = ifileo(0,file,'formatted','new')
-	  if( iu <= 0 ) stop 'error stop boxes: opening file'
+	  if( iu <= 0 ) call shympi_abort_internal('error stop boxes: opening file')
 	  bw = .true.
 	else
 	  iu = 987
@@ -1497,15 +1497,15 @@
 	if( bextra ) call box_write_header(iu,7)
 
 	allocate(areav(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_write_stats: allocation failed')
 	allocate(areag(nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_write_stats: allocation failed')
 	allocate(heg(nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_write_stats: allocation failed')
 	allocate(iboxesg(nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_write_stats: allocation failed')
 	allocate(ipevg(nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_write_stats: allocation failed')
 
 	areatot = 0.
 	!nvars = 2						!version 3
@@ -1567,7 +1567,7 @@
 	i = i + 1
 	if( i > ndim ) then
 	  write(6,*) ib,k,i,ndim
-	  stop 'error stop insert_sect_node: i>ndim'
+	  call shympi_abort_internal('error stop insert_sect_node: i>ndim')
 	end if
 	kbox(i,ib) = k
 	kbox(0,ib) = i
@@ -1644,7 +1644,7 @@
 	file = 'boxes_init.txt'
 	if( shympi_is_master() ) then
 	  iu = ifileo(0,file,'formatted','new')
-	  if( iu <= 0 ) stop 'error stop boxes: opening file'
+	  if( iu <= 0 ) call shympi_abort_internal('error stop boxes: opening file')
 	  bw = .true.
 	else
 	  iu = 987
@@ -1710,7 +1710,7 @@
 	if( shympi_is_master() ) then
 	  if( iu == 0 ) then
 	    iu = ifileo(0,file,'formatted','new')
-	    if( iu <= 0 ) stop 'error stop boxes: opening file'
+	    if( iu <= 0 ) call shympi_abort_internal('error stop boxes: opening file')
 	    if( bextra ) call box_write_header(iu,2)
 	  end if
 	  bw = .true.
@@ -1771,7 +1771,7 @@
 	if( bw ) write(iu,*) ns
 	if( bextra ) write(iu,'(a)') trim(s1)//trim(s2)
 
-	if( ns > nsect ) stop 'error stop box_write_2d: nbc_ob>nsect'
+	if( ns > nsect ) call shympi_abort_internal('error stop box_write_2d: nbc_ob>nsect')
 	flux2d(:,1:nbc_ob) = fluxesg_ob(0,:,1:nbc_ob)
 
 	do is=1,ns
@@ -1837,7 +1837,7 @@
 	if( shympi_is_master() ) then
 	  if( iu == 0 ) then
 	    iu = ifileo(0,file,'formatted','new')
-	    if( iu <= 0 ) stop 'error stop boxes: opening file'
+	    if( iu <= 0 ) call shympi_abort_internal('error stop boxes: opening file')
 	    if( bextra ) call box_write_header(iu,3)
 	  end if
 	  bw = .true.
@@ -1928,7 +1928,7 @@
 	  lmax = nslayers(is)
 	  if( any( fluxesg(lmax+1:nlv_global,:,is) /= 0. ) ) then
 	    write(6,*) 'fluxes below last layer found...'
-	    stop 'error stop box_write_3d: fluxes below last layer'
+	    call shympi_abort_internal('error stop box_write_3d: fluxes below last layer')
 	  end if
 	end do
 
@@ -1970,7 +1970,7 @@
 	if( shympi_is_master() ) then
 	  if( iu == 0 ) then
 	    iu = ifileo(0,file,'formatted','new')
-	    if( iu <= 0 ) stop 'error stop boxes: opening file'
+	    if( iu <= 0 ) call shympi_abort_internal('error stop boxes: opening file')
 	    if( bextra ) call box_write_header(iu,4)
 	  end if
 	  bw = .true.
@@ -2059,7 +2059,7 @@
 
 	if( any( vold3d(nlvdi,:) > 0. ) ) then
 	  write(6,*) 'values for area in last interface'
-	  stop 'error stop boxes_compute_area: non zero area in last interface'
+	  call shympi_abort_internal('error stop boxes_compute_area: non zero area in last interface')
 	end if
 	aux = abs( vold3d(0,:) - vold(:) )
 	raux = 0.
@@ -2076,7 +2076,7 @@
 	  minaux = minval(aux/vold)
 	  maxaux = maxval(aux/vold)
 	  write(6,*) 'min,max rdiff: ',minaux,maxaux
-	  stop 'error stop boxes_compute_area: difference in zero interface'
+	  call shympi_abort_internal('error stop boxes_compute_area: difference in zero interface')
 	end if
 
 	area = vold
@@ -2164,7 +2164,7 @@
 	do ie=1,nel_unique
 	  !if( iwegv(ie) .eq. 0 ) then	!only for wet elements
 	    ib = iboxes(ie)
-	if( ib <= 0 ) stop 'internal error...'
+	if( ib <= 0 ) call shympi_abort_internal('error stop box_aver_eta: element without box')
 	    area3 = 4.*ev(10,ie)
 	    vol = area3
 	    do ii=1,3
@@ -2553,7 +2553,7 @@
 	double precision vbox(0:nlv_global,n)
 
 	if( .not. bmpi ) then
-	  if( nlvddi /= nlv_global ) stop 'error stop boxes_3d_sum: vert dim'
+	  if( nlvddi /= nlv_global ) call shympi_abort_internal('error stop boxes_3d_sum: vert dim')
 	  valg = val
 	  return
 	end if
@@ -2693,12 +2693,12 @@
 	    ibk = ikboxes(k)
 	    if( ibk .le. 0 ) then
 	      write(6,*) 'boxes: ',ibk,'  node: ',ipext(k)
-	      stop 'error stop box_ob_init: not unique box for node'
+	      call shympi_abort_internal('error stop box_ob_init: not unique box for node')
 	    end if
 	    if( ib .eq. 0 ) ib = ibk
 	    if( ibk .ne. ib ) then
 	      write(6,*) 'boxes: ',ib,ibk,'  node: ',ipext(k)
-	      stop 'error stop box_ob_init: different boxes for nodes'
+	      call shympi_abort_internal('error stop box_ob_init: different boxes for nodes')
 	    end if
 	  end do
 
@@ -2717,16 +2717,16 @@
 
 	  if( nsect .gt. nscboxdim ) then
 	    write(6,*) nsect,nscboxdim
-	    stop 'error stop box_ob_init: nscboxdim'
+	    call shympi_abort_internal('error stop box_ob_init: nscboxdim')
 	  end if
 	  call box_insert_section(nsect,nk,itype,ifrom,ito,iauxv,ierr)
 	  if( kfluxm .gt. nfxboxdim ) then
 	    write(6,*) kfluxm,nfxboxdim
-	    stop 'error stop box_ob_init: nfxboxdim'
+	    call shympi_abort_internal('error stop box_ob_init: nfxboxdim')
 	  end if
 	  if( ierr /= 0 ) then
 	    write(6,*) ierr
-	    stop 'error stop box_ob_init: unspecified error'
+	    call shympi_abort_internal('error stop box_ob_init: unspecified error')
 	  end if
 	end do
 
@@ -2862,7 +2862,7 @@
 
 	if( ip /= nvmet ) then
 	  write(6,*) 'ip,nvmet: ',ip,nvmet
-	  stop 'error stop boxes_meteo_accum: parameter mismatch'
+	  call shympi_abort_internal('error stop boxes_meteo_accum: parameter mismatch')
 	end if
 
 	end
@@ -2904,7 +2904,7 @@
 	if( shympi_is_master() ) then
 	  if( iu == 0 ) then
 	    iu = ifileo(0,file,'formatted','new')
-	    if( iu <= 0 ) stop 'error stop boxes: opening file'
+	    if( iu <= 0 ) call shympi_abort_internal('error stop boxes: opening file')
 	    if( bextra ) call box_write_header(iu,1)
 	  end if
 	  bw = .true.
@@ -3220,7 +3220,7 @@
 	character*256 string
 
 	allocate(chflx(nsect),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop box_flx_file_open: allocation failed')
 
 	do i=1,nsect
 	  write(string,'(a,i5)') 'internal box section ',i
@@ -3396,7 +3396,7 @@
 	    write(6,*) trim(text)
 	    write(6,*) 'assert error for eps = ',eps
 	    write(6,2000) iv,ib,val,val0,dval,rval
-	    stop 'error stop assert_values'
+	    call shympi_abort_internal('error stop assert_values: volume')
 	  end if
 	end do
 
@@ -3425,7 +3425,7 @@
 	      write(6,*) trim(text)
 	      write(6,*) 'assert error for eps = ',eps
 	      write(6,2000) iv,ib,val,val0,dval,rval
-	      stop 'error stop assert_values'
+	      call shympi_abort_internal('error stop assert_values: 3d scalars')
 	    end if
 	  end do
 	end do
@@ -3452,7 +3452,7 @@
 	      write(6,*) trim(text)
 	      write(6,*) 'assert error for eps = ',eps
 	      write(6,2000) l,is,fsum,ftot,dval,rval
-	      stop 'error stop assert_values'
+	      call shympi_abort_internal('error stop assert_values: fluxes')
 	    end if
 	  end do
 	end do
@@ -3485,7 +3485,7 @@
 	    write(6,*) trim(text)
 	    write(6,*) 'assert error for eps = ',eps
 	    write(6,2000) 0,is,val,val0,dval,rval
-	    stop 'error stop assert_values'
+	    call shympi_abort_internal('error stop assert_values: sections')
 	  end if
 	end do
 
@@ -3531,7 +3531,7 @@
 	lbox = 0
 	do ie=1,nel
 	  ib = iboxes(ie)
-	  if( ib < 1 .or. ib > nbox ) stop 'error stop dddddd'
+	  if( ib < 1 .or. ib > nbox ) call shympi_abort_internal('error stop write_matrix_boxes: box number out of range')
 	  ibox(ib) = 1
 	  lbox(ib) = max(lbox(ib),ilhv(ie))
 	end do
@@ -3551,7 +3551,7 @@
      &		,form='formatted',iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: boxes_matrix.txt'
-	  stop 'error stop: error opening file'
+	  call shympi_abort_internal('error stop write_matrix_boxes: error opening file')
 	end if
 
 	write(iu,1000) 0,header(:)
@@ -3738,7 +3738,7 @@
 	    do i=1,nsect
 	      write(6,*) i,nslayers(i),isects(3,i),isects(4,i)
 	    end do
-	    stop 'error stop finalize_nslayers: ib2 <= 0'
+	    call shympi_abort_internal('error stop finalize_nslayers: ib2 <= 0')
 	  end if
 	  nb2 = nblayers(ib2)
 	  !write(6,*) is,ib1,ib2,nbs,nb1,nb2

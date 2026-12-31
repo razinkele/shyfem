@@ -138,16 +138,16 @@
 	integer ierr
 
         allocate(cvres3(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_renewal_time_init: allocation failed')
         allocate(vol(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_renewal_time_init: allocation failed')
         allocate(cvacu(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_renewal_time_init: allocation failed')
         allocate(volacu(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_renewal_time_init: allocation failed')
 
         allocate(rinside(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_renewal_time_init: allocation failed')
 
 	end subroutine mod_renewal_time_init
 
@@ -254,13 +254,13 @@
 	  iadim = shympi_max(iadim)
 	  narea = iadim
 	  allocate(massa(-1:iadim),massa0(-1:iadim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop renewal_time: allocation failed')
 	  allocate(vola(-1:iadim),vola0(-1:iadim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop renewal_time: allocation failed')
 	  allocate(conza(-1:iadim),conza0(-1:iadim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop renewal_time: allocation failed')
 	  allocate(wrta(-1:iadim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop renewal_time: allocation failed')
 	  wrta = 0.
 
 	  iconz = nint(dgetpar('iconz'))
@@ -268,7 +268,7 @@
 	   if( bmaster ) then
 	    write(6,*) 'for renewal time computations the generic'
 	    write(6,*) 'concentration must be computed (iconz=1)'
-	    stop 'error stop renewal_time: iconz'
+	    call shympi_abort_internal('error stop renewal_time: iconz')
 	   end if
 	  end if
 
@@ -449,7 +449,9 @@
           if( perc .lt. percmin ) then
 		write(6,*) 'mass,mass0: ',mass,mass0
 		write(6,*) 'perc,percmin: ',perc,percmin
-                stop 'finished computing renewal time'
+		write(6,*) 'finished computing renewal time'
+		!normal end; mass and mass0 are global: all processes stop here
+		call shympi_exit(0)
 	  end if
         end if
 
@@ -766,7 +768,7 @@
 	  if( ia == iao ) cycle			!outer area - do not use
 	  if( ia > narea .or. ia < 0 ) then
 	    write(6,*) 'ie,ia: ',ie,ia
-	    stop 'error stop wrt_mass_area: internal error (1)'
+	    call shympi_abort_internal('error stop wrt_mass_area: internal error (1)')
 	  end if
           lmax = ilhv(ie)
 	  nlev = lmax
@@ -774,7 +776,7 @@
 	  call dep3dele(ie,+1,nlev,h)
 	  if( lmax .ne. nlev ) then
 	    write(6,*) 'lmax,nlev: ',lmax,nlev
-	    stop 'error stop wrt_mass_area: internal error (2)'
+	    call shympi_abort_internal('error stop wrt_mass_area: internal error (2)')
 	  end if
 	  do l=1,lmax
 	    hdep = h(l)
@@ -851,7 +853,7 @@
           call dep3dele(ie,+1,nlev,h)
           if( lmax .ne. nlev ) then
 	    write(6,*) 'lmax,nlev: ',lmax,nlev
-	    stop 'error stop wrt_massvolconz: internal error (2)'
+	    call shympi_abort_internal('error stop wrt_massvolconz: internal error (2)')
 	  end if
           do l=1,lmax
             hdep = h(l)

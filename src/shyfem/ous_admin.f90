@@ -128,19 +128,19 @@
 	return
    77   continue
 	write(6,*) 'Error opening OUS file :'
-	stop 'error stop : wrousa'
+	call shympi_abort_internal('error stop wrousa: opening OUS file')
    78   continue
 	write(6,*) 'Error writing first header of OUS file'
 	write(6,*) 'unit,err :',nbout,ierr
-	stop 'error stop : wrousa'
+	call shympi_abort_internal('error stop wrousa: writing first header')
    75   continue
 	write(6,*) 'Error writing second header of OUS file'
 	write(6,*) 'unit,err :',nbout,ierr
-	stop 'error stop : wrousa'
+	call shympi_abort_internal('error stop wrousa: writing second header')
    79   continue
 	write(6,*) 'Error writing data record of OUS file'
 	write(6,*) 'unit,err :',nbout,ierr
-	stop 'error stop : wrousa'
+	call shympi_abort_internal('error stop wrousa: writing data record')
 	end
 
 !********************************************************
