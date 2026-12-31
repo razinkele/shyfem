@@ -1184,6 +1184,11 @@ row 7 "(10) error: no unique definition of elements"            shypre dupel.grd
 row 7 "(40) error: generic error"                               shypre samel.grd
 row 7 "error stop handle_depth: error"                          shypre nodep.grd
 row 7 "error stop grd_to_basin: depth incomplete"               shypre somedep.grd
+# the same check of the depths in the other tools that read a .grd
+row 7 "error stop grd_to_basin: depth incomplete"               shybas somedep.grd
+row 7 "error stop grd_to_basin: depth incomplete"               shyparts -np 2 somedep.grd
+row 7 "error stop grd_to_basin: depth incomplete"               shyplot somedep.grd
+row 7 "error stop grd_to_basin: depth incomplete"               shyadj somedep.grd
 row 7 "error stop handle_optimization: (35)"                    shypre pinch.grd
 row 7 "error stop optest: pointers"                             shypre -opti split.grd
 row 7 "error stop handle_partition: options"                    shypre -nepart -partition two.grd two.grd
