@@ -79,14 +79,14 @@
 	epart = 0
 
         allocate(eptr(nel+1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop do_partition: allocation failed')
         allocate(eind(nel*3),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop do_partition: allocation failed')
 
         allocate(vwgt(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop do_partition: allocation failed')
         allocate(vsize(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop do_partition: allocation failed')
 	! Weight nodes by vertical levels for better MPI load balancing
 	do k=1,nkn
 	  vwgt(k) = max(1, ilhkv(k))
@@ -94,7 +94,7 @@
 	vsize = 1
 
         allocate(tpwgts(nparts),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop do_partition: allocation failed')
 	tpwgts = 1./dble(nparts)
 
 !-----------------------------------------------------------------

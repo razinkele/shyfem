@@ -652,17 +652,17 @@
 	status_size = size
 
         allocate(nkn_domains(n_threads),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_init: allocation failed')
         allocate(nel_domains(n_threads),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_init: allocation failed')
         allocate(nkn_domains_u(n_threads),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_init: allocation failed')
         allocate(nel_domains_u(n_threads),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_init: allocation failed')
         allocate(nkn_cum_domains(0:n_threads),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_init: allocation failed')
         allocate(nel_cum_domains(0:n_threads),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_init: allocation failed')
 
 	nkn_domains(1) = nkn
 	nel_domains(1) = nel
@@ -827,9 +827,9 @@
 	!write(6,*) 'shympi_alloc_id: ',nk,ne
 
 	allocate(id_node(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_id: allocation failed')
 	allocate(id_elem(0:3,ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_id: allocation failed')
 
 	id_node = my_id
         id_elem = -1
@@ -851,9 +851,9 @@
         if( allocated(ip_sort_elem) ) deallocate(ip_sort_elem)
 
 	allocate(ip_sort_node(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_sort: allocation failed')
 	allocate(ip_sort_elem(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_sort: allocation failed')
 
 	ip_sort_node = 0
 	ip_sort_elem = 0
@@ -877,19 +877,19 @@
 	integer ierr
 
 	allocate(ip_ext_node(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_global: allocation failed')
 	allocate(ip_ext_elem(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_global: allocation failed')
 	allocate(ip_int_node(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_global: allocation failed')
 	allocate(ip_int_elem(ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_global: allocation failed')
 	allocate(ip_int_nodes(nk,1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_global: allocation failed')
 	allocate(ip_int_elems(ne,1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_global: allocation failed')
 	allocate(nen3v_global(3,ne),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_global: allocation failed')
 
 	do i=1,nk
 	  ip_int_node(i) = i
@@ -925,15 +925,15 @@
 	end if
 
 	allocate(ghost_areas(5,n_ghost_areas),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_ghost: allocation failed')
         allocate(ghost_nodes_out(n,n_ghost_areas),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_ghost: allocation failed')
         allocate(ghost_nodes_in(n,n_ghost_areas),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_ghost: allocation failed')
         allocate(ghost_elems_out(n,n_ghost_areas),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_ghost: allocation failed')
         allocate(ghost_elems_in(n,n_ghost_areas),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_alloc_ghost: allocation failed')
 
 	ghost_areas = 0
         ghost_nodes_out = 0
@@ -1045,15 +1045,15 @@
         real, allocatable :: hlvs(:,:)
 
         allocate(nlv_domains(n_threads),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_set_hlv: allocation failed')
 	call shympi_gather(nlv,nlv_domains)
         nlv_global = shympi_max(nlv)
         nlv_local = nlv
 
         allocate(hlv_global(nlv_global),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_set_hlv: allocation failed')
         allocate(hlvs(nlv_global,n_threads),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_set_hlv: allocation failed')
 
         hlv_global = flag
         hlv_global(1:nlv) = hlv
@@ -1732,7 +1732,7 @@
 	if( bmpi_skip ) return
 
 	allocate(aux(nlvdi,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_check_3d_elem_r: allocation failed')
 
 	nt = nlvdi*nel
 	aux = val
@@ -1984,7 +1984,7 @@
 	if( ni > no ) call shympi_abort_internal('error stop shympi_gather_array_2d_i: ni>no')
 
 	allocate(aux(no),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_gather_array_2d_i: allocation failed')
 	aux = 0.
 	aux(1:ni) = val(1:ni)
 
@@ -2017,7 +2017,7 @@
 	if( ni > no ) call shympi_abort_internal('error stop shympi_gather_array_2d_r: ni>no')
 
 	allocate(aux(no),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_gather_array_2d_r: allocation failed')
 	aux(ni+1:) = 0.
 	aux(1:ni) = val(1:ni)
 
@@ -2050,7 +2050,7 @@
 	if( ni > no ) call shympi_abort_internal('error stop shympi_gather_array_2d_d: ni>no')
 
 	allocate(aux(no),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_gather_array_2d_d: allocation failed')
 	aux = 0.
 	aux(1:ni) = val(1:ni)
 
@@ -2087,7 +2087,7 @@
 	if( ni2 > no2 ) call shympi_abort_internal('error stop shympi_gather_array_3d_i: ni2>no2')
 
 	allocate(aux(no1,no2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_gather_array_3d_i: allocation failed')
 	aux = 0.
 	aux(1:ni1,1:ni2) = val(1:ni1,1:ni2)
 
@@ -2127,7 +2127,7 @@
 	if( ni2 > no2 ) call shympi_abort_internal('error stop shympi_gather_array_3d_r: ni2>no2')
 
 	allocate(aux(no1,no2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_gather_array_3d_r: allocation failed')
 	aux = 0.
 	aux(1:ni1,1:ni2) = val(1:ni1,1:ni2)
 
@@ -2167,7 +2167,7 @@
 	if( ni2 > no2 ) call shympi_abort_internal('error stop shympi_gather_array_3d_d: ni2>no2')
 
 	allocate(aux(no1,no2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_gather_array_3d_d: allocation failed')
 	aux = 0.
 	aux(1:ni1,1:ni2) = val(1:ni1,1:ni2)
 
@@ -2212,7 +2212,7 @@
 	if( ni2 > no2 ) call shympi_abort_internal('error stop shympi_gather_array_fix_i: ni2>no2')
 
 	allocate(aux(no1,no2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_gather_array_fix_i: allocation failed')
 	aux = 0.
 	aux(1:ni1,1:ni2) = val(1:ni1,1:ni2)
 
@@ -2257,7 +2257,7 @@
 	if( ni2 > no2 ) call shympi_abort_internal('error stop shympi_gather_array_fix_r: ni2>no2')
 
 	allocate(aux(no1,no2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_gather_array_fix_r: allocation failed')
 	aux = 0.
 	aux(1:ni1,1:ni2) = val(1:ni1,1:ni2)
 
@@ -2302,7 +2302,7 @@
 	if( ni2 > no2 ) call shympi_abort_internal('error stop shympi_gather_array_fix_d: ni2>no2')
 
 	allocate(aux(no1,no2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_gather_array_fix_d: allocation failed')
 	aux = 0.
 	aux(1:ni1,1:ni2) = val(1:ni1,1:ni2)
 
@@ -2340,7 +2340,7 @@
 	if( ni > no ) call shympi_abort_internal('error stop shympi_gather_array_2d_r: ni>no')
 
 	allocate(aux(no),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_gather_root_array_2d_d: allocation failed')
 	aux = 0.
 	aux(1:ni) = val(1:ni)
 
@@ -2723,7 +2723,7 @@
         belem = ( nous == nel_global )
 
 	allocate( val_domain(nn_max,n_threads),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_l2g_array_2d_r: allocation failed')
 	call shympi_gather_array_2d_r(vals,val_domain)
 
 	if( bnode ) then
@@ -2761,7 +2761,7 @@
         belem = ( nous == nel_global )
 
 	allocate( val_domain(nn_max,n_threads),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_l2g_array_2d_i: allocation failed')
 	call shympi_gather_array_2d_i(vals,val_domain)
 
 	if( bnode ) then
@@ -2798,7 +2798,7 @@
         belem = ( nous == nel_global )
 
 	allocate( val_domain(nn_max,n_threads),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_l2g_array_2d_d: allocation failed')
 	call shympi_gather_array_2d_d(vals,val_domain)
 
 	if( bnode ) then
@@ -2845,7 +2845,7 @@
 	end if
 
 	allocate(val_domain(nov,nn_max,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_l2g_array_3d_r: allocation failed')
 	val_domain = 0.
 
 	call shympi_gather_array_3d_r(vals,val_domain)
@@ -2904,7 +2904,7 @@
         belem = ( noh == nel_global )
 
 	allocate(val_domain(nov,nn_max,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_l2g_array_3d_i: allocation failed')
 
 	call shympi_gather_array_3d_i(vals,val_domain)
 
@@ -2962,7 +2962,7 @@
         belem = ( noh == nel_global )
 
 	allocate(val_domain(nov,nn_max,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_l2g_array_3d_d: allocation failed')
 
 	call shympi_gather_array_3d_d(vals,val_domain)
 
@@ -3024,7 +3024,7 @@
 	end if
 
 	allocate(val_domain(nfix,nn_max,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_l2g_array_fix_i: allocation failed')
 	val_domain = 0.
 
 	call shympi_gather_array_fix_i(nfix,vals,val_domain)
@@ -3074,7 +3074,7 @@
 	end if
 
 	allocate(val_domain(nfix,nn_max,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_l2g_array_fix_r: allocation failed')
 	val_domain = 0.
 
 	call shympi_gather_array_fix_r(nfix,vals,val_domain)
@@ -3124,7 +3124,7 @@
 	end if
 
 	allocate(val_domain(nfix,nn_max,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_l2g_array_fix_d: allocation failed')
 	val_domain = 0.
 
 	call shympi_gather_array_fix_d(nfix,vals,val_domain)
@@ -4870,7 +4870,7 @@
 	univocal_nodes%numberID = nkn
 
 	allocate(univocal_nodes%localID(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_univocal_nodes: allocation failed')
 
 	do i=1,nkn
 	  univocal_nodes%localID(i) = i
@@ -4929,7 +4929,7 @@
 
         if(what .eq. 'nodes') then
           allocate(allPartAssign(nkndi),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop check_part_basin: allocation failed')
           read(unit=iu,fmt="(i12,i12,i12,i12,i12,i12)") &
      &          (allPartAssign(i),i=1,nkndi)
         else
@@ -4958,7 +4958,7 @@
 	if( bmpi_skip ) return
 
 	allocate(ip(nkn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop check_external_numbers: allocation failed')
 	call shympi_l2g_array(ipv,ip)
 	if( any( ip_ext_node /= ip ) ) then
 	  call shympi_abort_internal('error stop check_external: node numbers')
@@ -4966,7 +4966,7 @@
 	deallocate(ip)
 
 	allocate(ip(nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop check_external_numbers: allocation failed')
 	call shympi_l2g_array(ipev,ip)
 	if( any( ip_ext_elem /= ip ) ) then
 	  call shympi_abort_internal('error stop check_external: elem numbers')

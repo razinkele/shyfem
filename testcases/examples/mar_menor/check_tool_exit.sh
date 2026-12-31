@@ -63,7 +63,7 @@
 #        shyelab   and shyplot on .shy, .ext and particle files that are cut
 #          or have a wrong header (#338)
 #        convert_error_stop.py --check: no bare error stop is left in the
-#          libraries generic, shyutil, shyutilmpi and modules (#338)
+#          libraries generic, shyutil, shyutilmpi, modules and shympi (#338)
 #        femelab   with a month 13, with -1 layers in a record (#338)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
@@ -1291,18 +1291,23 @@ row 7 "error stop fem_file_write_header: lmax < 1" femelab -split gen_lmax.fem
 echo "=== no bare error stop in the libraries that were converted (#338)"
 # a new  stop 'error stop ...'  there would exit 0 again: use error_stop of
 # mod_error_stop in shyutil and generic, shympi_abort_internal in the
-# other two (errorstop.f90 holds the routine itself and its texts)
+# others (errorstop.f90 holds the routine itself and its texts)
 CES="$HERE/../../../bin/convert_error_stop.py"
 UTL="$HERE/../../../src/utils"
-none="total: 0 converted, 0 left for a decision"
+none="total: 0 converted, 0 left for a decision, 0 other stops"
 row 0 "$none" python3 "$CES" --check "$UTL"/shyutil/*.f90
 gen=()
 for f in "$UTL"/generic/*.f90; do
   [ "${f##*/}" = errorstop.f90 ] || gen+=("$f")
 done
-row 0 "$none" python3 "$CES" --check "${gen[@]}"
+# 4 normal ends: clo_version, clo_usage, clo_fullusage, sub_test_compatibility
+row 0 "total: 0 converted, 0 left for a decision, 4 other stops" python3 "$CES" --check "${gen[@]}"
 row 0 "$none" python3 "$CES" --check --abort "$UTL"/shyutilmpi/*.f90
 row 0 "$none" python3 "$CES" --check --abort "$UTL"/modules/*.f90
+# in shympi 12 lines hold the text "error stop" and are right: calls of
+# shympi_stop and of the error_stop of shympi (both exit 33) and the writes
+# of these routines; a new stop changes one of the three numbers
+row 1 "total: 0 converted, 12 left for a decision, 0 other stops" python3 "$CES" --check --abort "$UTL"/shympi/*.f90
 
 echo "$n rows, $nfail failed"
 verdict $rc

@@ -332,7 +332,7 @@
 
 	nc = maxval(n_area)
 	allocate(ncs(0:nc),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop make_domain: allocation failed')
 	ncs = 0
 
 	if( my_id < 0 .or. my_id > nc ) then
@@ -815,22 +815,22 @@
 !	----------------------------------
 
 	allocate(nen3v_aux(3,n_le),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop transfer_domain: allocation failed')
 	allocate(ipev_aux(n_le),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop transfer_domain: allocation failed')
 	allocate(ipv_aux(n_lk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop transfer_domain: allocation failed')
 	allocate(iarv_aux(n_le),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop transfer_domain: allocation failed')
 	allocate(iarnv_aux(n_lk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop transfer_domain: allocation failed')
 
 	allocate(xgv_aux(n_lk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop transfer_domain: allocation failed')
 	allocate(ygv_aux(n_lk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop transfer_domain: allocation failed')
 	allocate(hm3v_aux(3,n_le),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop transfer_domain: allocation failed')
 
 !	----------------------------------
 !	set up inverse information
@@ -915,7 +915,7 @@
 
 	deallocate(ip_int_node,ip_int_elem)
 	allocate(ip_int_node(n_lk),ip_int_elem(n_le),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop transfer_domain: allocation failed')
 	ip_int_node = nindex
 	ip_int_elem = eindex
 
@@ -989,9 +989,9 @@
 
 	deallocate(ip_int_nodes,ip_int_elems)
 	allocate(ip_int_nodes(nk_max,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop make_intern2global_index: allocation failed')
 	allocate(ip_int_elems(ne_max,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop make_intern2global_index: allocation failed')
 	ip_int_nodes = 0
 	ip_int_elems = 0
 
@@ -1002,11 +1002,11 @@
 	iwhat = 1
 
 	allocate(index(nkn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop make_intern2global_index: allocation failed')
 	allocate(ipaux(nk_max),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop make_intern2global_index: allocation failed')
         allocate(ipextern(nk_max,n_threads),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop make_intern2global_index: allocation failed')
 	ipaux = 0
 	ipextern = 0
 	index = 0
@@ -1044,11 +1044,11 @@
 	iwhat = 2
 
 	allocate(index(nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop make_intern2global_index: allocation failed')
 	allocate(ipaux(ne_max),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop make_intern2global_index: allocation failed')
         allocate(ipextern(ne_max,n_threads),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop make_intern2global_index: allocation failed')
 	ipaux = 0
 	ipextern = 0
 	index = 0

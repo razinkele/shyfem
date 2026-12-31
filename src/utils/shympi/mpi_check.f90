@@ -143,9 +143,9 @@
 	nlvdi_check = nlvdi
 	if( b2d ) nlvdi_check = 1
 	allocate( mpi_check_aux(nlvdi_check,nsize),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mpi_check_initialize: allocation failed')
 	allocate( blevel(nlv_global),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mpi_check_initialize: allocation failed')
 	mpi_check_aux = 0.
 	blevel = .false.
 
@@ -303,9 +303,9 @@
 	  nsize_global = nel_global
 	end if
 	allocate(aux(nsize),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mpi_check_finalize: allocation failed')
 	allocate(auxg(nsize_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mpi_check_finalize: allocation failed')
 
 	lmax = nlv_global
 	if( b2d ) lmax = 1
@@ -405,7 +405,7 @@
 
 	nsize = size(array,1)
 	allocate(array3d(1,nsize),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mpi_check_all_2d: allocation failed')
 	array3d(1,:) = array(:)
 
 	call mpi_check_initialize(dtime,what,isact,belem,b2d)

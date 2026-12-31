@@ -198,7 +198,7 @@
 
 	ilist = 0
 	allocate(raux(nlist,nel*6),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	raux = 0.
 
 !----------------------------------------------------------
@@ -242,9 +242,9 @@
 	end if
 
 	allocate(rlist(nlist,maxlist),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(rlists(nlist,maxlist,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	rlist = 0.
 
 	rlist(:,1:ilist) = raux(:,1:ilist)
@@ -267,7 +267,7 @@
 
 	deallocate(raux)
 	allocate(raux(nlist,maxlist*n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	raux = 0.
 	inlist = 0
 
@@ -318,9 +318,9 @@
 	call shympi_barrier
 
 	allocate(newlist(nlist,maxnlist),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(newlists(nlist,maxnlist,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	newlist = 0.
 	newlists = 0.
 	newlist(:,1:inlist) = raux(:,1:inlist)
@@ -377,7 +377,7 @@
 
 	deallocate(raux)
 	allocate(raux(nlist,9*nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	raux = 0.
 
 	ilist = 0
@@ -418,9 +418,9 @@
 !------------------------------------------------
 
 	allocate(count(n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(index(n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	count = 0
 
 	do i=1,ilist
@@ -447,9 +447,9 @@
 	deallocate(rlist)
 	deallocate(rlists)
 	allocate(rlist(nlist,maxlist),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(rlists(nlist,maxlist,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 
 !------------------------------------------------
 ! sort raux and copy to rlist
@@ -490,11 +490,11 @@
 !------------------------------------------------
 
 	allocate(n_tvd_receive(n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(n_tvd_send(n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(n_tvd_all(n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 
 	n_tvd_receive = 0
 	n_tvd_send = 0
@@ -527,19 +527,19 @@
 !------------------------------------------------
 
 	allocate(tvd_receive(n_tvd_r,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(tvd_send(n_tvd_s,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(tvd_index(n_tvd,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(n_tvd_index(n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(matrix(n_threads,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(n_tvd_send_to(n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(n_tvd_receive_from(n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	n_tvd_receive = 0
 	n_tvd_send = 0
 	n_tvd_index = 0
@@ -610,11 +610,11 @@
 !------------------------------------------------
 
 	allocate(my_receive_list(n_my_receive_list),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(my_send_list(n_my_send_list),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	allocate(my_array_list(nlist,n_my_array_list),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	my_receive_list = 0
 	my_send_list = 0
 	my_array_list = 0.
@@ -652,7 +652,7 @@
 !------------------------------------------------
 
 	allocate(my_xi_list(3,n_my_send_list),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_mpi_init: allocation failed')
 	my_xi_list = 0.
 
 	if( bdebug ) then
@@ -830,19 +830,19 @@
 	lmax = nlv_global
 
 	allocate( values_tvd_aux(lmax,n_tvd_receive_total),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop allocate_tvd_arrays: allocation failed')
 	allocate( values_tvd_local(lmax,n_tvd_receive_total),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop allocate_tvd_arrays: allocation failed')
 	allocate( values_tvd_remote(lmax,n_tvd_send_total),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop allocate_tvd_arrays: allocation failed')
 	allocate( tvd_buffer_in(lmax),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop allocate_tvd_arrays: allocation failed')
 	allocate( tvd_buffer_out(lmax),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop allocate_tvd_arrays: allocation failed')
 	allocate( tvd_mbuffer_in(lmax*n_my_array_list),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop allocate_tvd_arrays: allocation failed')
 	allocate( tvd_mbuffer_out(lmax*n_my_array_list),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop allocate_tvd_arrays: allocation failed')
 
 	end
 
@@ -1119,7 +1119,7 @@
 
 	nblocks_multi = iblock
 	allocate(exchange_multi_blocks(6,nblocks_multi),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_exchange_prepare_multi: allocation failed')
 	exchange_multi_blocks = 0
 
 	iblock = 0
@@ -1343,9 +1343,9 @@
 
 	if( icall == 0 ) then
 	  allocate( tvd_debug_aux(nlvdi,3,nel),stat=ierr )
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_debug_initialize: allocation failed')
 	  allocate( blevel(nlv_global),stat=ierr )
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_debug_initialize: allocation failed')
 	end if
 	tvd_debug_aux = 0.
 
@@ -1437,9 +1437,9 @@
 	if( .not. bdebout ) return
 
 	allocate(aux(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_debug_finalize: allocation failed')
 	allocate(auxg(3,nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tvd_debug_finalize: allocation failed')
 
 	lmax = nlv_global
 
@@ -1506,13 +1506,13 @@
 	write(6,*) 'collecting tvd debug information...',my_id
 
 	allocate(iedebug(9,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop write_tvd_debug: allocation failed')
 	allocate(ieout(9,nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop write_tvd_debug: allocation failed')
 	allocate(iadebug(9,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop write_tvd_debug: allocation failed')
 	allocate(iaout(9,nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop write_tvd_debug: allocation failed')
 	iedebug = 0
 	iadebug = 0
 	ieout = 0

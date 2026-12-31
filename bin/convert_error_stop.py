@@ -572,13 +572,14 @@ def main():
     if a.abort and (a.rename or a.makefile):
         ap.error("--abort needs no import: not with --rename or --makefile")
     decisions = load_decisions(a.decide)
-    ndone = nleft = 0
+    ndone = nleft = nother = 0
     objs = []
     for p in a.files:
         out, ocr, done, listed, forms = convert(p, a, decisions)
         left = [x for x in listed if "other stop" not in x[2]]
         ndone += len(done)
         nleft += len(left)
+        nother += len(listed) - len(left)
         print("%s: %d converted, %d left for a decision, %d other stops" %
               (p, len(done), len(left), len(listed) - len(left)))
         if a.report:
@@ -611,7 +612,8 @@ def main():
                 txt += line
         with open(a.makefile, "w", newline="") as f:
             f.write(txt)
-    print("total: %d converted, %d left for a decision" % (ndone, nleft))
+    print("total: %d converted, %d left for a decision, %d other stops" %
+          (ndone, nleft, nother))
     return 1 if nleft else 0
 
 

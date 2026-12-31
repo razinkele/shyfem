@@ -122,7 +122,7 @@
 
 	nc = n_threads - 1
 	allocate(ncs(0:nc),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop ghost_make: allocation failed')
 	ncs = 0
 
 	do k=1,nkn
@@ -150,7 +150,7 @@
 !	--------------------------------------------------
 
 	allocate(ga(n_ghost_areas),stat=ierr)	!temporary
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop ghost_make: allocation failed')
 	ga = 0
 
 	i = 0
@@ -794,9 +794,9 @@
 	bdebug = .false.
 
 	allocate(num_elems(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop ghost_exchange: allocation failed')
 	allocate(num_nodes(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop ghost_exchange: allocation failed')
 	num_elems = ipev
 	num_nodes = ipv
 
@@ -814,9 +814,9 @@
 	if( bdebug ) write(6,*) 'check ghost elems',my_id
 
 	allocate(num_e(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop ghost_exchange: allocation failed')
 	allocate(num_n(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop ghost_exchange: allocation failed')
 	num_e = ipev
 	num_n = ipv
 

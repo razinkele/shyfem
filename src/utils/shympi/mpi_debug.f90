@@ -256,7 +256,7 @@
 	call shympi_check_belem(text,belem,nn)
 
 	allocate(garray(nn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_write_debug_record_2d_i: allocation failed')
 	call shympi_l2g_array(array,garray,'debug record '//trim(text))
 
 	if( .not. shympi_is_master() ) return
@@ -300,7 +300,7 @@
 	call shympi_check_belem(text,belem,nn)
 
 	allocate(garray(nn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_write_debug_record_2d_r: allocation failed')
 	call shympi_l2g_array(array,garray,'debug record '//trim(text))
 
 	if( .not. shympi_is_master() ) return
@@ -353,7 +353,7 @@
 	call shympi_check_belem(text,belem,nn)
 
 	allocate(garray(lmax,nn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_write_debug_record_3d_i: allocation failed')
 	call shympi_l2g_array(array,garray,'debug record '//trim(text))
 
 	if( .not. shympi_is_master() ) return
@@ -406,7 +406,7 @@
 	call shympi_check_belem(text,belem,nn)
 
 	allocate(garray(lmax,nn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_write_debug_record_3d_r: allocation failed')
 	call shympi_l2g_array(array,garray,'debug record '//trim(text))
 
 	if( .not. shympi_is_master() ) return
@@ -459,7 +459,7 @@
 	call shympi_check_belem(text,belem,nn)
 
 	allocate(garray(lmax,nn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_write_debug_record_3d_d: allocation failed')
 	call shympi_l2g_array(array,garray,'debug record '//trim(text))
 
 	if( .not. shympi_is_master() ) return
@@ -509,7 +509,7 @@
 	call shympi_check_belem(text,belem,nn)
 
 	allocate(garray(lmax,nn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shympi_write_debug_record_fix_r: allocation failed')
 	call shympi_l2g_array(nfix,array,garray &
      &			,'debug record '//trim(text))
 
