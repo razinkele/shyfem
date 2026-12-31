@@ -201,7 +201,7 @@
           nbflx=ifemop(type,'unform','new')
           if(nbflx.le.0) then
             write(6,*) 'Error opening FLX file :'
-            stop 'error stop flux_file_open: opening flx file'
+            call shympi_abort_internal('error stop flux_file_open: opening flx file')
           end if
 	  da_out(4) = nbflx
 	  nlmax = maxval(nlayers)
@@ -213,7 +213,7 @@
 	  if( ierr /= 0 ) then
             write(6,*) 'Error writing header of FLX file'
             write(6,*) 'unit,ierr :',nbflx,ierr
-            stop 'error stop flux_file_open: writing flx header'
+            call shympi_abort_internal('error stop flux_file_open: writing flx header')
           end if
 
 	  title = descrp
@@ -237,7 +237,7 @@
 	  if( ierr /= 0 ) then
             write(6,*) 'Error writing header of FLX file'
             write(6,*) 'unit,ierr :',nbflx,ierr
-            stop 'error stop flux_file_open: writing flx header'
+            call shympi_abort_internal('error stop flux_file_open: writing flx header')
           end if
 
 	end if
@@ -267,7 +267,7 @@
 	integer ierr
 	real flux_real(0:nlv_global,3,nsect)
 
-	if( nlvddi /= nlv_global ) stop 'error stop flx_write: (1)'
+	if( nlvddi /= nlv_global ) call shympi_abort_internal('error stop flx_write: (1)')
 
 	flux_real = flux_global
 
@@ -279,7 +279,7 @@
 	  if( ierr /= 0 ) then
             write(6,*) 'Error writing file FLX'
             write(6,*) 'unit,ierr,ivar :',nbflx,ierr,ivar
-            stop 'error stop flux_write: writing flx record'
+            call shympi_abort_internal('error stop flux_write: writing flx record')
           end if
 	end if
 
@@ -360,7 +360,7 @@
 
 	integer i
 
-	if( ns > nt ) stop 'error stop reshape_local: ns>nt'
+	if( ns > nt ) call shympi_abort_internal('error stop reshape_local: ns>nt')
 
 	target = 0.
 

@@ -339,7 +339,7 @@
 	if( nsect .lt. 0 ) then
 	  write(6,*) 'errors setting up fluxes ',nsect
 	  write(6,*) 'error happens in klineck '
-	  stop 'error stop : flx_init'
+	  call shympi_abort_internal('error stop flx_init: errors in the nodes of the sections')
 	end if
 
 !----------------------------------------------------------
@@ -440,7 +440,7 @@
 
 	do i=1,n
 	  k = kflux(i)
-	  if( k == 0 ) stop 'error stop flxinf: (1)'
+	  if( k == 0 ) call shympi_abort_internal('error stop flxinf: (1)')
 	  if( k < 0 ) cycle
 	  ngood = ngood + 1
 	  if( n == 1 ) then	!one node section ... must be ibtyp == 3
@@ -523,7 +523,7 @@
 	call get_elems_around(k2,maxlnk,n,elems)
 	write(6,*) k2,n
 	write(6,*) (elems(i),i=1,n)
-	stop 'error stop igtnsc: internal error (2)'
+	call shympi_abort_internal('error stop igtnsc: internal error (2)')
 	end
 	      
 !**********************************************************************
@@ -572,7 +572,7 @@
 
 	if( ns /= nsect ) then
 	  write(6,*) 'ns,nsect: ',ns,nsect
-	  stop 'error stop get_nlayers: ns /= nsect'
+	  call shympi_abort_internal('error stop get_nlayers: ns /= nsect')
 	end if
 
 	end

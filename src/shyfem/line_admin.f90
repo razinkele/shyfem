@@ -104,12 +104,12 @@
         if( ndim == 0 ) then
           ndim = 10
           allocate(pentry(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop lines_init_alloc: allocation failed')
           return
         else
           ndim = ndim*2
           allocate(paux(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop lines_init_alloc: allocation failed')
           paux(1:ndim/2) = pentry(1:ndim/2)
           call move_alloc(paux,pentry)
         end if
@@ -139,7 +139,7 @@
         integer id
 
         if( id > ndim ) then
-          stop 'error stop lines_init_id: ndim'
+          call shympi_abort_internal('error stop lines_init_id: ndim')
         end if
 
         pentry(id)%nlines = 0
@@ -162,22 +162,22 @@
         pentry(id)%nfill = 0
 
 	allocate(pentry(id)%inum(nli),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lines_init_new_lines: allocation failed')
 	allocate(pentry(id)%itype(nli),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lines_init_new_lines: allocation failed')
 	allocate(pentry(id)%start(nli),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lines_init_new_lines: allocation failed')
 	allocate(pentry(id)%end(nli),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lines_init_new_lines: allocation failed')
 	allocate(pentry(id)%depth(nli),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lines_init_new_lines: allocation failed')
 
 	allocate(pentry(id)%nodes(nnodes),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lines_init_new_lines: allocation failed')
 	allocate(pentry(id)%xv(nnodes),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lines_init_new_lines: allocation failed')
 	allocate(pentry(id)%yv(nnodes),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lines_init_new_lines: allocation failed')
 
         end subroutine lines_init_new_lines
 
@@ -204,12 +204,12 @@
 
 	if( il < 1 .or. il > nli ) then
 	  write(6,*) 'il,nli: ',il,nli
-	  stop 'error stop lines_set_line: il out of range'
+	  call shympi_abort_internal('error stop lines_set_line: il out of range')
 	end if
 
 	if( ibase + n > nnodes ) then
 	  write(6,*) 'ibase,n,nnodes: ',ibase,n,nnodes
-	  stop 'error stop lines_set_line: too many nodes'
+	  call shympi_abort_internal('error stop lines_set_line: too many nodes')
 	end if
 
 	pentry(id)%nfill = ibase + n
@@ -720,7 +720,7 @@
 	if( nli <= 0 ) return
 
 	allocate(xv(nnodes),yv(nnodes),nodes(nnodes),ind(nnodes+1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop bnd_insert_lines: allocation failed')
         call lines_init_new_lines(id,nli,nnodes)
 
 	call bnd_read_file(file,nli,nnodes,xv,yv,ind)
@@ -766,7 +766,7 @@
 	call grd_get_total_nodes(nnodes)	!maximum
 
 	allocate(xv(nnodes),yv(nnodes),nodes(nnodes),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop grd_insert_lines: allocation failed')
 
 	do il=1,nli
 	  call grd_get_line_params(il,in,it,n,d)

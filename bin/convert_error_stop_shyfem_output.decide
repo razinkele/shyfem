@@ -1,0 +1,25 @@
+# decisions for bin/convert_error_stop.py --abort on the box, flux and output
+# files of src/shyfem at af92556c (line numbers of the original files), #338.
+# shympi_abort_internal (exit 33). One stop is left, in assert_values, which
+# nothing calls (boxes.f90). The normal end of the renewal time
+# (water_ren_time.f90) was changed by hand to shympi_exit(0).
+boxes.f90:2167          box_aver_eta|element without box
+boxes.f90:3399          assert_values|volume
+boxes.f90:3428          assert_values|3d scalars
+boxes.f90:3455          assert_values|fluxes
+boxes.f90:3488          assert_values|sections
+boxes.f90:3534          write_matrix_boxes|box number out of range
+discharge_flux.f90:727  count_present_elements|element number <= 0
+discharge_flux.f90:803  mkweig|internal error (1)
+extra.f90:150           mod_ext|unknown mode
+flux.f90:312            mod_flx|unknown mode
+flux.f90:333            rdflxa|read error in section $flux
+flux_util.f90:342       flx_init|errors in the nodes of the sections
+ous_admin.f90:131       wrousa|opening OUS file
+ous_admin.f90:135       wrousa|writing first header
+ous_admin.f90:139       wrousa|writing second header
+ous_admin.f90:143       wrousa|writing data record
+residual.f90:250        resid|opening residual file
+residual.f90:253        resid|writing record 1
+residual.f90:256        resid|writing record 2
+residual.f90:259        resid|writing data record

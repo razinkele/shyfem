@@ -150,7 +150,7 @@
 
 	n = ne
 	if( istype .gt. 1 ) n = n + 1		!boundary
-	if( n .gt. ndim ) stop 'error stop flx2d_k: n > ndim'
+	if( n .gt. ndim ) call shympi_abort_internal('error stop flx2d_k: n > ndim')
 
         transp(n) = 0.                !BUG FIX 29.5.2004
 
@@ -322,7 +322,7 @@
 
 	n = ne
 	if( istype .gt. 1 ) n = n + 1		!boundary
-	if( n .gt. ndim ) stop 'error stop flx3d_k: n > ndim'
+	if( n .gt. ndim ) call shympi_abort_internal('error stop flx3d_k: n > ndim')
 
 	lkmax = ilhkv(k)
 	do l=1,lkmax
@@ -443,8 +443,8 @@
 	call get_elems_around(k,maxlnk,ne,elems)
 	call flx3d_k(k,istype,az,lkmax,n,transp,ne,elems)
 
-	if( n - ne > 1 ) stop 'error stop flx3d: n-ne>1'
-	if( n - ne < 0 ) stop 'error stop flx3d: n-ne<0'
+	if( n - ne > 1 ) call shympi_abort_internal('error stop flx3d: n-ne>1')
+	if( n - ne < 0 ) call shympi_abort_internal('error stop flx3d: n-ne<0')
 	if( n /= ne ) elems(n) = 0
 
 	if( bdebug ) then
@@ -643,7 +643,7 @@
 	    end if
 	  else
 	    write(6,*) 'istype = ',istype
-	    stop 'error stop flux_with_bounds: wrong istype'
+	    call shympi_abort_internal('error stop flux_with_bounds: wrong istype')
 	  end if
 	  do j=jforw,n
 	    qflux(j) = qflux(j-1) + fflux(j-1)
@@ -670,7 +670,7 @@
 	      do i=1,n
 	        if( .not. present(i) ) exit
 	      end do
-	      if( i > n ) stop 'error stop flux_with_bounds: i>n'
+	      if( i > n ) call shympi_abort_internal('error stop flux_with_bounds: i>n')
 	      jstart = i
 	    end if
 	    j = jstart
@@ -724,7 +724,7 @@
 	nepres = 0
 	do i=1,ne
 	  ie = elems(i)
-	  if( ie <= 0 ) stop 'count_present_elements: ie==0'
+	  if( ie <= 0 ) call shympi_abort_internal('error stop count_present_elements: element number <= 0')
 	  if( l > ilhv(ie) ) cycle
 	  nepres = nepres + 1
 	end do
@@ -800,7 +800,7 @@
 	  end if
 	else
 	  write(6,*) n,istype,is
-	  stop 'error stop mkweig : internal error (1)'
+	  call shympi_abort_internal('error stop mkweig: internal error (1)')
 	end if
 	  
 	if( debug .and. istype .ge. 3 ) then
@@ -861,7 +861,7 @@
 		!stop 'error stop flxtype'
 	   end if
 	else
-	   stop 'error stop flxtype: internal error (1)'
+	   call shympi_abort_internal('error stop flxtype: internal error (1)')
 	end if
 
 	flxtype = ktype
@@ -974,7 +974,7 @@
 		  tflux(i) = tflux(i+1) - rflux(i)
 		end do
 	else
-		stop 'error stop make_fluxes_2d: internal error (1)'
+		call shympi_abort_internal('error stop make_fluxes_2d: internal error (1)')
 	end if
 
 	end

@@ -146,13 +146,13 @@
 	  end if
 
 	  allocate(ur(nlvdi,nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop resid: allocation failed')
 	  allocate(vr(nlvdi,nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop resid: allocation failed')
 	  allocate(znr(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop resid: allocation failed')
 	  allocate(zer(3,nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop resid: allocation failed')
 	  nr=0
 	  ur = 0.
 	  vr = 0.
@@ -247,16 +247,16 @@
    97   continue
 	write(6,*) 'Error opening residual file : '
 	write(6,*) file
-	stop 'error stop : resid'
+	call shympi_abort_internal('error stop resid: opening residual file')
    78   continue
 	write(6,*) 'Error writing record 1 of residual file: ',ierr
-	stop 'error stop : resid'
+	call shympi_abort_internal('error stop resid: writing record 1')
    75   continue
 	write(6,*) 'Error writing record 2 of residual file: ',ierr
-	stop 'error stop : resid'
+	call shympi_abort_internal('error stop resid: writing record 2')
    79   continue
 	write(6,*) 'Error writing data record of residual file: ',ierr
-	stop 'error stop : resid'
+	call shympi_abort_internal('error stop resid: writing data record')
 	end
 !
 !********************************************************************
@@ -319,7 +319,7 @@
 	  end if
 
 	  allocate(rms(nlvdi,nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop rmsvel: allocation failed')
 	  nr=0
 	  rms = 0.
 	end if
