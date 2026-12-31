@@ -1296,7 +1296,11 @@ CES="$HERE/../../../bin/convert_error_stop.py"
 UTL="$HERE/../../../src/utils"
 none="total: 0 converted, 0 left for a decision"
 row 0 "$none" python3 "$CES" --check "$UTL"/shyutil/*.f90
-row 0 "$none" python3 "$CES" --check $(ls "$UTL"/generic/*.f90 | grep -v '/errorstop.f90$')
+gen=()
+for f in "$UTL"/generic/*.f90; do
+  [ "${f##*/}" = errorstop.f90 ] || gen+=("$f")
+done
+row 0 "$none" python3 "$CES" --check "${gen[@]}"
 row 0 "$none" python3 "$CES" --check --abort "$UTL"/shyutilmpi/*.f90
 row 0 "$none" python3 "$CES" --check --abort "$UTL"/modules/*.f90
 
