@@ -1,0 +1,20 @@
+# decisions for bin/convert_error_stop.py --abort on src/shyfem at 0a763861
+# (line numbers of the original files), #338. shympi_abort_internal (exit 33).
+# The six continued stops of initialize.f90 were converted by hand.
+bndo.f90:279            bndo_init|dimension error kbcdim
+bndo.f90:359            bndo_init|next node has a different boundary
+bndo.f90:365            bndo_init|previous node has a different boundary
+bndo.f90:392            bndo_init|one node open boundary
+bndo.f90:481            bndo_init|errors in open boundary nodes
+bndo.f90:521            bndinsert|too many inner neighbors
+bndo_admin.f90:181      bndo_init|dimension error kbcdim
+bndo_admin.f90:253      bndo_init|next node has a different boundary
+bndo_admin.f90:259      bndo_init|previous node has a different boundary
+bndo_admin.f90:284      bndo_init|one node open boundary
+bndo_admin.f90:373      bndo_init|errors in open boundary nodes
+bndo_admin.f90:413      bndinsert|too many inner neighbors
+closing.f90:414         close_info|cannot open CLS file
+intp_tst.f90:293        init_ps|cannot open file psref.dat
+intp_tst.f90:350        init_prev|cannot open file prev.dat
+nudge.f90:696           velocity_nudging_check_data|nvar must be 2
+topological_admin.f90:313  setnar|element not visited

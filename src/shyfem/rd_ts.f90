@@ -51,18 +51,18 @@
 	real aux(naux)
 	integer ifileo
 
-	if( nvar .gt. naux ) stop 'error stop read_ts: naux'
+	if( nvar .gt. naux ) call shympi_abort_internal('error stop read_ts: naux')
 
 	iunit = 55
         iunit = ifileo(iunit,file,'form','old')
-        if( iunit .le. 0 ) stop 'error stop read_ts: no such file'
+        if( iunit .le. 0 ) call shympi_abort_internal('error stop read_ts: no such file')
 
 	n = 0
 	do
 	  read(iunit,*,iostat=ios) it,(aux(i),i=1,nvar)
 	  if( ios /= 0 ) exit
 	  n = n + 1
-	  if( n .gt. ndim ) stop 'error stop read_ts: ndim'
+	  if( n .gt. ndim ) call shympi_abort_internal('error stop read_ts: ndim')
 	  itime(n) = it
 	  do i=1,nvar
 	    array(n,i) = aux(i)

@@ -155,7 +155,7 @@
   	      else if( tnudge > 0. ) then
 		tnudgev(ie) = tnudge
 	      else
-		stop 'error stop bclfix_ini: internal error (1)'
+		call shympi_abort_internal('error stop bclfix_ini: internal error (1)')
 	      end if
 	    end if
 
@@ -261,7 +261,7 @@
 
           nbc = nbnds()
           allocate(idvel(nbc),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop bclfix: allocation failed')
 	  idvel = 0
 
 	  call get_first_dtime(dtime0)
@@ -357,7 +357,7 @@
 
 	return
    99	continue
-	stop 'error stop bclfix: internal error (1)'
+	call shympi_abort_internal('error stop bclfix: internal error (1)')
         end
 
 !*****************************************************************

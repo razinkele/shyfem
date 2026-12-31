@@ -180,21 +180,21 @@
 	naux = max(1,nrb)
 
         allocate(nopnod(naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bndo_init: allocation failed')
         allocate(ibcnod(naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bndo_init: allocation failed')
         allocate(kbcnod(naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bndo_init: allocation failed')
         allocate(itynod(naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bndo_init: allocation failed')
         allocate(bexnod(naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bndo_init: allocation failed')
         allocate(xynorm(2,naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bndo_init: allocation failed')
         allocate(nopnodes(ngr,naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bndo_init: allocation failed')
         allocate(wopnodes(ngr,naux),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bndo_init: allocation failed')
 
 	end subroutine mod_bndo_init
 
@@ -270,13 +270,13 @@
 	    if( k <= 0 ) then
 	      if( bmpi ) cycle			!node can be in other domain
 	      write(6,*) ibc,i,k
-	      stop 'error stop bndo_init: no such node'
+	      call shympi_abort_internal('error stop bndo_init: no such node')
 	    end if
 	    ngood = ngood + 1
 	    nbndo = nbndo + 1
 	    if( nbndo .gt. kbcdim ) then
 	      write(6,*) 'dimension error kbcdim : ',kbcdim
-	      stop 'error stop bndo'
+	      call shympi_abort_internal('error stop bndo_init: dimension error kbcdim')
 	    end if
 	    if( iopbnd(k) > 0 ) then
 	      ip = iopbnd(k)
@@ -285,7 +285,7 @@
 	      write(6,*) 'node already in boundary: ',ibcnod(ip)
 	      write(6,*) 'kint,kext: ',k,ipext( k)
 	      write(6,*) 'boundary node is in two boundaries... not possible'
-	      stop 'error stop bndo_init: not unique boundary node'
+	      call shympi_abort_internal('error stop bndo_init: not unique boundary node')
 	    end if
 	    iopbnd(k) = nbndo
 	    ibcnod(nbndo) = ibc
@@ -304,7 +304,7 @@
 	    write(6,*) 'ngood,nodes: ',ngood,nodes
 	    write(6,*) 'boundary is only partially in domain'
 	    write(6,*) 'cannot handle flux OB in different domains yet'
-	    stop 'error stop bndo_init: boundary between domains'
+	    call shympi_abort_internal('error stop bndo_init: boundary between domains')
 	  else			!zeta boundary - should be able to handle
 	    !
 	  end if
@@ -336,16 +336,16 @@
 !	  -------------------------------
 
 	  if( iopbnd(k) .ne. i ) then
-	    stop 'error stop bndo_init: internal error (0)'
+	    call shympi_abort_internal('error stop bndo_init: internal error (0)')
 	  end if
 	  if( inext .gt. 0 ) then
 	   if( kbcnod(inext) .ne. knext ) then
-	    stop 'error stop bndo_init: internal error (1)'
+	    call shympi_abort_internal('error stop bndo_init: internal error (1)')
 	   end if
 	  end if
 	  if( ilast .gt. 0 ) then
 	   if( kbcnod(ilast) .ne. klast ) then
-	    stop 'error stop bndo_init: internal error (2)'
+	    call shympi_abort_internal('error stop bndo_init: internal error (2)')
 	   end if
 	  end if
 
@@ -356,13 +356,13 @@
 	  if( inext .gt. 0 ) then
 	    if( ibcnod(inext) .ne. ibc ) then
 	      write(6,*) 'different boundary : ',ibc
-	      stop 'error stop bndo'
+	      call shympi_abort_internal('error stop bndo_init: next node has a different boundary')
 	    end if
 	  end if
 	  if( ilast .gt. 0 ) then
 	    if( ibcnod(ilast) .ne. ibc ) then
 	      write(6,*) 'different boundary : ',ibc
-	      stop 'error stop bndo'
+	      call shympi_abort_internal('error stop bndo_init: previous node has a different boundary')
 	    end if
 	  end if
 
@@ -389,7 +389,7 @@
 	      write(6,*) 'domain: ',my_id
 	      write(6,*) 'boundary: ',ibc
 	      write(6,*) 'knext,klast: ',knext,klast
-	      stop 'error stop bndo'
+	      call shympi_abort_internal('error stop bndo_init: one node open boundary')
 	    else
 	      dx = 0.
 	      dy = 0.
@@ -478,7 +478,7 @@
 	  end if
 	end do
 
-	if( berror ) stop 'error stop bndo'
+	if( berror ) call shympi_abort_internal('error stop bndo_init: errors in open boundary nodes')
 
 	write(6,*) 'finished setting up bndo_init, nbndo = ',nbndo
 
@@ -518,7 +518,7 @@
 	if( nb .gt. kopdim ) then
 	  write(6,*) 'Too much inner neighbors: ',nb
 	  write(6,*) 'Please raise kopdim in subbndo.h'
-	  stop 'error stop bndo'
+	  call shympi_abort_internal('error stop bndinsert: too many inner neighbors')
 	end if
 
 	nopnodes(nb,ib) = kn
@@ -547,7 +547,7 @@
      &		,iostat=ios)
 	  if( ios /= 0 ) then
 	    write(6,*) 'error opening file: ',trim(file)
-	    stop 'error stop: error opening file'
+	    call shympi_abort_internal('error stop bndo_info_file: error opening file')
 	  end if
 	  call bndo_info(iu)
 	  close(iu)
@@ -569,7 +569,7 @@
 
         integer iunit
 
-	integer i,k,ibc,nb,j,iu
+	integer i,k,ibc,nb,j,iu,itype
 	integer itybnd,ipext
 
         iu = iunit
@@ -587,11 +587,12 @@
 
 	  if( iopbnd(k) .ne. i ) then
 	    write(6,*) i,iopbnd(k)
-	    stop 'error stop bndo_info: internal error (11a)'
+	    call shympi_abort_internal('error stop bndo_info: internal error (11a)')
 	  end if
 
+	  itype = itybnd(ibc)		!may stop: not inside a write
 	  write(iu,*) '-------------------------------- bndo_info'
-	  write(iu,*) i,k,ipext(k),ibc,itybnd(ibc),ilhkv(k)
+	  write(iu,*) i,k,ipext(k),ibc,itype,ilhkv(k)
 	  write(iu,*) nb
 	  write(iu,*) (ipext(nopnodes(j,i)),j=1,nb)
 	  write(iu,*) (wopnodes(j,i),j=1,nb)
@@ -750,7 +751,7 @@
 
           if( iopbnd(k) .ne. i ) then
 	    write(6,*) i,iopbnd(k)
-	    stop 'error stop bndo_impbc: internal error (11b)'
+	    call shympi_abort_internal('error stop bndo_impbc: internal error (11b)')
 	  end if
 
 	  if( blevel .or. bfix ) then
@@ -841,7 +842,7 @@
 
 	  if( iopbnd(k) .ne. i ) then
 	    write(6,*) i,iopbnd(k)
-	    stop 'error stop bndo_adjbc: internal error (11c)'
+	    call shympi_abort_internal('error stop bndo_adjbc: internal error (11c)')
 	  end if
 
 	  if( ibc .ne. ibcold ) then
@@ -895,7 +896,7 @@
             else
 	      write(6,*) i,k,ipext(k),nb,ntbc,ibc,binside
 	      write(6,*) nlev,ntbc
-              stop 'error stop bndo_adjbc: internal error (5)'
+              call shympi_abort_internal('error stop bndo_adjbc: internal error (5)')
             end if
 
 	  end do
@@ -959,7 +960,7 @@
 
 	  if( iopbnd(k) .ne. i ) then
 	    write(6,*) i,iopbnd(k)
-	    stop 'error stop bndo_radiat: internal error (11d)'
+	    call shympi_abort_internal('error stop bndo_radiat: internal error (11d)')
 	  end if
 
           if( ibtyp .eq. 31 ) then       !radiation condition only
@@ -978,7 +979,7 @@
             if( ntbc .gt. 0 ) then         !LEVMX  !at least 1 node found
 	      rzv(k) = bc / tweight
             else
-              stop 'error stop bndo_radiat: internal error (5)'
+              call shympi_abort_internal('error stop bndo_radiat: internal error (5)')
             end if
 
           end if

@@ -138,7 +138,7 @@
             write(6,*) 'isphe,iproj: ',isphe,iproj
             write(6,*) 'for tidal potential either '
             write(6,*) 'isphe or iproj must be set'
-            stop 'error stop tidefini: no lat/lon coordinates'
+            call shympi_abort_internal('error stop tidefini: no lat/lon coordinates')
         end if
 
         write(6,*) 'Tidal potential activated'
@@ -249,7 +249,7 @@
 !-----------------------------------------------
 
 	allocate(latf(0:2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop equilibrium_tide: allocation failed')
 
         llon  = xgeov(k)
         if (llon < 0.0) llon = 360. + llon
@@ -416,17 +416,17 @@
 
           call get_coords_ev(isphe)
           if( isphe <= 0 .AND. iproj <= 0 ) then
-            stop 'error stop runtime_tidana: proj not defined'
+            call shympi_abort_internal('error stop runtime_tidana: proj not defined')
 	  end if
 
           nequ = ntd*2 + 1
 
           allocate(acov(nequ,nequ,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop runtime_tidana: allocation failed')
           allocate(bcov(nequ,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop runtime_tidana: allocation failed')
           allocate(tvar(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop runtime_tidana: allocation failed')
 
           acov = 0.d0
           tvar = 0.d0
@@ -512,9 +512,9 @@
 !       Compute tidal analysis over nkn
 !       -----------------------------------------------
         allocate(tideh(ntd,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop runtime_tidana: allocation failed')
         allocate(tideg(ntd,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop runtime_tidana: allocation failed')
 
 !$OMP PARALLEL 
 !$OMP SINGLE

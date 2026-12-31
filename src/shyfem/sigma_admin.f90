@@ -129,7 +129,7 @@
 	integer l
 	real hl
 
-	if( nsigma .le. 0 ) stop 'error stop make_sigma_levels: nsigma'
+	if( nsigma .le. 0 ) call shympi_abort_internal('error stop make_sigma_levels: nsigma')
 
         hl = -1. / nsigma
         do l=1,nsigma
@@ -152,7 +152,7 @@
 	integer l
 	real hbot
 
-	if( dzreg .le. 0. ) stop 'error stop make_zeta_levels: dzreg'
+	if( dzreg .le. 0. ) call shympi_abort_internal('error stop make_zeta_levels: dzreg')
 
         hbot = hmin
 	if( lmin .gt. 0 ) hlv(lmin) = hbot
@@ -208,7 +208,7 @@
 	do l=2,lmax
 	  if( hlfem(l) - hlfem(l-1) .le. 0. ) then
 	    write(6,*) (hlfem(i),i=1,lmax)
-	    stop 'error stop set_hybrid_depth: hlfem'
+	    call shympi_abort_internal('error stop set_hybrid_depth: hlfem')
 	  end if
 	end do
 

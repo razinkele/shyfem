@@ -79,9 +79,9 @@
 !-------------------------------------------------------------
 
 	allocate(ibound(nkn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop set_geom_mpi: allocation failed')
 	allocate(ecgv(3,nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop set_geom_mpi: allocation failed')
 
         call connect_init(nkn_global,nel_global,nen3v_global,ierr)
         call connect_get_bound(nkn_global,ibound)
@@ -173,7 +173,7 @@
 	    ien = ieltv(ii,ie)
 	    if( ien > 0 ) then
 	      if( count(ieltv(:,ien)==ie) /= 1 ) then
-	        stop 'error stop set_geom_mpi: internal error (2)'
+	        call shympi_abort_internal('error stop set_geom_mpi: internal error (2)')
 	      end if
 	    else if( ien <= 1000 ) then
 !	      ide = -ien - 1000
@@ -297,17 +297,17 @@
 	integer, allocatable :: aux2(:)
 
 	allocate(ielt_aux1(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop check_2id_elements: allocation failed')
 	allocate(ielt_aux2(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop check_2id_elements: allocation failed')
 	allocate(ielt_aux3(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop check_2id_elements: allocation failed')
 	allocate(ieltv_global(3,nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop check_2id_elements: allocation failed')
 	allocate(aux1(3*nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop check_2id_elements: allocation failed')
 	allocate(aux2(3*nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop check_2id_elements: allocation failed')
 
 	ip = 0
 	itot = 0
@@ -449,21 +449,21 @@
 	write(6,*) 'write_grd_domain:',my_id,nkn_global,size(id_node)
 
         allocate(xg(nkn_global),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_domain: allocation failed')
         allocate(yg(nkn_global),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_domain: allocation failed')
         allocate(index(3,nel_global),stat=ierr)	!element index
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_domain: allocation failed')
         allocate(intype(nkn_global),stat=ierr)	!node type
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_domain: allocation failed')
         allocate(ietype(nel_global),stat=ierr)	!elem type
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_domain: allocation failed')
         allocate(inext(nkn_global),stat=ierr)	!node external number
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_domain: allocation failed')
         allocate(ieext(nel_global),stat=ierr)	!elem external number
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_domain: allocation failed')
         allocate(ieaux(nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_domain: allocation failed')
 
 	index = nen3v_global
 	ieaux(:) = id_elem(1,:)		!this is main element id
@@ -572,24 +572,24 @@
 	write(6,*) 'write_grd_general:',my_id,nkn_global,size(id_node)
 
         allocate(xg(nkn_global),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_general: allocation failed')
         allocate(yg(nkn_global),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_general: allocation failed')
         allocate(index(3,nel_global),stat=ierr)	!element index
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_general: allocation failed')
         allocate(inext(nkn_global),stat=ierr)	!node external number
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_general: allocation failed')
         allocate(ieext(nel_global),stat=ierr)	!elem external number
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_general: allocation failed')
 
         allocate(ingtype(nkn_global),stat=ierr)	!node type
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_general: allocation failed')
         allocate(iegtype(nel_global),stat=ierr)	!elem type
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_general: allocation failed')
         allocate(rngdepth(nkn_global),stat=ierr)	!node depth
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_general: allocation failed')
         allocate(regdepth(nel_global),stat=ierr)	!elem depth
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop write_grd_general: allocation failed')
 
 	index = nen3v_global
 

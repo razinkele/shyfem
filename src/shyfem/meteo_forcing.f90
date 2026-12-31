@@ -566,7 +566,7 @@
 
 	return
    99	continue
-	stop 'error stop meteo_regular: need wind data for heat module'
+	call shympi_abort_internal('error stop meteo_regular: need wind data for heat module')
 	end subroutine meteo_forcing_fem
 
 !*********************************************************************
@@ -684,7 +684,7 @@
 	end if
 	if( brain ) then
 	  allocate(maux(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop output_meteo_data: allocation failed')
 	  maux = metrain * zconv
           call shy_write_scalar_record2d(id,dtime,26,maux)
 	end if
@@ -703,7 +703,7 @@
 	if( nvar /= nvar_act ) then
 	  write(6,*) 'nvar,nvar_act: ',nvar,nvar_act
 	  write(6,*) 'number of variables written differs from nvar'
-	  stop 'error stop output_meteo_data: nvar /= nvar_act'
+	  call shympi_abort_internal('error stop output_meteo_data: nvar /= nvar_act')
 	end if
 
 	call shy_sync(id)
@@ -820,7 +820,7 @@
 	    write(6,*) 'description string for wind not recognized: '
 	    write(6,*) trim(string1)
 	    write(6,*) trim(string2)
-	    stop 'error stop meteo_set_wind_data: wind description'
+	    call shympi_abort_internal('error stop meteo_set_wind_data: wind description')
 	  end if
 
 	  if( iwtype == 3 ) then
@@ -856,7 +856,7 @@
 	  else
 	    write(6,*) 'description for pressure not recognized: '
 	    write(6,*) trim(string)
-	    stop 'error stop meteo_set_wind_data: press description'
+	    call shympi_abort_internal('error stop meteo_set_wind_data: press description')
 	  end if
 	  if( bdebug ) then
 	    write(6,*) 'pressure initialized: ',pfact,trim(string)
@@ -1030,7 +1030,7 @@
           write(6,*) 'maximum allowed wind speed: ',wsmax
           write(6,*) 'Are you sure the wind is in the correct format?'
           write(6,*) 'If no, please set iwtype, else increase wsmax.'
-          stop 'error stop meteo_convert_wind_data: wind speed too high'
+          call shympi_abort_internal('error stop meteo_convert_wind_data: wind speed too high')
         end if
 
 !	---------------------------------------------------------
@@ -1084,7 +1084,7 @@
 	    write(6,*) 'pmin,pmax: ',pmin,pmax
 	    write(6,*) 'pressure values out of range'
 	    write(6,*) 'pressure should be given in Pascal'
-	    stop 'error stop meteo_convert_wind_data: pressure'
+	    call shympi_abort_internal('error stop meteo_convert_wind_data: pressure')
 	  end if
 	end if
 
@@ -1115,7 +1115,7 @@
 
 	if( nvar /= 1 ) then
 	  write(6,*) 'no support for nvar = ',nvar
-	  stop 'error stop meteo_set_rain_data: rain'
+	  call shympi_abort_internal('error stop meteo_set_rain_data: rain')
 	end if
 
         rfact = getpar('rfact')		!a real factor: no nint
@@ -1152,7 +1152,7 @@
 	  else
 	    write(6,*) 'description string for rain not recognized: '
 	    write(6,*) string
-	    stop 'error stop meteo_set_rain_data: rain description'
+	    call shympi_abort_internal('error stop meteo_set_rain_data: rain description')
 	  end if
 	end if
 
@@ -1219,7 +1219,7 @@
 
 	if( nvar /= 1 ) then
 	  write(6,*) 'no support for nvar = ',nvar
-	  stop 'error stop meteo_set_ice_data: ice'
+	  call shympi_abort_internal('error stop meteo_set_ice_data: ice')
 	end if
 
 !	---------------------------------------------------------
@@ -1243,7 +1243,7 @@
 	    write(6,*) 'description string for ice not recognized: '
 	    write(6,*) string
 	    write(6,*) 'expecting: ',trim(ice)
-	    stop 'error stop meteo_set_ice_data: ice description'
+	    call shympi_abort_internal('error stop meteo_set_ice_data: ice description')
 	  end if
 	end if
 
@@ -1261,7 +1261,7 @@
 	    write(6,*) 'please set iaicef to the area code that'
 	    write(6,*) 'indicates ice free conditions'
 	    write(6,*) 'if no such areas exist please set iaicef=-1'
-	    stop 'error stop meteo_set_ice_data: iaicef'
+	    call shympi_abort_internal('error stop meteo_set_ice_data: iaicef')
 	  end if
 	end if
 
@@ -1317,7 +1317,7 @@
 
 	if( n /= nkn_local ) then
 	  write(6,*) n,nkn_local
-	  stop 'error stop meteo_convert_ice_data: n/=nkn_local'
+	  call shympi_abort_internal('error stop meteo_convert_ice_data: n/=nkn_local')
 	end if
 
 	nflag = 0
@@ -1407,10 +1407,10 @@
 	  write(6,*) 'time series should have only 4 columns: '
 	  write(6,*) 'sol_rad t_air humidity cloud_cover'
 	  write(6,*) 'no support for nvar = ',nvar
-	  stop 'error stop meteo_forcing_fem: heat'
+	  call shympi_abort_internal('error stop meteo_forcing_fem: heat')
 	else if( nvar /= 4 ) then
 	  write(6,*) 'no support for nvar = ',nvar
-	  stop 'error stop meteo_set_heat_data: heat'
+	  call shympi_abort_internal('error stop meteo_set_heat_data: heat')
 	end if
 
 !	---------------------------------------------------------
@@ -1422,7 +1422,7 @@
           if( iheat .ne. 0 .and. iheat .ne. 7 ) then
             write(6,*) 'atmosphere-ocean coupling but the heat type is not available'
             write(6,*) 'set iheat = 0 or iheat = 7'
-	    stop 'error stop meteo_set_heat_data: heat'
+	    call shympi_abort_internal('error stop meteo_set_heat_data: heat')
           end if
 	end if
 
@@ -1481,7 +1481,7 @@
 	    call iff_get_var_description(id,i,string)
 	    write(6,*) i,'    ',string
 	  end do
-	  stop 'error stop meteo_set_heat_data: heat description'
+	  call shympi_abort_internal('error stop meteo_set_heat_data: heat description')
 	end if
 
 !	---------------------------------------------------------
@@ -1618,7 +1618,7 @@
 
 	if( mode < 1 .or. mode > 4 ) then
 	      write(6,*) 'mode = ',mode
-	      stop 'error stop meteo_convert_hum: mode'
+	      call shympi_abort_internal('error stop meteo_convert_hum: mode')
 	end if
 
 	do i=1,n
@@ -1668,7 +1668,7 @@
 	  call hersbach_cd(ach,wxy,dragco)
         else
           write(6,*) 'erroneous value for itdrag = ',itdrag
-          stop 'error stop get_drag: itdrag'
+          call shympi_abort_internal('error stop get_drag: itdrag')
         end if
 
         end subroutine get_drag
@@ -1701,7 +1701,7 @@
 	if ( ach < 0.0001 .or. ach > 0.5 ) then
 	  write(6,*) 'Strange value of the Charnock parameter = ',ach
 	  write(6,*) 'Try values from 0.01 to 0.04.'
-          stop 'error stop hersbach_cd: dragco'
+          call shympi_abort_internal('error stop hersbach_cd: dragco')
 	end if
 
 	wxy_eff = max(dble(wxy),0.1d0)	!floor: log(R),log(A) diverge as wxy->0

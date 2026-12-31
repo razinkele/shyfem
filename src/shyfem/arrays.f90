@@ -70,7 +70,7 @@
 
 	if( allocated(array) ) deallocate(array)
 	allocate(array(10),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop init_array_i: allocation failed')
 
         end subroutine init_array_i
 
@@ -83,7 +83,7 @@
 
 	if( allocated(array) ) deallocate(array)
 	allocate(array(10),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop init_array_r: allocation failed')
 
         end subroutine init_array_r
 
@@ -96,7 +96,7 @@
 
 	if( allocated(array) ) deallocate(array)
 	allocate(array(10),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop init_array_d: allocation failed')
 
         end subroutine init_array_d
 
@@ -110,7 +110,7 @@
 
 	if( allocated(array) ) deallocate(array)
 	allocate(array(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop init_array_in: allocation failed')
 
         end subroutine init_array_in
 
@@ -124,7 +124,7 @@
 
 	if( allocated(array) ) deallocate(array)
 	allocate(array(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop init_array_rn: allocation failed')
 
         end subroutine init_array_rn
 
@@ -138,7 +138,7 @@
 
 	if( allocated(array) ) deallocate(array)
 	allocate(array(ndim),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop init_array_dn: allocation failed')
 
         end subroutine init_array_dn
 
@@ -158,12 +158,12 @@
         if( ndim == 0 ) then
           ndim = 10
           allocate(array(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop extend_array_i: allocation failed')
           return
         else
           ndim = ndim*2
           allocate(aux(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop extend_array_i: allocation failed')
           aux(1:ndim/2) = array(1:ndim/2)
           call move_alloc(aux,array)
         end if
@@ -186,12 +186,12 @@
         if( ndim == 0 ) then
           ndim = 10
           allocate(array(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop extend_array_r: allocation failed')
           return
         else
           ndim = ndim*2
           allocate(aux(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop extend_array_r: allocation failed')
           aux(1:ndim/2) = array(1:ndim/2)
           call move_alloc(aux,array)
         end if
@@ -214,12 +214,12 @@
         if( ndim == 0 ) then
           ndim = 10
           allocate(array(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop extend_array_d: allocation failed')
           return
         else
           ndim = ndim*2
           allocate(aux(ndim),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop extend_array_d: allocation failed')
           aux(1:ndim/2) = array(1:ndim/2)
           call move_alloc(aux,array)
         end if
@@ -280,11 +280,11 @@
 	integer ierr
 
         ndim = size(array)
-	if( ifill > ndim ) stop 'error stop trim_array: internal error'
+	if( ifill > ndim ) call shympi_abort_internal('error stop trim_array: internal error')
 	if( ifill == ndim ) return
 
         allocate(aux(ifill),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop trim_array_i: allocation failed')
         aux(1:ifill) = array(1:ifill)
         call move_alloc(aux,array)
 
@@ -302,11 +302,11 @@
 	integer ierr
 
         ndim = size(array)
-	if( ifill > ndim ) stop 'error stop trim_array: internal error'
+	if( ifill > ndim ) call shympi_abort_internal('error stop trim_array: internal error')
 	if( ifill == ndim ) return
 
         allocate(aux(ifill),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop trim_array_r: allocation failed')
         aux(1:ifill) = array(1:ifill)
         call move_alloc(aux,array)
 
@@ -324,11 +324,11 @@
 	integer ierr
 
         ndim = size(array)
-	if( ifill > ndim ) stop 'error stop trim_array: internal error'
+	if( ifill > ndim ) call shympi_abort_internal('error stop trim_array: internal error')
 	if( ifill == ndim ) return
 
         allocate(aux(ifill),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop trim_array_d: allocation failed')
         aux(1:ifill) = array(1:ifill)
         call move_alloc(aux,array)
 

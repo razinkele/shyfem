@@ -106,7 +106,7 @@
       print *,"  ----------- STARTING DOMAIN CLUSTERING -----------"
 
       allocate(nodes_counter(2,nkn),stat=ierr)
-      if( ierr /= 0 ) stop 'error stop: allocation failed'
+      if( ierr /= 0 ) call shympi_abort_internal('error stop domain_clusterization_eric: allocation failed')
             
       nodes_counter = 0
      
@@ -142,7 +142,7 @@
       !----------------------------------------------
       
       allocate(nodes_map(0:max_sharing_node,nkn),stat=ierr)
-      if( ierr /= 0 ) stop 'error stop: allocation failed'
+      if( ierr /= 0 ) call shympi_abort_internal('error stop domain_clusterization_eric: allocation failed')
       nodes_map = 0
       
       do i=1,nkn
@@ -171,7 +171,7 @@
       !----------------------------------------------
       
       allocate(subset(nel),stat=ierr)
-      if( ierr /= 0 ) stop 'error stop: allocation failed'
+      if( ierr /= 0 ) call shympi_abort_internal('error stop domain_clusterization_eric: allocation failed')
       
 !$    timer = omp_get_wtime()
       
@@ -217,9 +217,9 @@
 
       subset_num = numsubset
       allocate(indipendent_subset(max_subset_lenght,subset_num),stat=ierr)
-      if( ierr /= 0 ) stop 'error stop: allocation failed'
+      if( ierr /= 0 ) call shympi_abort_internal('error stop domain_clusterization_eric: allocation failed')
       allocate(subset_el(subset_num),stat=ierr)
-      if( ierr /= 0 ) stop 'error stop: allocation failed'
+      if( ierr /= 0 ) call shympi_abort_internal('error stop domain_clusterization_eric: allocation failed')
       indipendent_subset = 0
   
      !! fill subset matrix loop     
@@ -362,7 +362,7 @@
 	    ik = indipendent_subset(k,i)
  	    if (indipendent_element(ie,ik) .neqv. .true.) then
 	       print *,"  ERROR SUBSET NOT INDEPENDENT",i,ie,ik
-	       stop 'error stop subset: subsets not independent'
+	       call shympi_abort_internal('error stop subset: subsets not independent')
 	    endif
 	    
 	   endif
@@ -850,9 +850,9 @@
 	nmax = nel
 	subset_num = 1
 	allocate(subset_el(subset_num),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop domain_clusterization_dummy: allocation failed')
 	allocate(indipendent_subset(nmax,subset_num),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop domain_clusterization_dummy: allocation failed')
 	subset_el = 0
 	indipendent_subset = 0
 

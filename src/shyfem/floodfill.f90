@@ -140,7 +140,7 @@
 	if( ngood == 0 ) then
 	  write(6,*) 'no colored nodes found'
 	  write(6,*) 'need starting point'
-	  stop 'error stop flood_fill_internal: no starting point'
+	  call shympi_abort_internal('error stop flood_fill_internal: no starting point')
 	end if
 
 	do
@@ -187,7 +187,7 @@
                 if( color(k) == 0 .and. coloraux(k) == 0 ) then
                   write(6,*) 'internal error...... '
                   write(6,*) ie,it,is
-		  stop 'error stop flood_fill_internal: internal error'
+		  call shympi_abort_internal('error stop flood_fill_internal: internal error')
                 end if
               end do
             end if
@@ -223,7 +223,7 @@
 
 	color_out = 0
 	if( .not. allocated(kantv) ) then
-	  stop 'error stop fill_border: kantv not allocated'
+	  call shympi_abort_internal('error stop fill_border: kantv not allocated')
 	end if
 	kant = kantv
 	call adjust_kant(color,kant)

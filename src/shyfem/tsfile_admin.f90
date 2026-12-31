@@ -233,7 +233,7 @@
 
 	if( id <= 0 ) then
 	  write(6,*) 'Cannot open file: ',file
-	  stop 'error stop tracer_file_open: error file open'
+	  call shympi_abort_internal('error stop tracer_file_open: error file open')
 	end if
 
 	end
