@@ -41,6 +41,7 @@
 	use levels
 	use mod_depth
 	use evgeom
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -60,7 +61,7 @@
 	lmax = 0
 	call parse_levels(slayers,lmax,layers)
 	allocate(layers(0:lmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('bas_layers','allocation failed')
 	layers = 0.
 	call parse_levels(slayers,lmax,layers(1:lmax))
 
@@ -134,6 +135,7 @@
 	use basin
 	use levels
 	use mod_depth
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -174,7 +176,7 @@
 	write(6,*) 'lmax,layers: ',lmax,layers
 	write(6,*) 'not enough layers for handling depth of basin'
 	write(6,*) 'add one more layer >= maximum depth of basin'
-	stop 'error stop create_levels: not enough levels'
+	call tool_error_stop('create_levels','not enough levels')
 	end
 
 !*******************************************************************

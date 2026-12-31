@@ -1,0 +1,15 @@
+# decisions for bin/convert_error_stop.py on src/tools/shybas at 333348f6
+# (line numbers of the original files), #338. Run with --rename: shybas
+# uses shympi, whose own error_stop exits 33.
+# Stays a bare stop, the end of a good run: basutil_resol.f:109
+# ('bas_resolution: done').
+basutil_bathy.f:228      basbathy|wrong mode of interpolation
+basutil_box.f:213        sort_boxes|internal error
+basutil_box.f:1231       make_line_boxes|internal error (7)
+basutil_box.f:1232       make_line_boxes|internal error (8)
+basutil_box.f:1353       make_line_boxes|internal error (11)
+basutil_box.f:1429       order_edges|internal error (4)
+basutil_resol.f:112      write_resolution|cannot write header
+basutil_resol.f:115      write_resolution|cannot open file
+basutil_resol.f:118      write_resolution|cannot write data
+basutil_fastfind.f90:79  test_fast_find_correctness|searches give different elements

@@ -71,6 +71,7 @@
 !================================================================
 
 	subroutine mod_save_index_init(nkn,nel)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -82,7 +83,8 @@
         if( nel > 0 .or. nkn > 0 ) then
           if( nel == 0 .or. nkn == 0 ) then
             write(6,*) 'nel,nkn: ',nel,nkn
-            stop 'error stop mod_save_index: incompatible parameters'
+            call tool_error_stop('mod_save_index'
+     +			,'incompatible parameters')
           end if
         end if
 
@@ -100,15 +102,20 @@
 	if( nkn == 0 ) return
 
 	allocate(save_ipv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('mod_save_index_init'
+     +			,'allocation failed')
 	allocate(save_ipev(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('mod_save_index_init'
+     +			,'allocation failed')
 	allocate(save_nen3v(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('mod_save_index_init'
+     +			,'allocation failed')
 	allocate(aux_ipv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('mod_save_index_init'
+     +			,'allocation failed')
 	allocate(aux_ipev(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('mod_save_index_init'
+     +			,'allocation failed')
 
 	end subroutine mod_save_index_init
 
@@ -117,6 +124,7 @@
 	subroutine make_new_index(nk,ne,nenv,nodep,elemp)
 
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -129,7 +137,7 @@
 
 	if( nk > nkn .or. ne > nel ) then
 	  write(6,*) 'can only make smaller index: ',nk,nkn,ne,nel
-	  stop 'error stop make_new_index: nk/ne > nkn/nel'
+	  call tool_error_stop('make_new_index','nk/ne > nkn/nel')
 	end if
 
 	call mod_save_index_init(nkn,nel)
@@ -181,6 +189,7 @@
 	use grd
 	use basutil
 	use shympi
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -201,7 +210,7 @@
 
 	if( .not. filex(llfile) ) then
 	  write(6,*) 'Cannot open file ',trim(llfile)
-	  stop 'error stop bas_partition: no such file'
+	  call tool_error_stop('bas_partition','no such file')
 	end if
 
 	call grd_read(llfile)
@@ -253,13 +262,14 @@
 !-----------------------------------------------------------------
 
 	allocate(nc(0:nl),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call tool_error_stop('bas_partition'
+     +			,'allocation failed')
 	nc = 0
 	do k=1,nkn
 	  ic = iarnv(k)
 	  if( ic < 1 .or. ic > nl ) then
 	    write(6,*) 'ic,nl: ',ic,nl
-	    stop 'error stop bas_partition: internal error (1)'
+	    call tool_error_stop('bas_partition','internal error (1)')
 	  end if
 	  nc(ic) = nc(ic) + 1
 	end do
@@ -713,6 +723,7 @@
 !*******************************************************************
 
 	subroutine adjust_domain(ic,nkn,icolor,kerr)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -730,7 +741,8 @@
 
 	nc = maxval(icolor)
 	allocate(count(0:nc),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('adjust_domain'
+     +			,'allocation failed')
 	count = 0
 
 	do k=1,nkn

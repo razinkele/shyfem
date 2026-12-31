@@ -42,6 +42,7 @@ c handles horizontal resolution
 
 	use basin
 	use basutil
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -49,7 +50,7 @@ c handles horizontal resolution
 
 	if( .not. breadbas ) then
 	  write(6,*) 'for -resol we need a bas file'
-	  stop 'error stop bas_resolution: need a bas file'
+	  call tool_error_stop('bas_resolution','need a bas file')
 	end if
 
 	call compute_resolution(cvres)
@@ -65,6 +66,7 @@ c computes horizontal resolution
 
 	use basin
 	use mod_depth
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -109,13 +111,13 @@ c---------------------------------------------------------------
 	stop 'bas_resolution: done'
    97   continue
         write(6,*) 'error writing header'
-        stop 'error stop nosaver'
+        call tool_error_stop('write_resolution','cannot write header')
    98   continue
         write(6,*) 'error opening file'
-        stop 'error stop nosaver'
+        call tool_error_stop('write_resolution','cannot open file')
    99   continue
         write(6,*) 'error writing data'
-        stop 'error stop nosaver'
+        call tool_error_stop('write_resolution','cannot write data')
 	end
 
 c***************************************************************
@@ -193,6 +195,7 @@ c computes distance between nodes
 c***************************************************************
 
 	subroutine make_histo(n,a)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -224,7 +227,8 @@ c***************************************************************
 	write(6,*) 'resolution: ',dr,nr,nr*dr
 
 	allocate(ic(0:nr+1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('make_histo'
+     +			,'allocation failed')
 	ic = 0
 
 	do i=1,n
@@ -238,7 +242,7 @@ c***************************************************************
      +			,form='formatted',iostat=ierr)
 	if( ierr /= 0 ) then
 	  write(6,*) 'error opening file: histo.txt'
-	  stop 'error stop: cannot open file'
+	  call tool_error_stop('make_histo','cannot open file')
 	end if
 	do i=0,nr
 	  r = (dr/2.) * (i+i+1)

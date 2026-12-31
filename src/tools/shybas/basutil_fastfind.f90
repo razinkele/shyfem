@@ -37,6 +37,7 @@
 	use basin
 	use mod_fast_find
 	use mod_quad_tree
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -76,7 +77,7 @@
 	  if( mod(i,nw) == 0 ) write(6,*) perc,x,y,ien
 	  if( ief /= ien .or. ieq /= ien ) then
 	    write(6,*) i,x,y,ief,ien,ieq
-	    stop 'error stop'
+	    call tool_error_stop('test_fast_find_correctness','searches give different elements')
 	  end if
 	end do
 
@@ -92,6 +93,7 @@
 	use basin
 	use mod_fast_find
 	use mod_quad_tree
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -110,9 +112,9 @@
 	nw = 1000 / 100
 
 	allocate(xv(nrun),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('test_fast_find_speed','allocation failed')
 	allocate(yv(nrun),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('test_fast_find_speed','allocation failed')
 
 	call fast_find_initialize(nsize)
 
@@ -153,6 +155,7 @@
 
 	use basin
 	use mod_fast_find
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -175,9 +178,9 @@
 	write(6,*) 'running test_fast_find_optimize: ',nrun
 
 	allocate(xv(nrun),stat=ierr)
-	if (ierr /= 0) stop 'error stop: allocation failed'
+	if (ierr /= 0) call tool_error_stop('test_fast_find_optimize','allocation failed')
 	allocate(yv(nrun),stat=ierr)
-	if (ierr /= 0) stop 'error stop: allocation failed'
+	if (ierr /= 0) call tool_error_stop('test_fast_find_optimize','allocation failed')
 
 	call bas_get_minmax(xmin,ymin,xmax,ymax)
 
@@ -217,6 +220,7 @@
 	use basin
 	use mod_fast_find
 	use mod_quad_tree
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -237,9 +241,9 @@
 	write(6,*) 'running test_quad_tree_optimize: ',nrun
 
 	allocate(xv(nrun),stat=ierr)
-	if (ierr /= 0) stop 'error stop: allocation failed'
+	if (ierr /= 0) call tool_error_stop('test_quad_tree_optimize','allocation failed')
 	allocate(yv(nrun),stat=ierr)
-	if (ierr /= 0) stop 'error stop: allocation failed'
+	if (ierr /= 0) call tool_error_stop('test_quad_tree_optimize','allocation failed')
 
 	call bas_get_minmax(xmin,ymin,xmax,ymax)
 

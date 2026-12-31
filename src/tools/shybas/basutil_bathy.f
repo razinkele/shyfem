@@ -64,6 +64,7 @@ c grd has already been copied to basin
 	use basin
 	use grd
 	use basutil
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -100,12 +101,14 @@ c general check
 c-----------------------------------------------------------------
 
 	allocate(hk(nkn),he(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('basbathy'
+     +			,'allocation failed')
 
 	if( breadbas ) then
 	  write(6,*) 'BAS file has been read...'
 	  write(6,*) 'this branch still has to be finished...'
-	  stop 'error stop basbathy: interpolating bas file not ready'
+	  call tool_error_stop('basbathy'
+     +			,'interpolating bas file not ready')
 	else
 	  write(6,*) 'GRD file has been read...'
 	  call grd_get_params(nk,ne,nl,nne,nnl)
@@ -124,21 +127,23 @@ c-----------------------------------------------------------------
 	  else if( nhe > 0 .and. nhk > 0 ) then
 	    write(6,*) 'existing depth values on nodes and elements'
 	    write(6,*) 'before interpolating first delete one of these'
-	    stop 'error stop basbathy: nhe>0 and nhk>0'
+	    call tool_error_stop('basbathy','nhe>0 and nhk>0')
 	  else if( nhe > 0 .and. bnode ) then
 	    write(6,*) 'interpolation on nodes requested but nhe>0'
 	    write(6,*) 'depth values on elements not allowed'
-	    stop 'error stop basbathy: nhe>0 and nodal interpolation'
+	    call tool_error_stop('basbathy'
+     +			,'nhe>0 and nodal interpolation')
 	  else if( nhk > 0 .and. .not. bnode ) then
 	    write(6,*) 'interpolation on elements requested but nhk>0'
 	    write(6,*) 'depth values on nodes not allowed'
-	    stop 'error stop basbathy: nhk>0 and element interpolation'
+	    call tool_error_stop('basbathy'
+     +			,'nhk>0 and element interpolation')
 	  end if
 	end if
 
 	if( bnode .and. bmode == 2 ) then
 	  write(6,*) 'uniform interpolation only allowed on elements'
-	  stop 'error stop basbathy: incompatible parameters'
+	  call tool_error_stop('basbathy','incompatible parameters')
 	end if
 
 c-----------------------------------------------------------------
@@ -162,7 +167,8 @@ c-----------------------------------------------------------------
 
 	np = nk
 	allocate(xp(np),yp(np),dp(np),ap(np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('basbathy'
+     +			,'allocation failed')
 
 	call grd_get_nodes(np,xp,yp,dp)
 	call grd_close
@@ -179,7 +185,8 @@ c-----------------------------------------------------------------
 	nn = max(nkn,nel)
 	write(6,*) 'nn = ',nn
 	allocate(xt(nn),yt(nn),at(nn),ht(nn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call tool_error_stop('basbathy'
+     +			,'allocation failed')
 
 c-----------------------------------------------------------------
 c handling of depth and coordinates
@@ -225,7 +232,7 @@ c-----------------------------------------------------------------
 	  call interpola(np,xp,yp,dp,ap,nt,xt,yt,at,ht)
         else
           write(6,*) 'wrong choice for mode : ',mode
-          stop 'error stop'
+          call tool_error_stop('basbathy','wrong mode of interpolation')
 	end if
 
 	write(6,*) 'finished interpolation...'

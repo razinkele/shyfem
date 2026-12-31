@@ -142,6 +142,7 @@
 	subroutine basutil_set_options(type)
 
 	use clo
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	character*(*) type
 
@@ -151,7 +152,7 @@
           call clo_init('shybas','bas-file','3.0')
 	else
 	  write(6,*) 'type : ',trim(type)
-	  stop 'error stop basutil_set_options: unknown type'
+	  call tool_error_stop('basutil_set_options','unknown type')
 	end if
 
         call clo_add_info('returns info on or elaborates a bas file')
@@ -247,6 +248,7 @@
 	subroutine basutil_get_options(type)
 
 	use clo
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	character*(*) type
 
@@ -306,7 +308,7 @@
 	    call shyfem_copyright('shybas - elaborates GRD/BAS files')
 	  else
 	    write(6,*) 'type : ',trim(type)
-	    stop 'error stop basutil_get_options: unknown type'
+	    call tool_error_stop('basutil_get_options','unknown type')
 	  end if
         end if
 

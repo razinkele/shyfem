@@ -334,6 +334,7 @@ c interpolates depth values - exponential interpolation
 	use mod_depth
 	use basin
 	use mod_physical_constants, only: pi => pi_sp
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -441,7 +442,8 @@ c-----------------------------------------------------------------
 	    if( nintp .ge. nmin ) then
 	      if( weight .le. 0. ) then
                 write(6,*) nintp,weight,r2max,i
-                stop 'error stop interpole: zero weight from points'
+                call tool_error_stop('interpole'
+     +			,'zero weight from points')
               end if
 	      ht(i) = depth / weight
 	      ok(i) = .true.
@@ -473,7 +475,7 @@ c-----------------------------------------------------------------
 	    ntot = ntot + 1
 	  else
 	    write(6,*) i
-	    stop 'error stop interpole: no depth for item'
+	    call tool_error_stop('interpole','no depth for item')
 	  end if
 	end do
 
@@ -486,7 +488,7 @@ c-----------------------------------------------------------------
 	return
    98	continue
 	write(6,*) i,area
-	stop 'error stop interpole: negative area'
+	call tool_error_stop('interpole','negative area')
 	end
 
 c*******************************************************************
@@ -605,6 +607,7 @@ c interpolates depth values with auto-correlation
 
 	use mod_depth
 	use basin
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -694,7 +697,8 @@ c-----------------------------------------------------------------
 	    end do
 	    if( weight .le. 0. ) then
               write(6,*) nintp,weight,r2max,i
-              stop 'error stop interpole: zero weight from points'
+              call tool_error_stop('interpole'
+     +			,'zero weight from points')
             end if
 	    ht(i) = depth / weight
 	    ok(i) = .true.
@@ -720,7 +724,7 @@ c-----------------------------------------------------------------
 	    ntot = ntot + 1
 	  else
 	    write(6,*) i
-	    stop 'error stop interpole: no depth for item'
+	    call tool_error_stop('interpole','no depth for item')
 	  end if
 	end do
 
@@ -733,12 +737,13 @@ c-----------------------------------------------------------------
 	return
    98	continue
 	write(6,*) i,area
-	stop 'error stop interpole: negative area'
+	call tool_error_stop('interpole','negative area')
 	end
 
 c*******************************************************************
 
 	subroutine make_auto_corr(np,xp,yp,dp,ap,ufact)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 c computes minimum distance to next point
 c
@@ -764,7 +769,7 @@ c there are margins for improving this
 
 	if( ufact <= 0. ) then
 	  write(6,*) 'ufact = ',ufact
-	  stop 'error stop make_auto_corr: ufact'
+	  call tool_error_stop('make_auto_corr','ufact')
 	end if
 
 	write(6,*) 'computing auto correlation... ',np

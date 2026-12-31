@@ -171,6 +171,7 @@ c*******************************************************************
 c*******************************************************************
 
 	subroutine smooth_bathy(bnodes,niter,f)
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 c smoothes depth values
 
@@ -183,7 +184,8 @@ c smoothes depth values
 	if( .not. bnodes ) then
 	  call smooth_bathy_elem(niter,f)
 	else
-	  stop 'error stop: cannot yet smooth on nodes'
+	  call tool_error_stop('smooth_bathy'
+     +			,'cannot yet smooth on nodes')
 	end if
 
 	end
@@ -579,6 +581,7 @@ c*******************************************************************
 
 	use basin
 	use mod_geom
+	use mod_error_stop, only: tool_error_stop => error_stop
 
 	implicit none
 
@@ -612,7 +615,7 @@ c*******************************************************************
 	return
    99	continue
 	write(6,*) ip,ie,ien,icol,icon(ien)
-	stop 'error stop color_area: internal error (1)'
+	call tool_error_stop('color_area','internal error (1)')
 	end
 
 c*******************************************************************
