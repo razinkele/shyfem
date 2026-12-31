@@ -2072,7 +2072,7 @@
 
 	if( z0s <= 0. .or. c0 < 0. ) then
 	  write(6,*) '*** GGUZ0: ',RHOW,G,S,GD,TAOST,C0,Z0S
-	  stop 'error stop GETC0_VE: internal error (1)'
+	  call shympi_abort_internal('error stop GETC0_VE: internal error (1)')
 	end if
 
       END subroutine
@@ -3622,7 +3622,7 @@
              ENDIF !jjm
 	    else
 	      write(6,*) 'itaucd = ',itaucd
-	      stop 'error stop: impossible value for itaucd'
+	      call shympi_abort_internal('error stop depos: impossible value for itaucd')
 	    end if
             
 	    !IF(VISK .LT. 1.5287D-6) THEN !jjm 5deg
@@ -4346,7 +4346,7 @@
          INQUIRE(UNIT=UN,OPENED=EX)
          IF(.NOT.EX) exit
       END DO
-      IF(EX) STOP 'error stop SETCCONST: no free file unit'
+      IF(EX) call shympi_abort_internal('error stop SETCCONST: no free file unit')
 
       IF(FILENAME.EQ.' ')THEN
          NAME='INDATA.CST'
@@ -4356,20 +4356,20 @@
             READ(*,*) CH
             IF (CH.NE.'Y' .AND. CH.NE.'y') THEN
                WRITE(*,101) NAME(1:LASTCH(NAME))
-               STOP 'error stop SETCCONST: file exists'
+               call shympi_abort_internal('error stop SETCCONST: file exists')
             ENDIF
          ENDIF
          OPEN(UN,FILE=NAME,IOSTAT=IERR)
          IF(IERR /= 0) THEN
             WRITE(*,102) NAME(1:LASTCH(NAME))
             CLOSE(UN)
-            STOP 'error stop SETCCONST: file open/write error'
+            call shympi_abort_internal('error stop SETCCONST: file open/write error')
          ENDIF
          WRITE(UN,120,IOSTAT=IERR)
          IF(IERR /= 0) THEN
             WRITE(*,102) NAME(1:LASTCH(NAME))
             CLOSE(UN)
-            STOP 'error stop SETCCONST: file open/write error'
+            call shympi_abort_internal('error stop SETCCONST: file open/write error')
          ENDIF
          WRITE(CH,121)
          CALL LINETAB(CH)
@@ -4377,7 +4377,7 @@
          IF(IERR /= 0) THEN
             WRITE(*,102) NAME(1:LASTCH(NAME))
             CLOSE(UN)
-            STOP 'error stop SETCCONST: file open/write error'
+            call shympi_abort_internal('error stop SETCCONST: file open/write error')
          ENDIF
          WRITE(CH,*)(-999.,I=1,27),-999,-999
          CALL LINETAB(CH)
@@ -4385,7 +4385,7 @@
          IF(IERR /= 0) THEN
             WRITE(*,102) NAME(1:LASTCH(NAME))
             CLOSE(UN)
-            STOP 'error stop SETCCONST: file open/write error'
+            call shympi_abort_internal('error stop SETCCONST: file open/write error')
          ENDIF
          CLOSE(UN)
       ELSE
@@ -4393,7 +4393,7 @@
          IF(IERR /= 0) THEN
             WRITE(*,102) FILENAME(1:LASTCH(FILENAME))
             CLOSE(UN)
-            STOP 'error stop SETCCONST: file open/read error'
+            call shympi_abort_internal('error stop SETCCONST: file open/read error')
          ENDIF
          READ(UN,*,IOSTAT=IERR)                                         &
      &   XCSULVA,XTMULVA,XTRULVA,XRKERO,XE0,XCDISRUPT,XCLIM1,XCLIM2,    &
@@ -4403,7 +4403,7 @@
          IF(IERR /= 0) THEN
             WRITE(*,102) FILENAME(1:LASTCH(FILENAME))
             CLOSE(UN)
-            STOP 'error stop SETCCONST: file read error'
+            call shympi_abort_internal('error stop SETCCONST: file read error')
          ENDIF
 
          WRITE(OUTUNIT,140)
@@ -4661,15 +4661,15 @@
       DOUBLE PRECISION A,MEAN,SUMNORM
 
       ALLOCATE(WSI(NBCONC),stat=IERR)
-      IF (IERR /= 0) STOP 'error stop: allocation failed'
+      IF (IERR /= 0) call shympi_abort_internal('error stop iniconst: allocation failed')
       ALLOCATE(DISTR(NBCONC),stat=IERR)
-      IF (IERR /= 0) STOP 'error stop: allocation failed'	
+      IF (IERR /= 0) call shympi_abort_internal('error stop iniconst: allocation failed')	
 
 ! Ws of each Ws class, depending of number of Ws classes (NBCONC) : WSI
       WSTART=1d-5
       IF(NBCONC.GT.33 .OR. NBCONC.LT.5)THEN
          WRITE(*,*)'Incorrect value of NBCONC',NBCONC
-         STOP 'error stop: incorrect NBCONC'
+         call shympi_abort_internal('error stop iniconst: incorrect NBCONC')
       ELSEIF(NBCONC.GE.25) THEN
          DWSLOG=0.125d0
       ELSEIF(NBCONC.GE.22) THEN

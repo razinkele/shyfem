@@ -64,7 +64,7 @@
 #          or have a wrong header (#338)
 #        convert_error_stop.py --check: no bare error stop is left in the
 #          libraries generic, shyutil, shyutilmpi, modules and shympi, and
-#          in 33 files of src/shyfem (#338)
+#          in 37 files of src/shyfem (#338)
 #        femelab   with a month 13, with -1 layers in a record (#338)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
@@ -1317,9 +1317,10 @@ mod=()
 for f in arrays bcvel bnd_routines bnd_scalar bndo bndo_admin boxes \
          closing discharge_flux extra floodfill flux flux_util flxm \
          initialize intp_tst line_admin lnkmpi meteo_forcing mpi_assert \
-         nudge offline_data ous_admin rd_ts residual shyfem_subs \
-         sigma_admin subset tide_utils tidef topological_admin \
-         tsfile_admin water_ren_time; do
+         nudge offline_data ous_admin rd_ts residual sedim_admin \
+         sedim_util shyfem_subs \
+         sigma_admin simple_sedi subset tide_utils tidef topological_admin \
+         tsfile_admin water_ren_time waves_admin; do
   mod+=("$UTL/../shyfem/$f.f90")
 done
 row 1 "total: 0 converted, 1 left for a decision, 3 other stops" python3 "$CES" --check --abort "${mod[@]}"

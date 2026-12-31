@@ -191,7 +191,7 @@
 	if (itdrag .eq. 3 .and. iwave .lt. 2) then
 	  write(6,*) 'Erroneous value for itdrag = ',itdrag
 	  write(6,*) 'Use itdrag = 3 only if coupling with WWMIII'
-	  stop 'error stop init_wwm: itdrag'
+	  call shympi_abort_internal('error stop init_wwm: itdrag')
 	end if
 
         if( iwave .eq. 2 .or. iwave .eq. 3 ) then
@@ -213,51 +213,51 @@
 	write(*,*)'SHYFEM opening pipe file for WWM'
  
         open(newunit=iu_velx,file='p_velx.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_velx.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_velx.dat')
         open(newunit=iu_vely,file='p_vely.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_vely.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_vely.dat')
         open(newunit=iu_lev,file='p_lev.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_lev.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_lev.dat')
         open(newunit=iu_bot,file='p_bot.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_bot.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_bot.dat')
         open(newunit=iu_zeta3d,file='p_zeta3d.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_zeta3d.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_zeta3d.dat')
 
         open(newunit=iu_stressx,file='p_stressx.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_stressx.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_stressx.dat')
         open(newunit=iu_stressy,file='p_stressy.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_stressy.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_stressy.dat')
         open(newunit=iu_stresxy,file='p_stresxy.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_stresxy.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_stresxy.dat')
         open(newunit=iu_waveh,file='p_waveh.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_waveh.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_waveh.dat')
         open(newunit=iu_wavet,file='p_wavet.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_wavet.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_wavet.dat')
         open(newunit=iu_waved,file='p_waved.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_waved.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_waved.dat')
         open(newunit=iu_wtauw,file='p_wtauw.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_wtauw.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_wtauw.dat')
         open(newunit=iu_wavetp,file='p_wavetp.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_wavetp.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_wavetp.dat')
         open(newunit=iu_wavewl,file='p_wavewl.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_wavewl.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_wavewl.dat')
         open(newunit=iu_orbit,file='p_orbit.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_orbit.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_orbit.dat')
         open(newunit=iu_stokesx,file='p_stokesx.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_stokesx.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_stokesx.dat')
         open(newunit=iu_stokesy,file='p_stokesy.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_stokesy.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_stokesy.dat')
         open(newunit=iu_cd,file='p_cd.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_cd.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_cd.dat')
         open(newunit=iu_jpress,file='p_jpress.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_jpress.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_jpress.dat')
         open(newunit=iu_wdiss,file='p_wdiss.dat',form='unformatted',iostat=ios)
-        if( ios /= 0 ) stop 'error stop init_wave: cannot open p_wdiss.dat'
+        if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_wdiss.dat')
 
 	open(newunit=iu_windx,file='p_windx.dat',form='unformatted',iostat=ios)
-	if( ios /= 0 ) stop 'error stop init_wave: cannot open p_windx.dat'
+	if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_windx.dat')
 	open(newunit=iu_windy,file='p_windy.dat',form='unformatted',iostat=ios)
-	if( ios /= 0 ) stop 'error stop init_wave: cannot open p_windy.dat'
+	if( ios /= 0 ) call shympi_abort_internal('error stop init_wave: cannot open p_windy.dat')
 
 !-------------------------------------------------------------
 ! set coupling time step 
@@ -346,23 +346,23 @@
         if (iwwm .le. 0 ) return
 
         allocate(stokesx(nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop read_wwm: allocation failed')
         allocate(stokesy(nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop read_wwm: allocation failed')
         allocate(wavejb(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop read_wwm: allocation failed')
         allocate(wtauw(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop read_wwm: allocation failed')
         allocate(wavewl(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop read_wwm: allocation failed')
         allocate(wavedi(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop read_wwm: allocation failed')
 	allocate(SXX3D(nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop read_wwm: allocation failed')
 	allocate(SYY3D(nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop read_wwm: allocation failed')
 	allocate(SXY3D(nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop read_wwm: allocation failed')
 
 !       -----------------------------------------------
 !       Opens output file for waves
@@ -403,49 +403,49 @@
 
 	      do l = 1,nlv
                  read(iu_stressx,iostat=ios) tmpval
-		 if( ios /= 0 ) stop 'error stop read_wwm: reading iu_stressx'
+		 if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_stressx')
 		 SXX3D(l,k) = tmpval
                  read(iu_stressy,iostat=ios) tmpval
-		 if( ios /= 0 ) stop 'error stop read_wwm: reading iu_stressy'
+		 if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_stressy')
 		 SYY3D(l,k) = tmpval
                  read(iu_stresxy,iostat=ios) tmpval
-		 if( ios /= 0 ) stop 'error stop read_wwm: reading iu_stresxy'
+		 if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_stresxy')
 		 SXY3D(l,k) = tmpval
 	      end do
 
               read(iu_waveh,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_waveh'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_waveh')
 	      waveh(k) = tmpval
               read(iu_wavet,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_wavet'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_wavet')
 	      wavep(k) = tmpval
               read(iu_waved,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_waved'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_waved')
 	      waved(k) = tmpval
               read(iu_wtauw,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_wtauw'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_wtauw')
 	      wtauw(k) = tmpval
               read(iu_wavetp,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_wavetp'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_wavetp')
 	      wavepp(k) = tmpval
               read(iu_wavewl,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_wavewl'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_wavewl')
 	      wavewl(k) = tmpval
               read(iu_orbit,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_orbit'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_orbit')
 	      waveov(k) = tmpval
               read(iu_stokesx,iostat=ios) (stokesx(l,k),l=1,nlv)
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_stokesx'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_stokesx')
               read(iu_stokesy,iostat=ios) (stokesy(l,k),l=1,nlv)
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_stokesy'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_stokesy')
               read(iu_cd,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_cd'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_cd')
 	      if ( bwind ) windcd(k) = tmpval
               read(iu_jpress,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_jpress'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_jpress')
 	      wavejb(k) = tmpval
               read(iu_wdiss,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_wdiss'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_wdiss')
 	      wavedi(k) = tmpval
 
             end do
@@ -456,55 +456,55 @@
 
 	      do l = 1,nlv
                  read(iu_stressx,iostat=ios) tmpval
-		 if( ios /= 0 ) stop 'error stop read_wwm: reading iu_stressx'
+		 if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_stressx')
 		 SXX3D(l,k) = tmpval
                  read(iu_stressy,iostat=ios) tmpval
-		 if( ios /= 0 ) stop 'error stop read_wwm: reading iu_stressy'
+		 if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_stressy')
 		 SYY3D(l,k) = tmpval
                  read(iu_stresxy,iostat=ios) tmpval
-		 if( ios /= 0 ) stop 'error stop read_wwm: reading iu_stresxy'
+		 if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_stresxy')
 		 SXY3D(l,k) = tmpval
 	      end do
 
               read(iu_waveh,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_waveh'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_waveh')
 	      waveh(k) = tmpval
               read(iu_wavet,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_wavet'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_wavet')
 	      wavep(k) = tmpval
               read(iu_waved,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_waved'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_waved')
 	      waved(k) = tmpval
               read(iu_wtauw,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_wtauw'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_wtauw')
 	      wtauw(k) = tmpval
               read(iu_wavetp,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_wavetp'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_wavetp')
 	      wavepp(k) = tmpval
               read(iu_wavewl,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_wavewl'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_wavewl')
 	      wavewl(k) = tmpval
               read(iu_orbit,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_orbit'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_orbit')
 	      waveov(k) = tmpval
               read(iu_stokesx,iostat=ios) (stokesx(l,k),l=1,nlv)
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_stokesx'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_stokesx')
               read(iu_stokesy,iostat=ios) (stokesy(l,k),l=1,nlv)
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_stokesy'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_stokesy')
               read(iu_cd,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_cd'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_cd')
 	      windcd(k) = tmpval
               read(iu_jpress,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_jpress'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_jpress')
 	      wavejb(k) = tmpval
               read(iu_wdiss,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_wdiss'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_wdiss')
 	      wavedi(k) = tmpval
               read(iu_windx,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_windx'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_windx')
 	      wxv(k) = tmpval
               read(iu_windy,iostat=ios) tmpval
-	      if( ios /= 0 ) stop 'error stop read_wwm: reading iu_windy'
+	      if( ios /= 0 ) call shympi_abort_internal('error stop read_wwm: reading iu_windy')
 	      wyv(k) = tmpval
               ppv(k) = 0.
 
@@ -624,9 +624,9 @@
 	integer ierr
 
         allocate(ddl(nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop write_wwm: allocation failed')
         allocate(h(nlv),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop write_wwm: allocation failed')
 
         if (iwwm .le. 0 ) return
 
@@ -856,23 +856,23 @@
 	wavefy = 0.d0
 
         allocate(stokesz(nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop wave_vortex: allocation failed')
 	allocate(hk(nlv),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop wave_vortex: allocation failed')
 	allocate(stxe(nlv,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop wave_vortex: allocation failed')
 	allocate(stye(nlv,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop wave_vortex: allocation failed')
         allocate(saux1(nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop wave_vortex: allocation failed')
         allocate(saux2(nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop wave_vortex: allocation failed')
 	allocate(stokesze(0:nlv,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop wave_vortex: allocation failed')
 	allocate(uaux(0:nlv+1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop wave_vortex: allocation failed')
 	allocate(vaux(0:nlv+1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop wave_vortex: allocation failed')
 
         stokesze = 0.
 	stxe = 0.
@@ -1012,7 +1012,7 @@
 ! initialize
 
 	allocate(stokesz(0:nlv,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop stokes_vv: allocation failed')
         vf = 0.
         va = 0.
         stokesz = 0.
@@ -1230,21 +1230,21 @@
           if( icall .le. -1 ) return
 
 	  allocate(waeh(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop parwaves: allocation failed')
 	  allocate(waep(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop parwaves: allocation failed')
 	  allocate(waed(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop parwaves: allocation failed')
           waeh = 0.
           waep = 0.
           waed = 0.
 
 	  allocate(winds(nel),windd(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop parwaves: allocation failed')
 	  allocate(fet(nel),daf(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop parwaves: allocation failed')
 	  allocate(icecover(nkn),v1v(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop parwaves: allocation failed')
 
 !         --------------------------------------------------
 !         Initialize output
@@ -1485,7 +1485,7 @@
 	    write(6,*) waeh1 , waeh(ie)
 	    write(6,*) waep1 , waep(ie)
 	    write(6,*) waed1 , waed(ie)
-	    stop 'error stop compute_waves_on_element: error in computation'
+	    call shympi_abort_internal('error stop compute_waves_on_element: error in computation')
 	  end if
 
         end
@@ -1587,7 +1587,7 @@
 
 	  if( ierr .ge. 1000 ) then
 	    write(6,*) 'warning: iteration exceeded: ',ie
-            stop 'error stop compute_fetch: iterations'
+            call shympi_abort_internal('error stop compute_fetch: iterations')
 	  end if
 
           fet(ie) = fff			!computed fetch
