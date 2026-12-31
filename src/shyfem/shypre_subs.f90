@@ -1405,9 +1405,9 @@
         do ie=1,nel
           do ii=1,3
             kn=nen3v(ii,ie)
-            h = hkv(iaux(kn))
-            if( iaux(kn) .gt. 0 .and. h .ne. hflag ) then
-              hm3v(ii,ie) = h
+            if( iaux(kn) .gt. 0 ) then		!0: no depth for node
+              h = hkv(iaux(kn))
+              if( h .ne. hflag ) hm3v(ii,ie) = h
             end if
           end do
 	end do
