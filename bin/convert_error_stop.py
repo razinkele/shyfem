@@ -545,7 +545,7 @@ def main():
         for p in objs:
             o = os.path.splitext(os.path.basename(p))[0] + ".o"
             line = "%s: %s/mod_error_stop.mod\n" % (o, rel)
-            if line not in txt:
+            if "\n" + line not in "\n" + txt:    # not find.o in fast_find.o
                 txt += line
         with open(a.makefile, "w", newline="") as f:
             f.write(txt)

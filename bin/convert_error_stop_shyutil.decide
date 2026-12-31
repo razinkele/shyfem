@@ -1,0 +1,9 @@
+# decisions for bin/convert_error_stop.py on src/utils/shyutil at 6d3e4957
+# (line numbers of the original files), #338. mod_error_stop (exit 7), not
+# shympi_abort_internal: tools link this library without libshympi.
+defnames.f90:321        ifemopa|cannot open file
+defnames.f90:352        ifem_open_file|cannot open file
+fast_find.f90:268       fast_find_search|fast_find not initialized
+strings.f90:986         string_direction_and_unit|cannot parse unit
+strings.f90:1485        strings_check_consistency|not equivalent
+zadaptutil.f90:385      compute_zadaptive_info|weights do not sum to -1
