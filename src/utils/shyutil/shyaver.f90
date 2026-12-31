@@ -98,13 +98,14 @@
 !==================================================================
 
 	subroutine allocate_new_scalar(id)
+	use mod_error_stop, only: error_stop
 
 	integer, intent(out) :: id
 
 	idlast = idlast + 1
 	if( idlast > idmax ) then
 	  write(6,*) idlast,idmax
-	  stop 'error stop allocate_new_scalar: idlast>idmax'
+	  call error_stop('allocate_new_scalar','idlast>idmax')
 	end if
 
 	id = idlast
@@ -114,13 +115,14 @@
 !******************************************************************
 
 	subroutine allocate_new_hydro(id)
+	use mod_error_stop, only: error_stop
 
 	integer, intent(out) :: id
 
 	ihlast = ihlast + 1
 	if( ihlast > idmax ) then
 	  write(6,*) ihlast,idmax
-	  stop 'error stop allocate_new_hydro: ihlast>idmax'
+	  call error_stop('allocate_new_hydro','ihlast>idmax')
 	end if
 
 	id = ihlast
@@ -136,6 +138,7 @@
 ! initialzes 1d array
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	real, intent(in) ::  array(:)
 	integer, intent(out) :: id
@@ -148,7 +151,7 @@
 
 	n1 = size(array)
 	allocate(pentry(id)%array1(n1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shyaver_initialize_1','allocation failed')
 
 	pentry(id)%time = 0.
 	pentry(id)%array1 = 0.
@@ -162,6 +165,7 @@
 ! initialzes 2d array
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	real, intent(in) ::  array(:,:)
 	integer, intent(out) :: id
@@ -175,7 +179,7 @@
 	n1 = size(array,1)
 	n2 = size(array,2)
 	allocate(pentry(id)%array2(n1,n2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shyaver_initialize_2','allocation failed')
 
 	pentry(id)%time = 0.
 	pentry(id)%array2 = 0.
@@ -189,6 +193,7 @@
 ! initialzes 2d array
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	real, intent(in) ::  array(:,:,:)
 	integer, intent(out) :: id
@@ -203,7 +208,7 @@
 	n2 = size(array,2)
 	n3 = size(array,3)
 	allocate(pentry(id)%array3(n1,n2,n3),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shyaver_initialize_3','allocation failed')
 
 	pentry(id)%time = 0.
 	pentry(id)%array3 = 0.
@@ -217,6 +222,7 @@
 ! initialzes 2d array
 
 	use basin
+	use mod_error_stop, only: error_stop
 
 	real, intent(in) ::  znv(:)
 	real, intent(in) ::  zenv(:,:)
@@ -235,13 +241,13 @@
 	n2 = size(zenv,2)
 	n3 = size(utlnv,1)
 	allocate(hentry(id)%znv(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shyaver_initialize_hydro','allocation failed')
 	allocate(hentry(id)%zenv(n1,n2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shyaver_initialize_hydro','allocation failed')
 	allocate(hentry(id)%utlnv(n3,n2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shyaver_initialize_hydro','allocation failed')
 	allocate(hentry(id)%vtlnv(n3,n2),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shyaver_initialize_hydro','allocation failed')
 
 	hentry(id)%time = 0.
 	hentry(id)%znv = 0.

@@ -143,6 +143,7 @@
 !*********************************************************
 
 	subroutine flx_peek_record(iunit,nvers,atime,ivar,ierr)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -162,7 +163,7 @@
 	else if( nvers .eq. 6 ) then
           read(iunit,iostat=ierr) atime,nsect,ivar
 	else
-	   stop 'error stop flx_peek_record: internal error (1)'
+	   call error_stop('flx_peek_record','internal error (1)')
 	end if
 
 	if( nvers .le. 5 ) atime = it
@@ -198,6 +199,7 @@
 	subroutine flx_skip_record(iunit,nvers,atime,ivar)
 
 	use flxfile
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -208,7 +210,7 @@
 	integer ierr
 
 	call flx_peek_record(iunit,nvers,atime,ivar,ierr)
-	if( ierr /= 0 ) stop 'error stop: skipping record'
+	if( ierr /= 0 ) call error_stop('flx_skip_record','skipping record')
 
 	read(iunit) !peek_record backspaces, we do an empty read
 	
@@ -255,6 +257,7 @@
 
 	use flxfile
 	use mod_unf_check, only : unf_first_record_ok
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -292,7 +295,7 @@
 	else if( nvers .ge. 6 .and. nvers .le. 6 ) then
 	   read(iunit,iostat=ierr)	 nsect,kfluxm,idtflx,nlmax,nvar
 	else
-	   stop 'error stop flx_check_header: internal error (1)'
+	   call error_stop('flx_check_header','internal error (1)')
 	end if
 
 	if( ierr .ne. 0 ) goto 99
@@ -392,6 +395,7 @@
 	subroutine flx_read_record(iunit,nvers,atime &
      &			,nlvddi,nsect,ivar &
      &			,nlayers,fluxes,ierr)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -424,7 +428,7 @@
      &                  ,((fluxes(l,j,i),l=0,nlayers(i)),j=1,3) &
      &                  ,i=1,nsect)
 	else
-	   stop 'error stop rdflx: internal error (1)'
+	   call error_stop('rdflx','internal error (1)')
 	end if
 
 	if( nvers .le. 5 ) atime = it
@@ -552,6 +556,7 @@
 !		on return actual version read
 
 	use flxfile
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -594,15 +599,15 @@
 	else if( nvers .ge. 4 ) then
 	   read(iunit,err=99)	 nsect,kfluxm,idtflx,nlmax
 	else
-	   stop 'error stop rfflx: internal error (1)'
+	   call error_stop('rfflx','internal error (1)')
 	end if
 
 	if( nsect .gt. nscddi ) then
 	  write(6,*) 'nscddi,nsect: ',nscddi,nsect
-	  stop 'error stop rfflx: dimension nscddi'
+	  call error_stop('rfflx','dimension nscddi')
 	else if( kfluxm .gt. nfxddi ) then
 	  write(6,*) 'nfxddi,kfluxm: ',nfxddi,kfluxm
-	  stop 'error stop rfflx: dimension nfxddi'
+	  call error_stop('rfflx','dimension nfxddi')
 	end if
 
 	irec = 3
@@ -619,7 +624,7 @@
 
 	if( nlmax .gt. nlvddi ) then
 	  write(6,*) 'nlvddi,nlmax: ',nlvddi,nlmax
-	  stop 'error stop rfflx: dimension nlvddi'
+	  call error_stop('rfflx','dimension nlvddi')
 	end if
 
 	return
@@ -628,25 +633,25 @@
 	write(6,*) 'reading record number ',irec
 	write(6,*) 'of FLX file header'
 	write(6,*) 'nvers = ',nvers
-	stop 'error stop rfflx: error 99'
+	call error_stop('rfflx','error 99')
    98	continue
 	write(6,*) 'rfflx: Version not recognized : ',nvers
-	stop 'error stop rfflx: error 98'
+	call error_stop('rfflx','error 98')
    97	continue
 	write(6,*) 'rfflx: Wrong type of file : ',ntype
 	write(6,*) 'Expected ',flx_type
-	stop 'error stop rfflx: error 97'
+	call error_stop('rfflx','error 97')
    96	continue
 	write(6,*) 'rfflx: Cannot rewind file for unit : ',iunit
-	stop 'error stop rfflx: error 96'
+	call error_stop('rfflx','error 96')
    95	continue
 	write(6,*) 'rfflx: Old function call ',nvers
 	write(6,*) 'nvers = ',nvers,'   maxver = ',flx_maxvers
 	write(6,*) 'Please adjust call to rfflx and recompile'
-	stop 'error stop rfflx: error 95'
+	call error_stop('rfflx','error 95')
    91	continue
 	write(6,*) 'rfflx: File is empty'
-	stop 'error stop rfflx: error 91'
+	call error_stop('rfflx','error 91')
 	end
 
 !********************************************************************
@@ -664,6 +669,7 @@
 !		.. of the call parameters
 
 	use flxfile
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -691,7 +697,7 @@
 	write(6,*) 'wfflx: old function call'
 	write(6,*) 'nvers = ',nvers,'   maxver = ',flx_maxvers
 	write(6,*) 'Please adjust call to wfflx and recompile'
-	stop 'error stop wfflx: old version'
+	call error_stop('wfflx','old version')
 	end
 
 !************************************************************
@@ -701,6 +707,7 @@
 ! reads data record of FLX file
 
 	use flxfile
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -734,7 +741,7 @@
      &                  ,((fluxes(l,j,i),l=0,nlayers(i)),j=1,3) &
      &                  ,i=1,nsect)
 	else
-	   stop 'error stop rdflx: internal error (1)'
+	   call error_stop('rdflx','internal error (1)')
 	end if
 
 	ierr=0

@@ -97,12 +97,13 @@
 	subroutine check_sigma_initialized
 
 	use sigma
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
 	if( nlv_com .le. 0 ) then
 	  write(6,*) 'nlv_com: ',nlv_com
-	  stop 'error stop check_sigma_initialized: not initialized'
+	  call error_stop('check_sigma_initialized','not initialized')
 	end if
 
 	end
@@ -185,6 +186,7 @@
 !******************************************************************
 
 	subroutine compute_sigma_info(nlv,hlv,nsigma,hsigma)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -201,7 +203,7 @@
 
 	if( nlv < 1 ) then
 	  write(6,*) 'nlv = ',nlv
-	  stop 'error stop compute_sigma_info: nlv<1'
+	  call error_stop('compute_sigma_info','nlv<1')
 	end if
 
 	hsigma = 10000.
@@ -219,7 +221,7 @@
 	if( hlv(nlv) .ne. -1 ) then
           write(6,*) 'nlv,hlv(nlv): ',nlv,hlv(nlv)
 	  write(6,*) (hlv(l),l=1,nlv)
-	  stop 'error stop compute_sigma_info: internal error (1)'
+	  call error_stop('compute_sigma_info','internal error (1)')
 	end if
 	nsigma = nlv
 	return
@@ -248,6 +250,7 @@
 
 	subroutine get_layer_thickness(lmax,lmin,nsigma,nadapt,     &
       &				       hsigma,hadapt,z,h,hlv,hdl)
+	use mod_error_stop, only: error_stop
 
 ! returns layer thickness - works also for lmax higher than actual layers
 !
@@ -361,7 +364,7 @@
 	write(6,*) (hlv(l),l=1,lmax)
 	write(6,*) 'hd: '
 	write(6,*) (hdl(l),l=1,lmax)
-	stop 'error stop get_layer_thickness: 0 thickness'
+	call error_stop('get_layer_thickness','0 thickness')
 	end
 
 !******************************************************************

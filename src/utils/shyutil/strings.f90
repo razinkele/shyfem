@@ -186,6 +186,7 @@
 !================================================================
 
         subroutine strings_init_alloc
+        use mod_error_stop, only: error_stop
 
         integer ierr
         type(entry), allocatable :: paux(:)
@@ -193,10 +194,10 @@
         if( ndim == 0 ) then
           ndim = 10
           allocate(pentry(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('strings_init_alloc','allocation failed')
         else
           allocate(paux(2*ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('strings_init_alloc','allocation failed')
           paux(1:ndim) = pentry(1:ndim)
           call move_alloc(paux,pentry)
           ndim = ndim*2
@@ -223,11 +224,12 @@
 !******************************************************************
 
         subroutine strings_init_id(id)
+        use mod_error_stop, only: error_stop
 
         integer id
 
         if( id > ndim ) then
-          stop 'error stop strings_init_id: ndim'
+          call error_stop('strings_init_id','ndim')
         end if
 
         pentry(id)%search = ' '
@@ -505,6 +507,7 @@
 !******************************************************************
 
 	subroutine strings_add_new(name,ivar,irange)
+	use mod_error_stop, only: error_stop
 
 	character*(*) name
 	integer ivar
@@ -519,7 +522,7 @@
 	if( id /= 0 ) then
 	  write(6,*) ivar,'  ',name,'  ',string
 	  call strings_info(id)
-	  stop 'error stop strings_add_new: name already present'
+	  call error_stop('strings_add_new','name already present')
 	end if
 
 	call strings_init_new_id(id)
@@ -539,6 +542,7 @@
 !******************************************************************
 
 	subroutine strings_set_short(ivar,short)
+	use mod_error_stop, only: error_stop
 
 	integer ivar
 	character*(*) short
@@ -549,7 +553,7 @@
 	  if( ivar == pentry(id)%ivar ) then
             if( pentry(id)%short /= ' ' ) then
               write(6,*) 'ivar,short: ',ivar,short,' ',pentry(id)%short
-              stop 'error stop strings_set_short: already set'
+              call error_stop('strings_set_short','already set')
             end if
 	    pentry(id)%short = short
 	  end if
@@ -560,6 +564,7 @@
 !****************************************************************
 
         subroutine strings_check_consistency(bfull)
+        use mod_error_stop, only: error_stop
 
         logical, optional :: bfull
 
@@ -598,11 +603,11 @@
    98   continue
         call strings_info(id)
         write(6,*) 'ivar,iv: ',ivar,iv
-        stop 'error stop strings_check_consistency: ivar/=iv'
+        call error_stop('strings_check_consistency','ivar/=iv')
    99   continue
         call strings_info(id)
         write(6,*) 'some parameters have not been set'
-        stop 'error stop strings_check_consistency: consistency'
+        call error_stop('strings_check_consistency','consistency')
         end subroutine strings_check_consistency
 
 !******************************************************************
@@ -625,6 +630,7 @@
 !****************************************************************
 
 	subroutine strings_list(bfull)
+        use mod_error_stop, only: error_stop
 
         logical, optional :: bfull
         !logical bfull
@@ -639,7 +645,7 @@
         call check_populate
 
         allocate(icount(0:ivarmax),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('strings_list','allocation failed')
         icount = 0
 
         do id=1,idlast
@@ -716,11 +722,12 @@
 !****************************************************************
 
         subroutine check_populate
+	use mod_error_stop, only: error_stop
 
 	if( .not. bpopulated ) then
 	  write(6,*) 'strings have not been set up'
 	  write(6,*) 'need to call populate_strings()'
-	  stop 'error stop check_populate: not populated'
+	  call error_stop('check_populate','not populated')
 	end if
 
         end subroutine check_populate
@@ -967,6 +974,7 @@
 !****************************************************************
 
 	subroutine pop_direction_and_unit(string,dir,unit)
+	use mod_error_stop, only: error_stop
 
 ! pops direction and unit and returns cleaned string
 
@@ -983,7 +991,7 @@
 	  lu = index(string,'[',back=.true.)
 	  if( lu == 0 ) then
 	    write(6,*) 'Cannot parse unit: ',trim(string)
-	    stop 'error stop string_direction_and_unit'
+	    call error_stop('string_direction_and_unit','cannot parse unit')
 	  end if
 	  unit = string(lu+1:l-1)
 	  l = len_trim(string(1:lu-1))	!pop trailing spaces and unit
@@ -1168,6 +1176,7 @@
 	subroutine stats_strings
 
 	use shyfem_strings
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1182,15 +1191,15 @@
 	call strings_get_ivarmax(ivar_max)
 
 	allocate(count(0:ivar_max),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('stats_strings','allocation failed')
 	count = 0
 	count_max = 0
 	ivar0 = 0
 
 	do id=1,idlast
 	  call strings_get_ivar_and_names(id,ivar,short,full)
-	  if( ivar < 0 ) stop 'error stop stats_strings: ivar<0'
-	  if( ivar > ivar_max ) stop 'error stop stats_strings: ivar>ivar_max'
+	  if( ivar < 0 ) call error_stop('stats_strings','ivar<0')
+	  if( ivar > ivar_max ) call error_stop('stats_strings','ivar>ivar_max')
 	  count(ivar) = count(ivar) + 1
 	  count_max = max(count_max,count(ivar))
 	end do
@@ -1199,7 +1208,7 @@
 	write(6,*) 'count_max = ',count_max
 
 	allocate(fcount(count_max),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('stats_strings','allocation failed')
 	fcount = 0
 
 	do ivar=1,ivar_max
@@ -1459,6 +1468,7 @@
 	subroutine test_strings
 
 	use shyfem_strings
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -1482,7 +1492,7 @@
 	  end if
 	  if( short == ' ' .or. full == ' ' ) then
 	    write(6,*) 'not equivalent: ',short,full
-	    stop 'error stop'
+	    call error_stop('strings_check_consistency','not equivalent')
 	  end if
 	  call strings_get_ivar(full,iv)
 	  if( iv /= ivar ) then

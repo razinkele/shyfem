@@ -60,6 +60,8 @@
 #          cannot use, and output files that cannot be opened (#338)
 #        shypre    grids and partitions that it cannot use, also as the
 #          basin of a model run (#338)
+#        shyelab   and shyplot on .shy, .ext and particle files that are cut
+#          or have a wrong header (#338)
 #        shyelab -diff: each pair of files in both orders, with the same
 #          verdict, and the verdict checked against what shyelab elaborates
 #          from each file with the same options: 99 ("files are identical")
@@ -1203,6 +1205,39 @@ cp bas4/unused.grd . || exit 1
 sed 's#^ *GRID/MM_geo *$#        unused.grd#' mm_lgr.str > mm_grd.str
 grep -q '^ *unused.grd' mm_grd.str || { echo "FAIL: no unused.grd in mm_grd.str"; rc=1; nfail=$((nfail + 1)); }
 row 7 "error stop handle_numbering: error"                      shyfem mm_grd.str
+
+# an error of src/utils/shyutil in the model, after MPI is initialized: the
+# output file of icust = 26 cannot be opened (a folder has its name). It
+# exited 0 on one process and 1 on several (from mpirun)
+sed -e '0,/^\$para/s//$para\n        icust = 26/' -e 's/^ *mm_lgr *$/        mm_cust/' mm_lgr.str > mm_cust.str
+grep -q '^        icust = 26' mm_cust.str && grep -q '^        mm_cust$' mm_cust.str \
+  || { echo "FAIL: cannot set icust and the name in mm_cust.str"; rc=1; nfail=$((nfail + 1)); }
+mkdir mm_cust.o3d || exit 1
+row 7 "error stop ifemopa: cannot open file" shyfem mm_cust.str
+row 7 "error stop ifemopa: cannot open file" mpirun --oversubscribe -np 2 shyfem mm_cust.str
+rmdir mm_cust.o3d
+
+echo "=== output files that are cut or have a wrong header (exit 7, #338)"
+# errors of src/utils/shyutil, exit 0 before. The third record of a .shy
+# file has nkn, nel, npr, nlv (bytes 32 to 47), the first of an .ext file
+# has its magic number and its version (bytes 4 to 11)
+mkdir hdr && cd hdr || exit 1
+patched() {   # FROM TO OFFSET INTEGER
+  cp "$1" "$2" && printf "$(le32 "$4")" | dd of="$2" bs=1 seek="$3" conv=notrunc 2> /dev/null \
+    || { echo "FAIL: cannot make $2"; rc=1; nfail=$((nfail + 1)); }
+}
+patched ../mm_lgr.hydro.shy nkn0.shy 32 0
+patched ../mm_lgr.hydro.shy nlv0.shy 44 0
+patched ../mm_ef.ext ver0.ext 8 0
+patched ../mm_ef.ext ver99.ext 8 99999
+head -c $(( $(wc -c < ../mm_lgr.lgr.shy) - 8 )) ../mm_lgr.lgr.shy > cut.lgr.shy
+row 7 "error stop levels_init_2d: incompatible params"           shyelab nkn0.shy
+row 7 "error stop compute_sigma_info: nlv<1"                     shyelab nlv0.shy
+row 7 "error stop ext_check_new_header: internal error (1)"      shyelab ver0.ext
+row 7 "error stop ext_peek_record: internal error (1)"           shyelab ver99.ext
+row 7 "error stop lgr_peek_block_header: error reading record"   shyelab cut.lgr.shy
+row 7 "error stop lgr_peek_block_header: error reading record"   shyplot -varnum 1 cut.lgr.shy
+cd .. || exit 1
 
 # a model run that asks for an ecology module the build does not link (#338,
 # ecological_dummy.f90, mercury_dummy.f90) must stop with exit 33 (shympi_abort_internal),

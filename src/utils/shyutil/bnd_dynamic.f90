@@ -55,6 +55,7 @@
 !==================================================================
 
         subroutine mod_bound_dynamic_init(nkn,nlv)
+        use mod_error_stop, only: error_stop
 
         integer nkn
         integer nlv
@@ -65,7 +66,7 @@
         if( nkn > 0 .or. nlv > 0 ) then
           if( nkn == 0 .or. nlv == 0 ) then
             write(6,*) 'nkn,nlv: ',nkn,nlv
-	    stop 'error stop mod_bound_dynamic_init: incompatible params'
+	    call error_stop('mod_bound_dynamic_init','incompatible params')
           end if
         end if
 
@@ -83,15 +84,15 @@
         if( nkn == 0 ) return
 
         allocate(rzv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_dynamic_init','allocation failed')
         allocate(rqv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_dynamic_init','allocation failed')
         allocate(rqpsv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_dynamic_init','allocation failed')
         allocate(rqdsv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_dynamic_init','allocation failed')
         allocate(mfluxv(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_bound_dynamic_init','allocation failed')
 
 	rzv = 0.
 	rqv = 0.

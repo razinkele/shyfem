@@ -97,6 +97,7 @@
 !***************************************************************
 
 	subroutine reg_expand_2d(nx,ny,regexpand,flag,am)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -151,7 +152,7 @@
 	    iy = iyflag(i)
 	    if( amaux(ix,iy) /= flag ) then
 	      write(6,*) ix,iy,amaux(ix,iy)
-	      stop 'error stop reg_expand: not a flag...'
+	      call error_stop('reg_expand','not a flag...')
 	    end if
 	    call box_intp(ix,iy,nx,ny,flag,am,n,val)
 	    if( n > 0 ) then

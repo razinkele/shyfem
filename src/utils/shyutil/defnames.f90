@@ -295,6 +295,7 @@
 !**************************************************************
 
         function ifemopa(text,ext,form,status)
+        use mod_error_stop, only: error_stop
 
 ! opens file with default name (run) and extension given for fem model
 ! in case of error exits with error message text
@@ -318,7 +319,7 @@
 	if( ifemopa .le. 0 ) then
 	  write(6,*) 'error opening file ',file
 	  write(6,*) text
-	  stop 'error stop ifemopa'
+	  call error_stop('ifemopa','cannot open file')
 	end if
 
 	end
@@ -332,6 +333,7 @@
 !**************************************************************
 
         function ifem_open_file(ext,status)
+        use mod_error_stop, only: error_stop
 
 ! opens unformated file with default name (run) and extension given
 ! in case of error exits 
@@ -349,7 +351,7 @@
 	ifem_open_file = ifem_test_file(ext,status)
 
 	if( ifem_open_file .le. 0 ) then
-	  stop 'error stop ifem_open_file'
+	  call error_stop('ifem_open_file','cannot open file')
 	end if
 
 	end
@@ -457,6 +459,7 @@
 !**************************************************************
 
 	subroutine add_extension(name,ext)
+	use mod_error_stop, only: error_stop
 
 ! adds extension to file name if not already there
 !
@@ -473,7 +476,7 @@
 	if( ext(1:1) /= '.' ) then
 	  write(6,*) 'ext: ',ext
 	  write(6,*) 'extension must have .'
-	  stop 'error stop add_extension: no dot'
+	  call error_stop('add_extension','no dot')
 	end if
 
 	nall = ichanm(name)
@@ -495,6 +498,7 @@
 !**************************************************************
 
 	subroutine delete_extension(name,ext)
+	use mod_error_stop, only: error_stop
 
 ! deletes extension from file
 !
@@ -511,7 +515,7 @@
 	if( ext(1:1) /= '.' ) then
 	  write(6,*) 'ext: ',ext
 	  write(6,*) 'extension must have .'
-	  stop 'error stop add_extension: no dot'
+	  call error_stop('add_extension','no dot')
 	end if
 
 	nall = ichanm(name)
@@ -529,6 +533,7 @@
 !**************************************************************
 
 	subroutine change_extension(name,extold,extnew)
+	use mod_error_stop, only: error_stop
 
 ! changes extension with new one
 !
@@ -546,7 +551,7 @@
 	  write(6,*) 'extold: ',extold
 	  write(6,*) 'extnew: ',extnew
 	  write(6,*) 'extension must have .'
-	  stop 'error stop add_extension: no dot'
+	  call error_stop('add_extension','no dot')
 	end if
 
 	nall = ichanm(name)

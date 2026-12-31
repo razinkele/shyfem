@@ -79,6 +79,7 @@
 !******************************************************************
 
 	subroutine levels_init_2d(nkn,nel)
+	use mod_error_stop, only: error_stop
 
 	integer nkn,nel
 	integer ierr
@@ -88,7 +89,7 @@
         if( nkn > 0 .or. nel > 0 ) then
           if( nkn == 0 .or. nel == 0 ) then
             write(6,*) 'nkn,nel: ',nkn,nel
-            stop 'error stop levels_init_2d: incompatible params'
+            call error_stop('levels_init_2d','incompatible params')
           end if
         end if
 
@@ -109,17 +110,17 @@
 	if( nkn == 0 ) return
 
 	allocate(ilhv(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('levels_init_2d','allocation failed')
 	allocate(ilmv(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('levels_init_2d','allocation failed')
 	allocate(ilhkv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('levels_init_2d','allocation failed')
 	allocate(ilmkv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('levels_init_2d','allocation failed')
 	allocate(jlhv(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('levels_init_2d','allocation failed')
 	allocate(jlhkv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('levels_init_2d','allocation failed')
 
 	ilhv = 1
 	ilmv = 1
@@ -133,6 +134,7 @@
 !******************************************************************
 
 	subroutine levels_hlv_init(nl)
+	use mod_error_stop, only: error_stop
 
 ! allocates only hlv
 
@@ -152,9 +154,9 @@
         if( nl == 0 ) return
 
         allocate(hlv(nl),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('levels_hlv_init','allocation failed')
         allocate(hldv(nl),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('levels_hlv_init','allocation failed')
 
 	hlv = 10000.
 	hldv = 10000.
@@ -164,6 +166,7 @@
 !******************************************************************
 
 	subroutine levels_hlv_reinit(nl)
+	use mod_error_stop, only: error_stop
 
 ! re-allocates arrays depending on nl
 
@@ -182,9 +185,9 @@
 	if( nlv_levels > 0 ) then
 	  if( nl > 0 ) then
 	    allocate(hlv_aux(nl),stat=ierr)
-	    if( ierr /= 0 ) stop 'error stop: allocation failed'
+	    if( ierr /= 0 ) call error_stop('levels_hlv_reinit','allocation failed')
 	    allocate(hldv_aux(nl),stat=ierr)
-	    if( ierr /= 0 ) stop 'error stop: allocation failed'
+	    if( ierr /= 0 ) call error_stop('levels_hlv_reinit','allocation failed')
 	    hlv_aux = 0.
 	    hldv_aux = 0.
 	    hlv_aux(1:n) = hlv(1:n)
@@ -200,9 +203,9 @@
 
 	if( nl > 0 ) then
 	  allocate(hlv(nl),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('levels_hlv_reinit','allocation failed')
 	  allocate(hldv(nl),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call error_stop('levels_hlv_reinit','allocation failed')
 	  hlv=0.
 	  hldv=0.
 	  if( n > 0 ) then

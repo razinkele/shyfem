@@ -296,6 +296,7 @@
 !==================================================================
 
         subroutine shy_init_alloc
+        use mod_error_stop, only: error_stop
 
         type(entry), allocatable :: paux(:)
 
@@ -304,12 +305,12 @@
         if( ndim == 0 ) then
           ndim = 10
           allocate(pentry(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('shy_init_alloc','allocation failed')
           return
         else
           ndim = ndim*2
           allocate(paux(ndim),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('shy_init_alloc','allocation failed')
           paux(1:ndim/2) = pentry(1:ndim/2)
           call move_alloc(paux,pentry)
         end if
@@ -337,11 +338,12 @@
 !******************************************************************
 
 	subroutine shy_init_id(id)
+	use mod_error_stop, only: error_stop
 
 	integer id
 
 	if( id > ndim ) then
-	  stop 'error stop shy_init_id: ndim'
+	  call error_stop('shy_init_id','ndim')
 	end if
 
 	pentry(id)%iunit = 0
@@ -370,6 +372,7 @@
 !******************************************************************
 
 	subroutine shy_alloc_arrays(id)
+	use mod_error_stop, only: error_stop
 
 	integer id
 
@@ -383,27 +386,27 @@
 	nlv = pentry(id)%nlv
 
 	allocate(pentry(id)%nen3v(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 	allocate(pentry(id)%ipev(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 	allocate(pentry(id)%ipv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 	allocate(pentry(id)%iarv(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 	allocate(pentry(id)%iarnv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 	allocate(pentry(id)%xgv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 	allocate(pentry(id)%ygv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 	allocate(pentry(id)%hm3v(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 	allocate(pentry(id)%hlv(nlv),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 	allocate(pentry(id)%ilhv(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 	allocate(pentry(id)%ilhkv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_alloc_arrays','allocation failed')
 
 	pentry(id)%is_allocated = .true.
 
@@ -519,6 +522,7 @@
 !******************************************************************
 
 	function shy_init_by_unit(iunit)
+	use mod_error_stop, only: error_stop
 
 	integer shy_init_by_unit
 	integer iunit
@@ -529,7 +533,7 @@
 
 	if( iunit .le. 0 ) then
 	  write(6,*) 'Impossible unit: ',iunit
-	  stop 'error stop shy_init_by_unit: iunit'
+	  call error_stop('shy_init_by_unit','iunit')
 	end if
 
 	nvers = maxvers
@@ -540,7 +544,7 @@
 	  if( pentry(id)%iunit == 0 ) idempty = id
 	  if( pentry(id)%iunit == iunit .and. pentry(id)%is_opened ) then
 	    write(6,*) 'unit already initialized: ',iunit
-	    stop 'error stop shy_init_by_unit: iunit used'
+	    call error_stop('shy_init_by_unit','iunit used')
 	  end if
 	end do
 
@@ -920,6 +924,7 @@
 !************************************************************
 
 	subroutine shy_convert_2d(id)
+	use mod_error_stop, only: error_stop
 
 	integer id
 	integer ierr
@@ -928,7 +933,7 @@
 
 	deallocate(pentry(id)%hlv)
 	allocate(pentry(id)%hlv(1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_convert_2d','allocation failed')
 
 	pentry(id)%hlv(1) = 10000.
 	pentry(id)%ilhv = 1
@@ -939,6 +944,7 @@
 !************************************************************
 
 	subroutine shy_convert_nfix(id,nfix)
+	use mod_error_stop, only: error_stop
 
 	integer id,nfix
 
@@ -947,7 +953,7 @@
 
 	deallocate(pentry(id)%hlv)
 	allocate(pentry(id)%hlv(nfix),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('shy_convert_nfix','allocation failed')
 
 	do i=1,nfix
 	  pentry(id)%hlv(i) = i
@@ -1438,6 +1444,7 @@
 
 	subroutine shy_read_record(id,dtime,belem &
      &				,ivar,n,m,lmax,nlvddi,c,ierr)
+	use mod_error_stop, only: error_stop
 
 	integer id,ierr
 	double precision dtime
@@ -1466,14 +1473,14 @@
 	if( ierr /= 0 ) return
 
 	allocate(il(n),stat=ierr2)
-	if( ierr2 /= 0 ) stop 'error stop: allocation failed'
+	if( ierr2 /= 0 ) call error_stop('shy_read_record','allocation failed')
 	if( belem ) then
 	  nel = pentry(id)%nel
-	  if( n /= nel ) stop 'error stop shy_read_record: n/=nel'
+	  if( n /= nel ) call error_stop('shy_read_record','n/=nel')
 	  il = pentry(id)%ilhv
 	else
 	  nkn = pentry(id)%nkn
-	  if( n /= nkn ) stop 'error stop shy_read_record: n/=nkn'
+	  if( n /= nkn ) call error_stop('shy_read_record','n/=nkn')
 	  il = pentry(id)%ilhkv
 	end if
 	if( nfix > 0 ) then
@@ -1485,7 +1492,7 @@
 	else if( m == 1 ) then
           call count_linear(lmax,n,m,il,nlin)
 	  allocate(rlin(nlin),stat=ierr2)
-	  if( ierr2 /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr2 /= 0 ) call error_stop('shy_read_record','allocation failed')
           read(iunit,iostat=ierr) (rlin(i),i=1,nlin)
           call linear2vals(lmax,n,m,il,c,rlin,nlin)
 !	  read(iunit,iostat=ierr) (( c(l,i)
@@ -1493,7 +1500,7 @@
 !     +			,i=1,n )
 	else
 	  write(6,*) lmax,m
-	  stop 'error stop shy_read_record: m and lmax > 1'
+	  call error_stop('shy_read_record','m and lmax > 1')
 	  read(iunit,iostat=ierr) (( c(l,i) &
      &			,l=1,il(1+(i-1)/m) ) &
      &			,i=1,n*m )
@@ -1659,6 +1666,7 @@
 
 	subroutine shy_write_record(id,dtime,ivar &
      &				,belem,n,m,lmax,nlvddi,c,ierr)
+	use mod_error_stop, only: error_stop
 
 	integer id,ierr
 	double precision dtime
@@ -1693,14 +1701,14 @@
 
 	if( b3d ) then
 	  allocate(il(n),stat=ierr2)
-	  if( ierr2 /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr2 /= 0 ) call error_stop('shy_write_record','allocation failed')
 	  if( belem ) then
 	    nel = pentry(id)%nel
-	    if( n /= nel ) stop 'error stop shy_read_record: n/=nel'
+	    if( n /= nel ) call error_stop('shy_read_record','n/=nel')
 	    il = pentry(id)%ilhv
 	  else
 	    nkn = pentry(id)%nkn
-	    if( n /= nkn ) stop 'error stop shy_read_record: n/=nkn'
+	    if( n /= nkn ) call error_stop('shy_read_record','n/=nkn')
 	    il = pentry(id)%ilhkv
 	  end if
 	  if( nfix > 0 ) then
@@ -1713,13 +1721,13 @@
 	else if( m == 1 ) then
 	  nlin = nlvddi*n
 	  allocate(rlin(nlin),stat=ierr2)
-	  if( ierr2 /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr2 /= 0 ) call error_stop('shy_write_record','allocation failed')
 	  if( lmax /= nlvddi ) goto 99
           call vals2linear(lmax,n,m,il,c,rlin,nlin)
 	  write(iunit,iostat=ierr) ( rlin(i),i=1,nlin )
 	else
 	  write(6,*) lmax,m
-	  stop 'error stop shy_write_record: m and lmax > 1'
+	  call error_stop('shy_write_record','m and lmax > 1')
 	  write(iunit,iostat=ierr) (( c(l,i) &
      &			,l=1,il(1+(i-1)/m) ) &
      &			,i=1,n*m )
@@ -1730,7 +1738,7 @@
 	return
    99	continue
 	write(6,*) lmax,nlvddi
-	stop 'error stop shy_write_record: lmax /= nlvddi'
+	call error_stop('shy_write_record','lmax /= nlvddi')
 	end subroutine shy_write_record
 
 !==================================================================

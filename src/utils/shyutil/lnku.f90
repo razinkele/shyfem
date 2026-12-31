@@ -530,6 +530,7 @@
 ! returns all elems around node k
 
 	use mod_geom
+	use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -542,7 +543,7 @@
 	integer aux(size(elems))
 
 	n = elist(0,k)
-	if( n > ndim ) stop 'error stop get_elems_around: n>ndim'
+	if( n > ndim ) call error_stop('get_elems_around','n>ndim')
 	elems(1:n) = elist(1:n,k)
 	if( .not. buselink ) return
 	
@@ -551,7 +552,7 @@
 
 	if( lenkv(ibase+n) .eq. 0 ) n = n - 1
 
-	if( n > ndim ) stop 'error stop get_elems_around: n>ndim'
+	if( n > ndim ) call error_stop('get_elems_around','n>ndim')
 
 	do i=1,n
 	  aux(i) = lenkv(ibase+i)
@@ -562,7 +563,7 @@
 	  write(6,*) elist(0,k),n
 	  write(6,*) elist(1:n,k)
 	  write(6,*) aux(1:n)
-	  stop 'error stop get_elems_around: icompatibility'
+	  call error_stop('get_elems_around','icompatibility')
 	end if
 
 	end
@@ -574,6 +575,7 @@
 ! returns all nodes around node k
 
 	use mod_geom
+	use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -586,14 +588,14 @@
 	integer aux(size(nodes))
 
 	n = nlist(0,k)
-	if( n > ndim ) stop 'error stop get_nodes_around: n>ndim'
+	if( n > ndim ) call error_stop('get_nodes_around','n>ndim')
 	nodes(1:n) = nlist(1:n,k)
 	if( .not. buselink ) return
 	
 	n = ilinkv(k+1)-ilinkv(k)
 	ibase = ilinkv(k)
 
-	if( n > ndim ) stop 'error stop get_nodes_around: n>ndim'
+	if( n > ndim ) call error_stop('get_nodes_around','n>ndim')
 
 	do i=1,n
 	  aux(i) = linkv(ibase+i)
@@ -604,7 +606,7 @@
 	  write(6,*) nlist(0,k),n
 	  write(6,*) nlist(1:n,k)
 	  write(6,*) aux(1:n)
-	  stop 'error stop get_nodes_around: icompatibility'
+	  call error_stop('get_nodes_around','icompatibility')
 	end if
 
 	end
@@ -625,6 +627,7 @@
 
 	use basin
 	use mod_geom
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -686,7 +689,7 @@
 
 	if( ie1 /= iee1 .or. ie2 /= iee2 ) then
 	  write(6,*) ie1,iee1,ie2,iee2
-	  stop 'error stop find_elems_to_segment: icompatibility'
+	  call error_stop('find_elems_to_segment','icompatibility')
 	end if
 
 	if( .not. any(k1==nen3v(:,ie1)) ) goto 99
@@ -701,7 +704,7 @@
 	write(6,*) ie1,ie2
 	write(6,*) nen3v(:,ie1)
 	if( ie2 /= 0 ) write(6,*) nen3v(:,ie2)
-	stop 'error stop find_elems_to_segment: nodes not found'
+	call error_stop('find_elems_to_segment','nodes not found')
 	end
 
 !****************************************************************

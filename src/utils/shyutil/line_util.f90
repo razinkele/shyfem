@@ -253,6 +253,7 @@
 !*******************************************************************
 
         subroutine xy_center(n,x,y,xm,ym)
+        use mod_error_stop, only: error_stop
 
 ! returns center of gravity of polygon
 
@@ -262,7 +263,7 @@
         real x(n),y(n)
         real xm,ym
 
-	if( n <= 0 ) stop 'error stop xy_center: no points given'
+	if( n <= 0 ) call error_stop('xy_center','no points given')
 
 	xm = sum(x) / n
 	ym = sum(y) / n

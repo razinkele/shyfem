@@ -560,6 +560,17 @@ class T(unittest.TestCase):
                            cwd=self.d.name, capture_output=True, text=True)
         self.assertEqual(c.returncode, 0, c.stderr)
 
+    def test_makefile_name_in_other_name(self):
+        """find.o gets a line of its own beside the one of fast_find.o"""
+        self.w("Rules.make", ""); mk = self.w("Makefile", "all:\n")
+        src = "subroutine %s\nimplicit none\nstop 'error stop %s: x'\nend\n"
+        ps = [self.w(n + ".f90", src % (n, n)) for n in ("fast_find", "find")]
+        for i in range(2):              # a second run adds nothing
+            run("--makefile", mk, *ps, cwd=self.d.name)
+        t = self.r("Makefile").splitlines()
+        self.assertEqual(sum(l.startswith("find.o:") for l in t), 1, t)
+        self.assertEqual(sum(l.startswith("fast_find.o:") for l in t), 1, t)
+
     def test_fixed_form_crlf(self):
         src = "\tsubroutine s\r\n\tstop 'error stop s: a'\r\n\tend\r\n"
         p = self.w("g.f", src)

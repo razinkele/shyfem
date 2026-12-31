@@ -74,6 +74,7 @@
 !==================================================================
 
 	subroutine mod_geom_init(nkn,nel,ngr)
+	use mod_error_stop, only: error_stop
 
 	integer nkn,nel,ngr
 
@@ -85,7 +86,7 @@
         if( ngr > 0 .or. nel > 0 .or. nkn > 0 ) then
           if( ngr == 0 .or. nel == 0 .or. nkn == 0 ) then
             write(6,*) 'ngr,nel,nkn: ',ngr,nel,nkn
-            stop 'error stop mod_geom_init: incompatible parameters'
+            call error_stop('mod_geom_init','incompatible parameters')
           end if
         end if
 
@@ -115,24 +116,24 @@
 
 	if( buselink ) then
           allocate(ilinkv(nkn+1),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_geom_init','allocation failed')
           allocate(lenkv(nlk),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_geom_init','allocation failed')
           allocate(lenkiiv(nlk),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_geom_init','allocation failed')
           allocate(linkv(nlk),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call error_stop('mod_geom_init','allocation failed')
 	end if
         allocate(iboundv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_geom_init','allocation failed')
         allocate(ieltv(3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_geom_init','allocation failed')
         allocate(kantv(2,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_geom_init','allocation failed')
         allocate(nlist(0:ngr,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_geom_init','allocation failed')
         allocate(elist(0:ngr,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('mod_geom_init','allocation failed')
 
 	end subroutine mod_geom_init
 

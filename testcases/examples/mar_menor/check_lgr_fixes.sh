@@ -482,7 +482,7 @@
 #             the abort at once of lgr_internal_error dropped the events of
 #             the pass, written only for a kind that stops the run).  And
 #             the source: no call of the routines of the old name xi2xy,
-#             xy2xi, xi_dist, xit_start_end (a bare stop, exit code 0, on
+#             xy2xi, xi_dist, xit_start_end (they stop, exit code 7, on
 #             an error) in the Fortran files under src (.f, .F, .f90, .F90;
 #             src/tools excepted: the tools run on one process; until #305
 #             the release, the particle output, the larvae, the debug dump
@@ -3090,7 +3090,7 @@ if any(CHECK in l for l in log):
     bad("ev_if: a line '%s', expected the abort at once on one thread" % CHECK)
 sys.exit(0 if ok else 1)
 EOF
-  # the routines of the old name stop with a bare stop (exit code 0): none
+  # the routines of the old name stop by themselves (exit code 7): none
   # may be called in the model (every Fortran file under src, src/tools
   # excepted: the tools run on one process), where they run on several
   # processes; kept is exactly one known call inside the OpenMP tasks of
@@ -3098,7 +3098,7 @@ EOF
   # where an abort through MPI_ABORT may not come from a worker either
   # (since #317 the upwind value calls femintp_xi_ierr, records an error
   # and stops after the OpenMP tasks; femintp_xi has no model call left)
-  PYTHONDONTWRITEBYTECODE=1 python3 - "$SRC" <<'EOF' || fail "calls of xi2xy, xy2xi, xi_dist or xit_start_end (bare stop) in the model, see above"
+  PYTHONDONTWRITEBYTECODE=1 python3 - "$SRC" <<'EOF' || fail "calls of xi2xy, xy2xi, xi_dist or xit_start_end (they stop) in the model, see above"
 import os, re, sys
 src = sys.argv[1]
 # the calls kept: (file under src, routine, the stripped line), each once
@@ -3151,7 +3151,7 @@ if bad:
     ok = False
 if not ok:
     sys.exit(1)
-print("  no other call of xi2xy, xy2xi, xi_dist or xit_start_end (bare stop) in the model")
+print("  no other call of xi2xy, xy2xi, xi_dist or xit_start_end (they stop) in the model")
 EOF
   finish
 fi

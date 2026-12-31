@@ -78,6 +78,7 @@
 !**********************************************************
 
         subroutine lgr_get_header(iu,nvers,lmax,ncust)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -99,14 +100,14 @@
         return
    95   continue
         write(6,*) mtype,nvers
-        stop 'error stop lgr_get_header: cannot read this version'
+        call error_stop('lgr_get_header','cannot read this version')
    97   continue
         write(6,*) mtype,nvers
-        stop 'error stop lgr_get_header: unknown mtype'
+        call error_stop('lgr_get_header','unknown mtype')
    98   continue
-        stop 'error stop lgr_get_header: file is empty'
+        call error_stop('lgr_get_header','file is empty')
    99   continue
-        stop 'error stop lgr_get_header: error reading header'
+        call error_stop('lgr_get_header','error reading header')
 
         end subroutine lgr_get_header
 
@@ -115,6 +116,7 @@
 !**********************************************************
 
         subroutine lgr_peek_block_header(iu,atime,nn,iwhat,ierr)
+	use mod_error_stop, only: error_stop
 
 	implicit none
 
@@ -134,7 +136,7 @@
 
         return
    99   continue
-        stop 'error stop lgr_peek_block_header: error reading record'
+        call error_stop('lgr_peek_block_header','error reading record')
 
         end subroutine lgr_peek_block_header
 
@@ -144,6 +146,7 @@
 
         subroutine lgr_alloc(nn,nc &
      &          ,id,ty,tt,s,ie,x,y,z,lb,hl,c)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -179,27 +182,27 @@
         end if
 
         allocate(id(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
         allocate(ty(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
         allocate(tt(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
         allocate(s(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
         allocate(ie(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
         allocate(x(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
         allocate(y(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
         allocate(z(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
         allocate(lb(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
         allocate(hl(nn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
         allocate(c(nn,nc),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call error_stop('lgr_alloc','allocation failed')
 
         end subroutine lgr_alloc
 
@@ -209,6 +212,7 @@
 
         subroutine lgr_get_block(iu,nn,nc, &
      &			idb,tyb,ttb,sb,ieb,xb,yb,zb,lbb,hlb,cb)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -244,7 +248,7 @@
 !-----------------------------------------------------
 
 	allocate(c(nc),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('lgr_get_block','allocation failed')
 
         do i=1,nn
 	  read(iu) id,ty,tt,s,ie
@@ -268,9 +272,9 @@
         return
 
    98   continue
-        stop 'error stop lgr_get_xy_new: error reading data record'
+        call error_stop('lgr_get_xy_new','error reading data record')
    99   continue
-        stop 'error stop lgr_get_xy_new: error reading time record'
+        call error_stop('lgr_get_xy_new','error reading time record')
 
         end subroutine lgr_get_block
 
@@ -279,6 +283,7 @@
 !**********************************************************
 
         subroutine lgr_skip_block(iu,nn,nc)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -305,7 +310,7 @@
 !-----------------------------------------------------
 
 	allocate(c(nc),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('lgr_skip_block','allocation failed')
         do i=1,nn
 	  read(iu) id,ty,tt,s,ie
           read(iu) x,y,z,lb,hl
@@ -317,9 +322,9 @@
         return
 
    98   continue
-        stop 'error stop lgr_get_xy_new: error reading data record'
+        call error_stop('lgr_get_xy_new','error reading data record')
    99   continue
-        stop 'error stop lgr_get_xy_new: error reading time record'
+        call error_stop('lgr_get_xy_new','error reading time record')
 
         end subroutine lgr_skip_block
 
@@ -361,6 +366,7 @@
 
         subroutine lgr_mean_posit(n,nc,tya,agea,sa,xa,ya,hla,ca, &
      &				 nm,tym,agem,sm,xm,ym,hlm,cm)
+        use mod_error_stop, only: error_stop
 
         implicit none
 
@@ -388,7 +394,7 @@
         integer			      :: ierr
 
 	allocate(npt(nm),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call error_stop('lgr_mean_posit','allocation failed')
 
 	npt  = 0
         tym  = 0
