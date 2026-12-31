@@ -1073,7 +1073,10 @@
 	dx= 0
 	dy= 0
 
-	if( ie .le. 0 ) stop 'error stop lag_diff: internal error'
+	if( ie .le. 0 ) then		!the caller has tested ie
+	  call lgr_internal_error('error stop lag_diff: internal error')
+	  return			!recorded in the loop: no diffusion
+	end if
 
         xold=x
         yold=y

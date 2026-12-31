@@ -1309,21 +1309,26 @@ row 0 "$none" python3 "$CES" --check --abort "$UTL"/modules/*.f90
 # shympi_stop and of the error_stop of shympi (both exit 33) and the writes
 # of these routines; a new stop changes one of the three numbers
 row 1 "total: 0 converted, 12 left for a decision, 0 other stops" python3 "$CES" --check --abort "$UTL"/shympi/*.f90
-# the files of src/shyfem done so far. Left there: a write that holds the
-# text (check_partition_quality, exits 33) and the ends of three test
-# routines that nothing calls (test_forcing, check_2id_elements,
-# assert_values)
+# the files of src/shyfem done so far. Left there: two writes that hold the
+# text (check_partition_quality and lgr_mpi_test_event, both exit 33) and
+# the ends of three test routines that nothing calls (test_forcing,
+# check_2id_elements, assert_values)
 mod=()
 for f in arrays bcvel bnd_routines bnd_scalar bndo bndo_admin boxes \
          closing discharge_flux extra floodfill flux flux_util flxm \
-         initialize intp_tst line_admin lnkmpi meteo_forcing mpi_assert \
+         initialize intp_tst lagrange_back lagrange_connect lagrange_cont \
+         lagrange_data lagrange_decay lagrange_dif lagrange_flux \
+         lagrange_init lagrange_inout lagrange_larve lagrange_main \
+         lagrange_mpi lagrange_random lagrange_sedim lagrange_stk \
+         lagrange_track lagrange_util lagrange_util_tr lagrange_utils \
+         lagrange_vertical line_admin lnkmpi meteo_forcing mpi_assert \
          nudge offline_data ous_admin rd_ts residual sedim_admin \
          sedim_util shyfem_subs \
          sigma_admin simple_sedi subset tide_utils tidef topological_admin \
          tsfile_admin water_ren_time waves_admin; do
   mod+=("$UTL/../shyfem/$f.f90")
 done
-row 1 "total: 0 converted, 1 left for a decision, 3 other stops" python3 "$CES" --check --abort "${mod[@]}"
+row 1 "total: 0 converted, 2 left for a decision, 3 other stops" python3 "$CES" --check --abort "${mod[@]}"
 
 echo "$n rows, $nfail failed"
 verdict $rc

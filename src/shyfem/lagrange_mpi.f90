@@ -5542,6 +5542,7 @@
 
 	if( my_id /= 0 ) return
 
+	! itoa can abort: not in a write, where an abort can hang (#338)
 	line = ' lgr relocation classes: in the old element '//itoa(ivalg(1))	&
      &		//', hit clear of the margin '//itoa(ivalg(2))		&
      &		//', hit within the margin '//itoa(ivalg(3))		&
@@ -5549,28 +5550,28 @@
      &		//', most of classes 3 and 4 in one step '//itoa(ivalg(19))
 	if( n_threads > 1 ) then
 	  write(tbuf,'(f12.3)') tmax
-	  write(6,'(a)') trim(line)//', resolution rounds '//itoa(ivalg(20))	&
-     &		//', resolution time '//trim(adjustl(tbuf))			&
-     &		//' s, parked outside the mesh box '//itoa(ivalg(17))
-	  write(6,'(a)') ' lgr relocation by position: parked '		&
-     &		//itoa(ivalg(8)+ivalg(9))					&
-     &		//' (diffusion '//itoa(ivalg(8))//', Stokes '//itoa(ivalg(9))	&
-     &		//'; hit within the margin '//itoa(ivalg(10))		&
-     &		//', failed search '//itoa(ivalg(11))//'), stayed '		&
-     &		//itoa(ivalg(12))//', kept for lack of a layer '		&
-     &		//itoa(ivalg(13))//', went to another process '		&
-     &		//itoa(ivalg(14))//', nobody answered '//itoa(ivalg(15))	&
-     &		//', hit within the margin and nobody answered '		&
-     &		//itoa(ivalg(16))//', key order walks '//itoa(lgr_nkey_walk)	&
-     &		//', wrong '//itoa(lgr_nkey_wrong)
+	  write(6,'(*(g0))') trim(line),', resolution rounds ',ivalg(20)	&
+     &		,', resolution time ',trim(adjustl(tbuf))			&
+     &		,' s, parked outside the mesh box ',ivalg(17)
+	  write(6,'(*(g0))') ' lgr relocation by position: parked '		&
+     &		,ivalg(8)+ivalg(9)						&
+     &		,' (diffusion ',ivalg(8),', Stokes ',ivalg(9)			&
+     &		,'; hit within the margin ',ivalg(10)				&
+     &		,', failed search ',ivalg(11),'), stayed '			&
+     &		,ivalg(12),', kept for lack of a layer '			&
+     &		,ivalg(13),', went to another process '			&
+     &		,ivalg(14),', nobody answered ',ivalg(15)			&
+     &		,', hit within the margin and nobody answered '		&
+     &		,ivalg(16),', key order walks ',lgr_nkey_walk			&
+     &		,', wrong ',lgr_nkey_wrong
 	else
 	  write(6,'(a)') trim(line)
-	  write(6,'(a)') ' lgr relocation self-check: compared '		&
-     &		//itoa(ivalg(5))//', differing '//itoa(ivalg(6))		&
-     &		//', clear hits in a second element '//itoa(ivalg(7))		&
-     &		//', points in two or more elements '//itoa(ivalg(18))	&
-     &		//', key order walks '//itoa(lgr_nkey_walk)			&
-     &		//', wrong '//itoa(lgr_nkey_wrong)
+	  write(6,'(*(g0))') ' lgr relocation self-check: compared '		&
+     &		,ivalg(5),', differing ',ivalg(6)				&
+     &		,', clear hits in a second element ',ivalg(7)			&
+     &		,', points in two or more elements ',ivalg(18)		&
+     &		,', key order walks ',lgr_nkey_walk				&
+     &		,', wrong ',lgr_nkey_wrong
 	end if
 	flush(6)
 

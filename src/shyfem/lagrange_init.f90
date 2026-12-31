@@ -226,11 +226,11 @@
           end do
           close(iunit)
           allocate(dtimet(nt),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_init_traj: allocation failed')
           allocate(xt(nt),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_init_traj: allocation failed')
           allocate(yt(nt),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_init_traj: allocation failed')
 
           call get_absolute_ref_time(atime0)
           nt = 0

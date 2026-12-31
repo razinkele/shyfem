@@ -71,13 +71,13 @@
         !nls = 1
 
         allocate (gs(nls),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_sedim_init: allocation failed')
         allocate (ws(nls),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_sedim_init: allocation failed')
         allocate (fr(nls),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_sedim_init: allocation failed')
         allocate (tcd(nls),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_sedim_init: allocation failed')
 
                ! clay  silt  sand
         !gs = (/0.004, 0.015, 0.1/)
@@ -96,7 +96,7 @@
         if ( maxtcd > tce ) then
           write(6,*) 'maxtcd,tce: ',maxtcd,tce
           write(6,*) 'maxtcd must be < tce'
-          stop 'error stop lgr_sedim_init'
+          call shympi_abort_internal('error stop lgr_sedim_init: maxtcd must be < tce')
 	end if
 
         end subroutine lgr_sedim_init
@@ -173,7 +173,7 @@
 !----------------------------------------------------------------
 
         allocate(array(nperc),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_set_sedim: allocation failed')
 
 	n1 = 0
 	n2 = 0

@@ -589,6 +589,13 @@ class T(unittest.TestCase):
         self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 1)
         p = self.w("d.f90", "subroutine s\n\tcall shympi_abort_internal( &\n! (a comment\n     &\t'error stop s: x')\nend\n")
         self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 0)
+        # lgr_internal_error (the particle loop) ends in the same abort
+        t = "subroutine s\n\tcall lgr_internal_error( &\n     &\t'error stop s: x')\nend\n"
+        p = self.w("e.f90", t)
+        self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 0)
+        self.assertEqual(run("--check", p, cwd=self.d.name)[0], 1)
+        p = self.w("f.f90", t.replace("lgr_internal_error", "lgr_event"))
+        self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 1)
         # an import under that name, without --abort: the call of two arguments
         p = self.w("b.f90", "subroutine s\n\tuse mod_error_stop, only: shympi_abort_internal => error_stop\n"
                    "\tstop 'error stop s: x'\nend\n")
