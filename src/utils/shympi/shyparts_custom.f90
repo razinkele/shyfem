@@ -106,11 +106,11 @@
 	np = nparts
 
 	allocate(ngrade(nkn),egrade(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop do_sdda: allocation failed')
 	allocate(ncolor(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop do_sdda: allocation failed')
 	allocate(dist(nkn,0:nparts),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop do_sdda: allocation failed')
 
 !------------------------------------------------------------
 ! initialize connectivity routines
@@ -242,11 +242,11 @@
 
 	call connect_get_grade(ngr)
 	allocate(nlist_l(0:ngr,nkn),elist_l(0:ngr,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop fill_domain: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop fill_domain: allocation failed')
 	call connect_get_lists(nkn,ngr,nlist_l,elist_l)
 
 	allocate(newcolor(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop fill_domain: allocation failed')
 
 	iloop = 0
 	do
@@ -297,13 +297,13 @@
 
 	call connect_get_grade(ngr)
 	allocate(nlist_l(0:ngr,nkn),elist_l(0:ngr,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop compute_distance: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop compute_distance: allocation failed')
 	call connect_get_lists(nkn,ngr,nlist_l,elist_l)
 
 	idist = 0
 	dist(kroot) = 0
 	allocate(newdist(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop compute_distance_from_root: allocation failed')
 
 	do
 	  ndist = 0
@@ -379,13 +379,13 @@
 	bsortrange = .false.
 
 	allocate(totdist(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop choose_new_source_node: allocation failed')
 	allocate(totrange(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop choose_new_source_node: allocation failed')
 	allocate(dindex(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop choose_new_source_node: allocation failed')
 	allocate(rindex(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop choose_new_source_node: allocation failed')
 
 	totdist = dist(:,0)
 	do k=1,nkn
@@ -476,13 +476,13 @@
 	integer, allocatable :: matrix(:,:)
 
 	allocate(icount(np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop exchange_nodes: allocation failed')
 	allocate(counts(np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop exchange_nodes: allocation failed')
 	allocate(ind(np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop exchange_nodes: allocation failed')
 	allocate(matrix(np,np),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop exchange_nodes: allocation failed')
 
 	icount = 0
 	matrix = 0
@@ -664,7 +664,7 @@
 
 	call connect_get_grade(ngr)
 	allocate(nlist_l(0:ngr,nkn),elist_l(0:ngr,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop enqueue_if_color: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop enqueue_if_color: allocation failed')
 	call connect_get_lists(nkn,ngr,nlist_l,elist_l)
 
 	ne = elist_l(0,k)
@@ -709,7 +709,7 @@
 
 	call connect_get_grade(ngr)
 	allocate(nlist_l(0:ngr,nkn),elist_l(0:ngr,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop divide_domain: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop divide_domain: allocation failed')
 	call connect_get_lists(nkn,ngr,nlist_l,elist_l)
 
 !------------------------------------------------------
@@ -717,11 +717,11 @@
 !------------------------------------------------------
 
 	allocate( grade(nkn),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop divide_domain: allocation failed')
 	allocate( dist(nkn),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop divide_domain: allocation failed')
 	allocate( newpart(nkn),stat=ierr )
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop divide_domain: allocation failed')
 
 	grade = nkn
 
@@ -954,7 +954,7 @@
 
 	nmin = -1
 	allocate(count(nmin:nmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop domain_stats: allocation failed')
 
 	count = 0
 

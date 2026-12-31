@@ -70,15 +70,15 @@
 	write(6,*) 'writing information on partion to terminal...'
 
         allocate(nc(0:nparts),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop info_partition: allocation failed')
         allocate(ne(0:nparts),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop info_partition: allocation failed')
         allocate(ni(0:nparts),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop info_partition: allocation failed')
         allocate(na(0:nparts),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop info_partition: allocation failed')
 	allocate(color(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop info_partition: allocation failed')
 
         nc = 0
         ne = 0
@@ -177,7 +177,7 @@
 	integer, allocatable :: ides(:)
 
 	allocate(ides(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop check_tripple_points: allocation failed')
 	ides = 0
 
 	do ie=1,nel

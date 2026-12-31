@@ -104,19 +104,19 @@
 	if( nkn == 0 ) return
 
 	allocate(save_ipv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_save_index_init: allocation failed')
 	allocate(save_ipev(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_save_index_init: allocation failed')
 	allocate(save_nen3v(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_save_index_init: allocation failed')
 	allocate(save_xgv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_save_index_init: allocation failed')
 	allocate(save_ygv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_save_index_init: allocation failed')
 	allocate(save_iarv(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_save_index_init: allocation failed')
 	allocate(save_iarnv(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mod_save_index_init: allocation failed')
 
 	end subroutine mod_save_index_init
 
@@ -301,7 +301,7 @@
 	integer, allocatable :: node(:)
 
 	allocate(node(nk),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop estimate_grade: allocation failed')
 	node = 0
 
 	do ie=1,ne
@@ -403,7 +403,7 @@
 !-----------------------------------------------------------------
 
 	allocate(nc(0:nl),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call shympi_abort_internal('error stop bas_partition: allocation failed')
 	nc = 0
 	do k=1,nkn
 	  ic = iarnv(k)
@@ -619,7 +619,7 @@
 	bwrite = bdebug
 
 	allocate(kerror(nkn),stat=ierr_alloc)
-	if( ierr_alloc /= 0 ) stop 'error stop: allocation failed'
+	if( ierr_alloc /= 0 ) call shympi_abort_internal('error stop check_connections: allocation failed')
 
 	icolor = iarnv
 	nc = maxval(icolor)
@@ -889,7 +889,7 @@
 
 	nc = maxval(icolor)
 	allocate(count(0:nc),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop adjust_domain: allocation failed')
 	count = 0
 
 	do k=1,nkn

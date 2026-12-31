@@ -159,15 +159,15 @@
 
 	nmax_tripple = 2 * (nlv_global+1)
 	allocate(buffer_tripple_in(nmax_tripple,itrtot),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tripple_points_init: allocation failed')
 	allocate(buffer_tripple_out(nmax_tripple,itrtot),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tripple_points_init: allocation failed')
 	allocate(ielist(nexch,itrtot),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tripple_points_init: allocation failed')
 	ielist = 0
 
 	allocate(ietrp(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tripple_points_init: allocation failed')
 	ietrp = 0
 
 	if( itrtot == 0 ) return
@@ -186,15 +186,15 @@
 	itmax = shympi_max(itr)
 
 	allocate(ies(itmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tripple_points_init: allocation failed')
 	allocate(iexch(nexch,itmax),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tripple_points_init: allocation failed')
 	allocate(iexchs(nexch,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tripple_points_init: allocation failed')
 	allocate(itrs(n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tripple_points_init: allocation failed')
 	allocate(ips(itmax,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tripple_points_init: allocation failed')
 	iexch = 0
 	ies = 0
 	itr = 0
@@ -575,7 +575,7 @@
 	  call shympi_abort_internal('find_elem_id: allocation failed')
 	end if
 	allocate(ilhv_g(nel_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop find_elem_id: allocation failed')
 
 	! only the main process id_elem(1,ie) is needed: it is the same on
 	! every process that holds the element, whereas id_elem(2:3,ie) of a
@@ -955,9 +955,9 @@
 	integer ieext
 
 	allocate(areat(3,nel,n_threads),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop exchange_areas: allocation failed')
 	allocate(areas(3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop exchange_areas: allocation failed')
 
 	areas = flag
 
