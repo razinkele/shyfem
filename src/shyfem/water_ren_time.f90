@@ -297,6 +297,10 @@
 	  iuf = ifemop('.frq','formatted','new')
 	  iua = ifemop('.jaa','formatted','new')
 	  iuw = ifemop('.wrt.txt','formatted','new')
+	  if( min(ius,iuf,iua,iuw) <= 0 ) then
+	    write(6,*) 'ius,iuf,iua,iuw: ',ius,iuf,iua,iuw
+	    call shympi_abort_internal('error stop renewal_time: opening output file')
+	  end if
 
 	  da_out = 0
 	  nvar = 1
