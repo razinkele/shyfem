@@ -1,0 +1,38 @@
+# decisions for bin/convert_error_stop.py --abort on src/utils/shyutilmpi at
+# 28a3fe86 (line numbers of the original files), #338. The library is only
+# linked with libshympi: shympi_abort_internal (exit 33), as in the model.
+bnd_admin.f90:1854      get_boundary_file|keyword not recognized
+depth_util.f90:126      igtdep|nmax
+depth_util.f90:270      huniqu|nodes without depth
+depth_util.f90:830      read_in_hev|cannot open file
+intp_fem_file.f90:467   iff_get_var_description|variable number out of range
+intp_fem_file.f90:494   iff_set_var_description|variable number out of range
+intp_fem_file.f90:690   iff_init|error in input parameters
+intp_fem_file.f90:731   iff_init|no such file
+intp_fem_file.f90:736   iff_init|error in file
+intp_fem_file.f90:747   iff_init|error opening file
+intp_fem_file.f90:754   iff_init|file has no data points
+intp_fem_file.f90:761   iff_init|wrong number of data points in file
+intp_fem_file.f90:770   iff_init|wrong number of variables in file
+intp_fem_file.f90:830   iff_init|error reading data description
+intp_fem_file.f90:874   iff_init|no such file
+intp_fem_file.f90:879   iff_init|error opening file
+intp_fem_file.f90:1267  iff_peek_next_record|error reading file header
+intp_fem_file.f90:1340  iff_read_header|error reading hlv header
+intp_fem_file.f90:1345  iff_read_header|number of variables has changed
+intp_fem_file.f90:1349  iff_read_header|error reading file header
+intp_fem_file.f90:1445  iff_allocate_file_arrays|error in parameters
+intp_fem_file.f90:1663  iff_space_interpolate|regular grid only for 2d field
+intp_fem_file.f90:1667  iff_space_interpolate|cannot yet handle ntype > 0
+intp_fem_file.f90:1671  iff_space_interpolate|error in number of points
+intp_fem_file.f90:1675  iff_space_interpolate|error in parameters
+intp_fem_file.f90:2013  iff_handle_vertical|applying 3D data to 2D field
+intp_fem_file.f90:2421  iff_time_interpolate|record not populated with data
+intp_fem_file.f90:2435  iff_time_interpolate|incompatible dimensions
+intp_fem_file.f90:2502  iff_file_has_data|record not populated with data
+intp_fem_file.f90:2507  iff_file_has_data|time not in increasing sequence
+intp_fem_file.f90:2539  iff_must_read|record not populated with data
+intp_fem_file.f90:2596  iff_read_and_interpolate|record not populated with data
+intp_fem_file.f90:2601  iff_read_and_interpolate|time not in increasing sequence
+io_off.f90:1139         off_error|error in offline file
+shy_util.f90:868        shy_get_string_descriptions|backspacing

@@ -123,7 +123,7 @@
 
 	return
    99	continue
-	stop 'error stop igtdep : nmax'		!$$nmax
+	call shympi_abort_internal('error stop igtdep: nmax')		!$$nmax
 	end
 
 !********************************************************************
@@ -267,7 +267,7 @@
 	  end if
 	end do
 
-	if( bstop ) stop 'error stop huniqu'
+	if( bstop ) call shympi_abort_internal('error stop huniqu: nodes without depth')
 
 	end
 
@@ -771,7 +771,7 @@
 
 	if( inc .gt. 0 ) then
 	  write(6,*) 'number of occurences found: ',inc
-	  stop 'error stop set_hkv_and_hev: depth not unique'
+	  call shympi_abort_internal('error stop set_hkv_and_hev: depth not unique')
 	end if
 
 !-------------------------------------------------------
@@ -797,7 +797,7 @@
 
 	if( berror ) then
 	  write(6,*) 'elements with hsigma crossing depths'
-	  stop 'error stop set_hkv_and_hev: hsigma crossing'
+	  call shympi_abort_internal('error stop set_hkv_and_hev: hsigma crossing')
 	end if
 
 !-------------------------------------------------------
@@ -827,12 +827,12 @@
 	if( ios /= 0 ) then
 	  write(6,*) '*** cannot open file: ',trim(file)
 	  write(6,*) '...not initializing hev'
-	  if( berror ) stop 'error stop read_in_hev'
+	  if( berror ) call shympi_abort_internal('error stop read_in_hev: cannot open file')
 	  return
 	end if
 
 	read(iu,*) nelaux
-	if( nel .ne. nelaux ) stop 'error stop read_in_hev: nel'
+	if( nel .ne. nelaux ) call shympi_abort_internal('error stop read_in_hev: nel')
 	read(iu,*) (hev(ie),ie=1,nel)
 	close(iu)
 
@@ -858,7 +858,7 @@
 	open(newunit=iu,file=file,status='unknown',form='formatted',iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop write_out_hev: error opening file'
+	  call shympi_abort_internal('error stop write_out_hev: error opening file')
 	end if
 	write(iu,*) nel
 	write(iu,*) (hev(ie),ie=1,nel)

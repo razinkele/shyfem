@@ -116,7 +116,7 @@
 	  call shympi_array_reduce('sum',array)
 	else
 	  write(6,*) 'what = ',trim(what)
-	  stop 'error stop info_output: unknown what'
+	  call shympi_abort_internal('error stop info_output: unknown what')
 	end if
 	
 	if( .not. bmpi_master ) return

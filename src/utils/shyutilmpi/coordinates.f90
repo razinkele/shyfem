@@ -86,13 +86,13 @@
         if( nkn == 0 ) return
 
         allocate(xgeov(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop coordinates_init: allocation failed')
         allocate(ygeov(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop coordinates_init: allocation failed')
         allocate(xcartv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop coordinates_init: allocation failed')
         allocate(ycartv(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop coordinates_init: allocation failed')
 
         end subroutine coordinates_init
 
@@ -133,7 +133,7 @@
             c_param(4) = getpar('c_skal')
           case default
             write(6,*) 'iproj = ',iproj
-            stop 'error stop proj_cart2geo: value for iproj not allowed'
+            call shympi_abort_internal('error stop proj_cart2geo: value for iproj not allowed')
         end select
 
         call init_coords(iproj,c_param)
