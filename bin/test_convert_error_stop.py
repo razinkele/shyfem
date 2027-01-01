@@ -602,7 +602,7 @@ class T(unittest.TestCase):
         self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 1)
         # a text that goes on in the next line: the call ends at its ")"
         t = "subroutine s\n\tcall %s('error stop s: (a &\n! it's a comment\n     &\t b')\n%send\n"
-        for name in ("shympi_abort_internal", "lgr_internal_error"):
+        for name in ("shympi_abort_internal", "lgr_internal_error", "scal_error"):
             p = self.w("g.f90", t % (name, ""))
             self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 0)
             p = self.w("h.f90", t % (name, "\twrite(6,*) 'error stop s: y'\n"))

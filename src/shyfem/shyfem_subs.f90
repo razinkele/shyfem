@@ -638,6 +638,7 @@
 !	   checked here, on the main thread outside any parallel region,
 !	   every time step (also the last), before the outputs (#317)
 	   call tvd_check_error(.true.)
+	   call scal_error_check	!the same for an error of conz3d_omp
 	   call beaching_run
 
            call lagrange
@@ -1055,6 +1056,7 @@
 !	is written by barocl before this point (with the first-order
 !	fallback value for the failed upwind value)
 	call tvd_check_error(.true.)
+	call scal_error_check		!the same for an error of conz3d_omp
 
 !$OMP END MASTER
 

@@ -653,7 +653,7 @@
 
 	if (.not. allocated(saux)) then
 	  allocate(saux(nlvdi,nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop set_momentum_flux: allocation failed')
 	end if
 
 	saux = 0.
@@ -879,7 +879,7 @@
                 zyadv = zyadv + wlay * (vtop - vbot)
 	      else
 		write(6,*) 'ihwadv = ',ihwadv
-		stop 'error stop set_advective: ihwadv not supported'
+		call shympi_abort_internal('error stop set_advective: ihwadv not supported')
               end if
 	      wtop = wbot
 	    end if
@@ -1161,11 +1161,11 @@
 
 	if (.not. allocated(bpresxv)) then
 	  allocate(bpresxv(nlv,nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop set_barocl: allocation failed')
 	end if
 	if (.not. allocated(bpresyv)) then
 	  allocate(bpresyv(nlv,nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop set_barocl: allocation failed')
 	end if
 	bpresxv = 0.
 	bpresyv = 0.
@@ -1244,7 +1244,7 @@
 	call get_bsigma(bsigma)
 
 	if( bsigma ) then
-	  stop 'error stop set_barocl_new: cannot use with sigma levels'
+	  call shympi_abort_internal('error stop set_barocl_new: cannot use with sigma levels')
 	end if
 
         do ie=1,nel
@@ -1308,7 +1308,7 @@
 	double precision px(0:nlvdi)
 	double precision py(0:nlvdi)
 
-	stop 'error stop set_barocl_old: do not use this routine'
+	call shympi_abort_internal('error stop set_barocl_old: do not use this routine')
 
         raux=grav/rowass
 
@@ -1432,11 +1432,11 @@
 	
 	if (.not. allocated(hkko)) then
 	  allocate(hkko(0:nlvdi,nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop set_barocl_new_interface: allocation failed')
 	end if
 	if (.not. allocated(hkkom)) then
 	  allocate(hkkom(0:nlvdi,nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop set_barocl_new_interface: allocation failed')
 	end if
 	!allocate(aux3d(nlvdi,nkn))
 	!allocate(aux2d(nkn))
@@ -1528,14 +1528,14 @@
 		    write(6,*) ie,k,ii
 		    write(6,*) llup(ii),lldown(ii)
 		    write(6,*) helei,hkkom(1,k)
-		    stop 'error stop set_barocl_new_interface: internal error'
+		    call shympi_abort_internal('error stop set_barocl_new_interface: internal error (1)')
 		  end if
 		else if( llup(ii) .eq. lkmax ) then
 		  if( helei .lt. hkkom(lkmax,k) ) then
 		    write(6,*) ie,k,ii
 		    write(6,*) llup(ii),lldown(ii)
 		    write(6,*) helei,hkkom(lkmax,k)
-		    stop 'error stop set_barocl_new_interface: internal error'
+		    call shympi_abort_internal('error stop set_barocl_new_interface: internal error (2)')
 		  end if
 		else
 		  if( helei .gt. hkkom(lldown(ii),k) .or. &
@@ -1543,7 +1543,7 @@
 		    write(6,*) ie,k,ii
 		    write(6,*) llup(ii),lldown(ii)
 		    write(6,*) helei,hkkom(lldown(ii),k),hkkom(llup(ii),k)
-		    stop 'error stop set_barocl_new_interface: internal error'
+		    call shympi_abort_internal('error stop set_barocl_new_interface: internal error (3)')
 		  end if
 		end if
 	      end do
