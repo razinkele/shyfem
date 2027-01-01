@@ -66,7 +66,7 @@
 	module mod_scal_error
 !==================================================================
 
-! first error of the transport of scalars (scal_error)
+! first error of the transport of scalars or the heat flux (scal_error)
 
 	implicit none
 
@@ -81,9 +81,9 @@
 
 	subroutine scal_error(text,detail)
 
-! records an error of the transport of a scalar, which may run in an
-! OpenMP task of any thread. MPI is initialised for the main thread only
-! (MPI_THREAD_FUNNELED), so another thread must not call
+! records an error of the transport of a scalar or of the heat flux, which
+! may run in an OpenMP task of any thread. MPI is initialised for the main
+! thread only (MPI_THREAD_FUNNELED), so another thread must not call
 ! shympi_abort_internal. Only the first error is kept. The caller returns
 ! without a result; scal_error_check ends the run.
 

@@ -113,7 +113,7 @@
 
 	nbc = nbnds()
 	allocate(nads(nbc),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shdist: allocation failed')
 	do ibc=1,nbc
 	  call get_bnd_ipar(ibc,'nad',nad)	!local value
 	  if( nad < 0 ) nad = nadist
@@ -127,7 +127,7 @@
 	    write(6,*) 'nadist = ',nadist
 	    write(6,*) 'nad values on boundaries: ',nbc
 	    write(6,*) nads
-	    stop 'error stop shdist: incongruent nadist and local nad values'
+	    call shympi_abort_internal('error stop shdist: incongruent nadist and local nad values')
 	  end if
 	  if( nadist == 0 ) nadist = nadmax
 	end if
@@ -139,7 +139,7 @@
 	    write(6,*) 'nadist = ',nadist
 	    write(6,*) 'nad values on boundaries: ',nbc
 	    write(6,*) nads
-	    stop 'error stop shdist: incongruent nadist and local nad values'
+	    call shympi_abort_internal('error stop shdist: incongruent nadist and local nad values')
 	  end if
 	end do
 
@@ -149,9 +149,9 @@
 	if( nadist == 0 ) return	!noithing to be done
 
 	allocate(idist(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shdist: allocation failed')
 	allocate(rdist(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop shdist: allocation failed')
 
         idist = 0
         rdist = 1.
@@ -205,7 +205,7 @@
  
 	if( bwrite ) then
 	  allocate(ieaux(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop shdist: allocation failed')
 	  ieaux = 0
 	  call write_grd_general('bdist.grd','distance from boundary' &
      &				,idist,ieaux,rdist,redist)
@@ -244,7 +244,7 @@
 ! initialize with first level
 !----------------------------------------------------------
 
-	stop 'error stop mkdist: please use mkdist_new'
+	call shympi_abort_internal('error stop mkdist: please use mkdist_new')
 
 !       idist is already initialized with first level
 
@@ -296,7 +296,7 @@
 
         do k=1,nkn
           r = rdist(k)
-	  if( r .lt. 0. .or. r .gt. nkn ) stop 'error stop: internal (1)'
+	  if( r .lt. 0. .or. r .gt. nkn ) call shympi_abort_internal('error stop mkdist: internal (1)')
           r = r - d2            !first rows no adv terms
           r = r / d             !slowly introduce
           r = max(0.,r)
@@ -354,7 +354,7 @@
 
 	if( ic > 0 .and. shympi_is_parallel() ) then
 	  write(6,*) 'cannot yet handle nadist or nad different from 0'
-	  stop 'error stop mkdist_new: cannot run with mpi'
+	  call shympi_abort_internal('error stop mkdist_new: cannot run with mpi')
 	end if
 
 	do k=1,nkn
@@ -414,7 +414,7 @@
 
 	if( na .gt. 0 ) then
 	  write(6,*) 'errors = ',na
-	  stop 'error stop mdist_new: values out of bound'
+	  call shympi_abort_internal('error stop mkdist_new: values out of bound')
 	end if
 
 !----------------------------------------------------------
@@ -460,7 +460,7 @@
 !----------------------------------------------------------
 
 	allocate(iaux(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mkdist_mpi: allocation failed')
 
 	ic = count(idist>0)
 	ic = shympi_sum(ic)
@@ -504,7 +504,7 @@
 	end do
 
 	if( nchange /= 0 ) then
-	  stop 'error stop mkdist_mpi: internal error (1)'
+	  call shympi_abort_internal('error stop mkdist_mpi: internal error (1)')
 	end if
 
 	call shympi_barrier
