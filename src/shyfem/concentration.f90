@@ -309,7 +309,7 @@
 
 	allocate(r3v(nlvdi,nkn),load(nlvdi,nkn),cobs(nlvdi,nkn), &
      &		rtauv(nlvdi,nkn),wsinkv(0:nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop scal_adv: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop scal_adv: allocation failed')
 
 	robs = 0.
 	rload = 0.
@@ -397,9 +397,9 @@
 	character*10 whatvar,whataux
 
 	allocate(r3v(nlvdi,nkn),load(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop scal_adv_nudge: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop scal_adv_nudge: allocation failed')
 	allocate(wsinkv(0:nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop scal_adv_nudge: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop scal_adv_nudge: allocation failed')
 
 	rload = 0.
 	r3v = 0.
@@ -482,7 +482,7 @@
 	character*20 whatvar,whataux
 
 	allocate(r3v(nlvdi,nkn),cobs(nlvdi,nkn),rtauv(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop scal_adv_fact: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop scal_adv_fact: allocation failed')
 
 	robs = 0.
 	r3v = 0.
@@ -545,7 +545,7 @@
 	real, intent(in) :: t
 	real, intent(in) :: bnd3(1,1)
 
-	stop 'error stop: call to scal_bnd not allowed'
+	call shympi_abort_internal('error stop scal_bnd: call to scal_bnd not allowed')
 
 	end
 
@@ -646,11 +646,11 @@
 	btvddebug = btvddebug .and. btvd2
 
 	allocate(saux(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop scal3sh: allocation failed')
 	allocate(sbflux(nlvddi,nkn),sbconz(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop scal3sh: allocation failed')
 	allocate(gradxv(nlvddi,nkn),gradyv(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop scal3sh: allocation failed')
 
 	saux = 0.
 	sbflux = 0.
@@ -691,7 +691,7 @@
 	    call scalar_info_stability(dt,robs,rtauv,wsinkl,wsinkv &
      &				,rkpar,sindex,istot,saux)
             write(6,*) 'istot  = ',istot,'   sindex = ',sindex
-            stop 'error stop scal3sh: istot index too high'
+            call shympi_abort_internal('error stop scal3sh: istot index too high')
         end if
 
 !-------------------------------------------------------------
@@ -1005,16 +1005,16 @@
 	integer ipext,ieext
 	integer ithis
 
-        if(nlv.ne.nlev) stop 'error stop conz3d_orig: nlv/=nlev'
+        if(nlv.ne.nlev) call shympi_abort_internal('error stop conz3d_orig: nlv/=nlev')
 
 	allocate(cclc(nlvddi,3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop conz3d_orig: allocation failed')
 	allocate(cclm(nlvddi,3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop conz3d_orig: allocation failed')
 	allocate(cclp(nlvddi,3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop conz3d_orig: allocation failed')
 	allocate(ccle(nlvddi,3,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop conz3d_orig: allocation failed')
 
 !----------------------------------------------------------------
 ! initialize variables and parameters
@@ -1056,7 +1056,7 @@
 	  write(6,*) 'together with vertical TVD scheme.'
 	  write(6,*) 'Please set either aapar = 0 (explicit) or'
 	  write(6,*) 'itvdv = 0 (no vertical TVD) in the STR file.'
-	  stop 'error stop conz3d: vertical tvd scheme'
+	  call shympi_abort_internal('error stop conz3d: vertical tvd scheme')
 	end if
 
 !	----------------------------------------------------------------
@@ -1764,7 +1764,7 @@
 	logical is_zeta_bound,openmp_in_parallel,openmp_is_master
 	logical has_output_d,next_output_d
 
-        if(nlv.ne.nlev) stop 'error stop conzstab: nlv/=nlev'
+        if(nlv.ne.nlev) call shympi_abort_internal('error stop conzstab: nlv/=nlev')
 
 !------------------------------------------------------------
 ! big work arrays (per-call: conzstab runs concurrently from OMP tasks,
@@ -1772,11 +1772,11 @@
 !------------------------------------------------------------
 
 	allocate(cn(nlvddi,nkn),co(nlvddi,nkn),cdiag(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop conzstab: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop conzstab: allocation failed')
 	allocate(clow(nlvddi,nkn),chigh(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop conzstab: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop conzstab: allocation failed')
 	allocate(cwrite(nlvddi,nkn),c2write(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop conzstab: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop conzstab: allocation failed')
 
 	saux = 0.
 
@@ -2249,7 +2249,7 @@
         end do
 
 	if( bstop .and. berror ) then
-	  stop 'error stop check_scal_bounds: out of bounds'
+	  call shympi_abort_internal('error stop check_scal_bounds: out of bounds')
 	end if
 
         end
@@ -2404,7 +2404,7 @@
 	  end if
 	  !write(94,*) 'min/max error violated: ',aline,ierr,dmax,drmax
 	  if( bstop ) then
-	    stop 'error stop assert_min_max_property: violation'
+	    call shympi_abort_internal('error stop assert_min_max_property: violation')
 	  end if
 	end if
 
@@ -2488,7 +2488,7 @@
 	  bwrite = ( iu > 0 )
 
 	  allocate(mask(nlvdi,nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop limit_scalar: allocation failed')
 
 	  btlimit0 = .false.
 	  btlimit1 = .false.
@@ -2522,7 +2522,7 @@
 	    write(6,*) 'tlimit: ',tlimit0,tlimit1
 	    write(6,*) 'slimit: ',slimit0,slimit1
 	    write(6,*) 'climit: ',climit0,climit1
-	    stop 'error stop limit_scalar: invalid limiter range'
+	    call shympi_abort_internal('error stop limit_scalar: invalid limiter range')
 	  end if
 	  
 	  write(6,*) 'limiting scalars has been set up'
