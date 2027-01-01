@@ -1,0 +1,7 @@
+# decisions for bin/convert_error_stop.py --abort on the Lagrangian files of
+# src/shyfem at 60f37bb1 (line numbers of the original files), #338.
+# shympi_abort_internal (exit 33). No stop is left. lag_diff
+# (lagrange_dif.f90:1076) was changed by hand: lgr_internal_error, as the
+# other guards of the particle loop.
+lagrange_sedim.f90:99       lgr_sedim_init|maxtcd must be < tce
+lagrange_vertical.f90:1313  track_new_vert_pos|hsigma

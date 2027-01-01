@@ -1310,7 +1310,7 @@
 	call get_sigma_info(nlvaux,nsigma,hsigma)
 
 	if( hsigma < 10000 ) then
-	  stop 'error stop track_layer_thickness: hsigma'
+	  call shympi_abort_internal('error stop track_new_vert_pos: hsigma')
 	end if
 	if( nsigma > 0 ) then
 	  lb2 = lb1
@@ -1385,7 +1385,7 @@
 	  if( z1 < 0. .or. z1 > 1. ) ierror = 3
 	  if( z2 < 0. .or. z2 > 1. ) ierror = 3
 	  write(6,*) 'internal error: ',ierror
-	  stop 'error stop track_new_vert_pos: internal error'
+	  call shympi_abort_internal('error stop track_new_vert_pos: internal error')
 	end if
 
 	end

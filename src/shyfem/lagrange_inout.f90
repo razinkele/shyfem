@@ -814,7 +814,7 @@
 
         if( ditime /= dtlgin ) then
 	  write(6,*) 'cannot find time record: ',dtlgin
-	  stop 'error stop lgr_input_shell: no such time record'
+	  call shympi_abort_internal('error stop lgr_input_shell: no such time record')
         end if
 
 	idbdy = max(idbdy,idmax)	!ids of new particles follow the file's
@@ -856,7 +856,7 @@
           lgr_ar(nbdy)%sinking     = sa(i)
 
           allocate( lgr_ar(nbdy)%custom(ncust),stat=ierr )
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_input_shell: allocation failed')
           do ic = 1,ncust
             lgr_ar(nbdy)%custom(ic)= ca(i,ic)
           end do
@@ -983,13 +983,13 @@
         if (nbdy == 0 ) return
 
 	allocate(rec(lgr_orec_base+ncust),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_output: allocation failed')
 	allocate(list_new(nbdy),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_output: allocation failed')
 	allocate(list_ins(nbdy),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_output: allocation failed')
 	allocate(list_ext(nbdy),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_output: allocation failed')
 
 	n_new = 0
 	n_act = 0
@@ -1349,14 +1349,14 @@
 	do i=1,nbdy
 	  if( is_free(i) ) then
 	    write(6,*) 'particle i = ',i,' is deleted'
-	    stop 'error stop compress_particles: structure'
+	    call shympi_abort_internal('error stop compress_particles: structure')
 	  end if
 	end do
 
 	do i=nbdy+1,nbefore
 	  if( is_particle(i) ) then
 	    write(6,*) 'particle i = ',i,' is not deleted'
-	    stop 'error stop compress_particles: structure'
+	    call shympi_abort_internal('error stop compress_particles: structure')
 	  end if
 	end do
 

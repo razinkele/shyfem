@@ -48,7 +48,8 @@ With --abort (code of the model that is only linked with the shympi
 library) the call is
     call shympi_abort_internal('error stop NAME: text')
 which exits 33 and ends all processes; it is an external routine, so no
-import and no line of --makefile is needed.
+import and no line of --makefile is needed.  Its calls are not listed, nor
+those of lgr_internal_error (the particle loop), which ends in it.
 
 Line endings (LF, CRLF or mixed) are kept.  A call that would pass 132
 characters is wrapped with &.  With --makefile FILE a dependency line
@@ -73,6 +74,8 @@ import sys
 
 ALIAS = "tool_error_stop"
 ABORT = "shympi_abort_internal"
+# its calls, and those of the routine of the particle loop that ends in it
+ABORTS = ABORT + "|lgr_internal_error"
 MAXLEN = 132
 MAXFIX = 72               # fixed form
 
@@ -313,13 +316,28 @@ def cpp_depth(lines):
     return out
 
 
+def mask_strings(lines):
+    """free form: mask, where a string that goes on in the next line (&) stays
+    open there, so that its parentheses and quotes are not taken for code"""
+    out, q = [], None
+    for line in lines:
+        if q and (not line.strip() or line.lstrip().startswith("!")):
+            out.append("")          # a comment between the lines
+            continue
+        m, q = mask_open(line, q)
+        if not line.rstrip().endswith("&"):
+            q = None
+        out.append(m)
+    return out
+
+
 def abort_calls(masked):
-    """per line, for each character: is it in a call of shympi_abort_internal?
-    (the call may go on over lines, and over comments between them)"""
+    """per line, for each character: is it in a call of shympi_abort_internal
+    (or lgr_internal_error)? (the call may go on over lines, and over comments between them)"""
     out, depth, inside = [], 0, False
     for m in masked:
         begins = {c.start() for c in
-                  re.finditer(r"\bcall\s+%s\s*(?=\()" % ABORT, m, re.I)}
+                  re.finditer(r"\bcall\s+(?:%s)\s*(?=\()" % ABORTS, m, re.I)}
         flags = []
         for i, ch in enumerate(m):
             if i in begins and not inside:
@@ -533,12 +551,14 @@ def convert(path, args, decisions):
             ind = "\t"
         after.setdefault(last, []).append((ind + use, crs[last]))
     # what is left: a line without a stop that still mentions error stop
-    inabort = abort_calls(masked) if args.abort else None
+    whole = masked if fixed else mask_strings(lines)
+    inabort = abort_calls(whole) if args.abort else None
     for i, line in enumerate(lines):
         if is_comment(line, fixed) or re.search(r"\bstop\b", masked[i], re.I):
             continue
         code = line[:len(masked[i])]
         if args.abort:
+            code = line[:len(whole[i])]
             code = "".join(c for c, a in zip(code, inabort[i]) if not a)
         if re.search(r"error\s+stop", code, re.I):
             say1(i, "mentions error stop, not converted")

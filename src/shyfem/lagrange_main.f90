@@ -1450,7 +1450,7 @@
 	open(iu,file=file,status='unknown',form='formatted',iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop: error opening file'
+	  call shympi_abort_internal('error stop lagr_count_out: error opening file')
 	end if
 	write(iu,*) dtime,nel
 	do ie=1,nel

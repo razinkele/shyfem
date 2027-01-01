@@ -130,12 +130,12 @@
 	  write(6,*) 'dimension too small for stations: '
 	  write(6,*) np_station,nconnect_dim
 	  write(6,*) 'please increase nconnect_dim'
-	  stop 'error stop lagr_connect_read_params: nconnect_dim'
+	  call shympi_abort_internal('error stop lagr_connect_read_params: nconnect_dim')
 	end if
 
 	if( lagr_connect_pps == 0.  ) then
 	  write(6,*) 'connectivity: stations defined but no release'
-	  stop 'error stop lagr_connect_read_params: pps == 0'
+	  call shympi_abort_internal('error stop lagr_connect_read_params: pps == 0')
 	end if
 
 	if( lagr_connect_itout <= 0 ) then	!divisor of the output step
@@ -148,7 +148,7 @@
 
 	if( lagr_connect_station_file == ' ' ) then
 	  write(6,*) 'connectivity: no station file given'
-	  stop 'error stop lagr_connect_read_params: no station file'
+	  call shympi_abort_internal('error stop lagr_connect_read_params: no station file')
 	end if
 
 	if( pld_day == 0.  ) then
@@ -202,7 +202,7 @@
 	  if( np /= np_station ) then
 	    write(6,*) 'stations declared and stations read are different: '
 	    write(6,*) np_station,np
-	    stop 'error stop lagr_connect_continuous_points: np_station'
+	    call shympi_abort_internal('error stop lagr_connect_continuous_points: np_station')
 	  end if
 	  call lagr_connect_find_elems(np,xp,yp,iep)
 
@@ -272,15 +272,15 @@
 	  write(6,*) 'npmax = ',npmax
 	  write(6,*) 'cannot handle this total number of stations'
 	  write(6,*) 'please change type of integer used for bitmap'
-	  stop 'error stop lagr_connect_init: internal error bitmap'
+	  call shympi_abort_internal('error stop lagr_connect_init: internal error bitmap')
 	end if
 
 	allocate(i_connect_elems(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lagr_connect_init: allocation failed')
 	allocate(i_connect_total(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lagr_connect_init: allocation failed')
 	allocate(t_connect_total(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop lagr_connect_init: allocation failed')
 
 	i_connect_elems = 0
 	i_connect_total = 0
@@ -451,7 +451,7 @@
 	      write(6,*) 'element is in more than one station: ',ie
 	      write(6,*) 'radius probably too high, overlapping circles: ',r
 	      write(6,*) 'stations old/new: ',i_connect_elems(ie),ip
-	      stop 'error stop lagr_connect_mark_elems: non unique station'
+	      call shympi_abort_internal('error stop lagr_connect_mark_elems: non unique station')
 	    end if
 	    i_connect_elems(ie) = ip
 	    a_connect_area(ip) = a_connect_area(ip) + areaele(ie)
@@ -468,7 +468,7 @@
 	      write(6,*) 'element is in more than one station: ',iep
 	      write(6,*) 'radius probably too high, overlapping circles: ',r
 	      write(6,*) 'stations old/new: ',i_connect_elems(iep),ip
-	      stop 'error stop lagr_connect_mark_elems: non unique station'
+	      call shympi_abort_internal('error stop lagr_connect_mark_elems: non unique station')
 	    end if
 	    i_connect_elems(iep) = ip
 	    a_connect_area(ip) = a_connect_area(ip) + areaele(iep)
@@ -900,7 +900,7 @@
 	  call find_element(xp(ip),yp(ip),ie)
 	  if( ie .le. 0 ) then
 	    write(6,*) 'no such element: ',ip,xp(ip),yp(ip)
-	    stop 'error stop find_elems_to_points: no such element'
+	    call shympi_abort_internal('error stop find_elems_to_points: no such element')
 	  end if
 	  iep(ip) = ie
 	    write(6,*) ' st ',ip,' found ie, ieext',ie,ieext(ie)
@@ -931,7 +931,7 @@
         open(newunit=iu,file=file,status='old',iostat=ios)
         if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',file
-	  stop 'error stop lagr_connect_get_coords: no such file'
+	  call shympi_abort_internal('error stop lagr_connect_get_coords: no such file')
         end if
 
 	do
@@ -939,13 +939,13 @@
 	  if( ios < 0 ) exit
 	  if( ios > 0 ) then
 	    write(6,*) 'error reading file: ',file
-	    stop 'error stop lagr_connect_get_coords: read error'
+	    call shympi_abort_internal('error stop lagr_connect_get_coords: read error')
 	  end if
           np = np +1
           if (np.gt.ndim) then
 	    write(6,*) 'error reading file: ',file
 	    write(6,*) 'np,ndim: ',np,ndim
-	    stop 'error stop lagr_connect_get_coords: dimension error'
+	    call shympi_abort_internal('error stop lagr_connect_get_coords: dimension error')
           end if
           xp(np)=xx
           yp(np)=yy
