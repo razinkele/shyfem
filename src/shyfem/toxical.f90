@@ -179,7 +179,7 @@
 	  if( icall .le. -1 ) return
 	  icall = 1
 
-	  stop 'error stop atoxi3d: not adapted yet for new framework'
+	  call shympi_abort_internal('error stop atoxi3d: not adapted yet for new framework')
 
 !         --------------------------------------------------
 !	  initialize state variables with einit
@@ -206,7 +206,7 @@
 
           nbc = nbnds()
           allocate(idtoxi(nbc),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop atoxi3d: allocation failed')
           idtoxi = 0
 
 	  call get_first_dtime(dtime0)
@@ -449,11 +449,11 @@
           end if
 
           allocate(biomin(nlvdi,nkn,nstate),biomax(nlvdi,nkn,nstate),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop toxi_av_shell: allocation failed')
 	  allocate(bioacu(nlvdi,nkn,nstate),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop toxi_av_shell: allocation failed')
           allocate(raux(nlvdi,nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop toxi_av_shell: allocation failed')
 
 	  do is=1,nstate
             call cmed_reset(nr,bioacu(:,:,is) &

@@ -1316,7 +1316,7 @@ row 1 "total: 0 converted, 12 left for a decision, 0 other stops" python3 "$CES"
 # check_2id_elements, assert_values)
 mod=()
 for f in arrays baroclinic bcvel bnd_routines bnd_scalar bndo bndo_admin boxes \
-         check closing concentration concentration_omp conz_admin conz_common coo_matrix custom_admin discharge_flux elems_dealing explicit extra floodfill flux flux_util flxm gotm_aux \
+         check closing concentration concentration_omp conz_admin conz_common coo_matrix custom_admin diffusion_admin discharge_flux elems_dealing explicit extra floodfill flux flux_util flxm gotm_aux \
          heat_admin heat_admin2 heat_areg hydrodynamic ice \
          initialize intp_tst lagrange_back lagrange_connect lagrange_cont \
          lagrange_data lagrange_decay lagrange_dif lagrange_flux \
@@ -1327,8 +1327,8 @@ for f in arrays baroclinic bcvel bnd_routines bnd_scalar bndo bndo_admin boxes \
          mpi_assert \
          nudge offline_data ous_admin rd_ts residual sedim_admin \
          sedim_util shyfem_subs stability \
-         sigma_admin simple_sedi simsys_spkaux subset tide_utils tidef topological_admin trace \
-         tsfile_admin turbine tvd_admin water_ren_time waves_admin; do
+         sigma_admin simple_sedi simsys_spkaux subset substress tide_utils tidef topological_admin toxical trace \
+         transforms tsfile_admin turbine turbulence_util tvd_admin water_ren_time waves_admin; do
   mod+=("$UTL/../shyfem/$f.f90")
 done
 row 1 "total: 0 converted, 3 left for a decision, 3 other stops" python3 "$CES" --check --abort "${mod[@]}"
