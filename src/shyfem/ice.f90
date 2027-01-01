@@ -79,10 +79,12 @@
 
 	if( nkn == 0 ) return
 
-	allocate(icevars(nvars,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
-	allocate(icethick(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	allocate(icevars(nvars,nkn),icethick(nkn),stat=ierr)
+	if( ierr /= 0 ) then
+	  call scal_error('error stop shyice_model_init: allocation failed',' ')
+	  call scal_error_check
+	  return
+	end if
 
 	icevars = 0.
 	icethick = 0.
@@ -104,6 +106,7 @@
 	implicit none
 
 	logical bicefile
+	logical scal_error_found
 	integer k
 
 	icemod = nint(dgetpar('icemod'))
@@ -114,7 +117,9 @@
 
 	if( idtice > 0 ) then
 	  write(6,*) 'Cannot yet handle idtice /= 0'
-	  stop 'error stop shyice_init: idtice /= 0'
+	  call scal_error('error stop shyice_init: idtice /= 0',' ')
+	  call scal_error_check
+	  return
 	end if
 
 	call meteo_has_ice_file(bicefile)
@@ -122,10 +127,13 @@
 	  write(6,*) 'cannot handle both ice model and ice file'
 	  write(6,*) 'you can either use the ice forcing file'
 	  write(6,*) 'or you can run the ice model'
-	  stop 'error stop shyice_init: not both file and model'
+	  call scal_error('error stop shyice_init: not both file and model',' ')
+	  call scal_error_check
+	  return
 	end if
 
 	call shyice_model_init(nkn)
+	if( scal_error_found() ) return
 	call ice_check_nvars(nvars)
 
 	do k=1,nkn
@@ -367,7 +375,8 @@
      &			,status='unknown',form='formatted',iostat=ios)
 	  if( ios /= 0 ) then
 	    write(6,*) 'error opening file: icethickness.txt'
-	    stop 'error stop: error opening file'
+	    call scal_error('error stop shyice_init_output: error opening file',' ')
+	    call scal_error_check
 	  end if
 	end if
 
