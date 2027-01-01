@@ -94,7 +94,17 @@
 	real 		    :: es,ea,qs,qa,rhoa
 	real 		    :: qe,qh,qb
 
-        if( airp > 10000 ) stop 'error stop heatcoare: p not in mbar'
+	qsens = 0.		!also defined after an error
+	qlat = 0.
+	qlong = 0.
+	evap = 0.
+	cd = 0.
+
+	if( airp > 10000 ) then
+	  call scal_error('error stop heatcoare: p not in mbar',' ')
+	  call scal_error_check
+	  return
+	end if
 
 !       ---------------------------------------------------------
 !       Initialize

@@ -467,7 +467,7 @@
 
 	if( ipoiss < 1 .or. ipoiss > 6 ) then
 	  write(6,*) 'ipoiss = ',ipoiss
-	  stop 'error stop poisson_set_obc'
+	  call shympi_abort_internal('error stop poisson_set_obc: ipoiss must be 1 to 6')
 	end if
 
 	pvar = flag

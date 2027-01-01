@@ -95,7 +95,7 @@
 	real*8 ddt,u_taus,u_taub,z0,ud,vd,aux
 	real*8 z0s,z0b,depth
 
-	if( lmax .gt. nlevdi ) stop 'error stop: nlevdi'
+	if( lmax .gt. nlevdi ) call shympi_abort_internal('error stop gotm: nlevdi')
 
 	lmax1 = lmax - 1
 
@@ -240,7 +240,7 @@
 	real aux
 	real z0,ud,vd,ri
 
-	if( lmax .gt. nlevdi ) stop 'error stop: nlevdi'
+	if( lmax .gt. nlevdi ) call shympi_abort_internal('error stop ma: nlevdi')
 
 	lmax1 = lmax - 1
 

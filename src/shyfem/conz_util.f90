@@ -369,11 +369,11 @@
           end if
 
 	  allocate(tacu(nlvdi,nkn),tmin(nlvdi,nkn),tmax(nlvdi,nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop ts_shell: allocation failed')
 	  allocate(sacu(nlvdi,nkn),smin(nlvdi,nkn),smax(nlvdi,nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop ts_shell: allocation failed')
 	  allocate(raux(nlvdi,nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop ts_shell: allocation failed')
 
 	  call cmed_reset(nr,tacu,tmin,tmax)
 	  call cmed_reset(nr,sacu,smin,smax)

@@ -144,6 +144,7 @@
 	call shyice_model_init(nkn)
 	if( scal_error_found() ) return
 	call ice_check_nvars(nvars)
+	if( scal_error_found() ) return
 
 	do k=1,nkn
 	  call ice_init_vars(icevars(:,k))

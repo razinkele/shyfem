@@ -47,7 +47,7 @@
 	character*132 laux
 	character*132 line(132)
 
-	if( n > 132 ) stop 'error stop coo_show: dimension n'
+	if( n > 132 ) call shympi_abort_internal('error stop csr_show: dimension n')
 
 	call coo_init_line(laux,'.')
 	line = laux
@@ -139,7 +139,7 @@
 	character*132 laux
 	character*132 line(132)
 
-	if( n > 132 ) stop 'error stop coo_show: dimension n'
+	if( n > 132 ) call shympi_abort_internal('error stop coo_show: dimension n')
 
 	call coo_init_line(laux,'.')
 	line = laux

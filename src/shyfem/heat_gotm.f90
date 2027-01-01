@@ -76,7 +76,16 @@
 	real cddrag     !wind drag coefficient [-]
 	real w,airppa
 
-        if( airp > 10000 ) stop 'error stop heatgotm: p not in mbar'
+	qh = 0.		!also defined after an error
+	qe = 0.
+	qb = 0.
+	evap = 0.
+
+	if( airp > 10000 ) then
+	  call scal_error('error stop heatgotm: p not in mbar',' ')
+	  call scal_error_check
+	  return
+	end if
 
 	ihback = 1
 
@@ -154,7 +163,9 @@
       &            *emiss*bolz*(tmp**4)*(0.39-0.056*sqrt(1000*qa))     &    
       &            +4.0*emiss*bolz*(tmp**3)*(sst-airt)
 	else
-	  stop 'error stop: ihback not allowed'
+	  call scal_error('error stop heatgotm: ihback not allowed',' ')
+	  call scal_error_check
+	  return
 	end if
 
 	evap = qe / L

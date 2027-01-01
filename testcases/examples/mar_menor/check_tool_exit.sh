@@ -1312,26 +1312,30 @@ row 1 "total: 0 converted, 12 left for a decision, 0 other stops" python3 "$CES"
 # the files of src/shyfem done so far. Left there: two writes that hold the
 # text (check_partition_quality, lgr_mpi_test_event and tvd_check_error,
 # all exit 33) and
-# the ends of three test routines that nothing calls (test_forcing,
-# check_2id_elements, assert_values)
+# four normal ends: three test routines that nothing calls (test_forcing,
+# check_2id_elements, assert_values) and the end of the poisson case
 mod=()
-for f in arrays baroclinic bcvel bnd_routines bnd_scalar bndo bndo_admin boxes \
-         check closing concentration concentration_omp conz_admin conz_common coo_matrix custom_admin diffusion_admin discharge_flux elems_dealing explicit extra floodfill flux flux_util flxm gotm_aux \
-         heat_admin heat_admin2 heat_areg hydrodynamic ice \
-         initialize intp_tst lagrange_back lagrange_connect lagrange_cont \
-         lagrange_data lagrange_decay lagrange_dif lagrange_flux \
-         lagrange_init lagrange_inout lagrange_larve lagrange_main \
-         lagrange_mpi lagrange_random lagrange_sedim lagrange_stk \
-         lagrange_track lagrange_util lagrange_util_tr lagrange_utils \
-         lagrange_vertical line_admin lnkmpi meteo_forcing mkdistance \
-         mpi_assert \
-         nudge offline_data ous_admin rd_ts residual sedim_admin \
-         sedim_util shyfem_subs stability \
-         sigma_admin simple_sedi simsys_spkaux subset substress tide_utils tidef topological_admin toxical trace \
-         transforms tsfile_admin turbine turbulence_util tvd_admin water_ren_time waves_admin; do
+for f in arrays baroclinic bcvel bnd_routines bnd_scalar bndo bndo_admin \
+        boxes check closing concentration concentration_omp conz_admin \
+        conz_common conz_util coo_matrix coo_util custom_admin \
+        diffusion_admin discharge_flux elems_dealing explicit extra \
+        floodfill flux flux_util flxm gotm_aux heat_admin heat_admin2 \
+        heat_areg heat_coare heat_default heat_gill heat_gotm hydrodynamic \
+        ice icemodel initialize intp_tst kepsilon lagrange_back \
+        lagrange_connect lagrange_cont lagrange_data lagrange_decay \
+        lagrange_dif lagrange_flux lagrange_init lagrange_inout \
+        lagrange_larve lagrange_main lagrange_mpi lagrange_random \
+        lagrange_sedim lagrange_stk lagrange_track lagrange_util \
+        lagrange_util_tr lagrange_utils lagrange_vertical line_admin \
+        lnkmpi meteo_forcing mkdistance mpi_assert nohydro nudge \
+        offline_data ous_admin poisson rd_ts residual sedim_admin \
+        sedim_util shyfem_subs sigma_admin simple_sedi simsys_spkaux \
+        stability suboi subset substress test_zeta tide_utils tidef \
+        topological_admin toxical trace transforms tsfile_admin turbine \
+        turbulence_util tvd_admin water_ren_time waves_admin wetdry; do
   mod+=("$UTL/../shyfem/$f.f90")
 done
-row 1 "total: 0 converted, 3 left for a decision, 3 other stops" python3 "$CES" --check --abort "${mod[@]}"
+row 1 "total: 0 converted, 3 left for a decision, 4 other stops" python3 "$CES" --check --abort "${mod[@]}"
 
 echo "$n rows, $nfail failed"
 verdict $rc
