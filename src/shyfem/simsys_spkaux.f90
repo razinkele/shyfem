@@ -231,9 +231,9 @@
 !---------------------------------------------------------------
 
 	allocate(n2_zeros(0:n_threads-1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_setup_global: allocation failed')
 	allocate(nkns(0:n_threads-1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_setup_global: allocation failed')
 
 	n2zero = mm%n2zero
 	call shympi_gather(n2zero,n2_zeros)
@@ -244,19 +244,19 @@
 	nkn_max = shympi_max(nkn_local)
 
 	allocate(i2coos(n2zero_max,0:n_threads-1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_setup_global: allocation failed')
 	allocate(j2coos(n2zero_max,0:n_threads-1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_setup_global: allocation failed')
 	allocate(ij2coos(n2zero_max,0:n_threads-1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_setup_global: allocation failed')
 	allocate(exchanges(2*nkn_max+n2zero_max,0:n_threads-1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_setup_global: allocation failed')
 	allocate(i2aux(n2zero_max),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_setup_global: allocation failed')
 	allocate(j2aux(n2zero_max),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_setup_global: allocation failed')
 	allocate(ipaux(nkn_max),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_setup_global: allocation failed')
 
 	i2aux = 0
 	j2aux = 0
@@ -287,7 +287,7 @@
 	ngr = mm%ngr_system
 	n2zero_global = mm%n2zero
 	allocate(nodes(ngr+1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_setup_global: allocation failed')
 
 	do id=0,n_threads-1
 	  n2zero = n2_zeros(id)
@@ -303,7 +303,7 @@
             if( j > n ) then
               write(6,*) id,i,ki,kj,n
               write(6,*) nodes(1:n)
-              stop 'error stop system_setup_global_z: internal error (1)'
+              call shympi_abort_internal('error stop system_setup_global: internal error (1)')
             end if
             ipp = ipp0 + j
             if( ipp > n2zero_global .or. &
@@ -313,7 +313,7 @@
               write(6,*) nodes(1:n)
               write(6,*) j,ipp0,ipp,n2zero_global
               write(6,*) mm%i2coo(ipp),mm%j2coo(ipp)
-              stop 'error stop system_setup_global_z: internal error (2)'
+              call shympi_abort_internal('error stop system_setup_global: internal error (2)')
             end if
 	    ij2coos(i,id) = ipp
 	  end do
@@ -360,9 +360,9 @@
 	n2zero = n2zero_max
 
 	allocate(exchange(2*nkn_max+n2zero_max),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_solve_global: allocation failed')
 	allocate(zglobal(nkn_global),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop system_solve_global: allocation failed')
 	zglobal = flag
 
 	!if( shympi_is_master() ) then
@@ -382,12 +382,12 @@
 	if( n > size(mm%rvec2d) ) then
 	  write(6,*) 'dimension error for mm%rvec2d: ' &
      &				,n,size(mm%rvec2d)
-	  stop 'error stop system_solve_global: dimension error'
+	  call shympi_abort_internal('error stop system_solve_global: dimension error')
 	end if
 	if( n2zero > size(mm%c2coo) ) then
 	  write(6,*) 'dimension error for mm%c2coo: ' &
      &				,n2zero,size(mm%c2coo)
-	  stop 'error stop system_solve_global: dimension error'
+	  call shympi_abort_internal('error stop system_solve_global: dimension error')
 	end if
 
 	ipb = 0
@@ -439,7 +439,7 @@
 	if( nkn /= nkn_global .or. any( zglobal == flag ) ) then
 	  nc = count( zglobal == flag )
 	  write(6,*) n2max,nkn,nkn_global,nc
-	  stop 'error stop system_solve_global_z: internal error (1)'
+	  call shympi_abort_internal('error stop system_solve_global: internal error (1)')
 	end if
 
 	call spk_solve_system(g_matrix,.false.,n2max,nkn,zglobal)

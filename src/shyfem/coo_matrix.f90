@@ -94,9 +94,9 @@
 	mm%nt3g(0) = 0
 
 	allocate(nodes(ngr+1),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop coo_init_new: allocation failed')
 	allocate(nlist(0:2*ngr+1,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop coo_init_new: allocation failed')
 	call construct_node_list(nkn,nel,ngr,mm%nen3v_system,nlist)
 
 	do k=1,nkn
@@ -113,7 +113,7 @@
 	  end do
 	  if( i > n ) then
 	    write(6,*) n,k,nodes(1:n)
-	    stop 'error stop coo_init_new: internal error (1)'
+	    call shympi_abort_internal('error stop coo_init_new: internal error (1)')
 	  end if
 	  mm%diag(k) = i
 	end do
@@ -135,7 +135,7 @@
 	    write(6,*) k,n,nlist(0,k)
 	    write(6,*) nodes(1:n)
 	    write(6,*) nlist(1:n,k)
-	    stop 'error stop coo_init_new: internal error (2)'
+	    call shympi_abort_internal('error stop coo_init_new: internal error (2)')
 	  end if
 	 end do
 	end if
@@ -148,7 +148,7 @@
 	n2max = mm%n2max
 	if( n2zero > n2max ) then
 	  write(6,*) 'n2zero,n2max: ',n2zero,n2max
-	  stop 'error stop coo_init_new: internal error (7)'
+	  call shympi_abort_internal('error stop coo_init_new: internal error (7)')
 	end if
 	mm%n2zero = n2zero
 	mm%ijp_ie = 0
@@ -171,12 +171,12 @@
 	      end do
 	      if( m > n ) then
 	        write(6,*) n,kj,nodes(1:n)
-	        stop 'error stop coo_init_new: internal error (2)'
+	        call shympi_abort_internal('error stop coo_init_new: internal error (6)')
 	      end if
 	      ipp = ipp0 + m
 	      if( ipp > n2zero ) then
 	        write(6,*) ipp,n2zero,i,j,ki,kj,n,m,nodes(1:n)
-	        stop 'error stop coo_init_new: internal error (3)'
+	        call shympi_abort_internal('error stop coo_init_new: internal error (3)')
 	      end if
 	      mm%ijp_ie(i,j,ie) = ipp
 	      mm%i2coo(ipp) = ki			!row
@@ -196,7 +196,7 @@
 	n3zero = (mm%ntg(nkn)-nkn)*nlv + nkn*(2+3*nlv)	!BUG $NONHYDRO
 	if( n3zero /= mm%nt3g(nkn) .or. n3zero > n3max ) then
 	  write(6,*) n3zero,mm%nt3g(nkn),n3max
-	  stop 'error stop coo_init_new: internal error (5)'
+	  call shympi_abort_internal('error stop coo_init_new: internal error (5)')
 	end if
 	mm%n3zero = n3zero
 
@@ -216,7 +216,7 @@
 		ipp = loccoo3d(i,j,kn,l,ie)
 	        if( ipp > n3max .or. ipp < 0 ) then
 	          write(6,*) ipp,n3zero
-	          stop 'error stop coo_init_new: internal error (4)'
+	          call shympi_abort_internal('error stop coo_init_new: internal error (4)')
 	        end if
 	        kic = (ki-1)*(nlv+2) + l + 1
 	        kjc = (kj-1)*(nlv+2) + l + 1
@@ -368,7 +368,7 @@
 	  n = nlist(0,k) + 1
 	  if( n > 2*ngr+1 ) then
 	    write(6,*) 'internal error: n,ngr: ',n,ngr
-	    stop 'error stop construct_node_list: n > 2*ngr+1'
+	    call shympi_abort_internal('error stop construct_node_list: n > 2*ngr+1')
 	  end if
 	  nlist(n,k) = k
 	  nlist(0,k) = n
@@ -391,7 +391,7 @@
 	  n = ip
 	  if( n > ngr+1 ) then
 	    write(6,*) 'internal error: n,ngr: ',n,ngr
-	    stop 'error stop construct_node_list: n > ngr+1'
+	    call shympi_abort_internal('error stop construct_node_list: n > ngr+1')
 	  end if
 	  nlist(0,k) = n
 	  nlist(1:n,k) = nodes(1:n)
@@ -441,7 +441,7 @@
 
 	if( n .gt. ndim) then
 	  write(6,*) 'nnot0,ndim: ',nnot0,ndim
-	  stop 'error stop coo_init: ndim'
+	  call shympi_abort_internal('error stop coo_init: ndim')
 	end if
 
 	nnot0 = n
@@ -508,7 +508,7 @@
 	    	    !write(6,*) 'ggg: ',m,k,n
 		    if( iijp(-m,k+m) .eq. 0 ) then !check symmetric element
 			    write(6,*) m,k,nn,n,iijp(-m,k+m)
-			    stop 'error stop coo_debug: internal error (7)'
+			    call shympi_abort_internal('error stop coo_debug: internal error (7)')
 		    end if
 	    end if
 	  end do
@@ -516,7 +516,7 @@
 
 	if( nn .ne. nmax ) then
 		write(6,*) 'coo_debug: ',nmax,nn
-		stop 'error stop coo_debug: nn /= nmax'
+		call shympi_abort_internal('error stop coo_debug: nn /= nmax')
 	end if
 
 	write(6,*) 'coo_debug: ',nmax,nn
@@ -559,7 +559,7 @@
 	        write(6,*) n,k,m
 	        write(6,*) i,ip(n)
 	        write(6,*) j,jp(n)
-	        stop 'error stop coo_check: internal error'
+	        call shympi_abort_internal('error stop coo_check: internal error')
 	      end if
 	    end if
 	  end do
@@ -606,7 +606,7 @@
 	  else						!not possible
 	    write(6,*) k1,k2,idk,n
 	    write(6,*) 'internal error: ',ip1,ip2
-	    stop 'error stop coo_insert: internal error (1)'
+	    call shympi_abort_internal('error stop coo_init_insert: internal error (1)')
 	  end if
 	else				!on diagonal
 	  !write(6,*) k1,k2,idk,n
@@ -636,7 +636,7 @@
 
 	integer ip,loccoo1
 
-	stop 'error stop loccoo: do not call'
+	call shympi_abort_internal('error stop loccoo: do not call')
 
 	!loccoo = ijp(i-j,j)
 	!ip = j*(2*mmbw)+i-mmbw
