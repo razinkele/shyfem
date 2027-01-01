@@ -327,7 +327,7 @@
 	    do ii=1,3
 	      write(6,*) (bc(iii,ii),iii=1,3)
 	    end do
-	    stop 'error stop diffweight: error in matrix'
+	    call shympi_abort_internal('error stop diffweight: error in matrix')
 	  end if
 
 	  !bdebug = ie .eq. 100 .or. ie .eq. 101
@@ -565,7 +565,7 @@
         if( idhtyp .eq. 1 ) then
           if( dhlen .le. 0. ) then
             write(6,*) 'dhlen = ',dhlen
-            stop 'error stop diff_h_set: dhlen not allowed'
+            call shympi_abort_internal('error stop set_diffusivity: dhlen not allowed')
           end if
           alpha = 1. / ( dhlen**(4./3.) )
         end if
@@ -597,7 +597,7 @@
           write(6,*) 'Horizontal diffusion coefficient too high'
           write(6,*) '  ahmax,parmax,ahmax*parmax '
           write(6,*) ahmax,parmax,ahmax*parmax
-          stop 'error stop diff_h_set: Horizontal diffusion'
+          call shympi_abort_internal('error stop set_diffusivity: Horizontal diffusion too high')
         end if
 
         icall = -1
@@ -753,7 +753,7 @@
 	distance(x1,y1,x2,y2) = sqrt((x1-x2)**2+(y1-y2)**2)
 
 	if( shympi_is_parallel() ) then
-	  stop 'error stop green: not ready for mpi'
+	  call shympi_abort_internal('error stop green: not ready for mpi')
 	end if
 
 !------------------------------------------------------------

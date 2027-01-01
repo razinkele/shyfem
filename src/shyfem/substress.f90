@@ -66,7 +66,7 @@
         if( nkn > 0 ) then
           if( nkn == 0 ) then
             write(6,*) 'nkn: ',nkn
-            stop 'error stop mod_bstress_init: incompatible parameters'
+            call shympi_abort_internal('error stop mod_bstress_init: incompatible parameters')
           end if
         end if
 
@@ -79,7 +79,7 @@
         if( nkn == 0 ) return
 
         allocate(taubot(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_bstress_init: allocation failed')
 
         taubot = 0.
 
@@ -164,9 +164,9 @@
         real 				:: tc,tw,tm
 
         allocate(taucur(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop bottom_stress: allocation failed')
         allocate(tauwav(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop bottom_stress: allocation failed')
 
         call current_bottom_stress(taucur)
         call wave_bottom_stress(tauwav)
@@ -213,7 +213,7 @@
         real, allocatable	:: aux(:)
 
 	allocate(aux(nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop current_bottom_stress: allocation failed')
 
         call bottom_friction    !bottom stress on elements (bnstressv)
 

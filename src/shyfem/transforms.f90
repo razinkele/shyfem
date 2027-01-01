@@ -113,7 +113,7 @@
 
 	if( .not. mod_layer_thickness_is_initialized() ) then
 	  write(6,*) 'layer thickness is not initialized'
-	  stop 'error stop ttov: no layerthickness'
+	  call shympi_abort_internal('error stop ttov: no layerthickness')
 	end if
 
 	ulnv = 0.
@@ -243,7 +243,7 @@
 	real, allocatable :: vv(:,:)
 
 	allocate(vv(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop uvtopr: allocation failed')
 	uprv = 0.
 	vprv = 0.
 	vv   = 0.
@@ -447,7 +447,7 @@
 	  write(6,*) 'increase the layer thickness of the first layer.'
 	  write(6,*) 'In the second case look for the causes of the'
 	  write(6,*) 'instability and maybe reduce the time step.'
-	  stop 'error stop check_volume: negative volume'
+	  call shympi_abort_internal('error stop check_volume: negative volume')
 	end if
 
 	end
@@ -775,7 +775,7 @@
 	else if( mode .eq. 1 ) then
 	  rinit = -1.e+30
 	else
-	  stop 'error stop e2n3d_minmax: unknown mode'
+	  call shympi_abort_internal('error stop e2n3d_minmax: unknown mode')
 	end if
 
         nov = rinit
