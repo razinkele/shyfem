@@ -337,7 +337,7 @@ def abort_calls(masked):
     out, depth, inside = [], 0, False
     for m in masked:
         begins = {c.start() for c in
-                  re.finditer(r"\bcall\s+(?:%s)\s*(?=\()" % ABORTS, m, re.I)}
+                  re.finditer(r"\bcall\s+(?:%s)\s*(?=\(|&\s*$)" % ABORTS, m, re.I)}
         flags = []
         for i, ch in enumerate(m):
             if i in begins and not inside:

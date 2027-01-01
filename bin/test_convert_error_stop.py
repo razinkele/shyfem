@@ -589,6 +589,10 @@ class T(unittest.TestCase):
         self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 1)
         p = self.w("d.f90", "subroutine s\n\tcall shympi_abort_internal( &\n! (a comment\n     &\t'error stop s: x')\nend\n")
         self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], 0)
+        # the line may also end before the bracket; text after the call is still listed
+        for tail, want in (("", 0), ("; write(6,*) 'error stop s: y'", 1)):
+            p = self.w("g.f90", "subroutine s\n\tcall shympi_abort_internal &\n     &\t('error stop s: x')" + tail + "\nend\n")
+            self.assertEqual(run("--abort", "--check", p, cwd=self.d.name)[0], want)
         # lgr_internal_error (the particle loop) ends in the same abort
         t = "subroutine s\n\tcall lgr_internal_error( &\n     &\t'error stop s: x')\nend\n"
         p = self.w("e.f90", t)
