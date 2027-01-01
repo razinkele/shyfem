@@ -109,7 +109,7 @@
         if( ncs > 0 .or. nkn > 0 .or. nlv > 0 ) then
           if( ncs == 0 .or. nkn == 0 .or. nlv == 0 ) then
             write(6,*) 'ncs,nkn,nlv: ',ncs,nkn,nlv
-            stop 'error stop mod_conz_init: incompatible parameters'
+            call shympi_abort_internal('error stop mod_conz_init: incompatible parameters')
           end if
         end if
 
@@ -127,20 +127,20 @@
         if( nkn == 0 ) return
 
         allocate(conzv(nlv,nkn,ncs),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_conz_init: allocation failed')
         allocate(cnv(nlv,nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop mod_conz_init: allocation failed')
 
 	cnv = 0.
 	conzv = 0.
 
 	if( baccum ) then
           allocate(conz_aver(nlv,nkn,ncs),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop mod_conz_init: allocation failed')
           allocate(conz_min(nlv,nkn,ncs),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop mod_conz_init: allocation failed')
           allocate(conz_max(nlv,nkn,ncs),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop mod_conz_init: allocation failed')
 	end if
 
         end subroutine mod_conz_init
@@ -244,7 +244,7 @@
           !read(iunit) (((conzv(l,k,i),l=1,nlv),k=1,nkn),i=1,ic)
 	  if( nvers_rst < 16 ) then	!hack for compatibility
 	    allocate(conz_aux(nlv_global,nkn_global,ic),stat=ierr)
-	    if( ierr /= 0 ) stop 'error stop: allocation failed'
+	    if( ierr /= 0 ) call shympi_abort_internal('error stop read_restart_conz: allocation failed')
 	    read(iunit) conz_aux
 	    do i=1,ic
 	      call shympi_g2l_array(conz_aux(:,:,i),conzv(:,:,i))

@@ -171,7 +171,7 @@
 	call get_act_dtime(dtime)
 	nvar = iconz
 	allocate(tauv(nvar),cdefs(nvar),massv(nvar),wsettlv(nvar),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop tracer_init: allocation failed')
 	cdefs = cref
 
 	call set_var_array('wsettl',nvar,wsettlv)
@@ -195,7 +195,7 @@
 	  write(6,*) 'no decay for tracer used'
 	else if( idecay < 0 .or. idecay > 2 ) then 
 	  write(6,*) 'no such option for decay: idecay = ',idecay
-	  stop 'error stop tracer_init: no such option'
+	  call shympi_abort_internal('error stop tracer_init: no such option')
 	else
 	  write(6,*) 'decay for tracer used'
           write(6,*) 'idecay = ',idecay
@@ -234,7 +234,7 @@
 
         nbc = nbnds()
         allocate(idconz(nbc),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop tracer_init: allocation failed')
         idconz = 0
 
 	call get_first_dtime(dtime0)
@@ -272,10 +272,10 @@
 	  write(6,*) 'size should be 1 or ',nvar
 	  write(6,*) 'size from STR file is ',n
 	  allocate(aux(n),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop set_var_array: allocation failed')
 	  call para_get_array_value(name,n,n,aux)
           write(6,*) aux
-	  stop 'error stop set_var_array: wrong array size'
+	  call shympi_abort_internal('error stop set_var_array: wrong array size')
 	end if
 
 	call para_get_array_value(name,nvar,n,array)
@@ -368,7 +368,7 @@
 	if( iconz < 0 ) return
 
 	call is_time_first(bfirst)
-	if( bfirst ) stop 'tracer_compute_single: internal error'
+	if( bfirst ) call shympi_abort_internal('error stop tracer_compute_single: internal error')
 
 !-------------------------------------------------------------
 ! normal call
@@ -446,7 +446,7 @@
 	if( iconz < 0 ) return
 
 	call is_time_first(bfirst)
-	if( bfirst ) stop 'tracer_compute_multi: internal error'
+	if( bfirst ) call shympi_abort_internal('error stop tracer_compute_multi: internal error')
 
 !-------------------------------------------------------------
 ! normal call
@@ -567,7 +567,7 @@
 	    if( baccum ) then
 	      call tracer_accum_aver
 	      allocate(caux2d(nlvdi,nkn),stat=ierr)
-	      if( ierr /= 0 ) stop 'error stop: allocation failed'
+	      if( ierr /= 0 ) call shympi_abort_internal('error stop tracer_write: allocation failed')
 	      caux2d = conz_min(:,:,1)
 	      call shy_write_scalar_record(id,dtime,idc,nlvdi &
      &						,caux2d)
@@ -605,7 +605,7 @@
 	if( iconz == 1 ) then
 	  if( iprogr .gt. 0 ) then
 	   if( mod(icall_conz,iprogr) .eq. 0 ) then
-	    stop 'error stop tracer_write: iprogr not supported'
+	    call shympi_abort_internal('error stop tracer_write: iprogr not supported')
 	    !call extract_level(nlvdi,nkn,level,cnv,v1v)
 	    !call wrnos2d_index(it,icall_conz,'conz','concentration',v1v)
 	   end if

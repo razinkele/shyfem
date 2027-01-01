@@ -1,0 +1,6 @@
+# decisions for bin/convert_error_stop.py --abort on concentration.f90,
+# conz_common.f90 and conz_admin.f90 of src/shyfem at e6e59adf (line numbers
+# of the original files), #338. shympi_abort_internal (exit 33). No stop is
+# left. Both are errors whose text lacked "error stop".
+conz_admin.f90:371    tracer_compute_single|internal error
+conz_admin.f90:449    tracer_compute_multi|internal error
