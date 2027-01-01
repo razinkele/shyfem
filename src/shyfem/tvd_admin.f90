@@ -382,7 +382,7 @@
         integer ii,j,k,in
 	integer, save :: itot = 0
 	integer, save :: itot2 = 0
-        integer ienew,ienew2,ieq
+        integer ienew,ienew2
 	real x,y
 	real r
 
@@ -424,10 +424,7 @@
 	    x = xu
 	    y = yu
 
-	    call quad_tree_search(x,y,ieq)
-	    ienew = ieq
-	    !call find_unique_element(x,y,ienew)
-	    if( ienew /= ieq ) stop 'error stop tvd_upwind_init_elem: ie/=ieq'
+	    call quad_tree_search(x,y,ienew)
 	    !call find_close_elem(ie,x,y,ienew)		!TVD_OLD
 
             xtvdup(j,ii,ie) = x
@@ -450,10 +447,7 @@
 	    x = xu
 	    y = yu
 
-	    call quad_tree_search(x,y,ieq)
-	    ienew = ieq
-	    !call find_unique_element(x,y,ienew)
-	    if( ienew /= ieq ) stop 'error stop tvd_upwind_init_elem: ie/=ieq'
+	    call quad_tree_search(x,y,ienew)
 	    !call find_close_elem(ie,x,y,ienew)		!TVD_OLD
 
             xtvdup(j,ii,ie) = x
@@ -1176,7 +1170,7 @@
 	open(iu,file=file,status='unknown',form='formatted',iostat=ios)
 	if( ios /= 0 ) then
 	  write(6,*) 'error opening file: ',trim(file)
-	  stop 'error stop: error opening file'
+	  call shympi_abort_internal('error stop write_debug_grid: error opening file')
 	end if
 
 	node = 0
@@ -1185,7 +1179,7 @@
 	  ie_ext = ielems(i)
 	  ie_int = ieint(ie_ext)
 	  ie_int = ie_ext
-	  if( ie_int == 0 ) stop 'error stop write_debug_grid: no internal'
+	  if( ie_int == 0 ) call shympi_abort_internal('error stop write_debug_grid: no internal')
 	  do ii=1,3
 	    node = node + 1
 	    ies(ii) = node

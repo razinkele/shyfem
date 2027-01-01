@@ -656,7 +656,7 @@
 
         real p,taux,es,e,lne,gamma,delta,ed,w,ws
 
-	if( pp < 800 .or. pp > 1200 ) call error_stop('sh2rh','pressure')
+	if( pp < 800 .or. pp > 1200 ) call error_stop('rh2sh','pressure')
 
 	p = 101.3
 	p = pp / 10.

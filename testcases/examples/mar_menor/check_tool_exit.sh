@@ -1310,7 +1310,8 @@ row 0 "$none" python3 "$CES" --check --abort "$UTL"/modules/*.f90
 # of these routines; a new stop changes one of the three numbers
 row 1 "total: 0 converted, 12 left for a decision, 0 other stops" python3 "$CES" --check --abort "$UTL"/shympi/*.f90
 # the files of src/shyfem done so far. Left there: two writes that hold the
-# text (check_partition_quality and lgr_mpi_test_event, both exit 33) and
+# text (check_partition_quality, lgr_mpi_test_event and tvd_check_error,
+# all exit 33) and
 # the ends of three test routines that nothing calls (test_forcing,
 # check_2id_elements, assert_values)
 mod=()
@@ -1326,11 +1327,11 @@ for f in arrays baroclinic bcvel bnd_routines bnd_scalar bndo bndo_admin boxes \
          mpi_assert \
          nudge offline_data ous_admin rd_ts residual sedim_admin \
          sedim_util shyfem_subs stability \
-         sigma_admin simple_sedi simsys_spkaux subset tide_utils tidef topological_admin \
-         tsfile_admin water_ren_time waves_admin; do
+         sigma_admin simple_sedi simsys_spkaux subset tide_utils tidef topological_admin trace \
+         tsfile_admin tvd_admin water_ren_time waves_admin; do
   mod+=("$UTL/../shyfem/$f.f90")
 done
-row 1 "total: 0 converted, 2 left for a decision, 3 other stops" python3 "$CES" --check --abort "${mod[@]}"
+row 1 "total: 0 converted, 3 left for a decision, 3 other stops" python3 "$CES" --check --abort "${mod[@]}"
 
 echo "$n rows, $nfail failed"
 verdict $rc
