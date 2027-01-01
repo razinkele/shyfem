@@ -309,7 +309,11 @@
 
 	allocate(r3v(nlvdi,nkn),load(nlvdi,nkn),cobs(nlvdi,nkn), &
      &		rtauv(nlvdi,nkn),wsinkv(0:nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) call shympi_abort_internal('error stop scal_adv: allocation failed')
+	if( ierr /= 0 ) then
+	  call scal_error('error stop scal_adv: allocation failed',' ')
+	  call scal_error_check
+	  return
+	end if
 
 	robs = 0.
 	rload = 0.
@@ -396,10 +400,12 @@
         integer iwhat,ichanm
 	character*10 whatvar,whataux
 
-	allocate(r3v(nlvdi,nkn),load(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) call shympi_abort_internal('error stop scal_adv_nudge: allocation failed')
-	allocate(wsinkv(0:nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) call shympi_abort_internal('error stop scal_adv_nudge: allocation failed')
+	allocate(r3v(nlvdi,nkn),load(nlvdi,nkn),wsinkv(0:nlvdi,nkn),stat=ierr)
+	if( ierr /= 0 ) then
+	  call scal_error('error stop scal_adv_nudge: allocation failed',' ')
+	  call scal_error_check
+	  return
+	end if
 
 	rload = 0.
 	r3v = 0.
@@ -482,7 +488,11 @@
 	character*20 whatvar,whataux
 
 	allocate(r3v(nlvdi,nkn),cobs(nlvdi,nkn),rtauv(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) call shympi_abort_internal('error stop scal_adv_fact: allocation failed')
+	if( ierr /= 0 ) then
+	  call scal_error('error stop scal_adv_fact: allocation failed',' ')
+	  call scal_error_check
+	  return
+	end if
 
 	robs = 0.
 	r3v = 0.
@@ -621,6 +631,7 @@
 	character*20 aline
 ! function
 	integer ipint
+	logical scal_error_found
 
 !-------------------------------------------------------------
 ! start of routine
@@ -645,12 +656,16 @@
 	btvddebug = .true.
 	btvddebug = btvddebug .and. btvd2
 
-	allocate(saux(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) call shympi_abort_internal('error stop scal3sh: allocation failed')
-	allocate(sbflux(nlvddi,nkn),sbconz(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) call shympi_abort_internal('error stop scal3sh: allocation failed')
-	allocate(gradxv(nlvddi,nkn),gradyv(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) call shympi_abort_internal('error stop scal3sh: allocation failed')
+!	an error is recorded, not stopped on, as this may run in a task of
+!	any thread: the main thread ends the run (scal_error_check)
+
+	allocate(saux(nlvddi,nkn),sbflux(nlvddi,nkn),sbconz(nlvddi,nkn), &
+     &		gradxv(nlvddi,nkn),gradyv(nlvddi,nkn),stat=ierr)
+	if( ierr /= 0 ) then
+	  call scal_error('error stop scal3sh: allocation failed',' ')
+	  call scal_error_check
+	  return
+	end if
 
 	saux = 0.
 	sbflux = 0.
@@ -680,6 +695,7 @@
 	saux = 0.
 	call scalar_stability(dt,robs,rtauv,wsinkl,wsinkv,rkpar, &
      &					sindex,istot,saux)
+	if( scal_error_found() ) return		!no valid istot
 
 !$OMP CRITICAL
 	if(shympi_is_master()) then
@@ -688,10 +704,18 @@
 !$OMP END CRITICAL
 
         if( istot .gt. istot_max ) then
-	    call scalar_info_stability(dt,robs,rtauv,wsinkl,wsinkv &
+!	    only the first transport reports: all of them would open the
+!	    same file (sta)
+!$OMP CRITICAL (scal_istot_report)
+	    if( .not. scal_error_found() ) then
+	      call scalar_info_stability(dt,robs,rtauv,wsinkl,wsinkv &
      &				,rkpar,sindex,istot,saux)
-            write(6,*) 'istot  = ',istot,'   sindex = ',sindex
-            call shympi_abort_internal('error stop scal3sh: istot index too high')
+              write(6,*) 'istot  = ',istot,'   sindex = ',sindex
+              call scal_error('error stop scal3sh: istot index too high',' ')
+	    end if
+!$OMP END CRITICAL (scal_istot_report)
+	    call scal_error_check
+	    return
         end if
 
 !-------------------------------------------------------------
@@ -778,6 +802,8 @@
 	  call assert_min_max_property(cnv,saux,sbconz,gradxv,gradyv,eps)
 
 	  call limit_scalar(what,dtstep,cnv)
+
+	  if( scal_error_found() ) return	!of this or another transport
 
           call shympi_exchange_3d_node(cnv)
           call bndo_setbc(what,nlvddi,cnv,rcv,uprv,vprv)
@@ -1764,21 +1790,28 @@
 	logical is_zeta_bound,openmp_in_parallel,openmp_is_master
 	logical has_output_d,next_output_d
 
-        if(nlv.ne.nlev) call shympi_abort_internal('error stop conzstab: nlv/=nlev')
+	sindex = 0.		!also defined after an error
+	saux = 0.
+
+        if(nlv.ne.nlev) then
+	  call scal_error('error stop conzstab: nlv/=nlev',' ')
+	  call scal_error_check
+	  return
+	end if
 
 !------------------------------------------------------------
 ! big work arrays (per-call: conzstab runs concurrently from OMP tasks,
 ! so these must NOT be save/shared - see 2026-07-18 review N10)
 !------------------------------------------------------------
 
-	allocate(cn(nlvddi,nkn),co(nlvddi,nkn),cdiag(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) call shympi_abort_internal('error stop conzstab: allocation failed')
-	allocate(clow(nlvddi,nkn),chigh(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) call shympi_abort_internal('error stop conzstab: allocation failed')
-	allocate(cwrite(nlvddi,nkn),c2write(nkn),stat=ierr)
-	if( ierr /= 0 ) call shympi_abort_internal('error stop conzstab: allocation failed')
-
-	saux = 0.
+	allocate(cn(nlvddi,nkn),co(nlvddi,nkn),cdiag(nlvddi,nkn), &
+     &		clow(nlvddi,nkn),chigh(nlvddi,nkn), &
+     &		cwrite(nlvddi,nkn),c2write(nkn),stat=ierr)
+	if( ierr /= 0 ) then
+	  call scal_error('error stop conzstab: allocation failed',' ')
+	  call scal_error_check
+	  return
+	end if
 
 !-----------------------------------------------------------------
 ! global initialization
@@ -2404,7 +2437,8 @@
 	  end if
 	  !write(94,*) 'min/max error violated: ',aline,ierr,dmax,drmax
 	  if( bstop ) then
-	    call shympi_abort_internal('error stop assert_min_max_property: violation')
+	    call scal_error('error stop assert_min_max_property: violation',' ')
+	    call scal_error_check
 	  end if
 	end if
 
@@ -2481,14 +2515,21 @@
 	real limit0,limit1
 	integer ic,ierr
 	real thresh
+	logical scal_error_found
+
+!	after an error icall is 1 too: the limits are then not used, as
+!	scal_error_found is true from there on
 
 !$OMP CRITICAL (limit_scalar_init)
 	if( icall == 0 ) then
 
+	  icall = 1
 	  bwrite = ( iu > 0 )
 
 	  allocate(mask(nlvdi,nkn),stat=ierr)
-	  if( ierr /= 0 ) call shympi_abort_internal('error stop limit_scalar: allocation failed')
+	  if( ierr /= 0 ) then
+	    call scal_error('error stop limit_scalar: allocation failed',' ')
+	  end if
 
 	  btlimit0 = .false.
 	  btlimit1 = .false.
@@ -2522,10 +2563,11 @@
 	    write(6,*) 'tlimit: ',tlimit0,tlimit1
 	    write(6,*) 'slimit: ',slimit0,slimit1
 	    write(6,*) 'climit: ',climit0,climit1
-	    call shympi_abort_internal('error stop limit_scalar: invalid limiter range')
+	    call scal_error('error stop limit_scalar: invalid limiter range',' ')
+	  else
+	    write(6,*) 'limiting scalars has been set up'
 	  end if
-	  
-	  write(6,*) 'limiting scalars has been set up'
+
 	  if( btlimit0 ) write(6,*) 'limiting min temp: ',tlimit0
 	  if( btlimit1 ) write(6,*) 'limiting max temp: ',tlimit1
 	  if( bslimit0 ) write(6,*) 'limiting min salt: ',slimit0
@@ -2533,9 +2575,11 @@
 	  if( bclimit0 ) write(6,*) 'limiting min conz: ',climit0
 	  if( bclimit1 ) write(6,*) 'limiting max conz: ',climit1
 
-	  icall = 1
 	end if
 !$OMP END CRITICAL (limit_scalar_init)
+
+	call scal_error_check
+	if( scal_error_found() ) return
 
 	if( what == 'temp' ) then
 	  !write(6,*) 'limiting temp: ',tlimit0,tlimit1

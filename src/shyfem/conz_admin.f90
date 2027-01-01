@@ -368,7 +368,11 @@
 	if( iconz < 0 ) return
 
 	call is_time_first(bfirst)
-	if( bfirst ) call shympi_abort_internal('error stop tracer_compute_single: internal error')
+	if( bfirst ) then
+	  call scal_error('error stop tracer_compute_single: internal error',' ')
+	  call scal_error_check
+	  return
+	end if
 
 !-------------------------------------------------------------
 ! normal call
@@ -446,7 +450,11 @@
 	if( iconz < 0 ) return
 
 	call is_time_first(bfirst)
-	if( bfirst ) call shympi_abort_internal('error stop tracer_compute_multi: internal error')
+	if( bfirst ) then
+	  call scal_error('error stop tracer_compute_multi: internal error',' ')
+	  call scal_error_check
+	  return
+	end if
 
 !-------------------------------------------------------------
 ! normal call
