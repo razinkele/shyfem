@@ -456,7 +456,7 @@
 	if ( isolp .eq. 1 ) then
           if( iwtyp < 1 .or. iwtyp > 10 ) then
             write(6,*) 'not valid value for iwtyp = ',iwtyp-1
-            write(6,*) 'use values from 0 (Jrv t-I) to 10 (Jrv t-9)'
+            write(6,*) 'use values from 0 (Jrv t-I) to 9 (Jrv t-9)'
             call scal_error('error stop qflux3d: iwtyp',' ')
             call scal_error_check
             return
