@@ -50,6 +50,14 @@
 # acknowledges the switches it was given ("ghost check of the output
 # gathers is on", "test hook SHYFEM_GHOST_DESYNC").
 #
+# Each process writes its stdout to a file of its own, rank.PID in the
+# folder of the run (as in check_str_errors.sh); run.log is made of these
+# files, one after the other, and mpirun.log has the stderr of the
+# processes and the messages of mpirun.
+# In the joint stdout that mpirun writes, the output of another process
+# can stand in the middle of a GHOST CHECK line, which failed right
+# builds at random (#620).
+#
 # Usage:  ./check_ghost_gather_mpi.sh [NP]
 # Needs shyfem, shypre, mpirun and python3 on PATH (an OpenMPI build).
 # Works in a folder made with mktemp -d under ${TMPDIR:-/tmp} (the basins
@@ -131,10 +139,12 @@ run() {  # CASE MODE (clean | desync)
   mkdir "$d" && ln -s ../GRID "$d/GRID" && ln -s "$HERE/INPUT" "$d/INPUT" && cp "$P/$1.str" "$d/" || return 1
   [ "$2" = desync ] && hook=1
   ( cd "$d" && SHYFEM_GHOST_CHECK=1 SHYFEM_GHOST_DESYNC="$hook" timeout 600 nice -n 10 \
-      mpirun --oversubscribe -np "$NP" shyfem "$1.str" < /dev/null > run.log 2>&1 )
+      mpirun --oversubscribe -np "$NP" sh -c 'exec shyfem "$1" > "rank.$$"' sh "$1.str" \
+      < /dev/null > mpirun.log 2>&1 )
   r=$?
+  cat "$d"/rank.* > "$d/run.log"
   if [ "$r" != 0 ] || ! grep -q "simulation end" "$d/run.log"; then
-    tail -3 "$d/run.log"; echo "  exit code $r"; return 1
+    tail -3 "$d/run.log"; tail -5 "$d/mpirun.log"; echo "  exit code $r"; return 1
   fi
   if ! ranks_ok "$d/run.log" "$NP"; then
     echo "  the log does not show $NP MPI processes: $(grep -c 'shympi initialized:' "$d/run.log") 'shympi initialized:' lines ($d/run.log)"
