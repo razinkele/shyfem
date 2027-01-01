@@ -1314,9 +1314,9 @@ row 1 "total: 0 converted, 12 left for a decision, 0 other stops" python3 "$CES"
 # the ends of three test routines that nothing calls (test_forcing,
 # check_2id_elements, assert_values)
 mod=()
-for f in arrays bcvel bnd_routines bnd_scalar bndo bndo_admin boxes \
+for f in arrays baroclinic bcvel bnd_routines bnd_scalar bndo bndo_admin boxes \
          check closing concentration concentration_omp conz_admin conz_common coo_matrix custom_admin discharge_flux elems_dealing explicit extra floodfill flux flux_util flxm \
-         heat_admin heat_admin2 \
+         heat_admin heat_admin2 heat_areg ice \
          initialize intp_tst lagrange_back lagrange_connect lagrange_cont \
          lagrange_data lagrange_decay lagrange_dif lagrange_flux \
          lagrange_init lagrange_inout lagrange_larve lagrange_main \

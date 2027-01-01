@@ -74,7 +74,16 @@
 	real sst,tair,rhnow,speed,cldnow
         real qsw,qbw,ha,elat,qsurf,evap1
 
-	if( p > 10000 ) stop 'error stop heatareg: p not in mbar'
+	qsens = 0.		!also defined after an error
+	qlat = 0.
+	qlong = 0.
+	evap = 0.
+
+	if( p > 10000 ) then
+	  call scal_error('error stop heatareg: p not in mbar',' ')
+	  call scal_error_check
+	  return
+	end if
 
 ! qsw,qsurf,evap1 are dummy variables
 
@@ -140,7 +149,16 @@
 	bignami=.false.
 	may=.true.
 
-	if( p > 10000 ) stop 'error stop heatpom: p not in mbar'
+	qsens = 0.		!also defined after an error
+	qlat = 0.
+	qlong = 0.
+	evap = 0.
+
+	if( p > 10000 ) then
+	  call scal_error('error stop heatpom: p not in mbar',' ')
+	  call scal_error_check
+	  return
+	end if
 
 !	------------------------------------------------
 !	initialization
@@ -212,7 +230,9 @@
 	  qlong=0.98*bolz*thetas**4-bolz*theta4*(0.653+0.00535*e)*     &    
       &	  (1+0.1762*cc*cc)
 	else
-	  stop 'error stop heatpom: must choose either may or bignami'
+	  call scal_error('error stop heatpom: must choose either may or bignami',' ')
+	  call scal_error_check
+	  return
      	endif
 
 !	------------------------------------------------

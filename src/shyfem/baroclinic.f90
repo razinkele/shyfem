@@ -200,6 +200,11 @@
 !
 ! mode : =0 initialize  >0 normal call
 !
+! the initialization runs on the main thread, where an error ends the run
+! at once (shympi_abort_internal); the normal call runs in an OpenMP task of
+! any thread, where it is recorded and the main thread ends the run
+! (scal_error, scal_error_check)
+!
 	use mod_layer_thickness
 	use mod_ts
 	use mod_diff_visc_fric
@@ -265,6 +270,7 @@
 	integer nbnds
 	logical rst_use_restart
 	logical has_output_d,next_output_d
+	logical scal_error_found
 
 	integer tid
 	!integer openmp_get_thread_num
@@ -374,10 +380,10 @@
 		call trace_point('initalizing OBC of S/T')
 
 		nbc = nbnds()
-		allocate(idtemp(nbc),stat=ierr)
-		if( ierr /= 0 ) stop 'error stop: allocation failed'
-		allocate(idsalt(nbc),stat=ierr)
-		if( ierr /= 0 ) stop 'error stop: allocation failed'
+		allocate(idtemp(nbc),idsalt(nbc),stat=ierr)
+		if( ierr /= 0 ) then
+		  call shympi_abort_internal('error stop barocl: allocation failed')
+		end if
 		idtemp = 0
 		idsalt = 0
 
@@ -448,6 +454,7 @@
 
 	if( bdiag ) then
 	  call ts_diag(dtime,nlvdi,nlv,nkn,tempv,saltv)
+	  if( scal_error_found() ) return
 	else if( bobs ) then
 	  call ts_nudge(dtime,nlvdi,nlv,nkn,tobsv,sobsv,ttauv,stauv)
 	end if
@@ -545,10 +552,16 @@
 !----------------------------------------------------------
 
 	call ts_dia('normal before rhoset_shell')
+	if( scal_error_found() ) return
 	allocate(rho_aux1(nlvdi,nkn),rho_aux2(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) then
+	  call scal_error('error stop barocl: allocation failed',' ')
+	  call scal_error_check
+	  return
+	end if
 	rho_aux1 = rhov
 	call rhoset1
+	if( scal_error_found() ) return
 	rho_aux2 = rhov
 	rhov = rho_aux1
 	call rhoset_shell(1)
@@ -851,7 +864,9 @@
 	    do l=1,lmax
 	      write(6,*) l,saltv(l,k),tempv(l,k),rhov(l,k)
 	    end do
-	    stop 'error stop rhoset1: too many iterations'
+	    call scal_error('error stop rhoset1: too many iterations',' ')
+	    call scal_error_check
+	    return
 	  end if
 	 end do
 	end do
@@ -909,6 +924,7 @@
 	character*256 string
 	integer, save :: idtemp,idsalt
 	integer, save :: icall = 0
+	logical scal_error_found
 
 	call getfnm('tempobs',tempf)
 	call getfnm('saltobs',saltf)
@@ -918,6 +934,7 @@
 	  call ts_open(string,tempf,dtime,nkn,nlv,idtemp)
 	  string = 'salt diag'
 	  call ts_open(string,saltf,dtime,nkn,nlv,idsalt)
+	  if( scal_error_found() ) return	!first call may be in a task
 	  icall = 1
 	end if
 
@@ -1048,7 +1065,7 @@
 	write(6,*) 'please provide filename in temptau and salttau'
 	write(6,*) 'or set nudging time scale using parameters'
 	write(6,*) 'temptaup and salttaup'
-	stop 'error stop ts_nudge_get_tau: error getting tau'
+	call shympi_abort_internal('error stop ts_nudge_get_tau: error getting tau')
 	end
 
 !*******************************************************************	
@@ -1064,17 +1081,22 @@
 
 	logical bexist
 
+	id = 0
 	call ts_file_exists(file,bexist)
 	if( .not. bexist ) then
 	  write(6,*) '*** error opening file for '//trim(string)
 	  write(6,*) 'file does not exisit: ',trim(file)
-	  call shympi_abort_internal('error stop ts_open: error opening file')
+	  call scal_error('error stop ts_open: error opening file',' ')
+	  call scal_error_check
+	  return
 	end if
 	call ts_file_open(file,dtime,nkn,nlv,id)
 	if( id <= 0 ) then
 	  write(6,*) '*** error opening file for '//trim(string)
 	  write(6,*) 'error opening file: ',trim(file)
-	  call shympi_abort_internal('error stop ts_open: error opening file')
+	  call scal_error('error stop ts_open: error opening file',' ')
+	  call scal_error_check
+	  return
 	end if
 	call ts_file_descrp(id,string)
 
@@ -1288,7 +1310,10 @@
 	  end do
 	end if
 
-	if( bstop ) stop 'error stop ts_dia'
+	if( bstop ) then
+	  call scal_error('error stop ts_dia: T/S out of range',' ')
+	  call scal_error_check
+	end if
 
 	end
 

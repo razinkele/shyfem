@@ -369,6 +369,7 @@
 	  call set_iheat(iheat)
 
 	  call shyice_init
+	  if( scal_error_found() ) return
 	  call shyice_is_active(bice)		!ice model is active
 	  bheat = iheat > 0			!we have to compute heat fluxes
 	  batm = iatm > 0			!have ocean-atmosphere coupling
@@ -430,6 +431,7 @@
 	  end if
 
 	  call shyice_init_output
+	  if( scal_error_found() ) return
 	  call meteo_get_ice_usage(aice)	!use ice (1) or not (0)
 	  if( bice ) fice_pen = 0.
 
@@ -452,9 +454,9 @@
 	ik1 = 0.
 	ik2 = 0.
 	if ( isolp .eq. 1 ) then
-          if (iwtyp > 10 ) then
+          if( iwtyp < 1 .or. iwtyp > 10 ) then
             write(6,*) 'not valid value for iwtyp = ',iwtyp-1
-            write(6,*) 'use values from 0 (Jrv t-I) to 10 (Jrv t-9)'
+            write(6,*) 'use values from 0 (Jrv t-I) to 9 (Jrv t-9)'
             call scal_error('error stop qflux3d: iwtyp',' ')
             call scal_error_check
             return
@@ -583,6 +585,10 @@
             call scal_error_check
             return
           end if
+
+	  if( p > 10000. ) then		!refused by heatareg and heatpom
+	    if( scal_error_found() ) return
+	  end if
 
 	  if( bdebug ) then
 	    call check_heat(k,tm,qsens,qlat,qlong,evap)
