@@ -62,6 +62,103 @@
 !
 !**************************************************************
 
+!==================================================================
+	module mod_scal_error
+!==================================================================
+
+! first error of the transport of scalars (scal_error)
+
+	implicit none
+
+	logical, save :: bscal_error = .false.		!there is an error
+	logical, save :: bscal_reported = .false.	!it has been written
+	character(len=200), save :: scal_error_text = ' '
+	character(len=200), save :: scal_error_detail = ' '
+
+!==================================================================
+	end module mod_scal_error
+!==================================================================
+
+	subroutine scal_error(text,detail)
+
+! records an error of the transport of a scalar, which may run in an
+! OpenMP task of any thread. MPI is initialised for the main thread only
+! (MPI_THREAD_FUNNELED), so another thread must not call
+! shympi_abort_internal. Only the first error is kept. The caller returns
+! without a result; scal_error_check ends the run.
+
+	use mod_scal_error
+
+	implicit none
+
+	character*(*), intent(in) :: text	!the message of the stop
+	character*(*), intent(in) :: detail	!values to write before it
+
+!$OMP CRITICAL (scal_error_lock)
+	if( .not. bscal_error ) then
+	  scal_error_text = text
+	  scal_error_detail = detail
+	  bscal_error = .true.
+	end if
+!$OMP END CRITICAL (scal_error_lock)
+
+	end
+
+!*****************************************************************
+
+	function scal_error_found()
+
+! true if an error has been recorded by scal_error
+
+	use mod_scal_error
+
+	implicit none
+
+	logical scal_error_found
+
+!$OMP CRITICAL (scal_error_lock)
+	scal_error_found = bscal_error
+!$OMP END CRITICAL (scal_error_lock)
+
+	end
+
+!*****************************************************************
+
+	subroutine scal_error_check
+
+! ends the run (exit code 33) if scal_error has recorded an error. This
+! acts on the main thread only and does nothing on the others: with
+! several processes the transport always runs on the main thread; on one
+! process the check is made again after the tasks of the time step
+! (run_scalar and the time loop, shyfem_subs.f90).
+
+	use mod_scal_error
+!$	use omp_lib
+
+	implicit none
+
+	logical bmain,bclaim
+!$	integer i
+
+	bmain = .true.		!thread 0 in every enclosing parallel region
+!$	do i=1,omp_get_level()
+!$	  if( omp_get_ancestor_thread_num(i) /= 0 ) bmain = .false.
+!$	end do
+	if( .not. bmain ) return
+
+!$OMP CRITICAL (scal_error_lock)
+	bclaim = bscal_error .and. .not. bscal_reported
+	if( bclaim ) bscal_reported = .true.
+!$OMP END CRITICAL (scal_error_lock)
+	if( .not. bclaim ) return
+
+	if( scal_error_detail /= ' ' ) write(6,*) trim(scal_error_detail)
+	call shympi_abort_internal(trim(scal_error_text))
+
+	end
+
+!**************************************************************
+
         subroutine conz3d_omp(cn1,co1 &
      &			,ddt &
      &                  ,rkpar,difhv,difv &
@@ -178,7 +275,14 @@
 	integer ipint,ipext
 	! here debug code ------------------------
 
-        if(nlv.ne.nlev) stop 'error stop conz3d_omp: nlv/=nlev'
+	logical scal_error_found
+
+!	an error is recorded, not stopped on, as this may run in a task of
+!	any thread: the main thread ends the run (scal_error_check)
+
+        if(nlv.ne.nlev) call scal_error('error stop conz3d_omp: nlv/=nlev',' ')
+	call scal_error_check
+	if( scal_error_found() ) return
 	
 !----------------------------------------------------------------
 ! initialize variables and parameters
@@ -189,7 +293,11 @@
 	
 	allocate(cn(nlvddi,nkn),co(nlvddi,nkn),cdiag(nlvddi,nkn), &
      &		clow(nlvddi,nkn),chigh(nlvddi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop conz3d_omp: allocation failed'
+	if( ierr /= 0 ) then
+	  call scal_error('error stop conz3d_omp: allocation failed',' ')
+	  call scal_error_check
+	  return
+	end if
 	
 	az = azpar
 	ad = adpar
@@ -216,7 +324,9 @@
 	  write(6,*) 'together with vertical TVD scheme.'
 	  write(6,*) 'Please set either aapar = 0 (explicit) or'
 	  write(6,*) 'itvdv = 0 (no vertical TVD) in the STR file.'
-	  stop 'error stop conz3d: vertical tvd scheme'
+	  call scal_error('error stop conz3d_omp: vertical tvd scheme',' ')
+	  call scal_error_check
+	  return
 	end if
 
 	btvd2 = itvd == 2
@@ -283,6 +393,10 @@
 !	an error of tvd_get_upwind_c was only recorded in the tasks (#317);
 !	acts outside a parallel region, else the master checks (shyfem_subs)
 	if( btvd2 ) call tvd_check_error(.false.)
+
+!	the same for an error of conz3d_element; cn1 is not changed then
+	call scal_error_check
+	if( scal_error_found() ) return
        
        if( shympi_partition_on_elements() ) then
          !call shympi_comment('shympi_elem: exchange scalar')
@@ -315,6 +429,10 @@
 
 !!!$OMP END TASKGROUP
 !$OMP TASKWAIT       
+
+!	an error of conz3d_nodes
+	call scal_error_check
+	if( scal_error_found() ) return
 
 	cn1 = real(cn)		!here happens INTEL_BUG
 	
@@ -416,8 +534,15 @@
       double precision,allocatable :: clc(:,:),clm(:,:),clp(:,:)
       double precision,allocatable :: cle(:,:)
       integer :: ierr_conz
-	
-	if(nlv.ne.nlev) stop 'error stop conz3d_element: nlv/=nlev'
+      character(len=200) :: detail
+
+!	this runs in a task: an error is recorded (scal_error), conz3d_omp
+!	checks the record after the tasks
+
+	if(nlv.ne.nlev) then
+	  call scal_error('error stop conz3d_element: nlv/=nlev',' ')
+	  return
+	end if
 
       allocate(hnew(0:nlvddi+1,3),htnew(0:nlvddi+1,3), &
      &  rtau(0:nlvddi+1,3),cob(0:nlvddi+1,3), &
@@ -427,9 +552,9 @@
      &  clc(nlvddi,3),clm(nlvddi,3),clp(nlvddi,3), &
      &  cle(nlvddi,3),stat=ierr_conz)
       if( ierr_conz /= 0 ) then
-        write(6,*) 'error: allocation failed in conz3d_element ie=',ie
-        flush(6)
-        call shympi_abort_internal('conz3d_element: allocation failed')
+        write(detail,*) 'ie = ',ie
+        call scal_error('error stop conz3d_element: allocation failed',detail)
+        return
       end if
 
 ! ----------------------------------------------------------------
@@ -731,9 +856,9 @@
 	  !clp(ilevel,ii) = 0.
 	  ! next check to be deleted
 	  if( clm(1,ii) /= 0. .or. clp(ilevel,ii) /= 0. ) then
-	    write(6,*) ie,ii,ilevel
-	    write(6,*) clm(1,ii),clp(ilevel,ii)
-	    stop 'error stop: assumption violated'
+	    write(detail,*) ie,ii,ilevel,clm(1,ii),clp(ilevel,ii)
+	    call scal_error('error stop conz3d_element: assumption violated',detail)
+	    return
 	  end if
 	  
 	  alow  = aj4 * dt * clm(l,ii)
@@ -802,7 +927,11 @@
 
 	double precision, parameter :: d_tiny = tiny(1.d+0)
 	double precision, parameter :: r_tiny = tiny(1.)
-      
+	character(len=200) :: detail
+
+!	this runs in a task: an error is recorded (scal_error), conz3d_omp
+!	checks the record after the tasks
+
 ! ----------------------------------------------------------------
 !  debug code
 ! ----------------------------------------------------------------
@@ -836,11 +965,11 @@
 	        cn(l,k) = 0.
 	      end if
               if( cload > cn(l,k) ) then
-                write(6,*) 'error computing loading: ',l,k
-                write(6,*) 'loading,cload,cn(l,k): ',loading,cload,cn(l,k)
-                flush(6)
-                call shympi_abort_internal( &
-     &            'error stop conz3d_nodes: internal error (1)')
+                write(detail,*) 'error computing loading: ',l,k		&
+     &			,' loading,cload,cn(l,k): ',loading,cload,cn(l,k)
+                call scal_error( &
+     &            'error stop conz3d_nodes: internal error (1)',detail)
+                return
               end if
               loading = -cload / dt
               if( rload > 0. ) load(l,k) = loading / rload
@@ -876,12 +1005,11 @@
 	  cn(jlevel,k)=cn(jlevel,k)*aux
 	  do l=jlevel+1,ilevel
 	    if( cdiag(l) == 0. ) then
-	      write(6,*) k,l,ilevel
-	      write(6,*) nkn_inner,nkn_local,nkn
-	      write(6,*) cdiag(l),clow(l),chigh(l-1)
-	      flush(6)
-	      call shympi_abort_internal( &
-     &          'error stop conz3d_nodes (omp): diag == 0')
+	      write(detail,*) k,l,ilevel,nkn_inner,nkn_local,nkn	&
+     &			,cdiag(l),clow(l),chigh(l-1)
+	      call scal_error( &
+     &          'error stop conz3d_nodes: diag == 0',detail)
+	      return
 	    end if
 	    aux=1./(cdiag(l)-clow(l)*chigh(l-1))
 	    chigh(l)=chigh(l)*aux

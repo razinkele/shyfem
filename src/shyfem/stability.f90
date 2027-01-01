@@ -207,11 +207,11 @@
 	real, allocatable :: saux(:,:)
 
 	allocate(wsinkv(0:nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop scalar_basic_stability: allocation failed')
 	allocate(rtauv(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop scalar_basic_stability: allocation failed')
 	allocate(saux(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop scalar_basic_stability: allocation failed')
 
 	wsinkv = 0.
 	rtauv = 0.
@@ -463,9 +463,9 @@
 	rlin = rlin * (1-ilin)
 
 	allocate(sauxe1(nlvdi,nel),sauxe2(nlvdi,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop hydro_internal_stability: allocation failed')
 	allocate(sauxe(nlvdi,nel),sauxe3(nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop hydro_internal_stability: allocation failed')
 	sauxe1 = 0.
 	sauxe2 = 0.
 
@@ -630,7 +630,7 @@
           call shyfem_init_scalar_file('sti',nvar,.true.,id)
           da_out(4) = id
 	  allocate(smax(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop output_stability: allocation failed')
 	  smax = 0.
 	end if
 
@@ -726,13 +726,13 @@
 	    write(6,*) '  either az=1 and am=0 or az=0 and am=1'
 	    write(6,*) 'for (semi-)implicit runs please use'
 	    write(6,*) '  az==am and az>=0.5'
-	    stop 'error stop gravity_wave_stability: az and am'
+	    call shympi_abort_internal('error stop gravity_wave_stability: az and am')
 	  end if
 	  if( icall < 0 ) return
 	  icall = 1
 
 	  allocate(dist(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop gravity_wave_stability: allocation failed')
           do ie=1,nel
            distmin = high
            do ii=1,3

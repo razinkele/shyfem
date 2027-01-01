@@ -1315,7 +1315,7 @@ row 1 "total: 0 converted, 12 left for a decision, 0 other stops" python3 "$CES"
 # check_2id_elements, assert_values)
 mod=()
 for f in arrays bcvel bnd_routines bnd_scalar bndo bndo_admin boxes \
-         check closing concentration conz_admin conz_common coo_matrix custom_admin discharge_flux elems_dealing extra floodfill flux flux_util flxm \
+         check closing concentration concentration_omp conz_admin conz_common coo_matrix custom_admin discharge_flux elems_dealing explicit extra floodfill flux flux_util flxm \
          initialize intp_tst lagrange_back lagrange_connect lagrange_cont \
          lagrange_data lagrange_decay lagrange_dif lagrange_flux \
          lagrange_init lagrange_inout lagrange_larve lagrange_main \
@@ -1323,7 +1323,7 @@ for f in arrays bcvel bnd_routines bnd_scalar bndo bndo_admin boxes \
          lagrange_track lagrange_util lagrange_util_tr lagrange_utils \
          lagrange_vertical line_admin lnkmpi meteo_forcing mpi_assert \
          nudge offline_data ous_admin rd_ts residual sedim_admin \
-         sedim_util shyfem_subs \
+         sedim_util shyfem_subs stability \
          sigma_admin simple_sedi simsys_spkaux subset tide_utils tidef topological_admin \
          tsfile_admin water_ren_time waves_admin; do
   mod+=("$UTL/../shyfem/$f.f90")
