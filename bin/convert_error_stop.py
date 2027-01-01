@@ -316,6 +316,21 @@ def cpp_depth(lines):
     return out
 
 
+def mask_strings(lines):
+    """free form: mask, where a string that goes on in the next line (&) stays
+    open there, so that its parentheses and quotes are not taken for code"""
+    out, q = [], None
+    for line in lines:
+        if q and (not line.strip() or line.lstrip().startswith("!")):
+            out.append("")          # a comment between the lines
+            continue
+        m, q = mask_open(line, q)
+        if not line.rstrip().endswith("&"):
+            q = None
+        out.append(m)
+    return out
+
+
 def abort_calls(masked):
     """per line, for each character: is it in a call of shympi_abort_internal
     (or lgr_internal_error)? (the call may go on over lines, and over comments between them)"""
@@ -536,12 +551,14 @@ def convert(path, args, decisions):
             ind = "\t"
         after.setdefault(last, []).append((ind + use, crs[last]))
     # what is left: a line without a stop that still mentions error stop
-    inabort = abort_calls(masked) if args.abort else None
+    whole = masked if fixed else mask_strings(lines)
+    inabort = abort_calls(whole) if args.abort else None
     for i, line in enumerate(lines):
         if is_comment(line, fixed) or re.search(r"\bstop\b", masked[i], re.I):
             continue
         code = line[:len(masked[i])]
         if args.abort:
+            code = line[:len(whole[i])]
             code = "".join(c for c, a in zip(code, inabort[i]) if not a)
         if re.search(r"error\s+stop", code, re.I):
             say1(i, "mentions error stop, not converted")
