@@ -1009,7 +1009,7 @@
 
 	  if( ierr_rms /= 0 ) then
 	    write(6,*) 'error: rmsdif too high in hydro_transports'
-	    stop 'error stop hydro_transports: rms too high'
+	    call shympi_abort_internal('error stop hydro_transports: rms too high')
 	  end if
 
 !-------------------------------------------------------------
@@ -1800,11 +1800,11 @@
 
 	if (.not. allocated(vf)) then
 	  allocate(vf(nlvdi,nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop hydro_vertical: allocation failed')
 	end if
 	if (.not. allocated(va)) then
 	  allocate(va(nlvdi,nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop hydro_vertical: allocation failed')
 	end if
 	vf = 0.
 	va = 0.
@@ -2135,7 +2135,7 @@
 	!return
 
 	allocate(raux(nlvdi,nel),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop zeta_debug: allocation failed')
 
 	iu = 555
 
@@ -2201,7 +2201,7 @@
 
 	ng = nkn_global
 	allocate(rag(ng),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop debug_test_node_array: allocation failed')
 	call shympi_l2g_array(ra,rag)
 
 	do i=1,ng
@@ -2231,7 +2231,7 @@
 
 	ng = nel_global
 	allocate(rag(ifix,ng),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop debug_test_elem_array: allocation failed')
 	call shympi_l2g_array(ifix,ra,rag)
 
 	do i=1,ng
