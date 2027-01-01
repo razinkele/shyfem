@@ -122,6 +122,15 @@
 	  return
 	end if
 
+	if( nint(getpar('iheat')) == 7 ) then	!file has fluxes, no meteo data
+	  write(6,*) 'cannot use the ice model with iheat = 7'
+	  write(6,*) 'the ice model needs the meteorological data, but'
+	  write(6,*) 'with iheat = 7 the file qflux contains heat fluxes'
+	  call scal_error('error stop shyice_init: ice model with iheat = 7',' ')
+	  call scal_error_check
+	  return
+	end if
+
 	call meteo_has_ice_file(bicefile)
 	if( bicefile ) then
 	  write(6,*) 'cannot handle both ice model and ice file'

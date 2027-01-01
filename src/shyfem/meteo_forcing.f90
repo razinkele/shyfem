@@ -1748,15 +1748,22 @@
 	uw = metws(k)
 	cc = metcc(k)
 
+	p = 0.01 * ppv(k)				  !Pascal to mb
+
 	if (iheat .ne. 7) then				  !skip, if we read fluxes
 	  cc = max(0.,cc)
 	  cc = min(1.,cc)
 	  rh = max(0.,rh)
 	  rh = min(100.,rh)
 
-	  p = ppv(k)
-	  p = 0.01 * p					  !Pascal to mb
-
+	  if( p < 800. .or. p > 1200. ) then	!rh2wb stops on it, here it
+	    twb = ta				!may run in an OpenMP task
+	    write(6,*) 'node, pressure [mbar]: ',k,p
+	    call scal_error(						&
+     &		'error stop meteo_get_heat_values: pressure',' ')
+	    call scal_error_check
+	    return
+	  end if
 	  call rh2wb(ta,p,rh,twb)
 	endif
 
@@ -1781,7 +1788,7 @@
 
         !dp  = metdew(k)  
 	pp = 0.01 * ppv(k)		!ppv is in Pa, rh2dp wants mbar (#319)
-	call rh2dp(mettair(k),pp,methum(k),dp)
+	call rh2dp(mettair(k),pp,methum(k),dp)	!pp checked in meteo_get_heat_values
         uuw = wxv(k)
         vvw = wyv(k)
 

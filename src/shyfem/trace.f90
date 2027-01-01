@@ -111,11 +111,11 @@
 	if( icall .eq. 0 ) then
 	  iuin = ifileo(55,'traccia.dat','form','old')
 	  if( iuin .le. 0 ) then
-	    stop 'error stop traccia: cannot open file'
+	    call shympi_abort_internal('error stop traccia: cannot open file')
 	  end if
 	  iuout = ifileo(55,'traccia_out.dat','form','new')
 	  if( iuout .le. 0 ) then
-	    stop 'error stop traccia: cannot open file'
+	    call shympi_abort_internal('error stop traccia: cannot open file')
 	  end if
 
 	  line = ' '
@@ -125,7 +125,7 @@
 	  xp = xdp
 	  yp = ydp
 	  if( ierr .ne. 0 ) then
-	    stop 'error stop traccia: first record of traccia'
+	    call shympi_abort_internal('error stop traccia: first record of traccia')
 	  end if
 
 	  iep = 0
@@ -144,7 +144,7 @@
 
 	if( itp .lt. itold ) then
 	  write(6,*) itp,itold,itnew
-	  stop 'error stop traccia: simulation start too late'
+	  call shympi_abort_internal('error stop traccia: simulation start too late')
 	end if
 	ierr = 0
 
@@ -169,7 +169,7 @@
 
 	if( ierr .gt. 0 ) then
 	  write(6,*) itp,np,xp,yp,ierr
-	  stop 'error stop traccia: read error in traccia'
+	  call shympi_abort_internal('error stop traccia: read error in traccia')
 	end if
 	if( ierr .lt. 0 ) icall = -1
 
@@ -254,7 +254,7 @@
 	      write(6,*) iepold
 	      write(6,*) xold,yold,xp,yp
 	      write(6,*) itp,itold,itnew
-	      stop 'error stop interpolate_traccia: no element found'
+	      call shympi_abort_internal('error stop interpolate_traccia: no element found')
 	    end if
 	    xp = xold
 	    yp = yold
@@ -540,7 +540,7 @@
 	  time = ihour*3600+min*60+sec
 	  write(iuout,*) x,y,time,day,month,year,z
 	else 
-	  stop 'error stop write_traccia: invalid itype'
+	  call shympi_abort_internal('error stop write_traccia: invalid itype')
 	end if
 
 	write(89,'(6f13.3)') xdp,ydp,x0,y0,x,y

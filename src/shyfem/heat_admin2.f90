@@ -537,6 +537,9 @@
 	  !------------------------------------------------
 
           call meteo_get_heat_values(k,qs,ta,ur,tb,uw,cc,p)
+	  if( p < 800. .or. p > 1200. ) then	!refused if it is used
+	    if( scal_error_found() ) return
+	  end if
 	  call make_albedo(tm,albedo)
 	  qsdown = qs * (1. - albedo)
 	  qss = fice_free*qsdown + fice_cover*fice_pen*qsdown
