@@ -1327,9 +1327,11 @@ for f in arrays baroclinic bcvel bnd_routines bnd_scalar bndo bndo_admin \
         lagrange_larve lagrange_main lagrange_mpi lagrange_random \
         lagrange_sedim lagrange_stk lagrange_track lagrange_util \
         lagrange_util_tr lagrange_utils lagrange_vertical line_admin \
-        lnkmpi meteo_forcing mkdistance mpi_assert nohydro nudge \
+        lnkmpi meteo_forcing mkdistance mod_petsc_global mod_petsc_system \
+        mpi_assert nohydro nudge \
         offline_data ous_admin poisson rd_ts residual sedim_admin \
-        sedim_util shyfem_subs sigma_admin simple_sedi simsys_spkaux \
+        sedim_util shyfem_subs sigma_admin simple_sedi simsys_petsc \
+        simsys_spkaux \
         stability suboi subset substress test_zeta tide_utils tidef \
         topological_admin toxical trace transforms tsfile_admin turbine \
         turbulence_util tvd_admin water_ren_time waves_admin wetdry; do
