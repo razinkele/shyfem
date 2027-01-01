@@ -156,24 +156,24 @@
 !-----------------------------------------      
 
          allocate (alpha(0:n_ring),stat=ierr)
-         if( ierr /= 0 ) stop 'error stop: allocation failed'
+         if( ierr /= 0 ) call shympi_abort_internal('error stop turbine: allocation failed')
 
         if(icall.eq.0) then
         allocate (ring_ie(n_ring),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop turbine: allocation failed')
         allocate (ring_theta(n_ring),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop turbine: allocation failed')
         allocate (disc_ie(n_ring),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop turbine: allocation failed')
         allocate (disc_theta(n_ring),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop turbine: allocation failed')
 !        allocate (ie_1D(ie1Dcount)) 
 !        allocate (ie_5D(ie5Dcount))
 !-----------------------------------------
 ! read file 'dati.txt'
 !-----------------------------------------        
         open(newunit=iu_dati, file='dati.txt', status='old',iostat=ios)
-        if( ios /= 0 ) stop 'error stop turbine: cannot open dati.txt'
+        if( ios /= 0 ) call shympi_abort_internal('error stop turbine: cannot open dati.txt')
         read(iu_dati,*) ir
         read(iu_dati,*) ic   
         !allocate (e(ir))
