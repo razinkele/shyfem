@@ -305,6 +305,7 @@
 	logical is_dry_node
 	logical heat_flux_active
 	logical is_spherical
+	logical scal_error_found
 ! save
 	integer, save :: icall = 0
 	integer, save :: n93 = 0
@@ -331,6 +332,9 @@
 !---------------------------------------------------------
 ! start of routine
 !---------------------------------------------------------
+
+!	runs in an OpenMP task of any thread (barocl): an error is recorded,
+!	not stopped on, and the main thread ends the run (scal_error_check)
 
 	dq = 0.
 	if( icall < 0 ) return
@@ -404,7 +408,9 @@
             else
               write(6,*) 'Erroneous value for itdrag = ',itdrag
               write(6,*) 'Use itdrag = 4 only with iheat = 6 or 8'
-              call shympi_abort_internal('error stop qflux3d: itdrag')
+              call scal_error('error stop qflux3d: itdrag',' ')
+              call scal_error_check
+              return
             end if
           end if
 
@@ -449,7 +455,9 @@
           if (iwtyp > 10 ) then
             write(6,*) 'not valid value for iwtyp = ',iwtyp-1
             write(6,*) 'use values from 0 (Jrv t-I) to 10 (Jrv t-9)'
-            stop 'error stop qflux3d: iwtyp'
+            call scal_error('error stop qflux3d: iwtyp',' ')
+            call scal_error_check
+            return
           end if
           ik1 = 1. / k1(iwtyp)
           ik2 = 1. / k2(iwtyp)
@@ -506,7 +514,9 @@
 	  if( cice < -epsice .or. cice > 1.+epsice ) then
 	    write(6,*) 'impossible value for cice:'
 	    write(6,*) k,ipv(k),cice
-	    stop 'error stop qflux3d: impossible value for cice'
+	    call scal_error('error stop qflux3d: impossible value for cice',' ')
+	    call scal_error_check
+	    return
 	  end if
 	  fice_cover = aice*cice
 	  fice_free  = 1. - fice_cover
@@ -569,10 +579,15 @@
             if ( bwind ) windcd(k) = cd   
           else
             write(6,*) 'iheat = ',iheat
-            call shympi_abort_internal('error stop qflux3d: value for iheat not allowed')
+            call scal_error('error stop qflux3d: value for iheat not allowed',' ')
+            call scal_error_check
+            return
           end if
 
-	  if (bdebug) call check_heat(k,tm,qsens,qlat,qlong,evap)
+	  if( bdebug ) then
+	    call check_heat(k,tm,qsens,qlat,qlong,evap)
+	    if( scal_error_found() ) return
+	  end if
 
 	  !------------------------------------------------
 	  ! heat transfer from water to ice - qice positive from water to ice
@@ -595,7 +610,9 @@
 	      write(6,*) 'ta',ta,p,uw,ur,cc
 	      write(6,*) 'tm',tm,tws_heat(k),r
 	      flush(6)
-	      stop 'error stop qflux3d: impossible heat flux'
+	      call scal_error('error stop qflux3d: impossible heat flux',' ')
+	      call scal_error_check
+	      return
 	    end if
 	    if( .not. bheat ) qice = 0.
 	  else
@@ -666,7 +683,9 @@
             else
               write(6,*) 'Erroneous value for isolp = ',isolp
               write(6,*) 'Use isolp = 0 (hdecay) or 1 (Jerlov t-I)'
-              call shympi_abort_internal('error stop qflux3d: isolp')
+              call scal_error('error stop qflux3d: isolp',' ')
+              call scal_error_check
+              return
             end if
 	    if( abs(qsurface) > 100000. ) then
 	      write(6,*) 'error in heat flux'
@@ -679,11 +698,16 @@
 	      write(6,*) 'ta',ta,p,uw,ur,cc
 	      write(6,*) 'tm',tm,tws_heat(k),r
 	      flush(6)
-	      stop 'error stop qflux3d: impossible heat flux'
+	      call scal_error('error stop qflux3d: impossible heat flux',' ')
+	      call scal_error_check
+	      return
 	    end if
             call heat2t(dt,hm,qss-qsbottom,qsurface,tm,tnew)
-            if (bdebug) call check_heat2(k,l,qss,qsbottom,qsurface,     &
+            if( bdebug ) then
+              call check_heat2(k,l,qss,qsbottom,qsurface,     &
            &                                   albedo,tm,tnew)
+              if( scal_error_found() ) return
+            end if
             tnew = max(tnew,tfreeze)
             temp(l,k) = tnew
             albedo = 0.
@@ -817,7 +841,8 @@
 	  write(6,*) tw,ti,uv,qice
 	  write(6,*) rhow,cpw,ch,cdw
 	  write(6,*) ustar,tw-ti,sqrt(cdw)
-	  stop 'error stop ice_water_exchange: qice'
+	  call scal_error('error stop ice_water_exchange: qice',' ')
+	  call scal_error_check
 	end if
 
 	end
@@ -836,7 +861,8 @@
 	if( is_nan(tm) .or. is_nan(qsens) .or. is_nan(qlat)             &
      &      .or. is_nan(qlong) .or. is_nan(evap) ) then
 	  write(6,*) k,tm,qsens,qlat,qlong,evap
-	  stop 'error stop check_heat: Nan found'
+	  call scal_error('error stop check_heat: Nan found',' ')
+	  call scal_error_check
 	end if
 
 	end
@@ -856,12 +882,16 @@
      &      .or. is_nan(albedo) .or. is_nan(tm) .or. is_nan(tnew)    &
      &      ) then
 	  write(6,*) k,l,qs,qsbottom,qrad,albedo,tm,tnew
-	  stop 'error stop check_heat2: Nan found'
+	  call scal_error('error stop check_heat2: Nan found',' ')
+	  call scal_error_check
+	  return
 	end if
 
 	if( abs(tm) .gt. 100. .or. abs(tnew) .gt. 100. ) then
 	  write(6,*) k,l,tm,tnew
-	  stop 'error stop check_heat2: t out of range'
+	  call scal_error('error stop check_heat2: t out of range',' ')
+	  call scal_error_check
+	  return
 	end if
 
 	end

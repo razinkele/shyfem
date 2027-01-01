@@ -128,13 +128,13 @@
 	  return
 	else if( ifunit .gt. 0 ) then
 	  write(6,*) 'heat flux file already open ... close first'
-	  stop 'error stop qfinit'
+	  call shympi_abort_internal('error stop qfinit: heat flux file already open')
 	end if
 
 	ifunit = ifileo(0,file,'form','old')
 	if( ifunit .le. 0 ) then
 	    write(6,'(a,a)') 'filename: ',file(1:65)
-	    stop 'error stop qfinit: Cannot open file'
+	    call shympi_abort_internal('error stop qfinit: Cannot open file')
 	end if
 
 	write(6,*) 'heat flux file opened (version 2.0): '
@@ -144,14 +144,14 @@
       &                  ,urold,pold,eold,rold,qold,ier)
 	if( ier .ne. 0 ) then
 	  write(6,*) ier
-	  stop 'error stop qfinit: error reading file'
+	  call shympi_abort_internal('error stop qfinit: error reading file')
 	end if
 
 	call qfnext(itfnew,qsnew,tanew,tbnew,uwnew,ccnew         &
       &                  ,urnew,pnew,enew,rnew,qold,ier)
 	if( ier .ne. 0 ) then
 	  write(6,*) ier
-	  stop 'error stop qfinit: error reading file'
+	  call shympi_abort_internal('error stop qfinit: error reading file')
 	end if
 
 	end
@@ -297,7 +297,7 @@
 
 	  if( ier .ne. 0 ) then
 	    write(6,*) it,itact,ier
-	    stop 'error stop qfmake: error reading file'
+	    call shympi_abort_internal('error stop qfmake: error reading file')
 	  end if
 
 	end do
@@ -393,7 +393,7 @@
 	  if( ios .gt. 0 ) then
 	    write(6,*) 'error reading heat flux file'
 	    write(6,*) 'on line close to it = ',itold
-	    stop 'error stop qfnext: read error'
+	    call shympi_abort_internal('error stop qfnext: read error')
 	  else if( ios .lt. 0 ) then
 	    write(6,*) 'end of file reading heat flux file'
 	    write(6,*) 'on line close to it = ',itold
@@ -462,7 +462,7 @@
      &              //' for time: ',it
 	  write(6,*) 'qs,ta,tb,ur,uw,cc,p'
 	  write(6,*) qs,ta,tb,ur,uw,cc,p
-	  stop 'error stop qfcheck: unrealistic values'
+	  call shympi_abort_internal('error stop qfcheck: unrealistic values')
 	end if
 
 	end

@@ -1,0 +1,5 @@
+# decisions for bin/convert_error_stop.py --abort on mkdistance.f90 and
+# heat_admin.f90 of src/shyfem at cb006963 (line numbers of the original
+# files), #338. shympi_abort_internal (exit 33). No stop is left. The error
+# has no text.
+heat_admin.f90:131    qfinit|heat flux file already open
