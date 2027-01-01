@@ -637,7 +637,7 @@
         write(6,*)'nonhydro_prepare_matrix uses function loccoo3d'
         write(6,*)'but no garanty is given of the return values'
         write(6,*)'given that PETSc solver is used instead of SPK'
-        stop "Program ends, please check what happens with loccoo3d"    
+        call shympi_abort_internal('error stop nonhydro_prepare_matrix: PETSc not possible')
         endif
 
 	hldaux = 0.

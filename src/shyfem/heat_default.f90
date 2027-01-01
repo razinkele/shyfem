@@ -222,7 +222,16 @@
 	ta = t		!t air
 	uw = w		!wind speed
 
-        if( p > 10000 ) stop 'error stop heatlucia: p not in mbar'
+	qsens = 0.		!also defined after an error
+	qlat = 0.
+	qlong = 0.
+	evap = 0.
+
+	if( p > 10000 ) then
+	  call scal_error('error stop heatlucia: p not in mbar',' ')
+	  call scal_error_check
+	  return
+	end if
 
 	call longwave(ts,ta,tb,cc,rb)
 	call evcon(ts,ta,tb,uw,p,re,rc)

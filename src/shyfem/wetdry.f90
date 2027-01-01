@@ -281,7 +281,7 @@
 	          write(6,*) ii,k,znv(k),hzg
 	          write(6,*) '     ',zenv(ii,ie),hm3v(ii,ie)
 	        end do
-	        stop 'error stop setweg'
+	        call shympi_abort_internal('error stop setweg: drying is not allowed')
 	      end if
               !if(iwegv(ie).gt.0 .and.iweich.eq.1) goto 78	case h1out
               if(iwegv(ie).eq.0) then	!element was inside - case h1/h2in
@@ -524,7 +524,7 @@
 	  if( az == 0. ) then
 	    write(6,*) 'drying with az=0 not possible'
 	    write(6,*) 'for explicit runs you may use az=1 and am=0'
-	    stop 'error stop setuvd: az=0'
+	    call shympi_abort_internal('error stop setuvd: az=0')
 	  end if
 !						!$$azpar
           d1 = (z(1)-zn(1))*adt &
@@ -588,7 +588,7 @@
           call check_elem(ie)
           call check_nodes_in_elem(ie)
           write(6,*) '---------------------'
-          stop 'error stop setuvd : z computation'
+          call shympi_abort_internal('error stop setuvd: z computation')
         end if
 
         if( berror_uv ) then
@@ -610,7 +610,7 @@
           call check_elem(ie)
           call check_nodes_in_elem(ie)
           write(6,*) '---------------------'
-          stop 'error stop setuvd : u/v computation'
+          call shympi_abort_internal('error stop setuvd: u/v computation')
         end if
 
         end

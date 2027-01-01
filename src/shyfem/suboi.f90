@@ -323,7 +323,7 @@
 	end do
 
 	write(6,*) nb,nback,ib
-	if( ib .ne. nback ) stop 'error stop: ib .ne. nback'
+	if( ib .ne. nback ) call shympi_abort_internal('error stop opt_intp_test_1_obs: ib .ne. nback')
 
         call opt_intp(nobs,xobs,yobs,zobs,bobs                          &
      &                  ,nback,bback,xback,yback,zback                  &
@@ -406,7 +406,7 @@
 	end do
 
 	write(6,*) nb,nback,ib
-	if( ib .ne. nback ) stop 'error stop: ib .ne. nback'
+	if( ib .ne. nback ) call shympi_abort_internal('error stop opt_intp_test_sin_cos: ib .ne. nback')
 
         call opt_intp(nobs,xobs,yobs,zobs,bobs                          &
      &                  ,nback,bback,xback,yback,zback                  &

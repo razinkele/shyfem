@@ -70,7 +70,7 @@
      &                 ".EXPLICIT_"//trim(my_id_s),iostat=ios)
            if( ios /= 0 ) then
              write(6,*) 'error opening file: test_zeta EXPLICIT'
-             stop 'error stop: error opening file'
+             call shympi_abort_internal('error stop test_zeta_init: error opening file')
            end if
 	else
            open(newunit=iu_test,  &
@@ -78,7 +78,7 @@
      &                 ".IMPLICIT_"//trim(my_id_s),iostat=ios)
            if( ios /= 0 ) then
              write(6,*) 'error opening file: test_zeta IMPLICIT'
-             stop 'error stop: error opening file'
+             call shympi_abort_internal('error stop test_zeta_init: error opening file')
            end if
         endif
 

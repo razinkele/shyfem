@@ -589,7 +589,9 @@
             return
           end if
 
-	  if( p > 10000. ) then		!refused by heatareg and heatpom
+!	  refused by the routines of iheat 1-6 (p) and by heatgill (qlong)
+
+	  if( p > 10000. .or. ( iheat == 3 .and. qlong <= 0. ) ) then
 	    if( scal_error_found() ) return
 	  end if
 

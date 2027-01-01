@@ -565,7 +565,8 @@ integer nvshy
 if( nvshy /= nvars ) then
   write(6,*) 'nvshy = ',nvshy
   write(6,*) 'nvars = ',nvars
-  stop 'error stop ice_check_vars: nvshy /= nvars'
+  call scal_error('error stop ice_check_nvars: nvshy /= nvars',' ')
+  call scal_error_check
 end if
 
 end subroutine

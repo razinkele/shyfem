@@ -81,7 +81,16 @@
 	real theta,theta2,theta4
 	real cloud
 
-        if( p > 10000 ) stop 'error stop heatgill: p not in mbar'
+	qsens = 0.		!also defined after an error
+	qlat = 0.
+	qlong = 0.
+	evap = 0.
+
+	if( p > 10000 ) then
+	  call scal_error('error stop heatgill: p not in mbar',' ')
+	  call scal_error_check
+	  return
+	end if
 
 !	------------------------------------------------
 !	initialization
@@ -139,7 +148,8 @@
           write(6,*) e,sqrt(e),0.05*sqrt(e),cc,cloud
           write(6,*) t,w,q,qs
           write(6,*) tv,lv,cp,rho
-          stop 'error stop heatgill: qlong'
+          call scal_error('error stop heatgill: qlong',' ')
+          call scal_error_check
         end if
 
 	end
