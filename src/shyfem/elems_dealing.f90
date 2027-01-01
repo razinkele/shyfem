@@ -202,7 +202,7 @@
 	    h(l) = hdeov(l,ie)
 	  end do
 	else
-	  stop 'error stop dep3dele: Cannot use mode = 0'
+	  call shympi_abort_internal('error stop dep3dele: Cannot use mode = 0')
 	end if
 
 	end
@@ -234,7 +234,7 @@
 	  write(6,*) 'k,ndim,flev,nlev: ',k,ndim,flev,nlev
 	  write(6,*) 'old: ',hdkov(:,k)
 	  write(6,*) 'new: ',hdknv(:,k)
-	  stop 'error stop dep3dnod: nlev>ndim'
+	  call shympi_abort_internal('error stop dep3dnod: nlev>ndim')
 	end if
 
 	if( mode .gt. 0 ) then
@@ -246,7 +246,7 @@
 	    h(l) = hdkov(l,k)
 	  end do
 	else
-	  stop 'error stop dep3dnod: Cannot use mode = 0'
+	  call shympi_abort_internal('error stop dep3dnod: Cannot use mode = 0')
 	end if
 
 	end
@@ -554,7 +554,7 @@
 	if( nmax .lt. 3 ) then
 	  write(6,*) 'Dimension of vertices too small:'
 	  write(6,*) text
-	  stop 'error stop elenmax'
+	  call shympi_abort_internal('error stop elenmax: dimension of vertices')
 	end if
 
 	end
@@ -727,7 +727,7 @@
 	  dep = hdkov(l,k)
 	else
 	  write(6,*) 'mode = 0 not implemented'
-	  stop 'error stop dvanode'
+	  call shympi_abort_internal('error stop dvanode: mode = 0 not implemented')
 	end if
 
 	area = areakv(l,k)
@@ -756,7 +756,7 @@
 	  depnode = hdkov(l,k)
 	else
 	  write(6,*) 'mode = 0 not implemented'
-	  stop 'error stop depnode'
+	  call shympi_abort_internal('error stop depnode: mode = 0 not implemented')
 	end if
 
 	end
@@ -1061,7 +1061,7 @@
 		  write(6,*) 'hm3v  ',hm3v(1:3,ie)
 		  write(6,*) 'hlv   ',(hlv(l),l=1,levdim)
 		  write(6,*) 'hldv  ',(hldv(l),l=1,levdim)
-		  stop 'error stop setdepth: last layer negative'
+		  call shympi_abort_internal('error stop setdepth: last layer negative')
 		end if
 	        hl(lmax,ii) = hlast
 	        hdkn(lmax,k) = hdkn(lmax,k) + areafv * hl(lmax,ii)
@@ -1126,7 +1126,7 @@
 		write(6,*) 'hm3v  ',hm3v(1:3,ie)
 		write(6,*) 'hlv   ',(hlv(l),l=1,levdim)
 		write(6,*) 'hldv  ',(hldv(l),l=1,levdim)
-		stop 'error stop setdepth: last layer negative'
+		call shympi_abort_internal('error stop setdepth: last layer negative')
 	      end if
 	      hden(lmax,ie) = hlast
 	    end if
@@ -1142,7 +1142,7 @@
 	      call check_set_unit(666)
 	      call check_elem(ie)
 	      call check_nodes_in_elem(ie)
-	      stop 'error stop setdepth: no layer in element'
+	      call shympi_abort_internal('error stop setdepth: no layer in element')
 	    end if
 	  end do
 
@@ -1196,7 +1196,7 @@
 !$OMP END PARALLEL DO
 
 	if( ierr_depth /= 0 ) then
-	  stop 'error stop setdepth: no layer in node'
+	  call shympi_abort_internal('error stop setdepth: no layer in node')
 	end if
 
 !----------------------------------------------------------------
@@ -1267,6 +1267,7 @@
 	integer k,l,nlev,flev
 	double precision total
         real volnode
+	real vol
 
 	integer ipint
 	integer index(nkn)
@@ -1285,7 +1286,8 @@
 	  write(567,*) i,ke,k,flev,nlev
 	  write(567,*) znv(k),hkv(k)
 	  do l=flev,nlev
-	    write(567,*) l,volnode(l,k,mode)
+	    vol = volnode(l,k,mode)	!not in the write: it can stop (#338)
+	    write(567,*) l,vol
 	  end do
 	end do
 

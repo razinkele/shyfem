@@ -1,0 +1,13 @@
+# decisions for bin/convert_error_stop.py --abort on custom_admin.f90,
+# check.f90 and elems_dealing.f90 of src/shyfem at 7482cd53 (line numbers of
+# the original files), #338. shympi_abort_internal (exit 33). No stop is
+# left. jamal (custom_admin.f90:1640, 'finished computing', a normal end)
+# was changed by hand.
+custom_admin.f90:1182   test_hakata|n2int
+custom_admin.f90:1264   lago|n2int
+custom_admin.f90:2432   cprint|n2int
+custom_admin.f90:3312   tvd_test|no element at this point
+custom_admin.f90:3595   marmara_sea_nudge|no element with this type
+elems_dealing.f90:557   elenmax|dimension of vertices
+elems_dealing.f90:730   dvanode|mode = 0 not implemented
+elems_dealing.f90:759   depnode|mode = 0 not implemented

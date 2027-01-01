@@ -551,7 +551,7 @@
 	if( icall .eq. 0 ) then
 	  icall = 1
 	  call n2int(ndim,nodes,berror)
-	  if( berror ) stop 'error stop channel: n2int'
+	  if( berror ) call shympi_abort_internal('error stop channel: n2int')
 	  write(6,*) 'total nodes in channel: ',ndim
 	  do i=1,ndim
 	    write(6,*) i,nodes(i),ipext(nodes(i))
@@ -719,11 +719,11 @@
 
 	if( icall .eq. 0 ) then
 	  call n2int(ndim,k1,berror)
-	  if( berror ) stop 'error stop velchan: k1'
+	  if( berror ) call shympi_abort_internal('error stop velchan: k1')
 	  call n2int(ndim,k2,berror)
-	  if( berror ) stop 'error stop velchan: k2'
+	  if( berror ) call shympi_abort_internal('error stop velchan: k2')
 	  call n2int(ndim1,k3,berror)
-	  if( berror ) stop 'error stop velchan: k3'
+	  if( berror ) call shympi_abort_internal('error stop velchan: k3')
 	  icall = 1
 
 	  if( b3 ) then
@@ -1000,6 +1000,8 @@
 	real dt
 	integer nbnds,itybnd
 	integer ifemopa
+	integer ierr
+	integer, allocatable :: ityp(:)	!types of the boundaries
 
 	integer, save :: iunit = 0
 
@@ -1008,6 +1010,9 @@
 	end if
 
 	nbc = nbnds()
+	allocate(ityp(nbc),stat=ierr)
+	if( ierr /= 0 ) call shympi_abort_internal(			&
+     &		'error stop close_inlets: allocation failed')
 	dz = 0.
 	dzcmh = 0.
 	call get_timestep(dt)
@@ -1028,7 +1033,10 @@
 
 	if( it .eq. 86400 ) call set_zdate(0,0.40)
 	call get_zdate(0,zdate)
-	write(iunit,*) it,dzcmh,zdate,(itybnd(ibc),ibc=1,nbc)
+	do ibc=1,nbc
+	  ityp(ibc) = itybnd(ibc)	!not in a write: it can stop (#338)
+	end do
+	write(iunit,*) it,dzcmh,zdate,(ityp(ibc),ibc=1,nbc)
 	
 	end
 
@@ -1052,6 +1060,8 @@
 	real dt
 	integer nbnds,itybnd
 	integer ifemopa
+	integer ierr
+	integer, allocatable :: ityp(:)	!types of the boundaries
 
 	logical bfill
 	integer ndim
@@ -1080,6 +1090,9 @@
 	bfill = .true.		!fill lagoon with rain if closed
 
 	nbc = nbnds()
+	allocate(ityp(nbc),stat=ierr)
+	if( ierr /= 0 ) call shympi_abort_internal(			&
+     &		'error stop close_inlets1: allocation failed')
 
 	if( iunit .eq. 0 ) then
 	  iunit = ifemopa('','.ccc','form','new')
@@ -1129,9 +1142,12 @@
 	  zlevel = 0
 	  if( ih .gt. 0 ) zlevel = zrise+vals(ih)       !level at time ih
 	  zbound = zvbnds(1)                            !level outside
+	do ibc=1,nbc
+	  ityp(ibc) = itybnd(ibc)	!not in a write: it can stop (#338)
+	end do
           write(i66,2300) it,iclass,class,icl,ih &
      &          ,icm(zmax),icm(zlevel),icm(psv),icm(dsv) &
-     &		,icm(zbound),icm(zdate),(itybnd(ibc),ibc=1,nbc)
+     &		,icm(zbound),icm(zdate),(ityp(ibc),ibc=1,nbc)
 
 ! ittot         number of time steps inlets are completely closed
 ! itotal        number of total closures
@@ -1143,8 +1159,11 @@
 
 	iclose_old = iclose
 
+	do ibc=1,nbc
+	  ityp(ibc) = itybnd(ibc)	!not in a write: it can stop (#338)
+	end do
 	write(iunit,*) it,dzmmh,zdate &
-     &			,(itybnd(ibc),ibc=1,nbc),itotal,ittot
+     &			,(ityp(ibc),ibc=1,nbc),itotal,ittot
 	
  2200       format(20i4)
  2100     format(i10,i2,a5,i2,i3,4f6.2)
@@ -1179,7 +1198,7 @@
 	  do i=1,ndim
 	    write(6,*) i,nodes(i)
 	  end do
-	  if( berror ) stop 'error stop test_hakata'
+	  if( berror ) call shympi_abort_internal('error stop test_hakata: n2int')
         end if
 
 	do i=1,ndim
@@ -1261,7 +1280,7 @@
 	if( icall .eq. 0 ) then
 	  icall = 1
 	  call n2int(ndim,nodes,berror)
-	  if( berror ) stop 'error stop'
+	  if( berror ) call shympi_abort_internal('error stop lago: n2int')
 	end if
 
 	do i=1,ndim
@@ -1360,6 +1379,7 @@
 	use basin
 	use femtime
 	use mod_custom_channel_units
+	use shympi, only : shympi_is_parallel,shympi_exit
 
         use para
         implicit none
@@ -1468,7 +1488,7 @@
 	iconz = nint(getpar('iconz'))
 	if( iconz <= 0 ) then
 	  write(6,*) 'iconz = ',iconz
-	  stop 'error stop jamal: iconz must be 1'
+	  call shympi_abort_internal('error stop jamal: iconz must be 1')
 	end if
 
 !------------------------------------------------------------
@@ -1637,7 +1657,12 @@
 !------------------------------------------------------------
 
         if( mass0 .ne. 0. .and. perc .lt. percmin ) then
-                stop 'finished computing'
+	  if( shympi_is_parallel() ) then	!perc is that of one process
+	    call shympi_abort_internal('error stop jamal: percmin'	&
+     &		//' works on one process only')
+	  end if
+	  write(6,*) 'finished computing'
+	  call shympi_exit(0)			!normal end
         end if
 
 !------------------------------------------------------------
@@ -1813,11 +1838,11 @@
           write(6,*) 'initialization of routine sedimt: ',wsink
 
 	  allocate(conzs(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop sedimt: allocation failed')
 	  allocate(conza(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop sedimt: allocation failed')
 	  allocate(conzh(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop sedimt: allocation failed')
 	  conzs = 0.
 	  conza = 0.
 	  conzh = 0.
@@ -1826,7 +1851,7 @@
 	  call init_output_d('itmcon','idtcon',da_out)
 	  call shyfem_init_scalar_file('set',3,.true.,id)
 	  if( id <= 0 ) then
-	    stop 'error stop sedimt: error opening file'
+	    call shympi_abort_internal('error stop sedimt: error opening file')
 	  end if
 	  da_out(4) = id
 
@@ -2086,7 +2111,7 @@
 	  fact = rmax*rmax*omega
 	else
 	  write(6,*) 'mode = ',mode
-	  stop 'error stop init_kreis: mode not allowed'
+	  call shympi_abort_internal('error stop init_kreis: mode not allowed')
 	end if
 
 	if( icall == 0 ) then
@@ -2429,7 +2454,7 @@
 	if( icall .eq. 0 ) then
 	  icall = 1
 	  call n2int(ndim,nodes,berror)
-	  if( berror ) stop 'error stop cprint'
+	  if( berror ) call shympi_abort_internal('error stop cprint: n2int')
 	end if
 
 	if( iu_len > 0 ) then
@@ -2642,7 +2667,7 @@
 	end do
 	if( .not. (dtot .gt. 100 .and. daux .lt. 1.e-10) ) then
 	  write(6,*) i,daux
-	  stop 'error stop make_anal: error too high'
+	  call shympi_abort_internal('error stop make_anal: error too high')
 	end if
 	ctot = dtot
 	write(6,*) 'analytic solution: ',i,y,daux,ctot
@@ -2753,7 +2778,7 @@
 	  yv(i) = zp
 	end do
 	if( ie .gt. 0 ) then
-	  stop 'error stop extract_irreg: too many nodes (1)'
+	  call shympi_abort_internal('error stop extract_irreg: too many nodes (1)')
 	end if
 	n = i-1
 	write(6,*) 'backward... ',n
@@ -2783,7 +2808,7 @@
 	  yv(i) = zp
 	end do
 	if( ie .gt. 0 ) then
-	  stop 'error stop extract_irreg: too many nodes (2)'
+	  call shympi_abort_internal('error stop extract_irreg: too many nodes (2)')
 	end if
 	n = i-1
 	write(6,*) 'foreward... ',n
@@ -2881,7 +2906,7 @@
 	  dy = y-y0
 	  dxy = sqrt( dx*dx + dy*dy )
 	  i = i + 1
-	  if( i .gt. ndim ) stop 'error stop extract_conz: ndim'
+	  if( i .gt. ndim ) call shympi_abort_internal('error stop extract_conz: ndim')
 	  xv(i) = fact*dxy
 	  yv(i) = cv(1,kin)
 	end do
@@ -3305,11 +3330,11 @@
 	  ie = 0
 	  do while( y+dy .le. ymax )
 	    i = i + 1
-	    if( i .gt. ndim ) stop 'error stop tvd_test: ndim'
+	    if( i .gt. ndim ) call shympi_abort_internal('error stop tvd_test: ndim')
 	    y = ymin + (i-1) * dy + dy/2.
 	    call find_elem_from_old(ie,x0,y,ien)
 	    !write(6,*) ymin,ymax,x0,y,ie,ien
-	    if( ien .le. 0 ) stop 'error stop tvd_test (1): iel'
+	    if( ien .le. 0 ) call shympi_abort_internal('error stop tvd_test: no element at this point')
 	    iel(i) = ien
 	    yco(i) = y
 	    ie = ien
@@ -3526,11 +3551,11 @@
         icall = 1
 
         allocate(tau(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop marmara_sea_nudge: allocation failed')
         allocate(ark(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop marmara_sea_nudge: allocation failed')
         allocate(rtd(nkn),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop marmara_sea_nudge: allocation failed')
 
         do k = 1,nkn
           tau(k) = 0.
@@ -3592,7 +3617,7 @@
               if (area .gt. areal) ttt  = rop
             end if
           else
-            stop 'error: no element with this type'
+            call shympi_abort_internal('error stop marmara_sea_nudge: no element with this type')
           end if
           !write(222,*)ie,iet,area,areal,ttt
 
@@ -3850,11 +3875,11 @@
 
 	if( icall .eq. 0 ) then
 	  allocate(idry(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop wet_dry: allocation failed')
 	  allocate(salt_aver_k(nkn),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop wet_dry: allocation failed')
 	  allocate(salt_aver_e(nel),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop wet_dry: allocation failed')
 
 	  idry = 0.
 	  salt_aver_k = 0.
@@ -3976,7 +4001,7 @@
 	if( binit ) then	! initialize hev
 	  write(6,*) 'hev initialized'
 	  call getfnm('hsedim',file)
-	  if( file == ' ' ) stop 'error stop wet_dry: no init file'
+	  if( file == ' ' ) call shympi_abort_internal('error stop wet_dry: no init file')
 	  call read_in_hev(file)
 	  call adjourn_depth_from_hev
 	  call set_last_layer
@@ -4044,7 +4069,7 @@
 	  lmax = ilhkv(k)
 	  if( lmax .gt. ndim ) then
 	    write(6,*) 'lmax,ndim: ',lmax,ndim
-	    stop 'error stop init_ts: ndim must be at least lmax'
+	    call shympi_abort_internal('error stop init_ts: ndim must be at least lmax')
 	  end if
 	  do l=1,lmax
 	    tempv(l,k) = tobs(l)
@@ -4316,7 +4341,7 @@
 !--------------------------------------------------------------
 
 	if( mode < 1 .or. mode > 4 ) then
-	 stop 'error stop mpi_test_basin: mode'
+	 call shympi_abort_internal('error stop mpi_test_basin: mode')
 	end if
 	bwind = mode == 1
 	bzeta = mode == 2
@@ -4324,7 +4349,7 @@
 	if( mode <= 3 ) then
 	if( nkn_global /= 225 .or. nel_global /= 384 ) then
 	  write(6,*) 'nkn,nel: ',nkn,nel
-	  stop 'error stop mpi_test_basin: basin'
+	  call shympi_abort_internal('error stop mpi_test_basin: basin')
 	end if
 	end if
 
@@ -4574,14 +4599,14 @@
 	  open(iud,file=file,status='old',form='formatted',iostat=ios)
 	  if( ios /= 0 ) then
 	    write(6,*) 'cannot open file: ',trim(file)
-	    stop 'error stop get_new_cyano_time: error opening file'
+	    call shympi_abort_internal('error stop get_new_cyano_time: error opening file')
 	  end if
 	end if
 
 	ierr = -1
 	read(iud,'(a)',iostat=ios) line
 	if( ios > 0 ) then
-	  stop 'error stop get_new_cyano_time: read error'
+	  call shympi_abort_internal('error stop get_new_cyano_time: read error')
 	end if
 	if( ios < 0 ) return
 
@@ -4636,7 +4661,7 @@
 	  conzv(:,:,:)=0
 	  if( brestart ) then
  	    open(newunit=iu,file='restart_eul.dat',iostat=ios)
- 	    if( ios /= 0 ) stop 'error stop age: cannot open restart_eul.dat'
+ 	    if( ios /= 0 ) call shympi_abort_internal('error stop age: cannot open restart_eul.dat')
 	    l=1
             do k=1,nkn
  	      read(iu,*)ik,cnv(l,k)
@@ -4708,11 +4733,11 @@
 
         if (.not. allocated(zdiff_ibe)) then
           allocate(zdiff_ibe(nkn),stat=ierr)
-          if (ierr /= 0) stop 'error stop: allocation failed'
+          if (ierr /= 0) call shympi_abort_internal('error stop ibe_factor: allocation failed')
         end if
         if (.not. allocated(z_ibe)) then
           allocate(z_ibe(nkn),stat=ierr)
-          if (ierr /= 0) stop 'error stop: allocation failed'
+          if (ierr /= 0) call shympi_abort_internal('error stop ibe_factor: allocation failed')
         end if
 
 	call get_act_dtime(dtime)

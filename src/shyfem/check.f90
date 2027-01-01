@@ -370,7 +370,7 @@
 
 	if( mode .ne. 1 .and. mode .ne. -1 ) then
 	  write(6,*) 'mode = ',mode
-	  stop 'error stop tsmass: wrong value for mode'
+	  call shympi_abort_internal('error stop tsmass: wrong value for mode')
 	end if
 
 	tstot = scalcont(mode,ts)
@@ -447,7 +447,7 @@
 
 	if( k == 0 ) then
 	  allocate(kinf(2,ngr),stat=ierr)
-	  if( ierr /= 0 ) stop 'error stop: allocation failed'
+	  if( ierr /= 0 ) call shympi_abort_internal('error stop debug_node: allocation failed')
 	  kinf = 0
 	end if
 
@@ -459,7 +459,7 @@
 	      if( kk .eq. k ) then
 	        netot = netot + 1
 	        if( netot .gt. ngr ) then
-		  stop 'error stop debug_node: ngr'
+		  call shympi_abort_internal('error stop debug_node: ngr')
 	        end if
 	        kinf(1,netot) = ie
 	        kinf(2,netot) = ii
@@ -494,7 +494,7 @@
           aj=ev(10,ie)
           ilevel=ilhv(ie)
           kk=nen3v(ii,ie)
-	  if( kk .ne. k ) stop 'error stop debug_node: internal error'
+	  if( kk .ne. k ) call shympi_abort_internal('error stop debug_node: internal error')
           b=ev(ii+3,ie)
           c=ev(ii+6,ie)
           uv0=0.
@@ -671,7 +671,7 @@
 
 	if( mode .ne. 1 .and. mode .ne. -1 ) then
 	  write(6,*) 'mode = ',mode
-	  stop 'error stop vol_mass: wrong value for mode'
+	  call shympi_abort_internal('error stop vol_mass: wrong value for mode')
 	end if
 
 	dmtot = masscont(mode)
@@ -756,7 +756,7 @@
 	call get_act_timeline(aline)
 
 	allocate(vf(nlvdi,nkn),va(nlvdi,nkn),stat=ierr)
-	if( ierr /= 0 ) stop 'error stop: allocation failed'
+	if( ierr /= 0 ) call shympi_abort_internal('error stop mass_conserve: allocation failed')
 	vf = 0.
 	va = 0.
 
@@ -963,7 +963,7 @@
 	    write(6,*) 'of the system matrix. However, if you think'
 	    write(6,*) 'you can live with this mass error, then please'
 	    write(6,*) 'increase the value of vrerr in the STR file.'
-	    stop 'error stop mass_conserve: mass error too high'
+	    call shympi_abort_internal('error stop mass_conserve: mass error too high')
 	  end if
 	end if
 
@@ -1023,7 +1023,7 @@
 
 	if( iucrc .le. 0 ) then
 	  iucrc = ifemop('.crc','form','new')
-	  if( iucrc .le. 0 ) stop 'error stop check_crc: open file'
+	  if( iucrc .le. 0 ) call shympi_abort_internal('error stop check_crc: open file')
 	end if
 
 	write(iucrc,*) '====================================='
@@ -1185,10 +1185,15 @@
 
 	integer ipext
 	real volnode
+	real volo(nlvdi),voln(nlvdi)
 
 	call check_get_unit(iu)
         lmin = jlhkv(k)
 	lmax = ilhkv(k)
+	do l=1,lmax			!not in a write: volnode can stop (#338)
+	  volo(l) = volnode(l,k,-1)
+	  voln(l) = volnode(l,k,+1)
+	end do
 	call get_act_timeline(aline)
 	binner = shympi_is_inner_node(k)
 	buniq = shympi_is_unique_node(k)
@@ -1205,8 +1210,8 @@
 	write(iu,*) 'hdkov:           ',(hdkov(l,k),l=1,lmax)
 	write(iu,*) 'hdknv:           ',(hdknv(l,k),l=1,lmax)
 	write(iu,*) 'areakv:          ',(areakv(l,k),l=1,lmax)
-	write(iu,*) 'volold:          ',(volnode(l,k,-1),l=1,lmax)
-	write(iu,*) 'volnew:          ',(volnode(l,k,+1),l=1,lmax)
+	write(iu,*) 'volold:          ',(volo(l),l=1,lmax)
+	write(iu,*) 'volnew:          ',(voln(l),l=1,lmax)
 	write(iu,*) 'wlnv:            ',(wlnv(l,k),l=0,lmax)
 	write(iu,*) 'mfluxv:          ',(mfluxv(l,k),l=1,lmax)
 	write(iu,*) 'tempv:           ',(tempv(l,k),l=1,lmax)
@@ -1431,13 +1436,13 @@
         if( icall_local == 0 ) then
 
           allocate(ies(nel),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop debug_write_var: allocation failed')
           allocate(iks(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop debug_write_var: allocation failed')
           allocate(iue(nel),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop debug_write_var: allocation failed')
           allocate(iuk(nkn),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop debug_write_var: allocation failed')
 
 	  if( netot > 0 ) then
             do i=1,nelg,nelg/netot
@@ -1454,7 +1459,7 @@
      &				,iostat=ios)
                 if( ios /= 0 ) then
                   write(6,*) 'error opening file: ',trim(name)
-                  stop 'error stop: error opening file'
+                  call shympi_abort_internal('error stop debug_write_var: error opening file')
                 end if
               end if
             end do
@@ -1474,7 +1479,7 @@
      &				,iostat=ios)
                 if( ios /= 0 ) then
                   write(6,*) 'error opening file: ',trim(name)
-                  stop 'error stop: error opening file'
+                  call shympi_abort_internal('error stop debug_write_var: error opening file')
                 end if
               end if
             end do
