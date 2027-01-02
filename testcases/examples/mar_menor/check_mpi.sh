@@ -205,7 +205,8 @@
 #      and the parametric wind wave model (iwave = 1) stop a run on NP
 #      processes at start-up with exit code 33 and one message each (their
 #      results depended on the partition), and run serially and with
-#      mpirun -np 1; PASS line "SERIAL ONLY CHECK: PASS"
+#      mpirun -np 1; so does the non-hydrostatic model (inohyd = 1, #612),
+#      which has no 3D solution on several processes; PASS line "SERIAL ONLY CHECK: PASS"
 #  29. check_wave_repeat.sh: two runs of the parametric wind wave model
 #      (iwave = 1) give the same output files byte for byte, with one
 #      OpenMP thread and with four (#536: a node hit of the fetch walk
@@ -527,7 +528,7 @@ sub_check 26 shyelab_2d "SHYELAB 2D CHECK: PASS" check_shyelab_2d.sh
 echo "=== 27. shyelab -averdir (the most frequent direction class), -sumvar only as shy, -sumvar and -influencemap of a hydro file refused, time averages of a hydro file only as shy"
 sub_check 27 shyelab_computed "SHYELAB COMPUTED CHECK: PASS" check_shyelab_computed.sh
 
-echo "=== 28. the sediment transport model and the parametric wind waves stop a run on $NP processes at start-up, and run on one process"
+echo "=== 28. the sediment transport model, the parametric wind waves and the non-hydrostatic model stop a run on $NP processes at start-up, and run on one process"
 sub_check 28 serial_only "SERIAL ONLY CHECK: PASS" check_serial_only.sh "$NP"
 
 echo "=== 29. the parametric wind waves: two runs give the same files (one and four OpenMP threads)"

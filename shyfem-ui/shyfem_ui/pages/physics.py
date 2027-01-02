@@ -3520,7 +3520,7 @@ def physics_server(
                         "Non-hydrostatic mode",
                         choices={
                             "0": "0 - Hydrostatic",
-                            "1": "1 - Non-hydrostatic",
+                            "1": "1 - Non-hydrostatic (one process only)",
                         },
                         selected=format_param_display(_shown(params, "inohyd", 0)),
                     ),

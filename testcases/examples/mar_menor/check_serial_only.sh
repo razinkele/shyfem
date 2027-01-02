@@ -1,15 +1,16 @@
 #!/bin/bash
 #------------------------------------------------------------------------
-# The sediment transport model (isedi > 0) and the parametric wind wave
-# model (iwave = 1) run only on one process: on more than one process the
-# run stops at start-up (serial_only_check, src/shyfem/mpi_assert.f90).
+# The sediment transport model (isedi > 0), the parametric wind wave
+# model (iwave = 1) and the non-hydrostatic model (inohyd = 1) run only on
+# one process: on more than one process the run stops at start-up (serial_only_check, src/shyfem/mpi_assert.f90).
 #
-# Both modules ran on several processes and gave results that depend on
+# The first two ran on several processes and gave results that depend on
 # the partition: in a Mar Menor run with tide and wind the hydro output
 # was byte-identical between 1 and 4 processes, while the sediment output
 # differed at every ghost node (no exchange of the slope gradients or of
 # the state the module keeps per node), and so did wave height and period
 # (the fetch walk takes a side cut by the partition for an open boundary).
+# The third stopped with an internal error of coo_init_new (#612).
 #
 # Usage:  ./check_serial_only.sh [NP]     (processes of the MPI rows, 4)
 #
@@ -44,8 +45,17 @@
 #   6. NP processes, isedi = 0 and iwave = 0 in their sections: the run
 #      ends and neither message appears (a guard row: the check is for the
 #      modules switched on).
+#   7. NP processes, inohyd = 1 in a $nonhyd section: exit code 33, "the
+#      non-hydrostatic model (inohyd = 1) is not supported with MPI" and
+#      "run on one process, or set inohyd = 0" once each, no line of the
+#      other models.
+#   8. serial, inohyd = 1, on a channel of 3 x 8 nodes with 5 layers and a
+#      rising water level: the run ends and the message does not appear
+#      (mm_hyd_41 itself does not end with inohyd = 1).
+#   9. NP processes, the same channel, inohyd = 0: the run ends and the
+#      message does not appear.
 #
-# Needs shyfem and mpirun on PATH (an OpenMPI build) and `make init` done.
+# Needs shyfem, shypre and mpirun on PATH (an OpenMPI build) and `make init` done.
 # Exit code 0 (SERIAL ONLY CHECK: PASS) or 1 (SERIAL ONLY CHECK: FAIL).
 #------------------------------------------------------------------------
 set -u
@@ -56,7 +66,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)" || exit 1
 cd "$HERE" || exit 1
 rc=0
 fail() { echo "SERIAL ONLY CHECK FAIL: $*"; rc=1; }
-for t in shyfem mpirun; do
+for t in shyfem shypre mpirun; do
   command -v "$t" > /dev/null 2>&1 || { echo "SERIAL ONLY CHECK FAIL: $t is not on PATH"; exit 1; }
 done
 [ -f GRID/MM_coarse.bas ] || { echo "SERIAL ONLY CHECK FAIL: GRID/MM_coarse.bas is missing: run 'make init'"; exit 1; }
@@ -73,6 +83,8 @@ SEDMSG="the sediment transport model (isedi > 0) is not supported with MPI"
 SEDADV="run on one process, or set isedi = 0"
 WAVMSG="the parametric wind wave model (iwave = 1) is not supported with MPI"
 WAVADV="run on one process, or set iwave = 0"
+NHYMSG="the non-hydrostatic model (inohyd = 1) is not supported with MPI"
+NHYADV="run on one process, or set inohyd = 0"
 SEDINI="Sediment model initialized"
 WAVINI="parametric wave model initialized"
 SED='s/^\$extra[[:space:]]*$/$sedtr\n        isedi = ISEDI\n        sedgrs = 0.1 0.2\n$end\n\n&/'
@@ -176,6 +188,70 @@ if mkstr "$R" 0 0; then
   if ended "$r" "$SCR/$R.log"; then echo "  ended"; nomsg 6 "$SCR/$R.log"
   else tail -3 "$SCR/$R.log"; fail "row 6: the run on $NP processes did not end (exit $r)"; fi
 fi
+
+R="${TAG}_nhy"
+echo "=== 7. $NP processes, inohyd = 1: stops at start-up"
+if mkstr "$R" - -; then
+  sed -i 's/^\$extra[[:space:]]*$/$nonhyd\n        inohyd = 1\n$end\n\n&/' "$R.str"
+  if [ "$(grep -c '^        inohyd = 1$' "$R.str")" = 1 ]; then
+    mpi "$R" "$NP"; stopcheck 7 "$SCR/$R.log" $? 0 0
+    for s in "$NHYMSG" "$NHYADV"; do
+      n=$(count "$SCR/$R.log" "$s"); [ "$n" = 1 ] || fail "row 7: '$s' seen $n times (expected 1)"
+    done
+  else fail "row 7: cannot add \$nonhyd to $R.str"; fi
+fi
+
+# channel NAME INOHYD: NAME.str and its files in $SCR/NAME
+channel() {
+  mkdir "$SCR/$1" && cd "$SCR/$1" || return 1
+  awk 'BEGIN{ nx=3; ny=8
+    for(j=0;j<ny;j++) for(i=0;i<nx;i++) print 1, j*nx+i+1, 0, i*100, j*100
+    for(j=0;j<ny-1;j++) for(i=0;i<nx-1;i++) { a=j*nx+i+1; d=a+nx
+      print 2, ++e, 0, 3, a, a+1, d+1, 10; print 2, ++e, 0, 3, a, d+1, d, 10 } }' > chan.grd
+  awk 'BEGIN{ for(t=0;t<=1800;t+=300) print t, 0.1*t/1800 }' > z.txt
+  cat > "$1.str" << EOS
+\$title
+ non-hydrostatic test
+ $1
+ chan
+\$end
+\$para
+ itanf = 0  itend = 1800  idt = 10
+ date = 20090101
+\$end
+\$levels
+ 2 4 6 8 10
+\$end
+\$nonhyd
+ inohyd = $2
+\$end
+\$bound1
+ kbound = 1 2 3
+ ibtyp = 1
+ boundn = 'z.txt'
+\$end
+EOS
+  shypre -noopti chan.grd > shypre.log 2>&1 < /dev/null
+}
+
+R="${TAG}_nhs"
+echo "=== 8. serial, a channel, inohyd = 1: the run ends"
+if channel "$R" 1; then
+  timeout 300 shyfem "$R.str" > "$SCR/$R.log" 2>&1 < /dev/null; r=$?
+  if ended "$r" "$SCR/$R.log"; then echo "  ended"
+  else tail -3 "$SCR/$R.log"; fail "row 8: the serial run did not end (exit $r)"; fi
+  [ "$(count "$SCR/$R.log" "$NHYMSG")" = 0 ] || fail "row 8: a run on one process is refused"
+else fail "row 8: cannot make the channel"; fi
+
+R="${TAG}_nho"
+echo "=== 9. $NP processes, the channel, inohyd = 0: the run ends"
+if channel "$R" 0; then
+  mpi "$R" "$NP"; r=$?
+  if ended "$r" "$SCR/$R.log"; then echo "  ended"
+  else tail -3 "$SCR/$R.log"; fail "row 9: the run on $NP processes did not end (exit $r)"; fi
+  [ "$(count "$SCR/$R.log" "$NHYMSG")" = 0 ] || fail "row 9: inohyd = 0 is refused"
+else fail "row 9: cannot make the channel"; fi
+cd "$HERE" || exit 1
 
 echo "=================================================================="
 if [ "$rc" = 0 ]; then

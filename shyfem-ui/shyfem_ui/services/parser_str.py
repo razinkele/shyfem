@@ -1044,7 +1044,14 @@ COMMON_PARAMS: dict[str, dict[str, ParamInfo]] = {
         "iret": _p("Return flow flag", "int", 1, "", "0=explicit zero, 1=return"),
     },
     "nonhyd": {
-        "inohyd": _p("Non-hydrostatic mode", "int", 0, "", "0=hydrostatic, 1=non-hydrostatic"),
+        "inohyd": _p(
+            "Non-hydrostatic mode",
+            "int",
+            0,
+            "",
+            "0=hydrostatic, 1=non-hydrostatic (one process only: a run on several MPI "
+            "processes stops at start-up)",
+        ),
         "aqpar": _p("Implicit parameter", "float", 0.5, "", "[0,1]"),
         "islope": _p("Poisson grid type", "int", 0, "", ""),
         "ivwadv": _p("Vertical advection of vertical momentum", "int", 0, "", "0=off, 1=on"),
