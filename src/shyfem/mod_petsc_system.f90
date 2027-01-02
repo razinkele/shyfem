@@ -286,6 +286,7 @@
          ! to run on the GPU request VECCUDA in the options database
          ! to replace default VECSTANDARD Type of vector B
          call VecSetFromOptions(self%B,perr) 
+         call assert(perr.eq.0,'VecSetFromOptions B: wrong PETSc option?',perr)
          call VecSetOption(self%B, &
      &           VEC_IGNORE_NEGATIVE_INDICES,PETSC_TRUE,perr)
          !call PetscObjectSetName(self%B,'B (rhs)',perr)	!ggu-fix
@@ -301,6 +302,7 @@
          ! to run on the GPU request VECCUDA in the options database
          ! to replace default VECSTANDARD Type of vector X  
          call VecSetFromOptions(self%X,perr)  
+         call assert(perr.eq.0,'VecSetFromOptions X: wrong PETSc option?',perr)
          !call PetscObjectSetName(self%X,'X (distributed)',perr) !ggu-fix
          if(bmpi)then
 #ifdef Verbose
@@ -385,6 +387,7 @@
      &            PETSC_DEFAULT_REAL, &
      &            PETSC_DEFAULT_INTEGER,perr)
          call KSPSetFromOptions(self%ksp,perr)
+         call assert(perr.eq.0,'KSPSetFromOptions: wrong PETSc option?',perr)
          call PetscOptionsGetString( &
      &                 PETSC_NULL_OPTIONS, &
      &                 PETSC_NULL_CHARACTER, &
@@ -408,6 +411,7 @@
 !    +                  MATSOLVERMUMPS,perr);  
 
           call PCSetFromOptions(self%pc,perr)
+          call assert(perr.eq.0,'PCSetFromOptions: wrong PETSc option?',perr)
 #ifdef Verbose
          call shympi_barrier
 #endif
