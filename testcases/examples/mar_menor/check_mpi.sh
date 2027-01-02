@@ -254,7 +254,8 @@
 #      (ipoiss) ends, and its 2D and 3D solutions are the exact ones,
 #      serially and with mpirun -np 1; on NP processes it stops at
 #      start-up with exit code 33 and a message (#624: it never came to
-#      its end); PASS line "POISSON CHECK: PASS"
+#      its end); and a grid of 6 nodes, where the solver stopped on an
+#      exact solution (#629); PASS line "POISSON CHECK: PASS"
 #   Checks 6 to 38 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
