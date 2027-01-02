@@ -6,7 +6,9 @@
 # A missing file gave a SIGSEGV; an empty file or a line that cannot be
 # read ended the list without a message, and the points after it were not
 # released; a text in place of the date took the time of the line before
-# (#605).
+# (#605). Points of a good file were not released, without a message, if
+# their time was later than that of the last line or not the time of a time
+# step (#636).
 #
 # Usage:  ./check_lgr_traj.sh      (serial only: lgrtrj is refused with MPI)
 #
@@ -26,6 +28,10 @@
 #      line is wrong, its number.
 #   3. as the text in the third line, but the particles start at 20 minutes
 #      (itlanf): stops before the first time step too.
+#   4. the steps in which the points are released (idt = 60): the first step
+#      at or after the time of the point, in any order of the lines; a point
+#      before the start of the particles (itlanf = 600) or after the end of
+#      the run is not released.
 #
 # Needs shyfem and shypre on PATH.
 # Exit code 0 (LGR TRAJ CHECK: PASS) or 1 (LGR TRAJ CHECK: FAIL).
@@ -126,6 +132,21 @@ DATE=0; mkdir no_time; { cat sec; echo ',210,1030'; } > no_time/traj.txt; stops 
 
 echo "=== 3. the particles start at 20 minutes: stops before the first time step"
 third late "bad line here";                               stops late 3 "itlanf = 1200"
+
+# when NAME "TIMES" "STEPS" [STR LINE]: points at TIMES are released at STEPS
+when() {
+  mkdir "$1" && for t in $2; do echo "2009-01-01::$t 210 1030"; done > "$1/traj.txt" \
+    && run "$1" "${4:-}" || { fail "$1: no run"; return; }
+  got=$(sed -n 's/.*new particles released: *5 at time: *2009-01-01::\([0-9:]*\).*/\1/p' "$1/log" | xargs)
+  if [ "$r" = 0 ] && grep -q "simulation end" "$1/log" && [ "$got" = "$3" ]
+  then echo "  $1: released at $got"
+  else fail "$1: exit $r, released at '$got', expected '$3'"; fi
+}
+
+echo "=== 4. the time steps of the releases"
+when not_sorted "00:25:00 00:00:00 00:10:00" "00:00:00 00:10:00 00:25:00"
+when off_step "00:00:00 00:10:03 00:10:40 00:29:30" "00:00:00 00:11:00 00:11:00 00:30:00"
+when window "00:09:30 00:10:00 00:10:30 00:30:01" "00:10:00 00:11:00" "itlanf = 600"
 
 echo "=================================================================="
 if [ "$rc" = 0 ]; then rm -rf "$SCR"; echo "LGR TRAJ CHECK: PASS"

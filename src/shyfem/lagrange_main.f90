@@ -323,7 +323,7 @@
 ! new release of particles (on points along trajectory)
 !---------------------------------------------------------------
 
-        call lgr_init_traj(dtime)
+        call lgr_init_traj(dtime,dtlanf)
 
 !---------------------------------------------------------------
 ! one time step of particle tracking
