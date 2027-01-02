@@ -260,7 +260,8 @@
 #  39. check_close.sh (serial only, no NP): a closing section ($close)
 #      with two or more times in itb closes and opens at these times and
 #      the run ends (#598: it hung at the last time); a list that ends
-#      with -999 entries repeats the last two; PASS line
+#      with two -999 entries repeats them, and no -999 entry is skipped
+#      (#633); PASS line
 #      "CLOSE CHECK: PASS"
 #   Checks 6 to 39 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
