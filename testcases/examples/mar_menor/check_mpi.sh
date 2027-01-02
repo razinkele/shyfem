@@ -268,19 +268,23 @@
 #      point stops the run at start-up with exit code 33 and names the
 #      line; good files release every point (#605); PASS line
 #      "LGR TRAJ CHECK: PASS"
-#   Checks 6 to 40 are separate scripts in this folder; each counts as
+#  41. test_lgr_drivers.sh (no NP, no model run: fake programs): the
+#      particle and flux section checks do not pass when a run fails, times
+#      out or does not start, and pass when every run is good (#606); PASS
+#      line "LGR DRIVER TEST: PASS"
+#   Checks 6 to 41 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
 #   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_2d, shyelab_computed, serial_only, wave_repeat, subset_order,
-#   wetdry, sedimt, ghost_gather, partition_areas, partition_file, venlag, nc2fem_exit, poisson, close, lgr_traj; the wall time of each is printed, and the rows it
+#   wetdry, sedimt, ghost_gather, partition_areas, partition_file, venlag, nc2fem_exit, poisson, close, lgr_traj, lgr_drivers; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
 #   the UI runs too; check 18: check_shympi_debug; check 24: shybas; check 25: shyfem and shypre), python3 (with numpy for
 #   checks 19 and 20, with netCDF4 only
 #   for the optional variable-by-variable report of check 6), git (checks 7 and 30
-#   find the d5 partitions through the checkout), ncdump (checks 16 and 26, only
+#   find the d5 partitions through the checkout; check 41 makes a small repository), ncdump (checks 16 and 26, only
 #   with a NetCDF build); they work in scratch
 #   folders and find their inputs relative to their own folder.
 # The runs of checks 1 to 3 on NP > 1 processes must also show NP
@@ -577,6 +581,9 @@ sub_check 39 close "CLOSE CHECK: PASS" check_close.sh
 
 echo "=== 40. the trajectory file of the particles (lgrtrj): every point released, or a stop at start-up, one process"
 sub_check 40 lgr_traj "LGR TRAJ CHECK: PASS" check_lgr_traj.sh
+
+echo "=== 41. the particle and flux checks fail when a run fails (fake programs, no model run)"
+sub_check 41 lgr_drivers "LGR DRIVER TEST: PASS" test_lgr_drivers.sh
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"

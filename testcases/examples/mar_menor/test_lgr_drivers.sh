@@ -32,7 +32,9 @@
 # repository whose Makefile target fem "builds" by copying the fakes (the
 # build log carries the -fcheck=bounds flag).  Each driver also gets a run in
 # which everything succeeds, which must PASS (so that a FAIL elsewhere is not
-# a broken fixture).  A few seconds in all.
+# a broken fixture).  A few seconds in all.  check_mpi.sh runs this test
+# (check 41), and so does CI: a driver that gets a new helper script or a new
+# option needs it here too (#606).
 # Prints one line per test and "LGR DRIVER TEST: PASS" or "FAIL"; exits 0 or 1.
 #------------------------------------------------------------------------
 set -u
@@ -58,7 +60,8 @@ fi
 if [ "${FAKE_UNDER_MPI:-0}" = 1 ] && [ "${FAKE_STOPS:-0}" = 1 ]; then
   opt="${name#stops_}"; opt="${opt%_*}"
   case "$opt" in
-    ilagr3) lab="ilagr = 3" ;; rwhpar) lab="rwhpar < 0" ;;
+    ilagr3) lab="ilagr = 3" ;; ilagr4) lab="ilagr = 4" ;;
+    ilagrm1) lab="ilagr = -1" ;; rwhpar) lab="rwhpar < 0" ;;
     ipvert) lab="ipvert < -1" ;; *) lab="$opt" ;;
   esac
   echo " Lagrangian option $lab is not supported with MPI"
@@ -117,7 +120,13 @@ case " $* " in *" mpirun "*) kind=mpi ;; *) kind=serial ;; esac
 case "${FAKE_TIMEOUT:-}" in all|"$kind") exit 124 ;; esac
 exit "$rc"
 EOF
-printf '#!/bin/bash\nexit 0\n' > "$tmp/fake/shypre"
+cat > "$tmp/fake/shypre" <<'EOF'
+#!/bin/bash
+# fake shypre [options] NAME.grd: writes the stub basin NAME.bas, or exits
+# with FAKE_SHYPRE_RC without writing it
+[ "${FAKE_SHYPRE_RC:-0}" = 0 ] || exit "$FAKE_SHYPRE_RC"
+echo "fake basin" > "${!#%.grd}.bas"
+EOF
 chmod +x "$tmp/fake"/* || exit 1
 mkdir "$tmp/ref" && ln -s "$tmp/fake/shyfem" "$tmp/ref/shyfem" || exit 1
 export PATH="$tmp/fake:$PATH"
@@ -167,7 +176,10 @@ newdir() {
   mkdir -p "$d/GRID" || return 1
   cp "$src/check_lgr_serial.sh" "$src/check_lgr_mpi.sh" "$src/lgr_compare.py" \
      "$src/lgr_inf_compare.py" "$src/lgr_dbg_compare.py" "$src/mm_lgr_a.str" "$d/" || return 1
-  : > "$d/GRID/MM_geo.bas"; : > "$d/GRID/MM_coarse.bas"
+  # called by both drivers since #280 (not in an export of an older commit)
+  if [ -f "$src/check_geo_bas.sh" ]; then cp "$src/check_geo_bas.sh" "$d/" || return 1; fi
+  : > "$d/GRID/MM_geo.grd"; : > "$d/GRID/MM_coarse.bas"
+  echo "fake basin" > "$d/GRID/MM_geo.bas"		# what the fake shypre writes
   for c in mm_lgr_b mm_lgr_c mm_lgr_e mm_lgr_w mm_lgr; do printf '$para\n$end\n' > "$d/$c.str"; done
   echo "$d"
 }
@@ -188,6 +200,9 @@ expect "serial guard: shyfem exits 1 after 'simulation end'" 1 "current serial r
 d=$(newdir s5) || exit 1
 expect "serial guard: mpirun -np 1 exits 1 after 'simulation end'" 1 "mpirun -np 1 run did not end.*SERIAL GUARD: FAIL" \
   env FAKE_MPI_RC=1 bash "$d/check_lgr_serial.sh" "$tmp/ref"
+d=$(newdir s6) || exit 1
+expect "serial guard: shypre fails on the geographic grid" 1 "SERIAL GUARD FAIL: shypre -noopti failed" \
+  env FAKE_SHYPRE_RC=1 bash "$d/check_lgr_serial.sh" "$tmp/ref"
 
 #--- check_lgr_mpi.sh ----------------------------------------------------------------
 d=$(newdir m1) || exit 1
@@ -227,6 +242,10 @@ expect "mpi stops: both lines printed, then exit 1 instead of 33" 1 "exit code 1
 d=$(newdir m11) || exit 1
 expect "mpi stops: exit 33 and both lines, but no rank reports" 1 "does not show 2 MPI processes.*LGR GATE: FAIL" \
   env FAKE_STOPS=1 FAKE_MPI_RC=33 FAKE_NO_RANKS=1 bash "$d/check_lgr_mpi.sh" mm_lgr_a 2 stops
+
+d=$(newdir m12) || exit 1
+expect "mpi pos: shypre fails on the geographic grid" 1 "LGR GATE FAIL: shypre -noopti failed" \
+  env FAKE_SHYPRE_RC=1 bash "$d/check_lgr_mpi.sh" mm_lgr_a 1 pos
 
 #--- check_flux_sections_mpi.sh ------------------------------------------------------
 # newdir_flx NAME: a fresh folder with the driver, the real mm_lgr_b.str (the
