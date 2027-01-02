@@ -69,6 +69,7 @@
 ! 06.12.2020	ggu	deleted close.h
 ! 18.05.2023	ccf	include reading closure from file
 ! 07.12.2026	arb	rdclos, ckclos: their stops end with exit 33 (#388; #410)
+! 02.01.2027	arb	a list itb that ends with a time does not repeat (#598)
 !
 !************************************************************************
 
@@ -475,6 +476,11 @@
 !
 ! itb		vector containing: it1,imode1,it2,imode2...
 !		...where it. is the time from when imode. is valid
+!		...it = -999: imode is valid after the next closing or
+!		...opening
+!		...after the end of the list: if the last it is a time,
+!		...the last imode stays valid; if it is -999, the last
+!		...two pairs are repeated
 ! imode		= 100 * icl + iop
 !
 ! icl		0:no closing  1:forced closing
@@ -1245,20 +1251,31 @@
 
 	implicit none
 
-	integer id
-	integer iact
+! moves iact to the next pair of itb - iact <= 0: no more changes of mode
+!
+! at the end of the list the last two pairs are used again if the last one
+! waits for an operation (time is flag). If it has a time nothing is
+! repeated: with two times, both in the past, get_new_mode never ended (#598)
+
+	integer, intent(in) :: id
+	integer, intent(inout) :: iact
 
         integer, parameter :: icycle = 4
+        double precision, parameter :: dflag = -999.
 	integer nitb
+	logical blast_time
 
 	if( iact <= 0 ) return
 
 	nitb = size(pentry(id)%itb)
 
+	blast_time = ( pentry(id)%itb(iact) /= dflag )
 	iact = iact + 2
 
 	if( iact .gt. nitb ) then	!no more data
-	  if( icycle .gt. 0 ) then	!use old data
+	  if( blast_time ) then		!last mode stays
+	    iact = 0
+	  else if( icycle .gt. 0 ) then	!use old data
 	    iact = iact - icycle
 	  else				!no more closings
 	    iact = 0
