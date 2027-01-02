@@ -50,7 +50,27 @@
 ! 31.03.2017	ggu	changed VERS_7_5_24
 ! 25.10.2018	ggu	changed VERS_7_5_51
 ! 16.02.2019	ggu	changed VERS_7_5_60
+! 02.01.2027	arb	lgr_read_traj: a trajectory file (lgrtrj) that cannot be
+!			read stops the run at start-up (#605)
 !
+!*******************************************************************
+
+!==================================================================
+	module mod_lagrange_traj
+!==================================================================
+
+! release points of the trajectory file (lgrtrj), set by lgr_read_traj
+
+	implicit none
+
+	integer, save				:: ntraj = 0	!0: no file
+	double precision, allocatable, save	:: dtimet(:)	!time of release
+	real, allocatable, save			:: xt(:),yt(:)	!position
+
+!==================================================================
+	end module mod_lagrange_traj
+!==================================================================
+
 !*******************************************************************
 
 	subroutine lgr_init_shell
@@ -174,12 +194,156 @@
 
 !*******************************************************************
 
+	subroutine lgr_read_traj
+
+! reads the trajectory file lgrtrj (called once, at start-up)
+!
+! one point per line: yyyy-mm-dd[::HH[:MM[:SS]]] x y; blank lines and text
+! after the three values are ignored. Any other line, a file without a point
+! and a file that cannot be opened stop the run (#605).
+
+	use mod_lagrange_traj
+	use para
+
+	implicit none
+
+	character(len=256) :: traj,msg
+	character(len=1024) :: text
+	character(len=20) :: line
+	character(len=80) :: error
+	integer :: iunit,ios,ierr,nlines,n
+	real :: x,y
+	double precision :: atime,atime0
+
+	call getfnm('lgrtrj',traj)
+	if( traj == ' ' ) return
+
+!	-------------------------------------------------------
+!	open file and count lines
+!	-------------------------------------------------------
+
+	msg = ' '
+	open(newunit=iunit,file=traj,form='formatted',status='old'	&
+     &		,action='read',iostat=ios,iomsg=msg)
+	if( ios /= 0 ) call traj_error(0,'cannot open the file: '//msg)
+
+	nlines = 0
+	do
+	  read(iunit,'(a)',iostat=ios,iomsg=msg) text
+	  if( ios < 0 ) exit
+	  if( ios > 0 ) call traj_error(nlines+1,'read error: '//msg)
+	  nlines = nlines + 1
+	end do
+
+	allocate(dtimet(nlines),xt(nlines),yt(nlines),stat=ierr)
+	if( ierr /= 0 ) call shympi_abort_internal(			&
+     &		'error stop lgr_read_traj: allocation failed')
+
+!	-------------------------------------------------------
+!	read points
+!	-------------------------------------------------------
+
+	call get_absolute_ref_time(atime0)
+	rewind(iunit)
+
+	ntraj = 0
+	do n=1,nlines
+	  read(iunit,'(a)',iostat=ios,iomsg=msg) text
+	  if( ios /= 0 ) call traj_error(n,'read error: '//msg)
+	  if( verify(text,' '//char(9)//char(13)) == 0 ) cycle	!blank
+	  call parse_point(error)
+	  if( error /= ' ' ) call traj_error(n,error)
+	  call dts_string2time(line,atime,ierr)
+	  if( ierr /= 0 ) call traj_error(n,'the date cannot be read')
+	  ntraj = ntraj + 1
+	  dtimet(ntraj) = atime - atime0
+	  xt(ntraj) = x
+	  yt(ntraj) = y
+	end do
+
+	close(iunit)
+
+	if( ntraj == 0 ) call traj_error(0,'the file has no point')
+
+	contains
+
+!	-------------------------------------------------------
+
+	subroutine parse_point(error)
+
+! gets line,x,y from text - error is blank if this is a point
+
+	use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
+
+	character(len=*), intent(out) :: error
+
+	integer :: i,ios,ierr,date
+	integer :: year,month,day,hour,min,sec
+	double precision :: dx,dy
+	double precision, parameter :: dmax = 1.d+30
+
+	do i=1,len(text)
+	  if( text(i:i) == char(13) ) text(i:i) = ' '	!end of line of DOS
+	end do
+
+	error = 'not a date and two numbers'
+	line = ' '
+	dx = 2.*dmax		!a value left out (,, or /) is not changed
+	dy = 2.*dmax
+	read(text,*,iostat=ios) line,dx,dy
+	if( ios /= 0 ) return
+	if( .not. ieee_is_finite(dx) .or. .not. ieee_is_finite(dy) ) return
+	if( abs(dx) > dmax .or. abs(dy) > dmax ) return
+	read(text,*,iostat=ios) line,x,y	!in range of single precision
+	if( ios /= 0 ) return
+
+	error = 'the date is not yyyy-mm-dd::HH:MM:SS'
+	call dtsunform(year,month,day,hour,min,sec,line,ierr)
+	if( ierr /= 0 ) return
+
+	error = 'this date or time does not exist'
+	call packdate(date,year,month,day)
+	call check_date_ymd(date,ierr)	!date2j would stop without the line
+	if( ierr /= 0 .or. year <= 0 ) return
+	if( hour < 0 .or. hour > 24 ) return
+	if( min < 0 .or. min > 59 .or. sec < 0 .or. sec > 59 ) return
+
+	error = ' '
+
+	end subroutine parse_point
+
+!	-------------------------------------------------------
+
+	subroutine traj_error(nline,error)
+
+! writes what is wrong with the file and stops - nline 0: no line to show
+
+	integer, intent(in) :: nline
+	character(len=*), intent(in) :: error
+
+	write(6,*) 'trajectory file (lgrtrj): ',trim(traj)
+	if( nline > 0 ) then
+	  write(6,'(a,i0,a,a)') ' line ',nline,': ',trim(text(1:80))
+	end if
+	write(6,*) trim(error)
+	write(6,*) 'every line must be: yyyy-mm-dd::HH:MM:SS x y'
+	call shympi_abort_internal('error stop lgr_read_traj:'		&
+     &		//' cannot use the trajectory file (lgrtrj)')
+
+	end subroutine traj_error
+
+	end subroutine lgr_read_traj
+
+!*******************************************************************
+
 	subroutine lgr_init_traj(dtime)
 
 ! manages release of particles at specific time and positions
 ! particles in different points have different types
+! the points have been read by lgr_read_traj
 
         use mod_lagrange
+        use mod_lagrange_traj
 
         use para
 	implicit none
@@ -187,78 +351,22 @@
 	double precision, intent(in)	:: dtime
 
         character*20 			:: line
-        integer				:: date,time
 	real				:: x,y
-	integer				:: iunit,ierr,ierrp
 	integer				:: ie,n,i
 	integer				:: nbdy0,nout0	!before the release
-        double precision, save		:: atime,atime0
+	integer				:: npoi
 
-        integer, save                   :: icall = 0
+	if( ntraj == 0 ) return
 
-	integer, save        		:: npoi,nt
-	double precision, allocatable, save	:: dtimet(:)
-        real, allocatable, save		:: xt(:),yt(:)
-	double precision, save		:: dtlast
-        character*256 traj
-        integer ifileo
-
-        if( icall == -1 ) return
-
-!---------------------------------------------------------------
-! initialization: read file and store time and position
-!---------------------------------------------------------------
-
-        if( icall == 0 ) then
-          call getfnm('lgrtrj',traj)
-          if( traj .eq. ' ' ) icall = -1
-          if( icall .eq. -1 ) return
-
-          npoi = nint(getpar('nbdy'))
-
-          nt = 0
-          ierr = 0
-          iunit=ifileo(0,traj,'form','old')
-          do while( ierr .eq. 0 )
-            read(iunit,*,iostat=ierr)
-            if( ierr /= 0 ) exit
-            nt = nt + 1
-          end do
-          close(iunit)
-          allocate(dtimet(nt),stat=ierr)
-          if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_init_traj: allocation failed')
-          allocate(xt(nt),stat=ierr)
-          if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_init_traj: allocation failed')
-          allocate(yt(nt),stat=ierr)
-          if( ierr /= 0 ) call shympi_abort_internal('error stop lgr_init_traj: allocation failed')
-
-          call get_absolute_ref_time(atime0)
-          nt = 0
-          ierr = 0
-          iunit=ifileo(0,traj,'form','old')
-          do while( ierr .eq. 0 )
-            read(iunit,*,iostat=ierr) line,x,y
-            if( ierr /= 0 ) exit
-            nt = nt + 1
-            call dts_string2time(line,atime,ierrp)
-            dtimet(nt) = atime - atime0
-            xt(nt) = x
-            yt(nt) = y
-          end do
-          close(iunit)
-
-          dtlast = dtimet(nt)
-
-          icall = 1
-        end if
+	npoi = nint(getpar('nbdy'))
 
 !---------------------------------------------------------------
 ! normal call
 !---------------------------------------------------------------
 
-        if ( dtime > dtlast ) return
+        if ( dtime > dtimet(ntraj) ) return
 
-        do i = 1,nt
+        do i = 1,ntraj
           if ( dtimet(i) == dtime ) then
             write(6,*) 'release of particles for lagrangian model'
             x = xt(i)

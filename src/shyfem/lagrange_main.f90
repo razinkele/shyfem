@@ -229,6 +229,7 @@
 	  if ( bsedim ) call lgr_sedim_init
 
 	  call lagr_init_common
+	  call lgr_read_traj		!stops if lgrtrj cannot be read
 
 !	  if( boilsim ) call init_diff_oil
 
