@@ -250,12 +250,17 @@
 #      of 0 (#575) and takes NaN as missing (#576, #580); PASS
 #      line "NC2FEM EXIT: PASS".  A build without NetCDF has no nc2fem: the
 #      script prints "NC2FEM EXIT: SKIP", which counts as passed
-#   Checks 6 to 36 are separate scripts in this folder; each counts as
+#  38. check_poisson.sh NP: the built-in test of the matrix solvers
+#      (ipoiss) ends, and its 2D and 3D solutions are the exact ones,
+#      serially and with mpirun -np 1; on NP processes it stops at
+#      start-up with exit code 33 and a message (#624: it never came to
+#      its end); PASS line "POISSON CHECK: PASS"
+#   Checks 6 to 38 are separate scripts in this folder; each counts as
 #   passed only when it exits with 0 and prints its own PASS line (the
 #   whole line, anywhere in its output) (log: NAME.gate.log, with NAME = mpi_3d, setnod, flux_sections,
 #   itlin, iheat8, tvd_omp, stress_wind, averbas, str_errors, tool_exit, nc_fill,
 #   rst_cold_start_warn, debug_compare, ssedi_mpi, ssedi_restart, rain_units, partition_quality, femelab_split, shybas_part, lgr_connect, shyelab_2d, shyelab_computed, serial_only, wave_repeat, subset_order,
-#   wetdry, sedimt, ghost_gather, partition_areas, partition_file, venlag; the wall time of each is printed, and the rows it
+#   wetdry, sedimt, ghost_gather, partition_areas, partition_file, venlag, nc2fem_exit, poisson; the wall time of each is printed, and the rows it
 #   skipped, at most 5).  A failure of one makes
 #   "MPI GATE: FAIL" and names the check.  They need what the scripts
 #   themselves need: shyelab and shypre on PATH (check 15: the other tools
@@ -550,6 +555,9 @@ sub_check 36 venlag "MPI VENLAG CHECK: PASS" check_mpi_venlag.sh "$NP"
 
 echo "=== 37. nc2fem and ts2nc on input they cannot use: exit 7 and the message (SKIP without NetCDF)"
 sub_check_or_skip 37 nc2fem_exit "NC2FEM EXIT: PASS" "NC2FEM EXIT: SKIP" check_nc2fem_exit.sh
+
+echo "=== 38. the built-in Poisson test (ipoiss): the exact solution in 2D and 3D on one process, refused on $NP"
+sub_check 38 poisson "POISSON CHECK: PASS" check_poisson.sh "$NP"
 
 if [ "$rc" = 0 ]; then echo "MPI GATE: PASS"; else echo "MPI GATE: FAIL"; fi
 exit "$rc"

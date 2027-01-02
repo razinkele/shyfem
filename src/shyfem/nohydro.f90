@@ -51,6 +51,7 @@
 ! 13.03.2021	clr&ggu	adapted for petsc solver
 ! 23.04.2021    clr     alternative implementation to replace pragma directives
 ! 20.03.2022	ggu	upgraded to da_out
+! 02.01.2027	arb	bsys3d is not switched off again if poisson_init set it
 !
 !********************************************************************
 
@@ -82,7 +83,7 @@
 
         bnohydro = ( inohyd /= 0 ) !DWNH
 
-        bsys3d = bnohydro !DWNH
+        if( bnohydro ) bsys3d = .true.		!poisson_init may have set it
 
         qpov = 0. !DWNH
         qpnv = 0. !DWNH

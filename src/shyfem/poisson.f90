@@ -43,11 +43,26 @@
 ! 13.03.2021    clr&ggu adapted for petsc solver
 ! 23.04.2021    clr     alternative implementation to replace pragma directives
 ! 21.03.2022    ggu     upgraded to new write
+! 02.01.2027    arb     text output to named files, solver starts from the
+!			boundary values, normal end of the program (#624)
 !
 ! notes :
 !
 ! depth values are not used
 ! the equation is scaled vertically to be compatible with horizontal scale
+!
+! this is a test of the matrix solvers: with ipoiss = 1 to 6 in $para the
+! equation is solved in 2d and 3d and the program ends, no simulation is run
+! the cases differ in the (external) nodes where the values 10 and 20 are given
+!
+!	1	nodes 1-9 and 3601-3609		channel of 9x401 nodes
+!	2	nodes 1-9 and 217-225		channel of 9x25 nodes
+!	3	nodes 1-2 and 5-6		channel of 2x3 nodes
+!	4	nodes 1-2 and 7-8		channel of 2x4 nodes
+!	5	first and last layer
+!	6	first and last layer, and as 2 in between
+!
+! only for one process (serial_only_check)
 !
 !========================================================
 	module poisson
@@ -86,6 +101,7 @@
 
 	use basin
 	use poisson
+	use shympi, only : shympi_exit
 
 	implicit none
 
@@ -94,7 +110,9 @@
 	call poisson_2d
 	call poisson_3d
 
-	stop 'end of poisson case'
+	write(6,*) 'end of poisson case'
+	call shympi_exit(0)
+
 	end
 
 !******************************************************************
@@ -123,6 +141,7 @@
 	subroutine poisson_2d_solve(pvar)
 
 	use basin
+	use mkonst
 
 	implicit none
 
@@ -130,6 +149,7 @@
 	real p0(nkn)
 
 	p0 = 0.
+	where( pvar /= flag ) p0 = pvar		!start from boundary values
 
 	call system_init
 
@@ -271,6 +291,7 @@
 	subroutine poisson_3d_solve(nlvdi,pvar)
 
 	use basin
+	use mkonst
 	use levels, only : nlv
 
 	implicit none
@@ -280,6 +301,7 @@
 	real p0(nlvdi,nkn)
 
 	p0 = 0.
+	where( pvar /= flag ) p0 = pvar		!start from boundary values
 
 	call system_init
 
@@ -545,6 +567,12 @@
 
 	subroutine poisson_write(nlvdi,pvar)
 
+! writes solution to the p2d shy file and to two text files:
+!
+! poisson_2d_x0.txt, poisson_3d_x0.txt		y, value (middle layer), x
+!						of the nodes with x = 0
+! poisson_2d_layers.txt, poisson_3d_layers.txt	layer, values of up to 5 nodes
+
 	use basin
 	use poisson
 
@@ -553,29 +581,54 @@
 	integer nlvdi
 	real pvar(nlvdi,nkn)
 
-	integer k,l,iu
+	integer k,l,iu,nstep
 	integer, save :: id = 0
 	double precision dtime
+	character(len=10) :: pre
+
+	pre = 'poisson_2d'
+	if( bpoi3d ) pre = 'poisson_3d'
 
 	l = (nlvdi+1)/2
-	iu = 635
-	if( bpoi3d ) iu = 666
 
-	write(6,*) 'poisson writing: ',bpoi3d,nlvdi,l,iu,nkn
+	write(6,*) 'poisson writing: ',bpoi3d,nlvdi,l,nkn
 
-        do k = 1,nkn
-          if ( xgv(k) .eq. 0.0 ) then
-            write(iu,*) ygv(k),pvar(l,k),xgv(k) 
-          end if
-        end do
-	flush(iu)
-
-	do l=1,nlvdi
-	  write(iu+1,'(i6,5f12.4)') l,(pvar(l,k),k=1,nkn,nkn/5)
+	call poisson_open(pre//'_x0.txt',iu)
+	do k=1,nkn
+	  if( xgv(k) == 0.0 ) write(iu,*) ygv(k),pvar(l,k),xgv(k)
 	end do
+	close(iu)
+
+	nstep = (nkn+4)/5		!not more than 5 nodes
+	call poisson_open(pre//'_layers.txt',iu)
+	do l=1,nlvdi
+	  write(iu,'(i6,5f12.4)') l,(pvar(l,k),k=1,nkn,nstep)
+	end do
+	close(iu)
 
 	call get_act_dtime(dtime)
 	call shy_write_scalar(id,'p2d',dtime,1,10,nlvdi,pvar)
+
+	end
+
+!******************************************************************
+
+	subroutine poisson_open(file,iu)
+
+! opens text file for writing, an old file is replaced
+
+	implicit none
+
+	character(len=*), intent(in) :: file
+	integer, intent(out) :: iu
+
+	integer ierr
+
+	open(newunit=iu,file=file,status='replace',action='write',iostat=ierr)
+	if( ierr /= 0 ) then
+	  write(6,*) 'cannot open file: ',file
+	  call shympi_abort_internal('error stop poisson_open: cannot open file')
+	end if
 
 	end
 
