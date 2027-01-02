@@ -1650,7 +1650,9 @@
 
 ! |lgrtrj|	File name that contains a drifter trajectory with time 
 !		(yyyy-mm-dd::HH:MM:SS) and position (x and y) of release 
-!		of |nbdy| particles, one point per line. Blank lines and text
+!		of |nbdy| particles, one point per line. In a run without
+!		date (|date| = 0) the time is given in seconds, as an
+!		integer. Blank lines and text
 !		after the three values are ignored. A file that cannot be
 !		opened, that has no point or that has any other line (a
 !		comment, a header, a missing value, a wrong date) stops the

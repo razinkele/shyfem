@@ -15,10 +15,13 @@
 #
 #   1. good files with 6 points (as usual; with blank lines, tabs, text
 #      after the values and line ends of DOS; with commas and no end of the
-#      last line): the run ends and there are 6 releases of 5 particles.
+#      last line; with a point after 1100 blanks; in a run without date,
+#      date = 0, with the times in seconds): the run ends and there are 6
+#      releases of 5 particles.
 #   2. files that cannot be used: no file, an empty file, a header, a
 #      comment at the end, and a third line that is text, has no y, has no x
-#      (,,), has a date with slashes, or has a month 13: exit code 33, no
+#      (,,), has a date with slashes, or has a month 13, or in a run without
+#      date a line without time (,210,1030): exit code 33, no
 #      time step, no release, a message with the name of the file and, if a
 #      line is wrong, its number.
 #   3. as the text in the third line, but the particles start at 20 minutes
@@ -46,7 +49,7 @@ shypre -noopti chan.grd > shypre.log 2>&1 < /dev/null \
 for m in 00 05 10 15 20 25; do echo "2009-01-01::00:$m:00 210 1030"; done > good
 
 # run NAME [STR LINE]: a run in the folder NAME with NAME/traj.txt; sets r
-# (exit code), steps and rel (releases of 5 particles)
+# (exit code), steps and rel (releases of 5 particles); date: $DATE
 run() {
   cp chan.bas "$1" || return 1
   cat > "$1/t.str" << EOS
@@ -57,7 +60,7 @@ run() {
 \$end
 \$para
  itanf = 0  itend = 1800  idt = 60
- date = 20090101
+ date = ${DATE:-20090101}
 \$end
 \$lagrg
  ilagr = 1
@@ -103,6 +106,10 @@ awk 'NR==2{ printf "\r\n \t\r\n" } { gsub(" ","\t"); printf "%s\tbuoy 7\r\n", $0
 good dos_tabs_text < dos
 awk '{ gsub(" ",","); printf "%s%s", (NR>1 ? "\n" : ""), $0 }' good > commas
 good commas_no_end < commas
+awk 'NR==2{ printf "%1100s", "" } 1' good > long
+good long_line < long
+awk '{ print (NR-1)*300, $2, $3 }' good > sec
+DATE=0; good seconds < sec; DATE=
 
 echo "=== 2. files that cannot be used: exit 33 before the first time step"
 mkdir missing;                                            stops missing 0
@@ -114,6 +121,8 @@ third no_y "2009-01-01::00:10:00 210";                    stops no_y 3
 third no_x "2009-01-01::00:10:00,,1030";                  stops no_x 3
 third slashes "2009/01/01 210 1030";                      stops slashes 3
 third month_13 "2009-13-01::00:10:00 210 1030";           stops month_13 3
+
+DATE=0; mkdir no_time; { cat sec; echo ',210,1030'; } > no_time/traj.txt; stops no_time 7; DATE=
 
 echo "=== 3. the particles start at 20 minutes: stops before the first time step"
 third late "bad line here";                               stops late 3 "itlanf = 1200"

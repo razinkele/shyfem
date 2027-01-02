@@ -198,7 +198,8 @@
 
 ! reads the trajectory file lgrtrj (called once, at start-up)
 !
-! one point per line: yyyy-mm-dd[::HH[:MM[:SS]]] x y; blank lines and text
+! one point per line: yyyy-mm-dd[::HH[:MM[:SS]]] x y, or in a run without
+! date (date = 0) the time in seconds, an integer; blank lines and text
 ! after the three values are ignored. Any other line, a file without a point
 ! and a file that cannot be opened stop the run (#605).
 
@@ -208,7 +209,7 @@
 	implicit none
 
 	character(len=256) :: traj,msg
-	character(len=1024) :: text
+	character(len=:), allocatable :: text
 	character(len=20) :: line
 	character(len=80) :: error
 	integer :: iunit,ios,ierr,nlines,n
@@ -217,6 +218,8 @@
 
 	call getfnm('lgrtrj',traj)
 	if( traj == ' ' ) return
+
+	call get_absolute_ref_time(atime0)
 
 !	-------------------------------------------------------
 !	open file and count lines
@@ -229,7 +232,7 @@
 
 	nlines = 0
 	do
-	  read(iunit,'(a)',iostat=ios,iomsg=msg) text
+	  call read_text
 	  if( ios < 0 ) exit
 	  if( ios > 0 ) call traj_error(nlines+1,'read error: '//msg)
 	  nlines = nlines + 1
@@ -243,18 +246,15 @@
 !	read points
 !	-------------------------------------------------------
 
-	call get_absolute_ref_time(atime0)
 	rewind(iunit)
 
 	ntraj = 0
 	do n=1,nlines
-	  read(iunit,'(a)',iostat=ios,iomsg=msg) text
+	  call read_text
 	  if( ios /= 0 ) call traj_error(n,'read error: '//msg)
 	  if( verify(text,' '//char(9)//char(13)) == 0 ) cycle	!blank
 	  call parse_point(error)
 	  if( error /= ' ' ) call traj_error(n,error)
-	  call dts_string2time(line,atime,ierr)
-	  if( ierr /= 0 ) call traj_error(n,'the date cannot be read')
 	  ntraj = ntraj + 1
 	  dtimet(ntraj) = atime - atime0
 	  xt(ntraj) = x
@@ -269,15 +269,52 @@
 
 !	-------------------------------------------------------
 
+	subroutine read_text
+
+! reads the next line of the file, of any length, into text; sets ios, msg
+! (allocates explicitly: SHYFEM is compiled with -fno-realloc-lhs)
+
+	use, intrinsic :: iso_fortran_env, only : iostat_eor
+
+	implicit none
+
+	character(len=256) :: part
+	character(len=:), allocatable :: aux
+	integer :: nread,nold
+
+	if( allocated(text) ) deallocate(text)
+	allocate(character(len=0) :: text,stat=ierr)
+	if( ierr /= 0 ) call shympi_abort_internal(			&
+     &		'error stop lgr_read_traj: allocation failed')
+	do
+	  read(iunit,'(a)',advance='no',iostat=ios,iomsg=msg,size=nread) part
+	  if( ios /= 0 .and. ios /= iostat_eor ) return
+	  nold = len(text)
+	  allocate(character(len=nold+nread) :: aux,stat=ierr)
+	  if( ierr /= 0 ) call shympi_abort_internal(			&
+     &		'error stop lgr_read_traj: allocation failed')
+	  aux(1:nold) = text
+	  aux(nold+1:) = part(1:nread)
+	  call move_alloc(aux,text)
+	  if( ios == iostat_eor ) exit
+	end do
+	ios = 0
+
+	end subroutine read_text
+
+!	-------------------------------------------------------
+
 	subroutine parse_point(error)
 
-! gets line,x,y from text - error is blank if this is a point
+! gets atime,x,y from text - error is blank if this is a point
 
 	use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
 
+	implicit none
+
 	character(len=*), intent(out) :: error
 
-	integer :: i,ios,ierr,date
+	integer :: i,ierr,date,isec
 	integer :: year,month,day,hour,min,sec
 	double precision :: dx,dy
 	double precision, parameter :: dmax = 1.d+30
@@ -297,6 +334,17 @@
 	read(text,*,iostat=ios) line,x,y	!in range of single precision
 	if( ios /= 0 ) return
 
+	if( atime0 == 0. ) then		!no date in this run: seconds
+	  error = ' '
+	  if( scan(line,'0123456789') > 0				&
+     &			.and. verify(trim(line),'+-0123456789') == 0	&
+     &			.and. len_trim(line) <= 10 ) then
+	    read(line,'(i10)',iostat=ios) isec
+	    atime = isec
+	    if( ios == 0 ) return
+	  end if
+	end if
+
 	error = 'the date is not yyyy-mm-dd::HH:MM:SS'
 	call dtsunform(year,month,day,hour,min,sec,line,ierr)
 	if( ierr /= 0 ) return
@@ -308,6 +356,9 @@
 	if( hour < 0 .or. hour > 24 ) return
 	if( min < 0 .or. min > 59 .or. sec < 0 .or. sec > 59 ) return
 
+	call dts_string2time(line,atime,ierr)
+	if( ierr /= 0 ) return
+
 	error = ' '
 
 	end subroutine parse_point
@@ -318,15 +369,18 @@
 
 ! writes what is wrong with the file and stops - nline 0: no line to show
 
+	implicit none
+
 	integer, intent(in) :: nline
 	character(len=*), intent(in) :: error
 
 	write(6,*) 'trajectory file (lgrtrj): ',trim(traj)
 	if( nline > 0 ) then
-	  write(6,'(a,i0,a,a)') ' line ',nline,': ',trim(text(1:80))
+	  write(6,'(a,i0,a,a)') ' line ',nline,': ',trim(text(1:min(80,len(text))))
 	end if
 	write(6,*) trim(error)
 	write(6,*) 'every line must be: yyyy-mm-dd::HH:MM:SS x y'
+	if( atime0 == 0. ) write(6,*) 'or, in this run without date: seconds x y'
 	call shympi_abort_internal('error stop lgr_read_traj:'		&
      &		//' cannot use the trajectory file (lgrtrj)')
 
