@@ -178,7 +178,7 @@
         !----------------------------------------------------
 
         allocate(zeta_system,stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop system_initialize: allocation failed')
 
         call getfnm('petsc_zcfg',PETSc_zeta_configfile)
         call getfnm('amgx_zcfg',AmgX_zeta_configfile)
@@ -357,7 +357,7 @@
 	integer, intent(in) :: n,nlvdi,nlv
 	real, intent(in)    :: z(nlvdi,n)
 
-	stop 'error stop system_solve_3d: not yet implemented'
+	call shympi_abort_internal('error stop system_solve_3d: not yet implemented')
 
 	end subroutine system_solve_3d
 
@@ -374,7 +374,7 @@
 	real mass(-1:1,3,3)
 	real rhs(3)
 
-	stop 'error stop system_assemble_3d: not yet implemented'
+	call shympi_abort_internal('error stop system_assemble_3d: not yet implemented')
 	
 	end subroutine system_assemble_3d
 
@@ -384,7 +384,7 @@
 
         implicit none
 
-	stop 'error stop system_adjust_3d: not yet implemented'
+	call shympi_abort_internal('error stop system_adjust_matrix_3d: not yet implemented')
 
         end subroutine system_adjust_matrix_3d
 
@@ -399,7 +399,7 @@
 	integer n,nlvdi,nlv
 	real z(nlvdi,n)
 
-	stop 'error stop system_get_3d: not yet implemented'
+	call shympi_abort_internal('error stop system_get_3d: not yet implemented')
 
         end subroutine system_get_3d
 

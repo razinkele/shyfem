@@ -1315,7 +1315,8 @@ row 1 "total: 0 converted, 12 left for a decision, 0 other stops" python3 "$CES"
 # four normal ends: three test routines that nothing calls (test_forcing,
 # check_2id_elements, assert_values) and the end of the poisson case
 mod=()
-for f in arrays baroclinic bcvel bnd_routines bnd_scalar bndo bndo_admin \
+for f in amgx_c_wrapper_dummy \
+        arrays baroclinic bcvel bnd_routines bnd_scalar bndo bndo_admin \
         boxes check closing concentration concentration_omp conz_admin \
         conz_common conz_util coo_matrix coo_util custom_admin \
         diffusion_admin discharge_flux elems_dealing explicit extra \
@@ -1327,9 +1328,11 @@ for f in arrays baroclinic bcvel bnd_routines bnd_scalar bndo bndo_admin \
         lagrange_larve lagrange_main lagrange_mpi lagrange_random \
         lagrange_sedim lagrange_stk lagrange_track lagrange_util \
         lagrange_util_tr lagrange_utils lagrange_vertical line_admin \
-        lnkmpi meteo_forcing mkdistance mpi_assert nohydro nudge \
+        lnkmpi meteo_forcing mkdistance mod_petsc_global mod_petsc_system \
+        mpi_assert nohydro nudge \
         offline_data ous_admin poisson rd_ts residual sedim_admin \
-        sedim_util shyfem_subs sigma_admin simple_sedi simsys_spkaux \
+        sedim_util shyfem_subs sigma_admin simple_sedi simsys_petsc \
+        simsys_spkaux \
         stability suboi subset substress test_zeta tide_utils tidef \
         topological_admin toxical trace transforms tsfile_admin turbine \
         turbulence_util tvd_admin water_ren_time waves_admin wetdry; do

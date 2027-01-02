@@ -77,7 +77,7 @@
      &                  perr)
          if (perr .ne. 0) then
             write(6,*)'Unable to initialize PETSc'
-            stop 'error stop mod_petsc_global: unable to initialize PETSc'
+            call shympi_abort_internal('error stop petsc_global_initialize: unable to initialize PETSc')
          endif
 
 
@@ -101,13 +101,13 @@
          call petsc_create_indexes
 
          allocate(node_is_ghost(0:nkn_global-1),stat=ierr)
-         if( ierr /= 0 ) stop 'error stop: allocation failed'
+         if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_global_create_setup: allocation failed')
          node_is_ghost(:)=.False.
          allocate(d_nnz(rowStart:rowEnd-1),stat=ierr)
-         if( ierr /= 0 ) stop 'error stop: allocation failed'
+         if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_global_create_setup: allocation failed')
          d_nnz(:)=0
          allocate(o_nnz(rowStart:rowEnd-1),stat=ierr)
-         if( ierr /= 0 ) stop 'error stop: allocation failed'
+         if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_global_create_setup: allocation failed')
          o_nnz(:)=0
 
          write(*,*)'non_zero_and_ghosts'
@@ -115,7 +115,7 @@
          ! create list of ghost nodes (in global-block numerotation) in array 'ghosts'
          if(bmpi)then
             allocate(ghosts(nghosts),stat=ierr)
-            if( ierr /= 0 ) stop 'error stop: allocation failed'
+            if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_global_create_setup: allocation failed')
             ng=0
             do k=1,nkn_local
               col=nodes_shy2block(k)
@@ -179,16 +179,16 @@
         nodes_glob=nkn_global
 
         allocate(nodes_shy2block(nkn_local),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_create_indexes: allocation failed')
         nodes_shy2block(:)=-999
 
         nkn_max = shympi_max(nkn_local)
         allocate(inner_nodes_list(nkn_max),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_create_indexes: allocation failed')
         allocate(nodes_by_ranks(nkn_max,0:n_threads-1),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_create_indexes: allocation failed')
         allocate(nodes_glob2block(nkn_global),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_create_indexes: allocation failed')
 
         inner_nodes_list(:)=-1 
         nodes_loc=0
@@ -279,14 +279,14 @@
 #endif
         max_nlocnod=12
         allocate(local_nodes(max_nlocnod,rowStart:rowEnd-1),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_identify_non_zeros_and_ghosts: allocation failed')
         local_nodes(:,:)=-1
         allocate(numlocnod_per_row(rowStart:rowEnd-1),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_identify_non_zeros_and_ghosts: allocation failed')
         numlocnod_per_row(:)=0
 
         allocate(nodes_eleshy2block(3,nel),stat=ierr)
-        if( ierr /= 0 ) stop 'error stop: allocation failed'
+        if( ierr /= 0 ) call shympi_abort_internal('error stop petsc_identify_non_zeros_and_ghosts: allocation failed')
 !        do ie_mpi=1,nel
 !          ie = ip_sort_elem(ie_mpi)
         do ie=1,nel
@@ -368,12 +368,12 @@
           olds2=ubound(array,2)-lbound2
           allocate(tmparray( lbound1 : lbound1+olds1 , &
      &                       lbound2 : lbound2+olds2 ),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop resize_2darray: allocation failed')
           tmparray(:,:)=array(:,:)
           deallocate(array)
           allocate(array( lbound1 : lbound1+news1 , &
      &                       lbound2 : lbound2+news2 ),stat=ierr)
-          if( ierr /= 0 ) stop 'error stop: allocation failed'
+          if( ierr /= 0 ) call shympi_abort_internal('error stop resize_2darray: allocation failed')
           array(:,:)=default_val
           mins1=min(olds1,news1)
           mins2=min(olds2,news2)

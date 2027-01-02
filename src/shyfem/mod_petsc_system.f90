@@ -155,7 +155,7 @@
            if (perr .ne. 0) then
               write(6,*)'Unable to read from config file ', &
      &                    petscconfig
-              stop 'error stop mod_petsc_system: unable to read config'
+              call shympi_abort_internal('error stop new_system: unable to read config')
            endif
          else
            write(6,*)'NO petsc_zconfig file was given. '
@@ -186,7 +186,7 @@
             if (trim(amgxconfig).eq.' ') then
               write(*,*)'using shyfem_solver ',shyfem_solver, &
      &          'requires an AmgX configuration file name in the .str'
-              stop "ERROR, AmgX configuration file name is missing"
+              call shympi_abort_internal('error stop new_system: AmgX configuration file name is missing')
             endif
            new_system%use_AmgX=.True.
          elseif(trim(shyfem_solver)=='petsc') then                    
@@ -194,7 +194,7 @@
      &      ' => PETSc routines '     
            new_system%use_AmgX=.False.
          else
-           stop "shyfem_solver must be 'petsc' or 'amgx'"
+           call shympi_abort_internal('error stop new_system: shyfem_solver must be petsc or amgx')
          endif
 #ifdef Verbose
         write(*,*)'new_system done'
@@ -357,7 +357,7 @@
          ! setup KSP environment and Linear Solver including conditioner
          !-------------------------------------------------------------        
           if(self%solver_is_initialized)then
-             stop 'ERROR ksp solver already initialized'
+             call shympi_abort_internal('error stop init_solver_PETSc: ksp solver already initialized')
           else
              self%solver_is_initialized=.true.
           endif
@@ -433,7 +433,7 @@
        modestr=trim(AmgX_mode) // c_null_char
        cfgfile=trim(self%AmgX_configfile) // c_null_char
         if(self%solver_is_initialized)then
-           stop 'ERROR ksp solver already initialized'
+           call shympi_abort_internal('error stop init_solver_AmgX: ksp solver already initialized')
         else
            self%solver_is_initialized=.true.
         endif
@@ -587,7 +587,7 @@
           if(self%solver_is_initialized)then
              continue
           else
-             stop 'ERROR ksp solver was not initialized'
+             call shympi_abort_internal('error stop solve_PETSc: ksp solver was not initialized')
           endif
 #ifdef Verbose
          call shympi_barrier

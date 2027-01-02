@@ -37,14 +37,14 @@
            integer :: PETSC_COMM  ! MPI Communicator
            character(len=*,kind=c_char) :: modestr
            character(len=*,kind=c_char) :: cfgfile
-           stop "ERROR CAmgX_dummy, AmgX wasn't enabled at compilation"
+           call shympi_abort_internal('error stop CAmgX_GetInitSolver: AmgX was not enabled at compilation')
       end subroutine CAmgX_GetInitSolver
 !*******************************************************************
       subroutine CAmgX_GetSolver(AmgX_Solver)
        use iso_c_binding
         implicit none
            type(c_ptr) :: AmgX_Solver
-           stop "ERROR CAmgX_dummy, AmgX wasn't enabled at compilation"
+           call shympi_abort_internal('error stop CAmgX_GetSolver: AmgX was not enabled at compilation')
       end subroutine CAmgX_GetSolver
 !*******************************************************************
       subroutine CAmgX_Initialize(AmgX_Solver,PETSC_COMM, &
@@ -60,7 +60,7 @@
            character(len=*,kind=c_char) :: cfgfile
            PetscErrorCode :: perr     ! error flag
 
-           stop "ERROR CAmgX_dummy, AmgX wasn't enabled at compilation"
+           call shympi_abort_internal('error stop CAmgX_Initialize: AmgX was not enabled at compilation')
       end subroutine CAmgX_Initialize
 !*******************************************************************
       subroutine CAmgX_SetA(AmgX_Solver,A,perr)
@@ -73,7 +73,7 @@
            type(c_ptr) :: AmgX_Solver
            Mat  :: A       ! Matrix A
            PetscErrorCode :: perr     ! error flag
-           stop "ERROR CAmgX_dummy, AmgX wasn't enabled at compilation"
+           call shympi_abort_internal('error stop CAmgX_SetA: AmgX was not enabled at compilation')
       end subroutine CAmgX_SetA
 !*******************************************************************
       subroutine CAmgX_Solve(AmgX_Solver,X,B,perr)
@@ -87,7 +87,7 @@
            Vec  :: X       ! solution
            Vec  :: B       ! rhs
            PetscErrorCode :: perr     ! error flag
-           stop "ERROR CAmgX_dummy, AmgX wasn't enabled at compilation"
+           call shympi_abort_internal('error stop CAmgX_Solve: AmgX was not enabled at compilation')
       end subroutine CAmgX_Solve
 !*******************************************************************
       subroutine CAmgX_Finalize(AmgX_Solver,perr)
@@ -98,7 +98,7 @@
         implicit none
            type(c_ptr) :: AmgX_Solver
            PetscErrorCode :: perr     ! error flag
-           stop "ERROR CAmgX_dummy, AmgX wasn't enabled at compilation"
+           call shympi_abort_internal('error stop CAmgX_Finalize: AmgX was not enabled at compilation')
       end subroutine CAmgX_Finalize
 !*******************************************************************
       subroutine CAmgX_GetIters(AmgX_Solver,iters,perr)
@@ -110,7 +110,7 @@
            type(c_ptr) :: AmgX_Solver
            integer(kind=c_int) :: iters
            PetscErrorCode :: perr     ! error flag
-           stop "ERROR CAmgX_dummy, AmgX wasn't enabled at compilation"
+           call shympi_abort_internal('error stop CAmgX_GetIters: AmgX was not enabled at compilation')
       end subroutine CAmgX_GetIters
 !*******************************************************************
       subroutine CAmgX_GetResidual(AmgX_Solver,iter,residual,perr)
@@ -123,6 +123,6 @@
            integer(kind=c_int) :: iter
            real(kind=c_double) :: residual
            PetscErrorCode :: perr     ! error flag
-           stop "ERROR CAmgX_dummy, AmgX wasn't enabled at compilation"
+           call shympi_abort_internal('error stop CAmgX_GetResidual: AmgX was not enabled at compilation')
       end subroutine CAmgX_GetResidual
 !*******************************************************************
