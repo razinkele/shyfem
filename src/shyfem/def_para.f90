@@ -1490,8 +1490,9 @@
 !      particles released and the time step are specified by |nbdy| and 
 !      |idtl|.
 ! \item at selected times and location, e.g. along a drifter track
-!      (filename |lgrtrj|). |nbdy| particles are released at the times
-!      and location specified in the file.
+!      (filename |lgrtrj|). |nbdy| particles are released at the
+!      locations specified in the file, in the first time step at or after
+!      the time specified for each of them.
 ! \item as initial particle distribution (filename |lgrini|) at time
 !      |itlgin|. This file has the same format as the lagrangian output.
 ! \item at the open boundaries either as particles per second or per
@@ -1652,7 +1653,11 @@
 !		(yyyy-mm-dd::HH:MM:SS) and position (x and y) of release 
 !		of |nbdy| particles, one point per line. In a run without
 !		date (|date| = 0) the time is given in seconds, as an
-!		integer. Blank lines and text
+!		integer. The particles of a point are released in the first
+!		time step at or after its time; the points need not be
+!		sorted. Points before the start (|itlanf|) of the particles
+!		or after their last time step (|itlend|) are not released.
+!		Blank lines and text
 !		after the three values are ignored. A file that cannot be
 !		opened, that has no point or that has any other line (a
 !		comment, a header, a missing value, a wrong date) stops the

@@ -390,11 +390,14 @@
 
 !*******************************************************************
 
-	subroutine lgr_init_traj(dtime)
+	subroutine lgr_init_traj(dtime,dtstart)
 
 ! manages release of particles at specific time and positions
 ! particles in different points have different types
 ! the points have been read by lgr_read_traj
+!
+! a point is released in the first time step at or after its time; the file
+! need not be sorted (#636). Points before dtstart are not released.
 
         use mod_lagrange
         use mod_lagrange_traj
@@ -402,8 +405,12 @@
         use para
 	implicit none
 
-	double precision, intent(in)	:: dtime
+	double precision, intent(in)	:: dtime	!time of this step
+	double precision, intent(in)	:: dtstart	!start of the particles
 
+	double precision, save		:: dtold	!time of the last call
+	integer, save			:: icall = 0
+	logical				:: bnow
         character*20 			:: line
 	real				:: x,y
 	integer				:: ie,n,i
@@ -418,10 +425,13 @@
 ! normal call
 !---------------------------------------------------------------
 
-        if ( dtime > dtimet(ntraj) ) return
-
         do i = 1,ntraj
-          if ( dtimet(i) == dtime ) then
+          if( icall == 0 ) then
+            bnow = dtimet(i) >= dtstart .and. dtimet(i) <= dtime
+          else
+            bnow = dtimet(i) > dtold .and. dtimet(i) <= dtime
+          end if
+          if( bnow ) then
             write(6,*) 'release of particles for lagrangian model'
             x = xt(i)
             y = yt(i)
@@ -442,6 +452,9 @@
      &			,'at time: ',line
           end if
         end do
+
+        icall = 1
+        dtold = dtime
 
         end subroutine lgr_init_traj	
 
