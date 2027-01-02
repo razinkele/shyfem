@@ -379,7 +379,7 @@
 	call adjust_depth	!adjusts hm3v
 	call init_vertical	!makes nlv,hlv,hldv,ilhv,ilhkv, adjusts hm3v
 	call semi_lagrange_check	!itlin = 1: serial 2D Cartesian runs only
-	call serial_only_check		!isedi > 0, iwave = 1: one process only
+	call serial_only_check		!isedi, iwave = 1, ipoiss: one process only
 
 !-----------------------------------------------------------
 ! allocates arrays

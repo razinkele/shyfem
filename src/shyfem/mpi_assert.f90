@@ -33,6 +33,7 @@
 ! 01.04.2022	ggu	in shympi_check_hydro_print() check for wprv was wrong
 ! 26.12.2026	arb	serial_only_check: the sediment transport model and
 !			the parametric wind waves stop an MPI run at start-up
+! 02.01.2027	arb	serial_only_check: also the poisson test (ipoiss)
 
 !*****************************************************************
 !
@@ -360,9 +361,10 @@
 
 	subroutine serial_only_check
 
-! the sediment transport model (isedi > 0) and the parametric wind wave
-! model (iwave = 1) run only on one process; on more than one process the
-! run stops at start-up, before the first time step. Called by
+! the sediment transport model (isedi > 0), the parametric wind wave
+! model (iwave = 1) and the poisson test (ipoiss > 0) run only on one
+! process; on more than one process the run stops at start-up, before
+! the first time step. Called by
 ! shyfem_initialize on every process right after semi_lagrange_check.
 !   - sediment transport: the slope gradients (tvd_grad_2d) and the state
 !     the module keeps per node (sedim_admin.f90) have no exchange at the
@@ -374,6 +376,8 @@
 !     averaged from elements to nodes without an exchange: wave height
 !     and period differed at every ghost node (at node 9 0.0068 against
 !     0.0359)
+!   - poisson test: system_solve_3d solves only the matrix of the own
+!     process, and the matrix setup stops before that (#612)
 ! The simple sediment model (issedi) and the coupling with the spectral
 ! wave models (iwave > 1) are not affected. For each option that is set
 ! rank 0 writes "... is not supported with MPI" and one line of advice;
@@ -402,6 +406,10 @@
 	if( nint(dgetpar('iwave')) == 1 ) then
 	  call serial_only_unsupported('the parametric wind wave model'	&
      &		//' (iwave = 1)','run on one process, or set iwave = 0')
+	end if
+	if( nint(dgetpar('ipoiss')) /= 0 ) then
+	  call serial_only_unsupported('the poisson test'		&
+     &		//' (ipoiss > 0)','run on one process, or set ipoiss = 0')
 	end if
 
 	if( nbad == 0 ) return

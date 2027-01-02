@@ -1338,7 +1338,7 @@ for f in amgx_c_wrapper_dummy \
         turbulence_util tvd_admin water_ren_time waves_admin wetdry; do
   mod+=("$UTL/../shyfem/$f.f90")
 done
-row 1 "total: 0 converted, 3 left for a decision, 4 other stops" python3 "$CES" --check --abort "${mod[@]}"
+row 1 "total: 0 converted, 3 left for a decision, 3 other stops" python3 "$CES" --check --abort "${mod[@]}"
 
 echo "$n rows, $nfail failed"
 verdict $rc
