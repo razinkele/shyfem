@@ -70,6 +70,7 @@
 ! 18.05.2023	ccf	include reading closure from file
 ! 07.12.2026	arb	rdclos, ckclos: their stops end with exit 33 (#388; #410)
 ! 02.01.2027	arb	a list itb that ends with a time does not repeat (#598)
+! 02.01.2027	arb	entries of itb with time -999 are not skipped (#633)
 !
 !************************************************************************
 
@@ -478,9 +479,9 @@
 !		...where it. is the time from when imode. is valid
 !		...it = -999: imode is valid after the next closing or
 !		...opening
-!		...after the end of the list: if the last it is a time,
-!		...the last imode stays valid; if it is -999, the last
-!		...two pairs are repeated
+!		...after the end of the list: if the last two it are
+!		...-999, the last two pairs are repeated; otherwise the
+!		...last imode stays valid
 ! imode		= 100 * icl + iop
 !
 ! icl		0:no closing  1:forced closing
@@ -1220,8 +1221,10 @@
 	integer nitb
 	double precision dnext
 
-	if( bchange ) return		!already changed mode in this time step
 	if( iact <= 0 ) return
+
+! dtime is flag: called after a closing or opening - this must take the next
+! entry also if the mode has changed in this time step (#633)
 
 	if( dtime == dflag ) then
 	    dnext = pentry(id)%itb(iact)
@@ -1253,9 +1256,10 @@
 
 ! moves iact to the next pair of itb - iact <= 0: no more changes of mode
 !
-! at the end of the list the last two pairs are used again if the last one
-! waits for an operation (time is flag). If it has a time nothing is
-! repeated: with two times, both in the past, get_new_mode never ended (#598)
+! at the end of the list the last two pairs are used again if both wait for
+! an operation (time is flag). If one has a time the last mode stays: this
+! time is over, and going back to it hung the run (#598) or put the older
+! mode in place of the last one (#633)
 
 	integer, intent(in) :: id
 	integer, intent(inout) :: iact
@@ -1263,23 +1267,19 @@
         integer, parameter :: icycle = 4
         double precision, parameter :: dflag = -999.
 	integer nitb
-	logical blast_time
+	logical brepeat
 
 	if( iact <= 0 ) return
 
 	nitb = size(pentry(id)%itb)
 
-	blast_time = ( pentry(id)%itb(iact) /= dflag )
 	iact = iact + 2
 
 	if( iact .gt. nitb ) then	!no more data
-	  if( blast_time ) then		!last mode stays
-	    iact = 0
-	  else if( icycle .gt. 0 ) then	!use old data
-	    iact = iact - icycle
-	  else				!no more closings
-	    iact = 0
-	  end if
+	  iact = iact - icycle
+	  brepeat = ( iact > 0 )
+	  if( brepeat ) brepeat = all( pentry(id)%itb(iact:nitb:2) == dflag )
+	  if( .not. brepeat ) iact = 0	!last mode stays
 	end if
 
 	end

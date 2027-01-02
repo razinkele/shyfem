@@ -4,7 +4,10 @@
 # ...; src/shyfem/closing.f90): what happens at the end of the list.
 #
 # A list whose last two entries were times never ended the time step in
-# which the last time was reached (#598): the run hung.
+# which the last time was reached (#598): the run hung. An entry with the
+# time -999 (valid after the next closing or opening) was skipped if it was
+# the last one after an entry with a time, or if the section closed in the
+# time step in which a time was reached (#633): it never opened again.
 #
 # Usage:  ./check_close.sh      (serial only: $close is refused with MPI)
 #
@@ -23,6 +26,11 @@
 #   5. itb = 0 800 -999 7 -999 800 (-999: after the next closing or
 #      opening): the last two entries are repeated, as they were before:
 #      at least 4 messages, C and O in turn.
+#   6. itb = 0 800 -999 7 (close, then open, by the water level): one C,
+#      later one O, and nothing after that: the last mode stays in force.
+#   7. itb = 600 100 -999 1 1800 100: C 00:10:00, O 00:10:10 (the next
+#      step), C 00:30:00.
+#   8. itb = 600 100 -999 1: C 00:10:00, O 00:10:10.
 #
 # Needs shyfem and shypre on PATH.
 # Exit code 0 (CLOSE CHECK: PASS) or 1 (CLOSE CHECK: FAIL).
@@ -104,6 +112,13 @@ times 2 "600 100 1200 1 1800 100" "C 00:10:00 O 00:20:00 C 00:30:00"
 times 3 "0 1 600 100"             "C 00:10:00"
 turns 4 "0 100 600 807"
 turns 5 "0 800 -999 7 -999 800"
+echo "=== 6. itb = 0 800 -999 7"
+if run 6 "0 800 -999 7"; then
+  if [ "$(echo "$ev" | awk '{ print NF, $1, $3 }')" = "4 C O" ]; then echo "  ended: $ev"
+  else fail "row 6: events '$ev', expected one C and one O"; fi
+fi
+times 7 "600 100 -999 1 1800 100" "C 00:10:00 O 00:10:10 C 00:30:00"
+times 8 "600 100 -999 1"          "C 00:10:00 O 00:10:10"
 
 echo "=================================================================="
 if [ "$rc" = 0 ]; then rm -rf "$SCR"; echo "CLOSE CHECK: PASS"
