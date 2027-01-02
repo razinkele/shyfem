@@ -36,6 +36,11 @@
 !
 !    The original file is called ITSOL/iters.f
 !
+!    Changed for SHYFEM (keep when a new version is taken over):
+!
+!    02.01.2027	arb	bcgstab, step (5): bcgstab_half, an exact solution
+!			after half a step is no break-down (#629)
+!
 !--------------------------------------------------------------------------
 
 !----------------------------------------------------------------------c
@@ -1272,10 +1277,16 @@
 !     step (5)
       omega = distdot(n,w(1,4),1,w(1,4),1)
       fpar(11) = fpar(11) + n + n
-      if (brkdn(omega,ipar)) goto 900
+      if (brkdn(omega,ipar)) then
+         call bcgstab_half(n,ipar,fpar,w(1,3),w(1,6),w(1,8))
+         goto 900
+      endif
       omega = distdot(n,w(1,4),1,w(1,3),1) / omega
       fpar(11) = fpar(11) + n + n
-      if (brkdn(omega,ipar)) goto 900
+      if (brkdn(omega,ipar)) then
+         call bcgstab_half(n,ipar,fpar,w(1,3),w(1,6),w(1,8))
+         goto 900
+      endif
       fpar(9) = omega
       alpha = fpar(8)
 !
@@ -1332,6 +1343,41 @@
       return
 !-----end-of-bcgstab
       end
+!-----------------------------------------------------------------------
+      subroutine bcgstab_half(n,ipar,fpar,s,p,delx)
+      implicit none
+      integer, intent(in) :: n
+      integer, intent(inout) :: ipar(16)
+      real*8, intent(inout) :: fpar(16)
+      real*8, intent(in) :: s(n), p(n)
+      real*8, intent(inout) :: delx(n)
+!-----------------------------------------------------------------------
+!     called by bcgstab when step (5) breaks down (ipar(1) < 0)
+!
+!     If the first half of the step already gives the solution, its
+!     residual s is zero (or below the target) and omega cannot be
+!     computed. This is no error: the half step x = x + alpha * p is
+!     done and the break-down is taken back (#629).
+!     Otherwise nothing is changed. Only for the convergence tests that
+!     use the residual (ipar(3) = 1 or 2).
+!-----------------------------------------------------------------------
+      integer i
+      real*8 res, distdot
+      external distdot
+!
+      if (ipar(3).ne.1 .and. ipar(3).ne.2) return
+      res = sqrt(distdot(n,s,1,s,1))
+      if (.not. res.le.fpar(4)) return		!also if res is not a number
+!
+      do i = 1, n
+         delx(i) = delx(i) + fpar(8) * p(i)
+      enddo
+      fpar(5) = res
+      fpar(6) = res
+      ipar(1) = 1
+!
+      end
+!-----end-of-bcgstab_half
 !-----------------------------------------------------------------------
       subroutine tfqmr(n, rhs, sol, ipar, fpar, w)
       implicit none
